@@ -605,9 +605,9 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapp
   align-items: center !important;
   justify-content: space-between !important;
   gap: 6px !important;
-  height: 16px !important;
+    height: auto !important;
   min-height: 16px !important;
-  margin: 0 0 8px 0 !important;
+    margin: 0 0 6px !important;
   padding: 0 !important;
   overflow: visible !important;
 }
@@ -624,7 +624,7 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapp
   justify-content: flex-end !important;
   margin: 0 !important;
   padding: 0 !important;
-  height: 16px !important;
+  height: auto !important;
   line-height: 1 !important;
   background: transparent !important;
   border: none !important;
@@ -644,11 +644,13 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapp
   display: inline-flex !important;
   align-items: center !important;
   gap: 4px !important;
-  height: 20px !important;
-  padding: 0 7px !important;
-  margin: -1px 0 !important;
+  height: auto !important;
+  padding: 4px 10px !important;
+  margin: 0 !important;
   border-radius: 999px !important;
-  font-size: 10.5px !important;
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+  position: static !important;
   font-weight: 600 !important;
   letter-spacing: 0.01em !important;
   color: rgba(147, 213, 255, 0.88) !important;

@@ -7640,13 +7640,13 @@ function getCuratedInitialProfiles() {
             }
         },
         {
-            name: "Sara Silva",
+            name: "Sara Quezia Lopes Dos Santos",
             role: "medico",
             crm: "41220",
             cns: "708111222333444",
             unit: "CAPS III Dr. João Carlos Lopes Cavalcante",
             config: {
-                docname: "Sara Silva",
+                docname: "Sara Quezia Lopes Dos Santos",
                 doccrm: "41220",
                 doccns: "708111222333444",
                 unit: "CAPS III Dr. João Carlos Lopes Cavalcante"
@@ -26827,7 +26827,7 @@ setTimeout(() => {
                 if (panel) panel.classList.remove('hidden');
                 if (toggleLink) {
                     toggleLink.classList.add('is-active');
-                    toggleLink.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg><span>Voltar às doses padrão</span>';
+                    toggleLink.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg><span>Voltar às doses padrões</span>';
                 }
 
                 // 3. Atualiza a sugestão de posologia clínica para a medicação atual
