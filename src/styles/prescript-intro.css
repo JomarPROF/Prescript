@@ -1,0 +1,1783 @@
+/* ============================================================================
+   PRESCRIPT • CINEMATIC MEDICAL LIQUID GLASS — SPLASH SCREEN & TRANSIÇÃO FLIP
+   - Iluminação cinematográfica 3 pontos (Key UL · Central · Fill LR · Rim Cyan)
+   - Aurora Mesh Gradient multi-camada (OKLCH, 18–30s, zero banding)
+   - Composição diagonal equilibrada (regra dos terços, 14 resoluções)
+   - Recuperação seletiva de luminosidade e reflexos dinâmicos mascarados (PNG)
+   - Iluminação ambiental reativa à trajetória real da caneta (3%–8% sutil)
+   - Câmera Dolly-Out multi-profundidade + Parallax orgânico assíncrono
+   - Transição geométrica FLIP de 4 fases sem sobreposição (60fps GPU)
+   ============================================================================ */
+:root {
+    /* Paleta institucional oficial Prescript */
+    --ps-night-base: #040710;
+    --ps-night-deep: #070A14;
+    --ps-night: #0B1124;
+    --ps-navy-mid: #0A0F22;
+    --ps-navy-elev: #111936;
+    --ps-navy-glow: #182348;
+    --ps-key-white: #D9EEFF;
+    --ps-key-ice: #A8D8FF;
+    --ps-fill-deep: #182F68;
+    --ps-fill-mid: #3155B8;
+    --ps-blue-deep: #2466E5;
+    --ps-blue-royal: #2F7DFF;
+    --ps-blue-brand: #50A0E8;
+    --ps-blue-soft: #6FB3FF;
+    --ps-cyan-accent: #7CC8FF;
+    --ps-cyan: #00B8E6;
+    --ps-cyan-bright: #7CC8FF;
+    --ps-text-muted: #AEBBE8;
+    --ps-ice: #F4F7FF;
+    --ps-paper: #FBFCFE;
+
+    /* Vocabulário unificado de curvas */
+    --ps-ease-out: cubic-bezier(.16, 1, .3, 1);
+    --ps-ease-in: cubic-bezier(.7, 0, .84, 0);
+    --ps-ease-camera: cubic-bezier(.22, 1, .36, 1);
+    --ps-ease-organic: var(--ps-ease-out);
+    --ps-font-brand: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+html[data-theme="modern-executive"],
+html[data-theme="modern-executive"] body,
+html[data-screen="login"],
+html[data-screen="login"] body {
+    background-color: var(--ps-night-base) !important;
+}
+
+/* ============================================================================
+   1. PALCO DA SPLASH SCREEN (#boot) E BOTÃO PULAR LIQUID GLASS (Seção 18)
+   ============================================================================ */
+#boot.ps-splash {
+    --mark-size: min(clamp(142px, 8vw + 66px, 198px), 33dvh, 44vw);
+    --sig-width: min(clamp(228px, 19vw + 84px, 408px), 76vw, 70dvh);
+    --exit-time: 400ms;
+    --pen-lx: 50%;
+    --pen-ly: 46%;
+    --pen-power: 0;
+    height: 100dvh !important;
+    overflow: hidden;
+    overflow: clip;
+    isolation: isolate;
+    touch-action: manipulation;
+    background: transparent !important;
+}
+
+/* Ampliação refinada (+5%) em monitores Full HD ou superiores (Seção 15) */
+@media (min-width: 1600px) and (min-height: 860px) {
+    #boot.ps-splash {
+        --mark-size: min(clamp(192px, 10.6vw, 212px), 34dvh);
+        --sig-width: min(clamp(388px, 21.8vw, 434px), 72dvh);
+    }
+}
+
+/* Botão Pular com acabamento Apple Liquid Glass (Seção 18) */
+#boot .ps-skip {
+    position: absolute;
+    z-index: 6;
+    right: max(env(safe-area-inset-right, 0px) + 28px, 2.2vw);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(24px, 2.8vh, 32px));
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 16px;
+    font: 500 12.5px/1.3 var(--ps-font-brand);
+    letter-spacing: 0.015em;
+    color: rgba(244, 247, 255, 0.88);
+    background: linear-gradient(
+        145deg,
+        rgba(217, 238, 255, 0.11) 0%,
+        rgba(11, 17, 36, 0.46) 54%,
+        rgba(80, 160, 232, 0.09) 100%
+    );
+    backdrop-filter: blur(16px) saturate(158%);
+    -webkit-backdrop-filter: blur(16px) saturate(158%);
+    border: 1px solid rgba(217, 238, 255, 0.16);
+    border-top-color: rgba(251, 252, 254, 0.34);
+    border-radius: 999px;
+    box-shadow:
+        inset 0 1px 0.8px rgba(251, 252, 254, 0.30),
+        inset 0 -1px 2px rgba(124, 200, 255, 0.16),
+        0 10px 26px -6px rgba(4, 7, 16, 0.56);
+    cursor: pointer;
+    transition:
+        transform 190ms var(--ps-ease-out),
+        background 190ms ease,
+        border-color 190ms ease,
+        color 190ms ease,
+        box-shadow 190ms ease;
+}
+
+#boot .ps-skip kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 21px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(168, 216, 255, 0.14) 0%, rgba(124, 200, 255, 0.06) 100%);
+    border: 1px solid rgba(168, 216, 255, 0.28);
+    box-shadow: inset 0 1px 0 rgba(251, 252, 254, 0.22);
+    font: 600 10.5px/1 var(--ps-font-brand);
+    letter-spacing: 0.03em;
+    color: var(--ps-ice);
+}
+
+#boot .ps-skip:hover {
+    color: var(--ps-paper);
+    background: linear-gradient(
+        145deg,
+        rgba(217, 238, 255, 0.18) 0%,
+        rgba(24, 47, 104, 0.58) 56%,
+        rgba(124, 200, 255, 0.16) 100%
+    );
+    border-color: rgba(124, 200, 255, 0.44);
+    border-top-color: rgba(251, 252, 254, 0.54);
+    box-shadow:
+        inset 0 1px 1px rgba(251, 252, 254, 0.46),
+        inset 0 -1px 2px rgba(0, 184, 230, 0.26),
+        0 14px 30px -6px rgba(4, 7, 16, 0.62),
+        0 0 18px -4px rgba(80, 160, 232, 0.28);
+    transform: translate3d(0, -1.5px, 0);
+}
+
+#boot .ps-skip:active {
+    transform: translate3d(0, 0, 0) scale(0.975);
+}
+
+#boot .ps-skip:focus-visible {
+    color: var(--ps-paper);
+    background: rgba(24, 35, 72, 0.72);
+    border-color: var(--ps-cyan-accent);
+    outline: 2px solid var(--ps-cyan-accent);
+    outline-offset: 2px;
+}
+
+#boot .ps-wait { display: none !important; }
+
+#boot.is-anticipating .ps-skip,
+#boot.is-exiting .ps-skip {
+    display: none !important;
+}
+
+#boot.is-playing:not(.ps-short) .ps-skip {
+    animation: psRiseIn 360ms var(--ps-ease-out) 300ms both;
+}
+
+#boot.ps-short .ps-skip:not(:focus-visible) {
+    animation: psAppear 150ms var(--ps-ease-out) 680ms both;
+}
+
+html[data-slow-wait="true"] #boot .ps-splash-glow {
+    animation: psSlowWaitBreath 2400ms ease-in-out infinite alternate !important;
+}
+
+@keyframes psSlowWaitBreath {
+    from { opacity: 0.72; scale: 0.985; }
+    to   { opacity: 0.94; scale: 1.03; }
+}
+
+#boot.ps-splash.is-anticipating { pointer-events: none !important; }
+#boot.ps-splash.is-anticipating .ps-splash-center {
+    transform: scale(0.982);
+    transition: transform 65ms var(--ps-ease-camera);
+}
+
+#boot.ps-splash.is-exiting {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: opacity var(--exit-time) var(--ps-ease-camera) !important;
+}
+
+#boot.ps-splash.is-exiting :is(.ps-splash-backdrop, .ps-splash-vignette, .ps-aurora-layer, .ps-pen-light-field) {
+    opacity: 0;
+    transition: opacity var(--exit-time) var(--ps-ease-camera);
+}
+
+.ps-splash-backdrop, .ps-aurora-layer, .ps-pen-light-field,
+.ps-splash-vignette, .ps-splash-grain, .ps-fx-canvas, .ps-splash-glow, .ps-splash-aura {
+    position: absolute;
+    pointer-events: none;
+}
+
+/* ============================================================================
+   2. MOVIMENTO DE CÂMERA DOLLY-OUT MULTI-PROFUNDIDADE & ILUMINAÇÃO PROGRESSIVA
+      (Seções 3, 4, 9, 10 e 19 — camadas separadas sem conflito com mouse parallax)
+   ============================================================================ */
+/* Recuperação ambiental (+5%) do fundo e suavização da vinheta pesada durante a Splash */
+html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-wallpaper .wallpaper-img {
+    filter: brightness(1.09) contrast(1.04) saturate(1.06);
+    transition: filter 900ms var(--ps-ease-camera);
+}
+html[data-screen="login"]:not([data-splash-open="true"]) #prescript-parallax-stage #layer-wallpaper .wallpaper-img {
+    filter: brightness(1.04) contrast(1.02) saturate(1.03);
+    transition: filter 900ms var(--ps-ease-camera);
+}
+
+/* Suaviza a vinheta legada de liquid-glass.css (evita esmagar cruz inferior, frasco e placa Rx no escuro!) */
+html[data-screen="login"] #prescript-parallax-stage .layer-vignette {
+    background: radial-gradient(
+        ellipse 82% 80% at 50% 48%,
+        transparent 44%,
+        rgba(7, 10, 20, 0.24) 76%,
+        rgba(4, 7, 16, 0.58) 100%
+    ) !important;
+}
+
+/* Grão de filme do palco calibrado como textura cinematográfica anti-banding (Seção 14) */
+html[data-screen="login"] #prescript-parallax-stage .layer-grain {
+    opacity: 0.11 !important;
+    mix-blend-mode: soft-light !important;
+}
+
+/* Grade tecnológica refinada: máscara radial dupla com atenuação atrás da marca central (Seção 13) */
+html[data-screen="login"] #prescript-parallax-stage #layer-chess-mesh .chess-mesh-plane {
+    background-image:
+        radial-gradient(circle 1.15px at 48.5px 48.5px, rgba(168, 216, 255, 0.26) 0%, transparent 100%),
+        linear-gradient(to right, rgba(168, 216, 255, 0.058) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(168, 216, 255, 0.058) 1px, transparent 1px) !important;
+    opacity: 0.80;
+    -webkit-mask-image: radial-gradient(
+        ellipse 74% 70% at 50% 50%,
+        rgba(0, 0, 0, 0.24) 0%,
+        rgba(0, 0, 0, 0.42) 19%,
+        rgba(0, 0, 0, 0.88) 42%,
+        rgba(0, 0, 0, 0.45) 72%,
+        transparent 94%
+    ) !important;
+    mask-image: radial-gradient(
+        ellipse 74% 70% at 50% 50%,
+        rgba(0, 0, 0, 0.24) 0%,
+        rgba(0, 0, 0, 0.42) 19%,
+        rgba(0, 0, 0, 0.88) 42%,
+        rgba(0, 0, 0, 0.45) 72%,
+        transparent 94%
+    ) !important;
+}
+
+/* Iluminação 3 pontos integrada ao cenário persistente (Key UL + Fill LR contínuos com o Login) */
+html[data-screen="login"] #prescript-parallax-stage #layer-chess-mesh .chess-mesh-glow {
+    background:
+        radial-gradient(
+            ellipse 56% 52% at 14% 12%,
+            rgba(217, 238, 255, 0.12) 0%,
+            rgba(168, 216, 255, 0.07) 36%,
+            transparent 72%
+        ),
+        radial-gradient(
+            ellipse 46% 42% at 50% 48%,
+            rgba(80, 160, 232, 0.11) 0%,
+            rgba(36, 102, 229, 0.04) 44%,
+            transparent 72%
+        ),
+        radial-gradient(
+            ellipse 52% 48% at 86% 84%,
+            rgba(49, 85, 184, 0.17) 0%,
+            rgba(24, 47, 104, 0.08) 46%,
+            transparent 74%
+        ),
+        radial-gradient(
+            circle 360px at var(--mesh-mx, 50%) var(--mesh-my, 50%),
+            rgba(124, 200, 255, 0.07) 0%,
+            transparent 72%
+        ) !important;
+}
+
+/* Durante a Splash: objetos já visíveis e iluminados (sem escurecimento artificial!),
+   recebendo câmera Dolly-Out suave que assenta exatamente em scale: 1.000 aos 2500ms */
+html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-fundo {
+    opacity: 0.86 !important;
+    transition: none !important;
+}
+html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-meio {
+    opacity: 0.92 !important;
+    transition: none !important;
+}
+/* Oculta lentes vazias redundantes durante a Splash (preserva 100% pureza dos objetos 3D e economiza 3 passes de backdrop-filter) */
+html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-liquid-lenses {
+    display: none !important;
+    opacity: 0 !important;
+}
+html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-frente {
+    opacity: 0.68 !important;
+    transition: none !important;
+}
+html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-bokeh {
+    opacity: 0.74 !important;
+    transition: none !important;
+}
+
+/* Dolly-Out cinematográfico progressivo em 4 profundidades (0–2500ms, scale independente de transform) */
+@media (prefers-reduced-motion: no-preference) {
+    html[data-screen="login"][data-parallax-intro="active"] #prescript-parallax-stage #layer-wallpaper {
+        transform-origin: 50% 50%;
+        animation: psDollyFar 2500ms var(--ps-ease-camera) both;
+    }
+    html[data-screen="login"][data-parallax-intro="active"] #prescript-parallax-stage #layer-fundo {
+        transform-origin: 50% 50%;
+        animation: psDollyBg 2500ms var(--ps-ease-camera) both;
+    }
+    html[data-screen="login"][data-parallax-intro="active"] #prescript-parallax-stage #layer-meio {
+        transform-origin: 50% 50%;
+        animation: psDollyMid 2500ms var(--ps-ease-camera) both;
+    }
+    html[data-screen="login"][data-parallax-intro="active"] #prescript-parallax-stage #layer-frente {
+        transform-origin: 50% 50%;
+        animation: psDollyFg 2500ms var(--ps-ease-camera) both;
+    }
+}
+
+@keyframes psDollyFar { from { scale: 1.012; } to { scale: 1; } }
+@keyframes psDollyBg  { from { scale: 1.020; } to { scale: 1; } }
+@keyframes psDollyMid { from { scale: 1.030; } to { scale: 1; } }
+@keyframes psDollyFg  { from { scale: 1.042; } to { scale: 1; } }
+
+/* Transição contínua para o Login: acabamento suave de opacidade sem flash nem salto de escala */
+html[data-screen="login"]:not([data-splash-open="true"]) #prescript-parallax-stage #layer-fundo {
+    scale: 1;
+    opacity: 1 !important;
+    transition: opacity 780ms var(--ps-ease-camera) 40ms !important;
+}
+html[data-screen="login"]:not([data-splash-open="true"]) #prescript-parallax-stage #layer-meio {
+    scale: 1;
+    opacity: 1 !important;
+    transition: opacity 820ms var(--ps-ease-camera) 120ms !important;
+}
+html[data-screen="login"]:not([data-splash-open="true"]) #prescript-parallax-stage #layer-liquid-lenses {
+    scale: 1;
+    opacity: 0.92 !important;
+    transition: opacity 840ms var(--ps-ease-camera) 180ms !important;
+}
+html[data-screen="login"]:not([data-splash-open="true"]) #prescript-parallax-stage #layer-frente {
+    scale: 1;
+    opacity: 0.90 !important;
+    transition: opacity 860ms var(--ps-ease-camera) 220ms !important;
+}
+html[data-screen="login"]:not([data-splash-open="true"]) #prescript-parallax-stage #layer-bokeh {
+    opacity: 0.82 !important;
+    transition: opacity 880ms var(--ps-ease-camera) 240ms !important;
+}
+
+/* ============================================================================
+   3. MATERIAIS 3D SELETIVOS, REFLEXOS MASCARADOS & FLUTUAÇÃO ORGÂNICA (Seções 4, 6, 10, 11)
+   ============================================================================ */
+/* Separação limpa de camadas: .item-body carrega centralização + rotação + entrada */
+#prescript-parallax-stage .parallax-item .item-body {
+    position: relative;
+    width: 100%;
+    transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
+    transform-origin: center center;
+}
+
+#prescript-parallax-stage .parallax-item .item-body .item-img {
+    width: 100% !important;
+    height: auto !important;
+    display: block !important;
+    transform: none !important;
+}
+
+/* Camadas de reflexo especular dinâmico e reação à caneta — 100% recortadas pela silhueta PNG! */
+#prescript-parallax-stage .parallax-item .item-sheen,
+#prescript-parallax-stage .parallax-item .item-react {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+}
+
+#prescript-parallax-stage .parallax-item .item-sheen {
+    overflow: hidden;
+    opacity: 0.92;
+}
+
+/* Feixe especular fino e localizado que percorre a superfície de vidro com ciclos independentes */
+#prescript-parallax-stage .parallax-item .item-sheen::before {
+    content: "";
+    position: absolute;
+    inset: -35%;
+    background: linear-gradient(
+        var(--sheen-angle, 128deg),
+        transparent 38%,
+        rgba(217, 238, 255, 0.08) 45%,
+        rgba(217, 238, 255, 0.30) 50%,
+        rgba(124, 200, 255, 0.14) 54%,
+        transparent 62%
+    );
+    transform: translate3d(-65%, -35%, 0);
+    animation: psGlassSpecular var(--sheen-dur, 18s) ease-in-out var(--sheen-delay, 0s) infinite;
+}
+
+@keyframes psGlassSpecular {
+    0%, 58%  { transform: translate3d(-68%, -34%, 0); opacity: 0; }
+    68%      { opacity: 0.92; }
+    88%      { opacity: 0.85; }
+    100%     { transform: translate3d(68%, 34%, 0); opacity: 0; }
+}
+
+/* Camada reativa à trajetória real da caneta (opacidade controlada via --pen-react em JS: 0 -> 0.22 = 3%–8% visual) */
+#prescript-parallax-stage .parallax-item .item-react {
+    opacity: var(--pen-react, 0);
+    background: radial-gradient(
+        circle 125% at var(--react-x, 50%) var(--react-y, 50%),
+        rgba(217, 238, 255, 0.44) 0%,
+        rgba(124, 200, 255, 0.24) 38%,
+        rgba(0, 184, 230, 0.10) 68%,
+        transparent 100%
+    );
+    will-change: opacity;
+}
+
+/* Desliga camada reativa quando a Splash finaliza */
+html:not([data-splash-open="true"]) #prescript-parallax-stage .parallax-item .item-react {
+    opacity: 0 !important;
+    will-change: auto;
+    transition: opacity 420ms var(--ps-ease-out);
+}
+
+/* --- Flutuação orgânica multi-direcional não-sincronizada (Seção 10) --- */
+@keyframes psFloatOrganicA {
+    0%   { transform: translate3d(calc(var(--flut-x, 3px) * -1), calc(var(--flut, 8px) * -1), 0) rotate(-1.35deg); }
+    50%  { transform: translate3d(var(--flut-x, 3px), calc(var(--flut, 8px) * 0.45), 0) rotate(0.75deg); }
+    100% { transform: translate3d(calc(var(--flut-x, 3px) * -0.4), var(--flut, 8px), 0) rotate(1.45deg); }
+}
+@keyframes psFloatOrganicB {
+    0%   { transform: translate3d(var(--flut-x, 3px), var(--flut, 8px), 0) rotate(1.25deg); }
+    50%  { transform: translate3d(calc(var(--flut-x, 3px) * -1), calc(var(--flut, 8px) * -0.35), 0) rotate(-0.85deg); }
+    100% { transform: translate3d(calc(var(--flut-x, 3px) * 0.5), calc(var(--flut, 8px) * -1), 0) rotate(-1.4deg); }
+}
+@keyframes psFloatOrganicC {
+    0%   { transform: translate3d(calc(var(--flut-x, 2px) * -0.8), calc(var(--flut, 7px) * 0.85), 0) rotate(-1.1deg); }
+    50%  { transform: translate3d(var(--flut-x, 2px), calc(var(--flut, 7px) * -0.9), 0) rotate(1.2deg); }
+    100% { transform: translate3d(calc(var(--flut-x, 2px) * -0.5), var(--flut, 7px), 0) rotate(-0.6deg); }
+}
+
+/* --- Calibração individual de cada objeto 3D (Seções 4, 6, 10 e 11) --- */
+
+/* 6.1 PLACA RX (+20% luminosidade, vidro azul cristalino + Key Light UL + Rim Cyan) */
+#prescript-parallax-stage .parallax-item[data-obj="rx"] {
+    --flut: 7px; --flut-x: 3px;
+    animation: psFloatOrganicA 15.7s ease-in-out -4.8s infinite alternate !important;
+}
+#prescript-parallax-stage .parallax-item[data-obj="rx"] .item-img {
+    filter:
+        brightness(1.19) contrast(1.13) saturate(1.15)
+        drop-shadow(-1.5px -1.5px 3px rgba(217, 238, 255, 0.18))
+        drop-shadow(0 14px 26px rgba(4, 10, 26, 0.36));
+}
+#prescript-parallax-stage .parallax-item[data-obj="rx"] .item-sheen,
+#prescript-parallax-stage .parallax-item[data-obj="rx"] .item-react {
+    -webkit-mask-image: url('../../assets/parallax/05-placa-rx.png');
+    mask-image: url('../../assets/parallax/05-placa-rx.png');
+}
+#prescript-parallax-stage .parallax-item[data-obj="rx"] .item-sheen {
+    --sheen-angle: 130deg; --sheen-dur: 17.4s; --sheen-delay: -2.1s;
+    background:
+        linear-gradient(132deg, rgba(217, 238, 255, 0.24) 0%, transparent 40%, rgba(0, 184, 230, 0.14) 100%);
+}
+
+/* 6.2 CÁPSULA SUPERIOR ESQUERDA (+12% luminosidade, nitidez recuperada, reflexo longitudinal) */
+#prescript-parallax-stage .parallax-item[data-obj="cap-left"] {
+    --flut: 9px; --flut-x: 3.5px;
+    animation: psFloatOrganicB 14.3s ease-in-out -8.4s infinite alternate !important;
+}
+#prescript-parallax-stage .parallax-item[data-obj="cap-left"] .item-img {
+    filter: brightness(1.15) contrast(1.10) saturate(1.08);
+}
+#prescript-parallax-stage .parallax-item[data-obj="cap-left"] .item-sheen,
+#prescript-parallax-stage .parallax-item[data-obj="cap-left"] .item-react {
+    -webkit-mask-image: url('../../assets/parallax/03-capsula-pequena.png');
+    mask-image: url('../../assets/parallax/03-capsula-pequena.png');
+}
+#prescript-parallax-stage .parallax-item[data-obj="cap-left"] .item-sheen {
+    --sheen-angle: 142deg; --sheen-dur: 15.8s; --sheen-delay: -9.6s;
+    background:
+        linear-gradient(128deg, rgba(217, 238, 255, 0.18) 0%, transparent 45%, rgba(124, 200, 255, 0.10) 100%);
+}
+
+/* 6.3 COMPRIMIDO SUPERIOR (+8% luminosidade, reduzido ~11%, silhueta esculpida com Key Light fria) */
+#prescript-parallax-stage .parallax-item[data-obj="pill"] {
+    --flut: 6px; --flut-x: 2.5px;
+    animation: psFloatOrganicC 19.3s ease-in-out -12.1s infinite alternate !important;
+}
+#prescript-parallax-stage .parallax-item[data-obj="pill"] .item-img {
+    filter: brightness(1.00) contrast(1.11) sepia(0.14) hue-rotate(184deg) saturate(1.42);
+}
+#prescript-parallax-stage .parallax-item[data-obj="pill"] .item-sheen,
+#prescript-parallax-stage .parallax-item[data-obj="pill"] .item-react {
+    -webkit-mask-image: url('../../assets/parallax/04-comprimido.png');
+    mask-image: url('../../assets/parallax/04-comprimido.png');
+}
+#prescript-parallax-stage .parallax-item[data-obj="pill"] .item-sheen {
+    --sheen-angle: 135deg; --sheen-dur: 21.6s; --sheen-delay: -14.2s;
+    background: radial-gradient(circle at 26% 24%, rgba(217, 238, 255, 0.22) 0%, transparent 62%);
+}
+
+/* 6.4 ANEL DE VIDRO (+30% luminosidade, vidro óptico com brilho periférico azul/ciano) */
+#prescript-parallax-stage .parallax-item[data-obj="ring"] {
+    --flut: 7px; --flut-x: 3px;
+    animation: psFloatOrganicA 21.1s ease-in-out -6.7s infinite alternate !important;
+}
+#prescript-parallax-stage .parallax-item[data-obj="ring"] .item-img {
+    filter:
+        brightness(1.42) contrast(1.22) saturate(1.30)
+        drop-shadow(-1.5px -1.5px 3px rgba(217, 238, 255, 0.22))
+        drop-shadow(1.5px 2px 5px rgba(0, 184, 230, 0.22));
+}
+#prescript-parallax-stage .parallax-item[data-obj="ring"] .item-sheen,
+#prescript-parallax-stage .parallax-item[data-obj="ring"] .item-react {
+    -webkit-mask-image: url('../../assets/parallax/08-anel-azul.png');
+    mask-image: url('../../assets/parallax/08-anel-azul.png');
+}
+#prescript-parallax-stage .parallax-item[data-obj="ring"] .item-sheen {
+    --sheen-angle: 138deg; --sheen-dur: 19.8s; --sheen-delay: -5.3s;
+    background:
+        radial-gradient(circle at 22% 20%, rgba(217, 238, 255, 0.34) 0%, transparent 48%),
+        radial-gradient(circle at 80% 78%, rgba(0, 184, 230, 0.28) 0%, rgba(80, 160, 232, 0.14) 38%, transparent 68%);
+}
+
+/* 6.5 FRASCO MÉDICO (+25% luminosidade, margem direita 3.3%, reflexo vertical cristalino) */
+#prescript-parallax-stage .parallax-item[data-obj="bottle"] {
+    --flut: 6px; --flut-x: 2.5px;
+    animation: psFloatOrganicB 18.1s ease-in-out -3.4s infinite alternate !important;
+}
+#prescript-parallax-stage .parallax-item[data-obj="bottle"] .item-img {
+    filter:
+        brightness(1.24) contrast(1.16) saturate(1.16)
+        drop-shadow(-1.5px -1.5px 3px rgba(217, 238, 255, 0.16))
+        drop-shadow(0 16px 28px rgba(4, 10, 26, 0.36));
+}
+#prescript-parallax-stage .parallax-item[data-obj="bottle"] .item-sheen,
+#prescript-parallax-stage .parallax-item[data-obj="bottle"] .item-react {
+    -webkit-mask-image: url('../../assets/parallax/06-frasco.png?v=20261116_frasco_v2');
+    mask-image: url('../../assets/parallax/06-frasco.png?v=20261116_frasco_v2');
+}
+#prescript-parallax-stage .parallax-item[data-obj="bottle"] .item-sheen {
+    --sheen-angle: 96deg; --sheen-dur: 16.8s; --sheen-delay: -11.4s;
+    background:
+        linear-gradient(
+            90deg,
+            rgba(217, 238, 255, 0.28) 6%,
+            rgba(168, 216, 255, 0.16) 18%,
+            transparent 34%,
+            transparent 76%,
+            rgba(0, 184, 230, 0.22) 94%
+        );
+}
+
+/* 6.6 CRUZ MÉDICA INFERIOR (+35% luminosidade, vidro óptico azul safira translúcido, deslocada +6% acima) */
+#prescript-parallax-stage .parallax-item[data-obj="cross"] {
+    --flut: 8px; --flut-x: 3px;
+    animation: psFloatOrganicC 15.1s ease-in-out -10.2s infinite alternate !important;
+}
+#prescript-parallax-stage .parallax-item[data-obj="cross"] .item-img {
+    filter:
+        sepia(0.34) hue-rotate(178deg) saturate(2.55) brightness(1.42) contrast(1.18)
+        drop-shadow(-1.5px -1.5px 2.5px rgba(217, 238, 255, 0.30))
+        drop-shadow(1.5px 2px 6px rgba(0, 184, 230, 0.28))
+        drop-shadow(0 12px 22px rgba(4, 10, 26, 0.42));
+}
+#prescript-parallax-stage .parallax-item[data-obj="cross"] .item-sheen,
+#prescript-parallax-stage .parallax-item[data-obj="cross"] .item-react {
+    -webkit-mask-image: url('../../assets/parallax/10-cruz-medica.png');
+    mask-image: url('../../assets/parallax/10-cruz-medica.png');
+}
+#prescript-parallax-stage .parallax-item[data-obj="cross"] .item-sheen {
+    --sheen-angle: 132deg; --sheen-dur: 18.6s; --sheen-delay: -7.5s;
+    background:
+        linear-gradient(
+            135deg,
+            rgba(217, 238, 255, 0.42) 0%,
+            rgba(124, 200, 255, 0.24) 36%,
+            rgba(47, 125, 255, 0.16) 64%,
+            rgba(0, 184, 230, 0.34) 100%
+        );
+}
+
+/* 6.7 CÁPSULA INFERIOR DIREITA (+10% luminosidade, reduzida 13%, desfoque sutil de 1º plano) */
+#prescript-parallax-stage .parallax-item[data-obj="cap-right"] {
+    --flut: 11px; --flut-x: 4px;
+    animation: psFloatOrganicA 16.9s ease-in-out -13.7s infinite alternate !important;
+}
+#prescript-parallax-stage .parallax-item[data-obj="cap-right"] .item-img {
+    filter: brightness(1.13) contrast(1.09) saturate(1.08);
+}
+#prescript-parallax-stage .parallax-item[data-obj="cap-right"] .item-sheen,
+#prescript-parallax-stage .parallax-item[data-obj="cap-right"] .item-react {
+    -webkit-mask-image: url('../../assets/parallax/02-capsula-media.png');
+    mask-image: url('../../assets/parallax/02-capsula-media.png');
+}
+#prescript-parallax-stage .parallax-item[data-obj="cap-right"] .item-sheen {
+    --sheen-angle: 116deg; --sheen-dur: 20.4s; --sheen-delay: -4.2s;
+    background:
+        linear-gradient(124deg, rgba(217, 238, 255, 0.20) 0%, transparent 44%, rgba(49, 85, 184, 0.18) 100%);
+}
+
+/* Gota e elementos periféricos de primeiro plano */
+#prescript-parallax-stage .parallax-item[data-obj="drop"] {
+    --flut: 7px; --flut-x: 2px;
+    animation: psFloatOrganicB 17.7s ease-in-out -11.1s infinite alternate !important;
+}
+#prescript-parallax-stage .parallax-item[data-obj="drop"] .item-img {
+    filter: brightness(1.08) contrast(1.08) saturate(1.06);
+}
+#prescript-parallax-stage .parallax-item[data-obj="fg-cap"] {
+    --flut: 11px; --flut-x: 3.5px;
+    animation: psFloatOrganicC 13.7s ease-in-out -1.9s infinite alternate !important;
+}
+#prescript-parallax-stage .parallax-item[data-obj="fg-cap"] .item-img {
+    filter: brightness(0.92) contrast(1.06) saturate(0.96);
+}
+#prescript-parallax-stage .parallax-item[data-obj="fg-ring"] {
+    --flut: 10px; --flut-x: 3px;
+    animation: psFloatOrganicA 16.3s ease-in-out -6.5s infinite alternate !important;
+}
+#prescript-parallax-stage .parallax-item[data-obj="fg-ring"] .item-img {
+    filter: brightness(1.12) contrast(1.12) saturate(1.08);
+}
+
+/* Pausa loops contínuos quando a aba está oculta (Seção 21) */
+html[data-page-hidden="true"] #prescript-parallax-stage :is(.parallax-item, .wallpaper-img, .ps-ambient-lens, .item-sheen::before),
+html[data-page-hidden="true"] #boot .ps-aurora-layer {
+    animation-play-state: paused !important;
+}
+
+/* Lentes Periféricas Liquid Glass sutis */
+#prescript-parallax-stage #layer-liquid-lenses {
+    z-index: 5 !important;
+    pointer-events: none !important;
+}
+.ps-ambient-lens {
+    position: absolute;
+    border-radius: 999px;
+    pointer-events: none;
+    overflow: hidden;
+    backdrop-filter: blur(18px) saturate(144%);
+    -webkit-backdrop-filter: blur(18px) saturate(144%);
+    background: linear-gradient(
+        135deg in oklch,
+        oklch(0.95 0.03 225 / 0.088) 0%,
+        oklch(0.75 0.06 235 / 0.018) 48%,
+        oklch(0.74 0.12 216 / 0.072) 100%
+    );
+    border: 1px solid rgba(174, 187, 232, 0.12);
+    box-shadow:
+        inset 0 1px 1.5px rgba(244, 247, 255, 0.24),
+        inset 0 -1.5px 3px rgba(0, 184, 230, 0.14),
+        0 18px 42px rgba(7, 10, 20, 0.26);
+}
+.ps-ambient-lens::before {
+    content: "";
+    position: absolute;
+    inset: 4% 12% 52% 8%;
+    border-radius: 999px;
+    background: radial-gradient(ellipse at 32% 24% in oklch, oklch(0.98 0.02 220 / 0.18) 0%, oklch(0.86 0.06 220 / 0.04) 55%, transparent 80%);
+    pointer-events: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+    .ps-ambient-lens {
+        opacity: 0.40;
+        border-color: rgba(174, 187, 232, 0.06);
+        box-shadow: inset 0 1px 1px rgba(244, 247, 255, 0.14);
+    }
+}
+.ps-ambient-lens--tl {
+    width: clamp(86px, 7.6vw, 126px);
+    height: clamp(86px, 7.6vw, 126px);
+    top: 8%;
+    left: 4.5%;
+    animation: psLensDriftA 19.3s ease-in-out -4.1s infinite alternate;
+}
+.ps-ambient-lens--mr {
+    width: clamp(104px, 8.8vw, 144px);
+    height: clamp(52px, 4.4vw, 74px);
+    top: 56%;
+    right: 3.5%;
+    animation: psLensDriftB 22.7s ease-in-out -9.5s infinite alternate;
+}
+.ps-ambient-lens--bl {
+    width: clamp(74px, 6.4vw, 106px);
+    height: clamp(74px, 6.4vw, 106px);
+    bottom: 18%;
+    left: 11%;
+    animation: psLensDriftC 16.9s ease-in-out -6.2s infinite alternate;
+}
+@keyframes psLensDriftA {
+    from { transform: translate3d(0, -6px, 0) rotate(-1.4deg); }
+    to   { transform: translate3d(5px, 7px, 0) rotate(1.4deg); }
+}
+@keyframes psLensDriftB {
+    from { transform: translate3d(4px, 6px, 0) rotate(1.8deg); }
+    to   { transform: translate3d(-5px, -6px, 0) rotate(-1.4deg); }
+}
+@keyframes psLensDriftC {
+    from { transform: translate3d(-4px, 5px, 0) rotate(1deg); }
+    to   { transform: translate3d(4px, -6px, 0) rotate(-1.8deg); }
+}
+@media (max-width: 900px), (orientation: portrait) {
+    #prescript-parallax-stage #layer-liquid-lenses { display: none !important; }
+}
+
+/* ============================================================================
+   4. ENTRADA EM ONDAS DO CENÁRIO PARALLAX + LIBERAÇÃO DE WILL-CHANGE (Seção 21)
+   ============================================================================ */
+html[data-splash-open="true"] #login-screen #prescript-login-card,
+html[data-splash-open="true"] #login-screen .portal-ambient-topbar {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: none !important;
+}
+html[data-splash-open="true"] #login-screen > .liquid-grain-overlay {
+    display: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html[data-boot="loading"]:not([data-parallax-intro]) #prescript-parallax-stage .parallax-item .item-body,
+    html[data-boot="loading"]:not([data-parallax-intro]) #prescript-parallax-stage .layer-bokeh .bokeh-img,
+    html[data-boot="loading"]:not([data-parallax-intro]) #prescript-parallax-stage #layer-chess-mesh .chess-mesh-plane,
+    html[data-boot="loading"]:not([data-parallax-intro]) #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens {
+        opacity: 0;
+    }
+
+    html[data-parallax-intro="active"] #prescript-parallax-stage #layer-chess-mesh .chess-mesh-plane {
+        animation: psMeshReveal 520ms var(--ps-ease-out) 20ms both;
+        will-change: scale, opacity;
+    }
+    html[data-parallax-intro="active"] #prescript-parallax-stage .layer-bokeh .bokeh-img {
+        animation: psBokehWake 680ms var(--ps-ease-out) 90ms both;
+        will-change: scale, opacity;
+    }
+    html[data-parallax-intro="active"] #prescript-parallax-stage .parallax-item .item-body {
+        animation:
+            psParallaxGlide var(--ps-dur, 720ms) var(--ps-ease-out) var(--ps-delay, 0ms) both,
+            psParallaxFade 440ms var(--ps-ease-out) var(--ps-delay, 0ms) both;
+        will-change: translate, scale, opacity;
+    }
+    html[data-parallax-intro="active"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--tl {
+        animation: psLensDriftA 19.3s ease-in-out -4.1s infinite alternate, psParallaxFade 640ms var(--ps-ease-out) 560ms both;
+    }
+    html[data-parallax-intro="active"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--mr {
+        animation: psLensDriftB 22.7s ease-in-out -9.5s infinite alternate, psParallaxFade 640ms var(--ps-ease-out) 620ms both;
+    }
+    html[data-parallax-intro="active"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--bl {
+        animation: psLensDriftC 16.9s ease-in-out -6.2s infinite alternate, psParallaxFade 640ms var(--ps-ease-out) 680ms both;
+    }
+
+    html[data-parallax-intro="done"] #prescript-parallax-stage :is(.parallax-item .item-body, .layer-bokeh .bokeh-img, #layer-chess-mesh .chess-mesh-plane) {
+        will-change: auto;
+    }
+
+    /* Onda A — Fundo distante (entrada rápida e orgânica 80–240ms) */
+    #layer-fundo .parallax-item { --ps-dur: 700ms; --ps-s0: 0.94; }
+    #layer-fundo .parallax-item[data-obj="cap-left"] { --ps-dx: -26px; --ps-dy: 14px;  --ps-delay: 90ms; }
+    #layer-fundo .parallax-item[data-obj="ring"]     { --ps-dx: 26px;  --ps-dy: -16px; --ps-delay: 140ms; }
+    #layer-fundo .parallax-item[data-obj="drop"]     { --ps-dx: 20px;  --ps-dy: 22px;  --ps-delay: 200ms; }
+    #layer-fundo .parallax-item[data-obj="pill"]     { --ps-dx: -20px; --ps-dy: -18px; --ps-delay: 170ms; }
+
+    /* Onda B — Meio nítido (entrada escalonada 220–420ms) */
+    #layer-meio .parallax-item { --ps-dur: 740ms; --ps-s0: 0.93; }
+    #layer-meio .parallax-item[data-obj="rx"]        { --ps-dx: -36px; --ps-dy: -12px; --ps-delay: 220ms; }
+    #layer-meio .parallax-item[data-obj="bottle"]    { --ps-dx: 34px;  --ps-dy: -14px; --ps-delay: 280ms; }
+    #layer-meio .parallax-item[data-obj="cap-right"] { --ps-dx: 36px;  --ps-dy: 22px;  --ps-delay: 340ms; }
+    #layer-meio .parallax-item[data-obj="cross"]     { --ps-dx: -16px; --ps-dy: 28px;  --ps-delay: 390ms; }
+
+    /* Onda C — Primeiro plano */
+    #layer-frente .parallax-item { --ps-dur: 760ms; --ps-s0: 1.045; }
+    #layer-frente .parallax-item[data-obj="fg-cap"]  { --ps-dx: -42px; --ps-dy: 28px; --ps-delay: 460ms; }
+    #layer-frente .parallax-item[data-obj="fg-ring"] { --ps-dx: 42px;  --ps-dy: 26px; --ps-delay: 520ms; }
+
+    html[data-parallax-intro="skip-settle"] #prescript-parallax-stage :is(.parallax-item .item-body, .layer-bokeh .bokeh-img, #layer-chess-mesh .chess-mesh-plane) {
+        animation: psParallaxFade 220ms var(--ps-ease-out) 0ms both;
+    }
+    html[data-parallax-intro="skip-settle"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--tl {
+        animation: psLensDriftA 19.3s ease-in-out -4.1s infinite alternate, psParallaxFade 220ms var(--ps-ease-out) 0ms both;
+    }
+    html[data-parallax-intro="skip-settle"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--mr {
+        animation: psLensDriftB 22.7s ease-in-out -9.5s infinite alternate, psParallaxFade 220ms var(--ps-ease-out) 0ms both;
+    }
+    html[data-parallax-intro="skip-settle"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--bl {
+        animation: psLensDriftC 16.9s ease-in-out -6.2s infinite alternate, psParallaxFade 220ms var(--ps-ease-out) 0ms both;
+    }
+}
+
+@keyframes psParallaxGlide {
+    0%   { translate: var(--ps-dx, 0px) var(--ps-dy, 20px); scale: var(--ps-s0, 0.93); }
+    100% { translate: 0 0; scale: 1; }
+}
+@keyframes psParallaxFade { 0% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes psMeshReveal   { from { opacity: 0; scale: 1.02; } to { opacity: 0.80; scale: 1; } }
+@keyframes psBokehWake    { from { opacity: 0; scale: 1.03; } to { opacity: 1; scale: 1; } }
+
+/* ============================================================================
+   5. AURORA MESH GRADIENT, ILUMINAÇÃO 3 PONTOS & CAMPO REATIVO À CANETA (Seções 3, 7, 8, 14)
+   ============================================================================ */
+/* Véu base controlado (preserva visibilidade rica dos objetos 3D — nunca esmaga o cenário!) */
+.ps-splash-backdrop {
+    inset: 0;
+    background:
+        radial-gradient(
+            ellipse 62% 58% at 50% 48% in oklch,
+            oklch(0.165 0.032 256 / 0.44) 0%,
+            oklch(0.140 0.028 258 / 0.34) 36%,
+            oklch(0.112 0.024 259 / 0.28) 68%,
+            oklch(0.088 0.020 260 / 0.42) 100%
+        );
+}
+
+/* Aurora 1 — KEY LIGHT (Superior Esquerda · #D9EEFF / #A8D8FF / #2466E5 · ciclo 24s) */
+.ps-aurora-key {
+    inset: -12%;
+    background:
+        radial-gradient(
+            ellipse 52% 48% at 14% 14% in oklch,
+            oklch(0.93 0.035 232 / 0.13) 0%,
+            oklch(0.84 0.070 236 / 0.085) 26%,
+            oklch(0.56 0.145 258 / 0.075) 52%,
+            transparent 76%
+        );
+    animation: psAuroraKeyDrift 24s ease-in-out infinite alternate;
+}
+
+/* Aurora 2 — ILUMINAÇÃO CENTRAL VOLUMÉTRICA (#50A0E8 / #2466E5 · multi-stop imperceptível · ciclo 20s) */
+.ps-aurora-center {
+    inset: -8%;
+    background:
+        radial-gradient(
+            ellipse 48% 44% at 50% 47% in oklch,
+            oklch(0.70 0.105 240 / 0.13) 0%,
+            oklch(0.58 0.115 248 / 0.085) 24%,
+            oklch(0.44 0.095 254 / 0.042) 48%,
+            oklch(0.30 0.065 258 / 0.015) 68%,
+            transparent 84%
+        );
+    animation: psAuroraCenterDrift 20s ease-in-out -4s infinite alternate;
+}
+
+/* Aurora 3 — FILL LIGHT (Inferior Direita · #2466E5 / #3155B8 / #182F68 · ciclo 28s) */
+.ps-aurora-fill {
+    inset: -12%;
+    background:
+        radial-gradient(
+            ellipse 54% 50% at 86% 84% in oklch,
+            oklch(0.50 0.145 262 / 0.16) 0%,
+            oklch(0.42 0.120 264 / 0.11) 30%,
+            oklch(0.28 0.080 262 / 0.055) 56%,
+            transparent 78%
+        );
+    animation: psAuroraFillDrift 28s ease-in-out -9s infinite alternate;
+}
+
+@keyframes psAuroraKeyDrift {
+    0%   { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+    100% { transform: translate3d(2.2%, 1.8%, 0) scale(1.035); }
+}
+@keyframes psAuroraCenterDrift {
+    0%   { transform: translate3d(-1%, 0.8%, 0) scale(0.985); }
+    100% { transform: translate3d(1.2%, -1%, 0) scale(1.025); }
+}
+@keyframes psAuroraFillDrift {
+    0%   { transform: translate3d(1.5%, 1.4%, 0) scale(1); }
+    100% { transform: translate3d(-2%, -1.6%, 0) scale(1.04); }
+}
+.ps-short .ps-aurora-layer { animation: none; }
+
+/* Campo de luz ambiental sincronizado com a trajetória real da caneta (Seção 8 — sutil, nunca lanterna!) */
+.ps-pen-light-field {
+    inset: 0;
+    opacity: calc(var(--pen-power, 0) * 0.92);
+    background:
+        radial-gradient(
+            circle min(42vw, 560px) at var(--pen-lx, 50%) var(--pen-ly, 46%) in oklch,
+            oklch(0.84 0.085 218 / 0.105) 0%,
+            oklch(0.68 0.115 232 / 0.055) 34%,
+            oklch(0.48 0.110 254 / 0.022) 62%,
+            transparent 82%
+        );
+}
+
+/* Vinheta cinematográfica controlada (preserva detalhes periféricos) */
+.ps-splash-vignette {
+    inset: 0;
+    background: radial-gradient(
+        ellipse 82% 80% at 50% 48% in oklch,
+        transparent 48%,
+        oklch(0.095 0.020 258 / 0.16) 76%,
+        oklch(0.075 0.018 258 / 0.36) 100%
+    );
+}
+
+/* Textura anti-banding monocromática ultra-fina (~1% perceptível, estática — Seção 14) */
+.ps-splash-grain {
+    inset: 0;
+    background-image: url('../../assets/parallax/12-grao-filme-tile.png');
+    background-repeat: repeat;
+    background-size: 512px 512px;
+    opacity: 0.065;
+    mix-blend-mode: soft-light;
+}
+
+.ps-fx-canvas { inset: 0; width: 100%; height: 100%; }
+.ps-splash.is-exiting .ps-fx-canvas {
+    opacity: 0;
+    transition: opacity calc(var(--exit-time) * 0.65) var(--ps-ease-in);
+}
+
+/* Iluminação focal refinada atrás da marca (transição radial orgânica sem borda circular visível) */
+.ps-splash-glow {
+    width: calc(var(--mark-size) * 3.15);
+    aspect-ratio: 1;
+    top: 50%;
+    left: 50%;
+    translate: -50% -52%;
+    background: radial-gradient(
+        ellipse 54% 48% at 50% 50% in oklch,
+        oklch(0.76 0.10 220 / 0.135) 0%,
+        oklch(0.62 0.12 242 / 0.075) 28%,
+        oklch(0.42 0.09 256 / 0.028) 54%,
+        transparent 76%
+    );
+    opacity: 0.80;
+}
+
+.ps-splash-aura {
+    width: min(132%, 92vw);
+    height: 122%;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    border-radius: 50%;
+    z-index: -1;
+    background: radial-gradient(
+        ellipse 56% 52% at 50% 48% in oklch,
+        oklch(0.145 0.032 256 / 0.34) 0%,
+        oklch(0.115 0.026 258 / 0.14) 52%,
+        transparent 78%
+    );
+    transition: opacity 200ms var(--ps-ease-in);
+}
+.ps-splash.is-magic-flying .ps-splash-aura,
+.ps-splash.is-exiting .ps-splash-aura {
+    opacity: 0;
+}
+.ps-splash.is-playing:not(.ps-short) .ps-splash-aura {
+    animation: psAuraWake 480ms var(--ps-ease-out) both;
+}
+.ps-splash.is-playing:not(.ps-short) .ps-draw-stage {
+    animation: psMarkWake 380ms var(--ps-ease-out) both;
+}
+@keyframes psAuraWake {
+    from { opacity: 0; transform: scale(0.88); }
+    to   { opacity: 1; transform: scale(1); }
+}
+@keyframes psMarkWake {
+    from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.95); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.ps-splash.is-playing:not(.ps-short) .ps-splash-glow {
+    animation: psIlluminate 2300ms var(--ps-ease-camera) both;
+}
+@keyframes psIlluminate {
+    0%   { opacity: 0.36; scale: 0.88; }
+    34%  { opacity: 0.84; scale: 1.015; }
+    66%  { opacity: 0.72; scale: 0.995; }
+    88%  { opacity: 0.90; scale: 1.02; }
+    100% { opacity: 0.80; scale: 1; }
+}
+
+/* ============================================================================
+   6. LOGOTIPO CENTRAL & ASSINATURA PRESCRIPT REFINADOS (Seções 15, 16 e 17)
+   ============================================================================ */
+.ps-splash-center, .ps-brand-lockup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.ps-splash-center { position: relative; gap: 0; }
+
+.ps-draw-stage {
+    position: relative;
+    width: var(--mark-size);
+    height: var(--mark-size);
+    will-change: transform;
+    /* Sombra ambiente clínica suave (nunca pesada ou neon — Seção 15) */
+    filter: drop-shadow(0 10px 26px rgba(4, 7, 16, 0.42));
+}
+
+.ps-draw-stage.is-locked {
+    animation: psMarkSettle 180ms var(--ps-ease-out) both;
+}
+@keyframes psMarkSettle {
+    0%   { transform: scale(1); }
+    42%  { transform: scale(1.018); }
+    100% { transform: scale(1); }
+}
+
+/* Reflexo acetinado extremamente sutil sobre o "P" (2108–2298 ms) */
+.ps-logo-gleam {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    opacity: 0;
+    -webkit-mask-image: url('../../assets/splash/layer-p.png');
+    mask-image: url('../../assets/splash/layer-p.png');
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+}
+.ps-logo-gleam::after {
+    content: "";
+    position: absolute;
+    inset: -30%;
+    background: linear-gradient(
+        132deg in oklch,
+        transparent 38%,
+        oklch(0.96 0.03 212 / 0.14) 45%,
+        oklch(0.99 0.01 215 / 0.56) 50%,
+        oklch(0.86 0.08 210 / 0.16) 55%,
+        transparent 62%
+    );
+    transform: translate3d(-115%, 115%, 0);
+}
+.ps-draw-stage.is-locked .ps-logo-gleam { opacity: 1; }
+.ps-draw-stage.is-locked .ps-logo-gleam::after {
+    animation: psGleamSweep 190ms var(--ps-ease-out) 8ms both;
+}
+
+/* Passagem controlada de luz acompanhando o arco azul (2100–2285 ms) */
+.ps-arc-gleam {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    opacity: 0;
+    -webkit-mask-image: url('../../assets/splash/layer-pen.png');
+    mask-image: url('../../assets/splash/layer-pen.png');
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+}
+.ps-arc-gleam::after {
+    content: "";
+    position: absolute;
+    inset: -28%;
+    background: linear-gradient(
+        136deg in oklch,
+        transparent 37%,
+        oklch(0.88 0.10 212 / 0.24) 44%,
+        oklch(0.99 0.02 205 / 0.84) 50%,
+        oklch(0.84 0.12 214 / 0.26) 56%,
+        transparent 63%
+    );
+    transform: translate3d(-115%, 115%, 0);
+}
+.ps-draw-stage.is-locked .ps-arc-gleam { opacity: 1; }
+.ps-draw-stage.is-locked .ps-arc-gleam::after {
+    animation: psGleamSweep 185ms var(--ps-ease-out) 0ms both;
+}
+
+@keyframes psGleamSweep {
+    0%   { transform: translate3d(-110%, 110%, 0); opacity: 0; }
+    18%  { opacity: 1; }
+    82%  { opacity: 0.90; }
+    100% { transform: translate3d(110%, -110%, 0); opacity: 0; }
+}
+
+.ps-draw-svg, .ps-final-logo-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+.ps-draw-svg { overflow: visible; shape-rendering: geometricPrecision; }
+.ps-ink-trail {
+    fill: none;
+    stroke: url(#psInkGrad);
+    stroke-width: 26px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.ps-ink-trail--x { stroke-width: 19px; }
+.ps-ink-trail--arc { stroke-width: 34px; }
+#ps-x-group { transform-origin: 643px 778px; }
+#ps-x-group.is-popping { animation: psSetX 200ms var(--ps-ease-out) both; }
+@keyframes psSetX {
+    from { transform: scale(0.95); }
+    56%  { transform: scale(1.02); }
+    to   { transform: scale(1); }
+}
+#ps-live-nib { will-change: transform; }
+
+.ps-glow-burst {
+    position: absolute;
+    left: 91.4%;
+    top: 15.2%;
+    width: 42%;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    opacity: 0;
+    background: radial-gradient(
+        circle in oklch,
+        oklch(0.98 0.02 205) 0%,
+        oklch(0.84 0.10 212 / 0.48) 9%,
+        oklch(0.72 0.13 216 / 0.16) 28%,
+        transparent 66%
+    );
+}
+.ps-glow-burst::before {
+    content: "";
+    position: absolute;
+    inset: 50% -10% auto;
+    height: 1px;
+    transform: rotate(-44deg);
+    background: linear-gradient(90deg, transparent, rgba(244, 247, 255, 0.85), transparent);
+}
+.is-locked .ps-glow-burst { animation: psGlint 155ms var(--ps-ease-out) both; }
+@keyframes psGlint {
+    from { opacity: 0; scale: 0.30; }
+    22%  { opacity: 0.38; scale: 0.82; }
+    to   { opacity: 0; scale: 1.38; }
+}
+.ps-draw-stage.is-locked .ps-final-logo-img {
+    opacity: 1 !important;
+    transition: opacity 105ms var(--ps-ease-out);
+}
+.ps-draw-stage.is-locked .ps-draw-svg {
+    opacity: 0;
+    transition: opacity 95ms var(--ps-ease-in) 45ms;
+}
+
+/* Redução refinada de ~5px no espaçamento entre símbolo e assinatura em desktop (Seção 16) */
+.ps-brand-lockup {
+    position: relative;
+    margin-top: calc(var(--mark-size) * -0.09);
+}
+.ps-signature-word {
+    margin: 0;
+    padding: 0;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.ps-sig-svg {
+    width: var(--sig-width);
+    height: auto;
+    overflow: visible;
+    display: block;
+    pointer-events: none;
+    color: var(--ps-ice);
+    shape-rendering: geometricPrecision;
+}
+.ps-sig-svg.is-polished {
+    filter: drop-shadow(0 2px 9px rgba(0, 184, 230, 0.18));
+}
+#ps-sig-nib { will-change: transform; }
+.ps-script path { stroke-linejoin: round; stroke-linecap: round; }
+.ps-login-brand-title .ps-script path:not(:last-child),
+.ps-magic-flyer--title .ps-script path:not(:last-child) {
+    stroke: currentColor;
+    stroke-width: 1.30;
+}
+#prescript-login-card[data-state="B"] .ps-script path:not(:last-child) { stroke-width: 1.65; }
+.ps-magic-flyer--title .ps-script path:not(:last-child) { animation: psOptical 410ms var(--ps-ease-organic) both; }
+@keyframes psOptical { from { stroke-width: 0; } to { stroke-width: 1.30; } }
+.ps-login-brand-title .ps-script path:last-child,
+.ps-magic-flyer--title .ps-script path:last-child {
+    stroke: var(--ps-cyan-accent);
+    stroke-width: 0.72;
+}
+.ps-script path:last-child { fill: var(--ps-cyan-accent); }
+#ps-sig-svg .ps-script path:last-child { fill: url(#psFlourishGrad); }
+.ps-short :is(.ps-draw-svg, .ps-glow-burst, .ps-logo-gleam, .ps-arc-gleam, #ps-sig-nib) { display: none; }
+.ps-short .ps-final-logo-img { opacity: 1 !important; }
+.ps-short .ps-splash-center { animation: psAppear 150ms var(--ps-ease-out) both; }
+@keyframes psAppear { from { opacity: 0; } to { opacity: 1; } }
+
+/* ============================================================================
+   7. CONTINUIDADE DO LOGIN APÓS A TRANSIÇÃO (PRESERVADO 100%)
+   ============================================================================ */
+#login-screen .ps-login-ambient-glow {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 640px;
+    height: 640px;
+    margin-left: -320px;
+    margin-top: -320px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 4;
+    background: radial-gradient(
+        circle in oklch,
+        oklch(0.72 0.13 218 / 0.86) 0%,
+        oklch(0.58 0.12 228 / 0.38) 42%,
+        transparent 74%
+    );
+    filter: blur(60px);
+    opacity: 0.13;
+}
+
+#login-screen #prescript-login-card .ps-card-top-accent-line {
+    position: absolute !important;
+    top: 0 !important;
+    left: 50% !important;
+    width: 210px !important;
+    height: 1.5px !important;
+    margin-left: -105px !important;
+    transform: none !important;
+    border-radius: 999px !important;
+    background: linear-gradient(
+        90deg in oklch,
+        transparent 0%,
+        oklch(0.72 0.13 218 / 0.85) 26%,
+        oklch(0.92 0.06 210) 50%,
+        oklch(0.72 0.13 218 / 0.85) 74%,
+        transparent 100%
+    ) !important;
+    box-shadow: 0 0 12px rgba(0, 184, 230, 0.56) !important;
+    z-index: 12 !important;
+    pointer-events: none !important;
+}
+
+html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"]::after {
+    background: linear-gradient(
+        152deg,
+        rgba(244, 247, 255, 0.46) 0%,
+        rgba(124, 200, 255, 0.22) 34%,
+        rgba(80, 160, 232, 0.10) 68%,
+        rgba(124, 200, 255, 0.30) 100%
+    ) !important;
+}
+
+html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"] .login-header-glass {
+    margin-bottom: 22px !important;
+}
+
+html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"] .brand-icon-wrapper {
+    width: 56px !important;
+    height: 56px !important;
+    border-radius: 999px !important;
+    margin: 0 auto 8px auto !important;
+    background: radial-gradient(
+        circle at 50% 48% in oklch,
+        oklch(0.72 0.13 216 / 0.20) 0%,
+        oklch(0.36 0.09 256 / 0.10) 52%,
+        transparent 74%
+    ) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    cursor: default !important;
+}
+html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"] .brand-icon-wrapper:hover {
+    background: radial-gradient(
+        circle at 50% 48% in oklch,
+        oklch(0.76 0.14 214 / 0.28) 0%,
+        oklch(0.42 0.10 256 / 0.14) 56%,
+        transparent 76%
+    ) !important;
+    box-shadow: none !important;
+}
+#login-screen .brand-logo-img-new.ps-login-logo-mark {
+    width: 48px !important;
+    height: 48px !important;
+    object-fit: contain !important;
+    filter: drop-shadow(0 4px 14px rgba(0, 184, 230, 0.34)) !important;
+}
+#login-screen #prescript-login-card[data-state="B"] .brand-logo-img-new.ps-login-logo-mark {
+    width: 30px !important;
+    height: 30px !important;
+}
+
+html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"] .portal-eyebrow-tag {
+    font-size: 10.5px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.15em !important;
+    color: var(--ps-cyan-accent) !important;
+    margin-bottom: 4px !important;
+    opacity: 0.94;
+}
+
+#login-screen .login-header-glass h2.ps-login-brand-heading {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin: 0 0 6px !important;
+    line-height: 1.02 !important;
+    background: none !important;
+    -webkit-text-fill-color: unset !important;
+}
+
+#login-screen .ps-login-brand-title,
+.ps-magic-flyer--title {
+    display: flex;
+    color: var(--ps-ice);
+    width: min(192px, 58vw);
+    font-size: 24px;
+    justify-content: center;
+}
+#login-screen #prescript-login-card[data-state="B"] .ps-login-brand-title { width: 136px; }
+.ps-login-brand-title svg, .ps-magic-flyer--title svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 2px 8px rgba(0, 184, 230, 0.24));
+}
+
+html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"] #login-card-subtitle {
+    font-size: 13.5px !important;
+    font-weight: 450 !important;
+    line-height: 1.45 !important;
+    color: #C7D7F2 !important;
+    letter-spacing: 0.005em !important;
+}
+
+html[data-screen="login"] body #login-screen #prescript-login-card .portal-subtle-divider {
+    color: rgba(174, 187, 232, 0.78) !important;
+    margin: 3px 0 !important;
+}
+html[data-screen="login"] body #login-screen #prescript-login-card .portal-subtle-divider::before,
+html[data-screen="login"] body #login-screen #prescript-login-card .portal-subtle-divider::after {
+    background: linear-gradient(90deg, transparent, rgba(174, 187, 232, 0.22), transparent) !important;
+}
+html[data-screen="login"] body #login-screen #prescript-login-card #wrap-cloud-security {
+    color: var(--ps-text-muted) !important;
+    opacity: 0.94;
+}
+
+html[data-screen="login"] body #login-screen #prescript-login-card #btn-google-login {
+    background: linear-gradient(180deg, rgba(244, 247, 255, 0.19) 0%, rgba(244, 247, 255, 0.09) 100%) !important;
+    border: 1px solid rgba(244, 247, 255, 0.28) !important;
+    border-top-color: rgba(251, 252, 254, 0.50) !important;
+    box-shadow: inset 0 1px 0 rgba(251, 252, 254, 0.34), 0 10px 24px -6px rgba(7, 10, 20, 0.52) !important;
+    color: var(--ps-paper) !important;
+}
+html[data-screen="login"] body #login-screen #prescript-login-card #btn-local-profiles {
+    background: linear-gradient(180deg, rgba(47, 125, 255, 0.22) 0%, rgba(36, 102, 229, 0.15) 100%) !important;
+    border: 1px solid rgba(124, 200, 255, 0.32) !important;
+    border-top-color: rgba(124, 200, 255, 0.52) !important;
+    color: var(--ps-ice) !important;
+}
+html[data-screen="login"] body #login-screen #prescript-login-card #btn-quick-login {
+    background: rgba(17, 25, 54, 0.42) !important;
+    border: 1px solid rgba(174, 187, 232, 0.16) !important;
+    color: #D2E0F7 !important;
+}
+
+/* ============================================================================
+   8. TRANSIÇÃO GEOMÉTRICA DE 4 FASES (ZERO SOBREPOSIÇÃO — Seção 19)
+   ============================================================================ */
+.ps-magic-move-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 10000000;
+    pointer-events: none;
+    overflow: hidden;
+}
+.ps-magic-flyer {
+    position: absolute;
+    margin: 0;
+    transform-origin: center center;
+    pointer-events: none;
+    will-change: transform;
+}
+.ps-magic-flyer--mark { filter: drop-shadow(0 5px 14px rgba(0, 184, 230, 0.26)); }
+
+.ps-splash.is-magic-flying :is(.ps-draw-stage, .ps-brand-word) {
+    visibility: hidden !important;
+    transition: none !important;
+}
+.ps-splash.is-magic-flying .ps-brand-lockup {
+    opacity: 0;
+    transition: opacity 90ms var(--ps-ease-in);
+}
+html[data-magic-move="flying"]:not([data-magic-swap="landed"]) #login-screen #prescript-login-card :is(#ps-login-logo-mark, #ps-login-brand-title) {
+    visibility: hidden !important;
+    transition: none !important;
+}
+
+@keyframes psCardArrive {
+    from { opacity: 0; scale: 0.975; translate: 0 7px; }
+    to   { opacity: 1; scale: 1; translate: 0 0; }
+}
+@keyframes psRiseIn {
+    from { opacity: 0; translate: 0 9px; }
+    to   { opacity: 1; translate: 0 0; }
+}
+
+html[data-magic-move="flying"] #login-screen #prescript-login-card {
+    animation: psCardArrive 360ms var(--ps-ease-out) 0ms both !important;
+    filter: none !important;
+}
+html[data-magic-move="soft"] #login-screen #prescript-login-card {
+    animation: psCardArrive 230ms var(--ps-ease-out) 0ms both !important;
+    filter: none !important;
+}
+html[data-magic-move="flying"] #login-screen .brand-icon-wrapper {
+    animation: psAppear 260ms var(--ps-ease-out) 40ms both !important;
+}
+
+html[data-magic-move="flying"]:not([data-reveal-eyebrow="on"]) #login-screen #prescript-login-card .portal-eyebrow-tag {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transform: translate3d(0, 7px, 0) !important;
+    transition: none !important;
+}
+html[data-magic-move="flying"]:not([data-reveal-subtitle="on"]) #login-screen #prescript-login-card #login-card-subtitle {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transform: translate3d(0, 7px, 0) !important;
+    transition: none !important;
+}
+html[data-magic-move="flying"]:not([data-reveal-controls="on"]) #login-screen #prescript-login-card #google-login-section > *,
+html[data-magic-move="flying"]:not([data-reveal-controls="on"]) #login-screen .portal-ambient-topbar {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transform: translate3d(0, 9px, 0) !important;
+    transition: none !important;
+}
+
+html[data-magic-move="flying"][data-reveal-eyebrow="on"] #login-screen #prescript-login-card .portal-eyebrow-tag {
+    visibility: visible !important;
+    animation: psRiseIn 180ms var(--ps-ease-out) 0ms both !important;
+}
+html[data-magic-move="flying"][data-reveal-subtitle="on"] #login-screen #prescript-login-card #login-card-subtitle {
+    visibility: visible !important;
+    animation: psRiseIn 185ms var(--ps-ease-out) 15ms both !important;
+}
+html[data-magic-move="flying"][data-reveal-controls="on"] #login-screen .portal-ambient-topbar {
+    visibility: visible !important;
+    animation: psRiseIn 220ms var(--ps-ease-out) 20ms both !important;
+}
+html[data-magic-move="flying"][data-reveal-controls="on"] #login-screen #prescript-login-card #google-login-section > :nth-child(1) {
+    visibility: visible !important;
+    animation: psRiseIn 190ms var(--ps-ease-out) 0ms both !important;
+}
+html[data-magic-move="flying"][data-reveal-controls="on"] #login-screen #prescript-login-card #google-login-section > :nth-child(2) {
+    visibility: visible !important;
+    animation: psRiseIn 190ms var(--ps-ease-out) 34ms both !important;
+}
+html[data-magic-move="flying"][data-reveal-controls="on"] #login-screen #prescript-login-card #google-login-section > :nth-child(3) {
+    visibility: visible !important;
+    animation: psRiseIn 185ms var(--ps-ease-out) 64ms both !important;
+}
+html[data-magic-move="flying"][data-reveal-controls="on"] #login-screen #prescript-login-card #google-login-section > :nth-child(4) {
+    visibility: visible !important;
+    animation: psRiseIn 190ms var(--ps-ease-out) 94ms both !important;
+}
+html[data-magic-move="flying"][data-reveal-controls="on"] #login-screen #prescript-login-card #google-login-section > :nth-child(5) {
+    visibility: visible !important;
+    animation: psRiseIn 185ms var(--ps-ease-out) 124ms both !important;
+}
+html[data-magic-move="flying"][data-reveal-controls="on"] #login-screen #prescript-login-card #google-login-section > :nth-child(n+6) {
+    visibility: visible !important;
+    animation: psRiseIn 185ms var(--ps-ease-out) 150ms both !important;
+}
+
+html[data-magic-move="done"] #login-screen #prescript-login-card {
+    animation: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+    translate: 0 0 !important;
+    scale: 1 !important;
+    will-change: auto;
+}
+
+/* ============================================================================
+   9. RESPONSIVIDADE PROFISSIONAL EM 14 RESOLUÇÕES (Seção 22)
+      320×568 · 360×800 · 390×844 · 430×932 · 568×320 · 844×390
+      768×1024 · 820×1180 · 1280×720 · 1366×768 · 1440×900 · 1920×1080
+      2560×1440 · 3440×1440
+   ============================================================================ */
+
+/* Ultrawide >= 2:1 (3440×1440): evita esticamento excessivo mantendo composição equilibrada */
+@media (min-aspect-ratio: 2/1) {
+    #prescript-parallax-stage .parallax-item[data-obj="rx"]        { --cx: 15.5% !important; --cw: 8.6vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="cap-left"]  { --cx: 28.5% !important; --cw: 8.2vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="pill"]      { --cx: 38.5% !important; --cw: 5.5vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="ring"]      { --cx: 70.5% !important; --cw: 10.6vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="bottle"]    { --cx: 85.8% !important; --cw: 6.4vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="cross"]     { --cx: 32.5% !important; --cy: 80% !important; --cw: 5.6vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="cap-right"] { --cx: 75.5% !important; --cw: 12.2vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="fg-cap"]    { --cw: 22vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="fg-ring"]   { --cw: 13vw !important; }
+    #boot.ps-splash {
+        --mark-size: min(clamp(160px, 7.6vw + 64px, 212px), 34dvh);
+        --sig-width: min(clamp(280px, 16vw + 90px, 434px), 68dvh);
+    }
+}
+
+/* Notebooks compactos (1280×720, 1366×768): garante margem confortável do frasco e da cruz */
+@media (min-width: 1025px) and (max-width: 1480px) and (orientation: landscape) {
+    #prescript-parallax-stage .parallax-item[data-obj="bottle"] {
+        --cx: 88.6% !important;
+        --cw: 8.2vw !important;
+    }
+    #prescript-parallax-stage .parallax-item[data-obj="cross"] {
+        --cx: 29.5% !important;
+        --cy: 79.5% !important;
+    }
+    #prescript-parallax-stage .parallax-item[data-obj="cap-right"] {
+        --cx: 77.6% !important;
+        --cy: 72.5% !important;
+        --cw: 15.8vw !important;
+    }
+}
+
+/* Tablets Portrait (768×1024, 820×1180) */
+@media (orientation: portrait) and (min-width: 551px) {
+    #boot.ps-splash {
+        --mark-size: min(23vw, 184px, 24dvh);
+        --sig-width: min(46vw, 356px, 46dvh);
+    }
+    #prescript-parallax-stage .parallax-item[data-obj="rx"]        { --cx: 16% !important; --cy: 22% !important; --cw: 16vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="cap-left"]  { --cx: 24% !important; --cy: 35% !important; --cw: 15.5vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="pill"]      { --cx: 48% !important; --cy: 13% !important; --cw: 11vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="ring"]      { --cx: 74% !important; --cy: 16% !important; --cw: 17vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="bottle"]    { --cx: 86% !important; --cy: 40% !important; --cw: 12vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="cross"]     { --cx: 24% !important; --cy: 79% !important; --cw: 12vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="cap-right"] { --cx: 76% !important; --cy: 77% !important; --cw: 22vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="drop"]      { display: none !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="fg-cap"],
+    #prescript-parallax-stage .parallax-item[data-obj="fg-ring"]   { opacity: 0.48 !important; }
+}
+
+/* Portrait & telas baixas: suaviza objetos no Login */
+@media (orientation: portrait), (max-height: 535px) {
+    #prescript-parallax-stage .parallax-item { transition: opacity 380ms var(--ps-ease-out); }
+    html[data-boot="ready"]:not([data-splash-open]) #prescript-parallax-stage .parallax-item { opacity: 0.48; }
+}
+
+/* Dispositivos touch / celulares / telas baixas: oculta indicador Esc */
+@media (pointer: coarse), (max-width: 550px), (max-height: 480px) {
+    #boot .ps-skip kbd { display: none; }
+    #boot .ps-skip {
+        right: max(16px, env(safe-area-inset-right, 0px) + 14px);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+        font-size: 13px;
+        padding: 0 18px;
+    }
+}
+
+/* Celulares Portrait (360×800, 390×844, 430×932): recomposição dedicada sem comprimir desktop */
+@media (max-width: 550px) and (orientation: portrait) {
+    #boot.ps-splash {
+        --mark-size: min(39vw, 158px, 26dvh);
+        --sig-width: min(76vw, 316px, 56dvh);
+    }
+    #prescript-parallax-stage .parallax-item[data-obj="rx"]        { --cx: 20% !important; --cy: 17% !important; --cw: 22vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="pill"]      { --cx: 56% !important; --cy: 12% !important; --cw: 15vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="ring"]      { --cx: 81% !important; --cy: 21% !important; --cw: 24vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="cap-left"]  { --cx: 18% !important; --cy: 74% !important; --cw: 20vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="cross"]     { --cx: 26% !important; --cy: 84% !important; --cw: 16vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="cap-right"] { --cx: 80% !important; --cy: 75% !important; --cw: 28vw !important; }
+    /* Reduz densidade de elementos decorativos em mobile preservando respiração da marca */
+    #prescript-parallax-stage .parallax-item[data-obj="bottle"],
+    #prescript-parallax-stage .parallax-item[data-obj="drop"],
+    #prescript-parallax-stage .parallax-item[data-obj="fg-cap"],
+    #prescript-parallax-stage .parallax-item[data-obj="fg-ring"] {
+        display: none !important;
+    }
+    html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"]:not([data-morphing="true"]) {
+        width: min(92vw, 396px) !important;
+        padding: 26px 20px 22px !important;
+    }
+    #login-screen .ps-login-brand-title,
+    .ps-magic-flyer--title {
+        width: min(180px, 56vw);
+    }
+}
+
+/* Celulares ultracompactos (320×568 — iPhone SE / zoom 200%) */
+@media (max-width: 350px) {
+    #boot.ps-splash {
+        --mark-size: min(37vw, 118px, 24dvh);
+        --sig-width: min(78vw, 240px, 52dvh);
+    }
+    #prescript-parallax-stage .parallax-item[data-obj="pill"],
+    #prescript-parallax-stage .parallax-item[data-obj="cap-left"] {
+        display: none !important;
+    }
+    html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"]:not([data-morphing="true"]) {
+        width: calc(100vw - 20px) !important;
+        max-height: calc(100dvh - 18px) !important;
+        padding: 18px 14px 16px !important;
+        overflow-y: auto !important;
+        scrollbar-width: none;
+    }
+    html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"] .login-header-glass {
+        margin-bottom: 14px !important;
+    }
+    #login-screen .ps-login-brand-title,
+    .ps-magic-flyer--title {
+        width: min(162px, 54vw);
+    }
+}
+
+/* Telas baixas e zoom 150–200% */
+@media (max-height: 680px) {
+    html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"]:not([data-morphing="true"]) {
+        min-height: 0 !important;
+        max-height: calc(100dvh - 20px) !important;
+        overflow-y: auto !important;
+        scrollbar-width: none !important;
+    }
+    html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"]::-webkit-scrollbar {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+    }
+    html[data-screen="login"] body #login-screen .portal-ambient-topbar {
+        top: 10px !important;
+    }
+}
+
+@media (max-height: 600px) {
+    html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"]:not([data-morphing="true"]) {
+        padding: 16px 20px !important;
+    }
+    html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"]:not([data-morphing="true"]) .login-header-glass {
+        margin-bottom: 12px !important;
+    }
+    html[data-screen="login"] body #login-screen .portal-ambient-topbar {
+        display: none !important;
+    }
+}
+
+/* Celular deitado (568×320, 844×390) */
+@media (orientation: landscape) and (max-height: 535px) {
+    #boot.ps-splash {
+        --mark-size: min(31dvh, 122px, 24vw);
+        --sig-width: min(56dvh, 228px, 46vw);
+    }
+    #prescript-parallax-stage .parallax-item[data-obj="rx"]        { --cx: 13% !important; --cy: 34% !important; --cw: 10.5vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="cap-left"]  { --cx: 24% !important; --cy: 72% !important; --cw: 9.5vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="ring"]      { --cx: 77% !important; --cy: 26% !important; --cw: 12vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="bottle"]    { --cx: 89% !important; --cy: 42% !important; --cw: 7.4vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="cap-right"] { --cx: 74% !important; --cy: 74% !important; --cw: 13vw !important; }
+    #prescript-parallax-stage .parallax-item[data-obj="pill"],
+    #prescript-parallax-stage .parallax-item[data-obj="cross"],
+    #prescript-parallax-stage .parallax-item[data-obj="drop"],
+    #prescript-parallax-stage .parallax-item[data-obj="fg-cap"],
+    #prescript-parallax-stage .parallax-item[data-obj="fg-ring"] {
+        display: none !important;
+    }
+}
+
+@media (max-height: 535px) and (min-width: 520px) {
+    html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"]:not([data-morphing="true"]) {
+        display: grid !important;
+        grid-template-columns: minmax(150px, 0.82fr) minmax(236px, 1.18fr);
+        align-items: center;
+        gap: 18px;
+        width: min(94vw, 690px) !important;
+        max-width: 690px !important;
+        height: auto !important;
+        padding: min(3dvh, 14px) 22px !important;
+    }
+    html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"]:not([data-morphing="true"]) .login-header-glass {
+        grid-column: 1;
+        grid-row: 1;
+        margin: 0 !important;
+    }
+    html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"]:not([data-morphing="true"]) .card-morph-wrapper {
+        grid-column: 2;
+        grid-row: 1;
+    }
+    #login-screen .ps-login-brand-title,
+    .ps-magic-flyer--title {
+        width: min(158px, 32vw);
+    }
+    html body #login-screen #prescript-login-card[data-state="A"] #google-login-section:not(.hidden) { gap: 6px !important; }
+    html body #login-screen #prescript-login-card[data-state="A"] #google-login-section:not(.hidden) #btn-google-login,
+    html body #login-screen #prescript-login-card[data-state="A"] #google-login-section:not(.hidden) #btn-local-profiles {
+        height: 44px !important;
+        min-height: 44px !important;
+    }
+    html body #login-screen #prescript-login-card[data-state="A"] #google-login-section:not(.hidden) #btn-quick-login {
+        height: 42px !important;
+        min-height: 42px !important;
+    }
+    html body #login-screen #prescript-login-card[data-state="A"] #google-login-section:not(.hidden) #wrap-keep-connected {
+        margin-top: 4px !important;
+        padding-top: 6px !important;
+    }
+    html body #login-screen #prescript-login-card[data-state="A"] #google-login-section:not(.hidden) #wrap-cloud-security {
+        margin: 0 !important;
+    }
+}
+
+/* ============================================================================
+   10. ACESSIBILIDADE: ALTO CONTRASTE & MOVIMENTO REDUZIDO (Seção 21)
+   ============================================================================ */
+@media (prefers-contrast: more), (forced-colors: active) {
+    #boot .ps-skip {
+        background: #0B1124;
+        border: 2px solid var(--ps-cyan-accent);
+        color: #FFFFFF;
+    }
+    #boot .ps-skip kbd {
+        border-color: #FFFFFF;
+        color: #FFFFFF;
+    }
+    html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"] #login-card-subtitle,
+    html[data-screen="login"] body #login-screen #prescript-login-card .portal-subtle-divider,
+    html[data-screen="login"] body #login-screen #prescript-login-card #wrap-cloud-security {
+        color: #FFFFFF !important;
+        opacity: 1 !important;
+    }
+    html[data-screen="login"][data-boot] body #login-screen #prescript-login-card :is(#btn-google-login, #btn-local-profiles, #btn-quick-login) {
+        border-width: 2px !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #prescript-parallax-stage :is(.parallax-item, .wallpaper-img, .ps-ambient-lens, .item-sheen::before) {
+        animation: none !important;
+        animation-play-state: paused !important;
+    }
+    html[data-screen="login"] #prescript-parallax-stage :is(#layer-wallpaper, #layer-fundo, #layer-meio, #layer-frente, #layer-liquid-lenses, #layer-bokeh) {
+        scale: 1 !important;
+        opacity: 1 !important;
+        animation: none !important;
+        transition: none !important;
+        transition-delay: 0ms !important;
+    }
+    #boot.ps-splash.is-anticipating .ps-splash-center { transform: none !important; transition: none !important; }
+    #boot .ps-splash-glow, #boot .ps-splash-vignette, #boot .ps-aurora-layer, #boot .ps-pen-light-field,
+    #boot .ps-splash-aura, #boot .ps-splash-backdrop, #boot .ps-draw-stage,
+    #boot .ps-logo-gleam, #boot .ps-logo-gleam::after,
+    #boot .ps-arc-gleam, #boot .ps-arc-gleam::after,
+    #boot .ps-skip, #login-screen #prescript-login-card,
+    #login-screen .portal-ambient-topbar, #login-screen .ps-card-top-accent-line,
+    #login-screen .brand-icon-wrapper, #login-screen .portal-eyebrow-tag,
+    #login-screen #login-card-subtitle, #login-screen #google-login-section > * {
+        animation: none !important;
+    }
+    #boot .ps-draw-svg, #boot .ps-glow-burst, #boot .ps-logo-gleam, #boot .ps-arc-gleam, #boot #ps-sig-nib, #boot .ps-pen-light-field {
+        display: none !important;
+    }
+    #boot .ps-final-logo-img { opacity: 1 !important; }
+}

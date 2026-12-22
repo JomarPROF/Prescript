@@ -1,0 +1,186 @@
+/* ==========================================================================
+   PRESCRIPT — INDICADOR COMPACTO DE SINCRONIZAÇÃO EM TEMPO REAL (SIDEBAR)
+   Compatível com Obsidian Dark, Classic Light e modo retraído da barra lateral
+   ========================================================================== */
+
+.sidebar-cloud-sync-pill {
+  position: relative !important;
+  inset: auto !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px;
+  margin: 0 0 8px 0;
+  border-radius: 9px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: rgba(203, 213, 225, 0.86);
+  background: rgba(15, 23, 42, 0.42);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  user-select: none;
+  overflow: hidden;
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
+}
+
+.sidebar-cloud-sync-pill .scsp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #64748b;
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
+
+.sidebar-cloud-sync-pill .scsp-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1;
+}
+
+/* Estado: Nuvem sincronizada (verde/ciano suave) */
+.sidebar-cloud-sync-pill.is-synced {
+  color: rgba(209, 250, 229, 0.92);
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(52, 211, 153, 0.22);
+}
+.sidebar-cloud-sync-pill.is-synced .scsp-dot {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
+}
+
+/* Estado: Sincronizando (ciano pulsante sutil) */
+.sidebar-cloud-sync-pill.is-syncing {
+  color: rgba(224, 242, 254, 0.94);
+  background: rgba(56, 189, 248, 0.10);
+  border-color: rgba(56, 189, 248, 0.28);
+}
+.sidebar-cloud-sync-pill.is-syncing .scsp-dot {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.72);
+  animation: scspPulse 1.15s ease-in-out infinite;
+}
+
+/* Estado: Sem conexão (âmbar/vermelho suave — classe sem substring 'offline' para imunidade a legado) */
+.sidebar-cloud-sync-pill.is-disconnected {
+  color: rgba(254, 226, 226, 0.95);
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.36);
+}
+.sidebar-cloud-sync-pill.is-disconnected .scsp-dot {
+  background: #f87171;
+  box-shadow: 0 0 8px rgba(248, 113, 113, 0.72);
+}
+
+/* Estado: Modo local (sem login Google) */
+.sidebar-cloud-sync-pill.is-local {
+  color: rgba(148, 163, 184, 0.85);
+  background: rgba(15, 23, 42, 0.28);
+  border-color: rgba(148, 163, 184, 0.12);
+}
+.sidebar-cloud-sync-pill.is-local .scsp-dot {
+  background: #94a3b8;
+}
+
+/* Modo retraído da barra lateral: apenas ponto central com tooltip nativo */
+#prescript-nav-sidebar.is-collapsed .sidebar-footer-profile,
+#prescript-nav-sidebar.collapsed .sidebar-footer-profile {
+  height: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+#prescript-nav-sidebar.is-collapsed .sidebar-cloud-sync-pill,
+#prescript-nav-sidebar.collapsed .sidebar-cloud-sync-pill {
+  justify-content: center;
+  padding: 0;
+  width: 28px;
+  height: 22px;
+  margin: 0 auto !important;
+  border-radius: 999px;
+}
+#prescript-nav-sidebar.is-collapsed .sidebar-cloud-sync-pill .scsp-label,
+#prescript-nav-sidebar.collapsed .sidebar-cloud-sync-pill .scsp-label {
+  display: none !important;
+}
+
+/* Botão discreto "Carregar mais prescrições" no prontuário */
+.pront-load-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  background: rgba(56, 189, 248, 0.08);
+  color: #7dd3fc;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
+}
+.pront-load-more-btn:hover {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.44);
+}
+.pront-load-more-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+/* Tema Classic Light */
+html[data-theme="classic-light"] .sidebar-cloud-sync-pill {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.10);
+  color: #334155;
+}
+html[data-theme="classic-light"] .sidebar-cloud-sync-pill.is-synced {
+  background: rgba(16, 185, 129, 0.10);
+  border-color: rgba(16, 185, 129, 0.28);
+  color: #065f46;
+}
+html[data-theme="classic-light"] .sidebar-cloud-sync-pill.is-syncing {
+  background: rgba(2, 132, 199, 0.10);
+  border-color: rgba(2, 132, 199, 0.26);
+  color: #075985;
+}
+html[data-theme="classic-light"] .sidebar-cloud-sync-pill.is-disconnected {
+  background: rgba(220, 38, 38, 0.10);
+  border-color: rgba(220, 38, 38, 0.28);
+  color: #991b1b;
+}
+html[data-theme="classic-light"] .pront-load-more-btn {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.24);
+  color: #1d4ed8;
+}
+
+@keyframes scspPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.84); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-cloud-sync-pill.is-syncing .scsp-dot {
+    animation: none;
+  }
+}
+
+@media print {
+  .sidebar-cloud-sync-pill,
+  .pront-load-more-btn {
+    display: none !important;
+  }
+}

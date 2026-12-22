@@ -1,0 +1,3332 @@
+/* ==========================================================================
+   PRONTUÁRIO INTEGRADO — LIQUID GLASS PROFISSIONAL (PALETA 100% AZUL)
+   Tokens reutilizados do :root + acessibilidade AA + 4px grid
+   ========================================================================== */
+
+:root {
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.035));
+  --glass-blur: blur(26px) saturate(165%) brightness(1.05);
+  --glass-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.10) 32%, rgba(255, 255, 255, 0.04) 62%, rgba(160, 210, 255, 0.34));
+  --glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --glass-shadow: 0 30px 70px -18px rgba(0, 0, 0, 0.6), 0 6px 18px rgba(0, 0, 0, 0.28);
+
+  --pront-accent: #7cc8ff;
+  --pront-primary-start: #2f7dff;
+  --pront-primary-end: #1f56d6;
+  --pront-danger: #c9768a;
+  --pront-danger-bg: rgba(201, 118, 138, 0.14);
+  --pront-danger-rim: rgba(201, 118, 138, 0.38);
+  --pront-solid-bg: #0e1a33;
+  --pront-pad: 24px;
+  --pront-spring: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ==========================================================================
+   1. CABEÇALHO DO PAINEL UNIFICADO + CONTROLE SEGMENTADO (Prescrição | Prontuário)
+   ========================================================================== */
+#prescription-pro-sidebar {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+/* Remover qualquer sheen seguindo mouse no painel principal */
+#prescription-pro-sidebar::after {
+  background: none !important;
+}
+
+#prescription-pro-sidebar .pro-sidebar-header {
+  flex-shrink: 0 !important;
+  padding: 20px var(--pront-pad) 8px var(--pront-pad) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
+  position: relative !important;
+  z-index: 20 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.panel-header-top-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  min-height: 36px !important;
+}
+
+.panel-header-title-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  flex: 1 !important;
+}
+
+.panel-back-btn {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #e0f2fe !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.2s var(--pront-spring), opacity 0.2s ease !important;
+}
+
+.panel-back-btn:hover {
+  background: rgba(124, 200, 255, 0.14) !important;
+  border-color: rgba(124, 200, 255, 0.35) !important;
+  color: #ffffff !important;
+}
+
+.panel-back-btn:focus-visible {
+  outline: 2px solid var(--pront-accent) !important;
+  outline-offset: 2px !important;
+}
+
+.panel-back-btn.hidden {
+  display: none !important;
+}
+
+.panel-title-stack {
+  display: flex !important;
+  align-items: baseline !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  flex: 1 !important;
+}
+
+#panel-header-title.pro-sidebar-title {
+  margin: 0 !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  color: #ffffff !important;
+  letter-spacing: -0.01em !important;
+  white-space: nowrap !important;
+  transition: opacity 0.18s ease, transform 0.24s var(--pront-spring), filter 0.2s ease !important;
+}
+
+#panel-header-title.is-morphing {
+  opacity: 0 !important;
+  transform: translateY(-3px) !important;
+  filter: blur(3px) !important;
+}
+
+.panel-header-counter {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: rgba(255, 255, 255, 0.55) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.panel-header-counter.hidden {
+  display: none !important;
+}
+
+.panel-sync-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 26px !important;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  background: rgba(124, 200, 255, 0.10) !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
+  color: rgba(224, 242, 254, 0.85) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.panel-sync-chip.hidden {
+  display: none !important;
+}
+
+.panel-sync-dot {
+  width: 6px !important;
+  height: 6px !important;
+  border-radius: 50% !important;
+  background: var(--pront-accent) !important;
+}
+
+/* Controle segmentado principal: Prescrição | Prontuário */
+.panel-mode-segmented {
+  position: relative !important;
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  padding: 4px !important;
+  height: 44px !important;
+  box-sizing: border-box !important;
+  border-radius: 14px !important;
+  background: rgba(0, 0, 0, 0.28) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+  width: 100% !important;
+}
+
+.panel-mode-indicator {
+  position: absolute !important;
+  top: 4px !important;
+  left: 4px !important;
+  width: calc(50% - 4px) !important;
+  height: calc(100% - 8px) !important;
+  border-radius: 10px !important;
+  background: linear-gradient(180deg, rgba(124, 200, 255, 0.24), rgba(47, 125, 255, 0.12)) !important;
+  border: 1px solid rgba(124, 200, 255, 0.42) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 12px -2px rgba(10, 31, 74, 0.45) !important;
+  transition: transform 0.28s var(--pront-spring) !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+}
+
+.panel-mode-segmented[data-active="prontuario"] .panel-mode-indicator {
+  transform: translateX(100%) !important;
+}
+
+.panel-mode-tab {
+  position: relative !important;
+  z-index: 2 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  height: 100% !important;
+  min-height: 36px !important;
+  border: none !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.65) !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  border-radius: 10px !important;
+  cursor: pointer !important;
+  padding: 0 12px !important;
+  transition: color 0.2s ease !important;
+  user-select: none !important;
+}
+
+.panel-mode-tab[aria-selected="true"] {
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+.panel-mode-tab:hover:not([aria-selected="true"]) {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+
+.panel-mode-tab:focus-visible {
+  outline: 2px solid var(--pront-accent) !important;
+  outline-offset: -2px !important;
+}
+
+.panel-mode-tab-badge {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 1px 6px !important;
+  border-radius: 999px !important;
+  background: rgba(124, 200, 255, 0.16) !important;
+  color: var(--pront-accent) !important;
+  line-height: 1.4 !important;
+}
+
+/* ==========================================================================
+   2. CONTAINERS DAS DUAS VISÕES NO PAINEL ESQUERDO (100% ALTURA, SEM SCROLL GLOBAL)
+   ========================================================================== */
+.panel-views-stage {
+  position: relative !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.panel-view-pane {
+  position: relative !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  will-change: transform, opacity, filter;
+}
+
+.panel-view-pane[hidden] {
+  display: none !important;
+}
+
+.panel-view-pane.view-enter-from-right {
+  animation: prontViewEnterRight 280ms var(--pront-spring) forwards;
+}
+
+.panel-view-pane.view-enter-from-left {
+  animation: prontViewEnterLeft 280ms var(--pront-spring) forwards;
+}
+
+@keyframes prontViewEnterRight {
+  0% { opacity: 0; transform: translateX(16px); filter: blur(6px); }
+  100% { opacity: 1; transform: translateX(0); filter: blur(0); }
+}
+
+@keyframes prontViewEnterLeft {
+  0% { opacity: 0; transform: translateX(-16px); filter: blur(6px); }
+  100% { opacity: 1; transform: translateX(0); filter: blur(0); }
+}
+
+/* Padding consistente de 24px na visão de Prescrição */
+#panel-view-prescricao #pro-form-scrollable {
+  padding: 10px var(--pront-pad) 24px var(--pront-pad) !important;
+}
+
+#panel-view-prescricao .pro-sidebar-footer {
+  padding: 12px var(--pront-pad) 20px var(--pront-pad) !important;
+}
+
+/* Botão "Carregar do histórico" na Prescrição */
+.btn-load-history-inline {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 32px !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+  background: rgba(124, 200, 255, 0.10) !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
+  color: var(--pront-accent) !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease !important;
+  white-space: nowrap !important;
+}
+
+.btn-load-history-inline:hover {
+  background: rgba(124, 200, 255, 0.18) !important;
+  border-color: rgba(124, 200, 255, 0.45) !important;
+  color: #ffffff !important;
+  transform: translateY(-1px) !important;
+}
+
+.btn-load-history-inline:focus-visible {
+  outline: 2px solid var(--pront-accent) !important;
+  outline-offset: 2px !important;
+}
+
+/* Faixa discreta: "Carregada do histórico (12/11/2026). Será salva como nova." */
+.pront-loaded-banner {
+  margin: 12px var(--pront-pad) 0 var(--pront-pad) !important;
+  padding: 10px 12px !important;
+  border-radius: 12px !important;
+  background: rgba(124, 200, 255, 0.10) !important;
+  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  flex-shrink: 0 !important;
+  animation: prontBannerIn 240ms var(--pront-spring) forwards;
+}
+
+.pront-loaded-banner.hidden {
+  display: none !important;
+}
+
+@keyframes prontBannerIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pront-loaded-banner-text {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  font-size: 12px !important;
+  line-height: 1.35 !important;
+  color: #e0f2fe !important;
+  min-width: 0 !important;
+}
+
+.pront-loaded-banner-text svg {
+  flex-shrink: 0 !important;
+  color: var(--pront-accent) !important;
+}
+
+.pront-unlink-btn {
+  flex-shrink: 0 !important;
+  height: 28px !important;
+  padding: 0 10px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: rgba(255, 255, 255, 0.85) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: background 0.16s ease, color 0.16s ease !important;
+  white-space: nowrap !important;
+}
+
+.pront-unlink-btn:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+}
+
+.pront-unlink-btn:focus-visible {
+  outline: 2px solid var(--pront-accent) !important;
+  outline-offset: 2px !important;
+}
+
+/* ==========================================================================
+   3. CORREÇÃO DE PASSAGEM NA PRESCRIÇÃO: SEGMENTADO LOTE / FRAÇÕES / DATA
+      + ITENS DA RECEITA SEM EMOJIS E EM SENTENCE CASE
+   ========================================================================== */
+#section-prescription-main .pro-segmented {
+  position: relative !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  padding: 4px !important;
+  gap: 4px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
+  border-radius: 14px !important;
+  background: rgba(0, 0, 0, 0.28) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32) !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  margin: 0 0 16px 0 !important;
+}
+
+.pro-segmented-slider {
+  display: none !important;
+}
+
+#section-prescription-main .pro-segment-item,
+#section-prescription-main .pro-segment-item:has(input:checked),
+#section-prescription-main .pro-segment-item:hover {
+  position: relative !important;
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  height: 100% !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 10px !important;
+  box-sizing: border-box !important;
+  transform: none !important;
+  cursor: pointer !important;
+}
+
+#section-prescription-main .pro-segment-item input {
+  display: none !important;
+}
+
+#section-prescription-main .pro-segment-label {
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  color: rgba(255, 255, 255, 0.62) !important;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease !important;
+  white-space: nowrap !important;
+  user-select: none !important;
+}
+
+#section-prescription-main .pro-segment-item:hover .pro-segment-label {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+  transform: none !important;
+}
+
+#section-prescription-main .pro-segment-item input:checked + .pro-segment-label,
+#section-prescription-main .pro-segment-item:has(input:checked) .pro-segment-label {
+  background: linear-gradient(180deg, rgba(124, 200, 255, 0.24), rgba(47, 125, 255, 0.14)) !important;
+  border: 1px solid rgba(124, 200, 255, 0.42) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  transform: none !important;
+}
+
+#add-btn,
+#btn-print .btn-print-title,
+#patient-name,
+#ui-items-list .item-row,
+#ui-items-list .item-row-med-name,
+#ui-items-list .item-row-med-poso,
+.pront-patient-card-name,
+.pront-patient-name,
+.pront-state-title {
+  text-transform: none !important;
+  letter-spacing: normal !important;
+}
+
+/* Badges de paciente 100% paleta azul (sem verde, laranja, vermelho vivo nem emojis) */
+.patient-status-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 24px !important;
+  padding: 0 9px !important;
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  background: rgba(124, 200, 255, 0.12) !important;
+  border: 1px solid rgba(124, 200, 255, 0.26) !important;
+  color: #bae6fd !important;
+  cursor: pointer !important;
+  transition: background 0.16s ease, border-color 0.16s ease !important;
+}
+
+.patient-status-chip:hover {
+  background: rgba(124, 200, 255, 0.20) !important;
+  border-color: rgba(124, 200, 255, 0.45) !important;
+  color: #ffffff !important;
+}
+
+.patient-status-chip.chip-new {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: rgba(255, 255, 255, 0.78) !important;
+  cursor: default !important;
+}
+
+/* Linhas da lista de itens da receita (cascata e visual limpo 100% azul) */
+#ui-items-list .item-row {
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 12px !important;
+  padding: 10px 12px !important;
+  margin-bottom: 8px !important;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease !important;
+}
+
+#ui-items-list .item-row:hover {
+  background: rgba(255, 255, 255, 0.075) !important;
+  border-color: rgba(124, 200, 255, 0.28) !important;
+  transform: translateY(-1px) !important;
+}
+
+#ui-items-list .item-row.pront-cascade-in {
+  animation: prontItemCascade 320ms var(--pront-spring) both;
+}
+
+@keyframes prontItemCascade {
+  0% { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+  100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+.item-row-content-v2 {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+}
+
+.item-row-text-col {
+  min-width: 0 !important;
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+
+.item-row-med-name {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: #ffffff !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.item-row-med-poso {
+  font-size: 11.5px !important;
+  color: rgba(255, 255, 255, 0.58) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.item-row-actions-v2 {
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+}
+
+.item-row-btn-v2 {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 8px !important;
+  border: 1px solid transparent !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: rgba(255, 255, 255, 0.72) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+}
+
+.item-row-btn-v2:hover {
+  background: rgba(124, 200, 255, 0.16) !important;
+  border-color: rgba(124, 200, 255, 0.32) !important;
+  color: #ffffff !important;
+}
+
+.item-row-btn-v2.is-danger:hover {
+  background: var(--pront-danger-bg) !important;
+  border-color: var(--pront-danger-rim) !important;
+  color: var(--pront-danger) !important;
+}
+
+/* Animação do contador de itens */
+#items-count-badge.is-popping {
+  animation: prontBadgeFlip 340ms var(--pront-spring);
+}
+
+@keyframes prontBadgeFlip {
+  0% { transform: scale(0.75) translateY(-4px); opacity: 0.4; }
+  60% { transform: scale(1.18) translateY(0); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* ==========================================================================
+   4. VISÃO 1 DO PRONTUÁRIO: LISTA DE PACIENTES
+   ========================================================================== */
+.pront-subview-stack {
+  position: relative !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.pront-subview {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1), opacity 170ms cubic-bezier(0.22, 1, 0.36, 1), visibility 170ms !important;
+}
+
+#prontuario-view-patients.is-pushed-behind {
+  transform: translate3d(-10px, 0, 0) !important;
+  opacity: 0 !important;
+  filter: none !important;
+  pointer-events: none !important;
+}
+
+#prontuario-view-detail {
+  transform: translate3d(10px, 0, 0) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+#prontuario-view-detail.is-active {
+  transform: translate3d(0, 0, 0) !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+}
+
+/* Controles superiores da lista de pacientes (Busca + Filtros + Ordenação) */
+.pront-controls-area {
+  flex-shrink: 0 !important;
+  padding: 16px var(--pront-pad) 12px var(--pront-pad) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+
+.pront-search-box {
+  position: relative !important;
+  height: 44px !important;
+  display: flex !important;
+  align-items: center !important;
+  background: rgba(0, 0, 0, 0.24) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-radius: 13px !important;
+  padding: 0 8px 0 12px !important;
+  gap: 8px !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease !important;
+}
+
+.pront-search-box:focus-within {
+  border-color: var(--pront-accent) !important;
+  box-shadow: 0 0 0 2px rgba(124, 200, 255, 0.28) !important;
+  background: rgba(0, 0, 0, 0.34) !important;
+}
+
+.pront-search-icon {
+  color: rgba(255, 255, 255, 0.50) !important;
+  flex-shrink: 0 !important;
+  pointer-events: none !important;
+}
+
+#app-interface .pront-search-box input.pront-search-input,
+#app-interface .pront-search-box input.pront-search-input:focus,
+#app-interface .pront-search-box input.pront-search-input:hover,
+input.pront-search-input,
+input.pront-search-input:focus,
+input.pront-search-input:hover {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  font-family: inherit !important;
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  text-align: left !important;
+  text-transform: none !important;
+  outline: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+}
+
+.pront-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.44) !important;
+}
+
+.pront-search-clear {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 8px !important;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: rgba(255, 255, 255, 0.72) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  transition: background 0.15s ease, color 0.15s ease !important;
+}
+
+.pront-search-clear:hover {
+  background: rgba(124, 200, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+.pront-search-clear.hidden {
+  display: none !important;
+}
+
+.pront-search-clear:focus-visible {
+  outline: 2px solid var(--pront-accent) !important;
+}
+
+/* Linha de chips de filtro + botão de ordenação */
+.pront-filter-bar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+.pront-chips-row {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  scrollbar-width: none !important;
+  flex: 1 !important;
+  min-width: 0 !important;
+  padding: 10px 8px !important;
+  margin: -8px -8px !important;
+}
+
+.pront-chips-row::-webkit-scrollbar {
+  display: none !important;
+}
+
+/* Indicador deslizante (Sliding Pill) dos filtros de Pacientes — sem altura/top travados para casar 1:1 com o chip */
+.pront-chip-slider {
+  position: absolute !important;
+  top: 0;
+  left: 0 !important;
+  height: 30px;
+  border-radius: 999px !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+  background: linear-gradient(180deg, rgba(124, 200, 255, 0.28) 0%, rgba(47, 125, 255, 0.18) 100%) !important;
+  border: 1px solid rgba(147, 210, 255, 0.56) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    0 2px 10px -2px rgba(47, 125, 255, 0.42) !important;
+  box-sizing: border-box !important;
+  opacity: 0 !important;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease !important;
+  contain: layout style !important;
+}
+
+.pront-chip-slider.is-ready {
+  opacity: 1 !important;
+}
+
+.pront-chip-slider.is-instant {
+  transition: none !important;
+}
+
+html[data-theme="classic-light"] .pront-chip-slider,
+body.theme-light .pront-chip-slider {
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.36), rgba(37, 99, 235, 0.22)) !important;
+  border-color: rgba(147, 197, 253, 0.56) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 6px rgba(37, 99, 235, 0.16) !important;
+}
+
+.pront-chip {
+  position: relative !important;
+  z-index: 1 !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  background: rgba(255, 255, 255, 0.045) !important;
+  color: rgba(255, 255, 255, 0.72) !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 80ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.pront-chip:hover {
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: #ffffff !important;
+}
+
+.pront-chip.is-active,
+.pront-chip[aria-pressed="true"] {
+  background: linear-gradient(180deg, rgba(124, 200, 255, 0.22), rgba(124, 200, 255, 0.08)) !important;
+  border-color: rgba(124, 200, 255, 0.45) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+/* Quando a pílula deslizante está montada, o chip ativo fica transparente para a pílula brilhar por baixo */
+.pront-chips-row.has-sliding-pill .pront-chip.is-active,
+.pront-chips-row.has-sliding-pill .pront-chip[aria-pressed="true"] {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+html[data-theme="classic-light"] .pront-chips-row.has-sliding-pill .pront-chip.is-active,
+body.theme-light .pront-chips-row.has-sliding-pill .pront-chip.is-active {
+  color: #ffffff !important;
+}
+
+/* Sem animação por card individual (todos os pacientes entram juntos com a aba, sem buracos) */
+.pront-patient-row.is-soft-enter,
+.pront-patient-row.is-stagger-in,
+.pront-recipe-card.is-stagger-in {
+  animation: none !important;
+  opacity: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pront-chip-slider {
+    transition: none !important;
+  }
+  .pront-subview {
+    transition: opacity 80ms ease !important;
+  }
+  #prontuario-view-patients.is-pushed-behind,
+  #prontuario-view-detail {
+    transform: none !important;
+  }
+  .pront-patient-row.is-soft-enter {
+    animation: none !important;
+  }
+}
+
+.pront-chip:focus-visible {
+  outline: 2px solid var(--pront-accent) !important;
+  outline-offset: 2px !important;
+}
+
+/* Menu discreto de ordenação */
+.pront-sort-wrap {
+  position: relative !important;
+  flex-shrink: 0 !important;
+}
+
+.pront-sort-btn {
+  height: 32px !important;
+  padding: 0 10px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: rgba(255, 255, 255, 0.78) !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+}
+
+.pront-sort-btn:hover {
+  background: rgba(124, 200, 255, 0.14) !important;
+  border-color: rgba(124, 200, 255, 0.34) !important;
+  color: #ffffff !important;
+}
+
+.pront-sort-btn:focus-visible {
+  outline: 2px solid var(--pront-accent) !important;
+  outline-offset: 2px !important;
+}
+
+/* Popover de vidro (com backdrop-filter) */
+.pront-popover {
+  position: absolute !important;
+  top: calc(100% + 6px) !important;
+  right: 0 !important;
+  min-width: 184px !important;
+  padding: 6px !important;
+  border-radius: 14px !important;
+  background: rgba(11, 20, 42, 0.94) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  border: 1px solid rgba(124, 200, 255, 0.34) !important;
+  box-shadow: 0 18px 40px -8px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  z-index: 90 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  animation: prontPopoverIn 160ms var(--pront-spring) forwards;
+}
+
+.pront-popover.hidden {
+  display: none !important;
+}
+
+@keyframes prontPopoverIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.pront-popover-item {
+  width: 100% !important;
+  min-height: 36px !important;
+  padding: 0 10px !important;
+  border-radius: 9px !important;
+  border: none !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.86) !important;
+  font-family: inherit !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  cursor: pointer !important;
+  text-align: left !important;
+  transition: background 0.14s ease, color 0.14s ease !important;
+}
+
+.pront-popover-item:hover {
+  background: rgba(124, 200, 255, 0.14) !important;
+  color: #ffffff !important;
+}
+
+.pront-popover-item.is-selected {
+  color: var(--pront-accent) !important;
+  font-weight: 600 !important;
+}
+
+.pront-popover-item.is-danger {
+  color: var(--pront-danger) !important;
+}
+
+.pront-popover-item.is-danger:hover {
+  background: var(--pront-danger-bg) !important;
+  color: #f3c2ce !important;
+}
+
+.pront-popover-divider {
+  height: 1px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  margin: 4px 6px !important;
+}
+
+/* Lista rolável de pacientes (máscara de fade 16px topo/base + barra fina 8px só ao rolar) */
+.pront-list-scroll {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 4px var(--pront-pad) 16px var(--pront-pad) !important;
+  scrollbar-gutter: stable !important;
+  overscroll-behavior: contain !important;
+  position: relative !important;
+  mask-image: linear-gradient(180deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%) !important;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%) !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: transparent transparent !important;
+}
+
+.pront-list-scroll:hover,
+.pront-list-scroll.is-scrolling {
+  scrollbar-color: rgba(124, 200, 255, 0.32) transparent !important;
+}
+
+.pront-list-scroll::-webkit-scrollbar {
+  width: 8px !important;
+}
+
+.pront-list-scroll::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+.pront-list-scroll::-webkit-scrollbar-thumb {
+  background: transparent !important;
+  border-radius: 999px !important;
+  border: 2px solid transparent !important;
+  background-clip: padding-box !important;
+  transition: background-color 0.2s ease !important;
+}
+
+.pront-list-scroll:hover::-webkit-scrollbar-thumb,
+.pront-list-scroll.is-scrolling::-webkit-scrollbar-thumb {
+  background-color: rgba(124, 200, 255, 0.30) !important;
+}
+
+/* Cabeçalhos fixos de período (com backdrop-filter) */
+.pront-group-header {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 12 !important;
+  padding: 8px 4px 6px 4px !important;
+  margin-bottom: 4px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em !important;
+  color: rgba(124, 200, 255, 0.80) !important;
+  background: rgba(10, 18, 38, 0.78) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 6px !important;
+}
+
+/* Linha do paciente (64px) — fundo translúcido simples, SEM blur aninhado */
+.pront-patient-row {
+  position: relative !important;
+  height: 64px !important;
+  min-height: 64px !important;
+  padding: 0 12px !important;
+  margin-bottom: 4px !important;
+  border-radius: 14px !important;
+  border: 1px solid transparent !important;
+  background: rgba(255, 255, 255, 0.022) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease !important;
+  outline: none !important;
+}
+
+.pront-patient-row.is-stagger-in {
+  animation: prontRowEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pront-patient-row.is-soft-enter {
+  animation: prontRowSoftFade 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes prontRowEnter {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes prontRowSoftFade {
+  from { opacity: 0; transform: translate3d(0, 4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.pront-patient-row:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+  transform: translateY(-1px) !important;
+}
+
+.pront-patient-row.is-selected,
+.pront-patient-row[aria-selected="true"] {
+  background: linear-gradient(90deg, rgba(124, 200, 255, 0.20), rgba(124, 200, 255, 0.05)) !important;
+  border-color: rgba(124, 200, 255, 0.42) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+.pront-patient-row.is-selected::before,
+.pront-patient-row[aria-selected="true"]::before {
+  content: '' !important;
+  position: absolute !important;
+  left: 0 !important;
+  top: 12px !important;
+  bottom: 12px !important;
+  width: 3px !important;
+  border-radius: 0 3px 3px 0 !important;
+  background: var(--pront-accent) !important;
+}
+
+.pront-patient-row:focus-visible {
+  outline: 2px solid var(--pront-accent) !important;
+  outline-offset: -2px !important;
+}
+
+.pront-avatar {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #ffffff !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35) !important;
+  flex-shrink: 0 !important;
+  user-select: none !important;
+}
+
+.pront-patient-info {
+  flex: 1 !important;
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 3px !important;
+}
+
+.pront-patient-name-line {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+}
+
+.pront-patient-name {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #ffffff !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  line-height: 1.25 !important;
+}
+
+.pront-patient-disambig {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  color: var(--pront-accent) !important;
+  background: rgba(124, 200, 255, 0.12) !important;
+  padding: 1px 6px !important;
+  border-radius: 6px !important;
+  flex-shrink: 0 !important;
+}
+
+.pront-patient-pin-icon {
+  color: var(--pront-accent) !important;
+  flex-shrink: 0 !important;
+}
+
+.pront-patient-meta {
+  font-size: 12px !important;
+  color: rgba(255, 255, 255, 0.60) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  line-height: 1.25 !important;
+}
+
+.pront-patient-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+}
+
+.pront-date-chip {
+  height: 22px !important;
+  padding: 0 8px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: rgba(224, 242, 254, 0.80) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  white-space: nowrap !important;
+}
+
+.pront-row-chevron {
+  color: rgba(255, 255, 255, 0.40) !important;
+  transition: transform 0.16s ease, color 0.16s ease !important;
+}
+
+.pront-patient-row:hover .pront-row-chevron {
+  color: var(--pront-accent) !important;
+  transform: translateX(2px) !important;
+}
+
+.pront-mark {
+  background: rgba(124, 200, 255, 0.28) !important;
+  color: #ffffff !important;
+  border-radius: 3px !important;
+  padding: 0 2px !important;
+}
+
+/* Botão carregar mais (paginação incremental) */
+.pront-load-more-btn {
+  width: 100% !important;
+  height: 40px !important;
+  margin-top: 8px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
+  background: rgba(124, 200, 255, 0.08) !important;
+  color: var(--pront-accent) !important;
+  font-family: inherit !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: background 0.16s ease, color 0.16s ease !important;
+}
+
+.pront-load-more-btn:hover {
+  background: rgba(124, 200, 255, 0.16) !important;
+  color: #ffffff !important;
+}
+
+/* Rodapé fixo da visão de pacientes */
+.pront-footer {
+  flex-shrink: 0 !important;
+  padding: 12px var(--pront-pad) 20px var(--pront-pad) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.pront-ghost-btn {
+  height: 44px !important;
+  padding: 0 16px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #e0f2fe !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  cursor: pointer !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease !important;
+}
+
+.pront-ghost-btn:hover {
+  background: rgba(124, 200, 255, 0.12) !important;
+  border-color: rgba(124, 200, 255, 0.34) !important;
+  color: #ffffff !important;
+  transform: translateY(-1px) !important;
+}
+
+.pront-ghost-btn:focus-visible {
+  outline: 2px solid var(--pront-accent) !important;
+  outline-offset: 2px !important;
+}
+
+.pront-footer .pront-ghost-btn-full {
+  flex: 1 !important;
+}
+
+/* ==========================================================================
+   5. VISÃO 2 DO PRONTUÁRIO: DETALHE DO PACIENTE & LINHA DO TEMPO DE RECEITAS
+   ========================================================================== */
+.pront-detail-topbar {
+  flex-shrink: 0 !important;
+  padding: 12px var(--pront-pad) 8px var(--pront-pad) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+.pront-detail-back-btn {
+  height: 36px !important;
+  padding: 0 12px 0 8px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #e0f2fe !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  cursor: pointer !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+}
+
+.pront-detail-back-btn:hover {
+  background: rgba(124, 200, 255, 0.14) !important;
+  border-color: rgba(124, 200, 255, 0.35) !important;
+  color: #ffffff !important;
+}
+
+.pront-detail-back-btn:focus-visible {
+  outline: 2px solid var(--pront-accent) !important;
+  outline-offset: 2px !important;
+}
+
+.pront-pin-btn {
+  height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: rgba(255, 255, 255, 0.78) !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  cursor: pointer !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+}
+
+.pront-pin-btn.is-pinned {
+  background: rgba(124, 200, 255, 0.18) !important;
+  border-color: rgba(124, 200, 255, 0.45) !important;
+  color: var(--pront-accent) !important;
+}
+
+.pront-pin-btn:focus-visible {
+  outline: 2px solid var(--pront-accent) !important;
+  outline-offset: 2px !important;
+}
+
+/* Cartão do paciente (vidro discreto, raio 18px, sem blur aninhado) */
+.pront-patient-card {
+  margin: 4px var(--pront-pad) 12px var(--pront-pad) !important;
+  padding: 16px !important;
+  border-radius: 18px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 14px !important;
+  flex-shrink: 0 !important;
+}
+
+.pront-avatar-lg {
+  width: 56px !important;
+  height: 56px !important;
+  min-width: 56px !important;
+  font-size: 18px !important;
+}
+
+.pront-patient-card-body {
+  flex: 1 !important;
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+
+.pront-patient-card-name {
+  margin: 0 !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  color: #ffffff !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+
+.pront-cns-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-wrap: wrap !important;
+  font-size: 12px !important;
+  color: rgba(224, 242, 254, 0.80) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+.pront-cns-action {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: rgba(255, 255, 255, 0.72) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+}
+
+.pront-cns-action:hover {
+  background: rgba(124, 200, 255, 0.16) !important;
+  border-color: rgba(124, 200, 255, 0.35) !important;
+  color: #ffffff !important;
+}
+
+.pront-cns-action:focus-visible {
+  outline: 2px solid var(--pront-accent) !important;
+}
+
+.pront-patient-card-stats {
+  font-size: 12px !important;
+  color: rgba(255, 255, 255, 0.58) !important;
+  line-height: 1.3 !important;
+}
+
+/* Filtros internos da tela do paciente */
+.pront-detail-filters {
+  flex-shrink: 0 !important;
+  padding: 0 var(--pront-pad) 10px var(--pront-pad) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+
+/* Linha do tempo de receitas (8px entre cartões) */
+.pront-timeline-list {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 4px var(--pront-pad) 20px var(--pront-pad) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  scrollbar-gutter: stable !important;
+  mask-image: linear-gradient(180deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%) !important;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%) !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: transparent transparent !important;
+}
+
+.pront-timeline-list:hover,
+.pront-timeline-list.is-scrolling {
+  scrollbar-color: rgba(124, 200, 255, 0.32) transparent !important;
+}
+
+.pront-timeline-list::-webkit-scrollbar {
+  width: 8px !important;
+}
+
+.pront-timeline-list::-webkit-scrollbar-thumb {
+  background: transparent !important;
+  border-radius: 999px !important;
+  border: 2px solid transparent !important;
+  background-clip: padding-box !important;
+}
+
+.pront-timeline-list:hover::-webkit-scrollbar-thumb,
+.pront-timeline-list.is-scrolling::-webkit-scrollbar-thumb {
+  background-color: rgba(124, 200, 255, 0.30) !important;
+}
+
+/* Cartão de receita na linha do tempo */
+.pront-recipe-card {
+  position: relative !important;
+  padding: 14px !important;
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  cursor: pointer !important;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+.pront-recipe-card.is-stagger-in {
+  animation: prontRowEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pront-recipe-card:hover {
+  background: rgba(255, 255, 255, 0.065) !important;
+  border-color: rgba(124, 200, 255, 0.24) !important;
+  transform: translateY(-1px) !important;
+}
+
+.pront-recipe-card.is-selected {
+  background: linear-gradient(180deg, rgba(124, 200, 255, 0.15), rgba(124, 200, 255, 0.05)) !important;
+  border-color: rgba(124, 200, 255, 0.48) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+.pront-recipe-head {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+.pront-recipe-date-block {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+}
+
+.pront-recipe-date {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: #ffffff !important;
+  line-height: 1.3 !important;
+}
+
+.pront-recipe-meta {
+  font-size: 12px !important;
+  color: rgba(255, 255, 255, 0.58) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.pront-recipe-head-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+}
+
+.pront-status-chip {
+  height: 22px !important;
+  padding: 0 8px !important;
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  background: rgba(124, 200, 255, 0.14) !important;
+  border: 1px solid rgba(124, 200, 255, 0.30) !important;
+  color: var(--pront-accent) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+.pront-status-chip.is-draft {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: rgba(255, 255, 255, 0.72) !important;
+}
+
+.pront-expand-btn {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: rgba(255, 255, 255, 0.72) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: transform 0.24s var(--pront-spring), background 0.15s ease, color 0.15s ease !important;
+}
+
+.pront-expand-btn:hover {
+  background: rgba(124, 200, 255, 0.16) !important;
+  color: #ffffff !important;
+}
+
+.pront-recipe-card.is-expanded .pront-expand-btn svg {
+  transform: rotate(180deg) !important;
+}
+
+.pront-expand-btn svg {
+  transition: transform 0.26s var(--pront-spring) !important;
+}
+
+.pront-med-chips-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.pront-med-count-label {
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  color: rgba(255, 255, 255, 0.56) !important;
+  margin-right: 2px !important;
+}
+
+.pront-med-chip {
+  max-width: 170px !important;
+  height: 24px !important;
+  padding: 0 8px !important;
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: rgba(224, 242, 254, 0.90) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.pront-med-chip.is-more {
+  color: var(--pront-accent) !important;
+  background: rgba(124, 200, 255, 0.12) !important;
+  border-color: rgba(124, 200, 255, 0.25) !important;
+}
+
+/* Expansão animada com mola (grid-template-rows) + rolagem interna máx. 5 linhas */
+.pront-recipe-expandable {
+  display: grid !important;
+  grid-template-rows: 0fr !important;
+  transition: grid-template-rows 280ms var(--pront-spring) !important;
+}
+
+.pront-recipe-card.is-expanded .pront-recipe-expandable {
+  grid-template-rows: 1fr !important;
+}
+
+.pront-recipe-expand-inner {
+  overflow: hidden !important;
+}
+
+.pront-recipe-items-list {
+  margin-top: 4px !important;
+  padding-top: 8px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  max-height: 220px !important; /* máx ~5 linhas visíveis */
+  overflow-y: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(124, 200, 255, 0.28) transparent !important;
+}
+
+.pront-recipe-item-detail {
+  padding: 6px 8px !important;
+  border-radius: 8px !important;
+  background: rgba(0, 0, 0, 0.22) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+
+.pront-recipe-item-med {
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: #ffffff !important;
+}
+
+.pront-recipe-item-poso {
+  font-size: 11.5px !important;
+  color: rgba(255, 255, 255, 0.62) !important;
+  line-height: 1.3 !important;
+}
+
+.pront-recipe-obs-box {
+  margin-top: 6px !important;
+  padding: 6px 8px !important;
+  border-radius: 8px !important;
+  background: rgba(124, 200, 255, 0.08) !important;
+  border: 1px solid rgba(124, 200, 255, 0.18) !important;
+  font-size: 11.5px !important;
+  color: rgba(224, 242, 254, 0.86) !important;
+}
+
+/* Barra de ações do cartão de receita */
+.pront-recipe-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding-top: 2px !important;
+}
+
+.pront-btn-load-primary {
+  position: relative !important;
+  overflow: hidden !important;
+  flex: 1 !important;
+  height: 40px !important;
+  padding: 0 14px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(124, 200, 255, 0.45) !important;
+  background: linear-gradient(135deg, var(--pront-primary-start), var(--pront-primary-end)) !important;
+  color: #ffffff !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  cursor: pointer !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px -6px rgba(31, 86, 214, 0.55) !important;
+  transition: transform 0.16s var(--pront-spring), box-shadow 0.16s ease, filter 0.16s ease !important;
+  white-space: nowrap !important;
+}
+
+.pront-btn-load-primary:hover {
+  filter: brightness(1.08) !important;
+  transform: translateY(-1px) !important;
+}
+
+.pront-btn-load-primary:active,
+.pront-btn-load-primary.is-pressing {
+  transform: scale(0.98) !important;
+}
+
+.pront-btn-load-primary::after {
+  content: '' !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: -100% !important;
+  width: 60% !important;
+  height: 100% !important;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent) !important;
+  pointer-events: none !important;
+}
+
+.pront-btn-load-primary.is-pressing::after {
+  animation: prontBtnSheen 380ms ease-out forwards;
+}
+
+@keyframes prontBtnSheen {
+  0% { left: -80%; }
+  100% { left: 130%; }
+}
+
+.pront-btn-load-primary:focus-visible {
+  outline: 2px solid var(--pront-accent) !important;
+  outline-offset: 2px !important;
+}
+
+.pront-btn-dup-ghost {
+  height: 40px !important;
+  padding: 0 12px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: rgba(255, 255, 255, 0.85) !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+}
+
+.pront-btn-dup-ghost:hover {
+  background: rgba(124, 200, 255, 0.14) !important;
+  border-color: rgba(124, 200, 255, 0.34) !important;
+  color: #ffffff !important;
+}
+
+.pront-more-wrap {
+  position: relative !important;
+  flex-shrink: 0 !important;
+}
+
+.pront-more-btn {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: rgba(255, 255, 255, 0.78) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+}
+
+.pront-more-btn:hover {
+  background: rgba(124, 200, 255, 0.14) !important;
+  border-color: rgba(124, 200, 255, 0.34) !important;
+  color: #ffffff !important;
+}
+
+/* Confirmação inline (Substituir / Adicionar / Cancelar OU Excluir) */
+.pront-inline-confirm {
+  margin-top: 4px !important;
+  padding: 12px !important;
+  border-radius: 12px !important;
+  background: rgba(9, 18, 38, 0.72) !important;
+  border: 1px solid rgba(124, 200, 255, 0.34) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  animation: prontBannerIn 200ms var(--pront-spring) forwards;
+}
+
+.pront-inline-confirm.is-danger {
+  border-color: var(--pront-danger-rim) !important;
+  background: rgba(32, 16, 26, 0.65) !important;
+}
+
+.pront-inline-confirm-title {
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: #e0f2fe !important;
+  line-height: 1.35 !important;
+}
+
+.pront-inline-confirm-actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+
+.pront-confirm-btn {
+  height: 34px !important;
+  padding: 0 12px !important;
+  border-radius: 9px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #ffffff !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease, border-color 0.15s ease !important;
+}
+
+.pront-confirm-btn:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+
+.pront-confirm-btn.is-primary {
+  background: linear-gradient(135deg, var(--pront-primary-start), var(--pront-primary-end)) !important;
+  border-color: rgba(124, 200, 255, 0.45) !important;
+  font-weight: 600 !important;
+}
+
+.pront-confirm-btn.is-danger {
+  background: rgba(201, 118, 138, 0.24) !important;
+  border-color: var(--pront-danger-rim) !important;
+  color: #f8d4dc !important;
+  font-weight: 600 !important;
+}
+
+/* ==========================================================================
+   6. ESTADOS VISUAIS (SKELETON, VAZIO, SEM RESULTADOS, ERRO, LGPD INATIVIDADE)
+   ========================================================================== */
+.pront-state-box {
+  padding: 36px 20px !important;
+  text-align: center !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+.pront-state-icon {
+  width: 48px !important;
+  height: 48px !important;
+  border-radius: 14px !important;
+  background: rgba(124, 200, 255, 0.09) !important;
+  border: 1px solid rgba(124, 200, 255, 0.20) !important;
+  color: var(--pront-accent) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.pront-state-box.is-error .pront-state-icon {
+  background: var(--pront-danger-bg) !important;
+  border-color: var(--pront-danger-rim) !important;
+  color: var(--pront-danger) !important;
+}
+
+.pront-state-title {
+  margin: 0 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #ffffff !important;
+}
+
+.pront-state-desc {
+  margin: 0 !important;
+  font-size: 12.5px !important;
+  color: rgba(255, 255, 255, 0.58) !important;
+  max-width: 260px !important;
+  line-height: 1.45 !important;
+}
+
+.pront-skeleton-row {
+  height: 64px !important;
+  border-radius: 14px !important;
+  margin-bottom: 6px !important;
+  background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(124,200,255,0.09) 50%, rgba(255,255,255,0.03) 75%) !important;
+  background-size: 200% 100% !important;
+  animation: prontShimmer 1.3s ease-in-out infinite !important;
+}
+
+@keyframes prontShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* LGPD: Desfoque direto no conteúdo sensível da aba Pacientes (sem backdrop-filter aninhado no véu) */
+.patients-protected-content {
+  position: absolute !important;
+  inset: 0 !important;
+  transform-origin: center center !important;
+  transition: filter 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.patients-protected-content.is-privacy-locked {
+  filter: blur(11px) saturate(135%) brightness(0.88) !important;
+  transform: scale(1.015) translateZ(0) !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+.pront-subview.is-lgpd-obscured {
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+/* Container transparente do escudo (posicionado sobre .patients-protected-content) */
+.pront-privacy-shield {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 20 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 24px 18px !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  overflow: hidden !important;
+}
+
+.pront-privacy-shield.hidden {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+/* Camada 1: Véu radial leve (sem backdrop-filter aninhado — deixa silhuetas desfocadas e avatares azuis visíveis com profundidade) */
+html[data-theme] body #app-interface #prescription-pro-sidebar .pront-privacy-veil,
+.pront-privacy-veil {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 1 !important;
+  background: radial-gradient(circle at 50% 45%, rgba(6, 10, 22, 0.22) 0%, rgba(4, 7, 16, 0.56) 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  opacity: 0;
+  will-change: opacity;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar .pront-privacy-shield.is-open > .pront-privacy-veil,
+.pront-privacy-shield.is-open > .pront-privacy-veil {
+  opacity: 1;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar .pront-privacy-shield.is-exiting > .pront-privacy-veil,
+.pront-privacy-shield.is-exiting > .pront-privacy-veil {
+  opacity: 0;
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Proteção simultânea da prévia A4 à direita quando um paciente está aberto em modo detalhe */
+body.pront-privacy-locked .preview-pane.is-history-preview #preview-container {
+  filter: blur(22px) brightness(0.45) !important;
+  pointer-events: none !important;
+  user-select: none !important;
+}
+
+/* Camada 2: Slot de entrada/saída do card (em repouso .is-open fica em opacity: 1 sem quebrar backdrop root) */
+.pront-privacy-card-slot {
+  position: relative !important;
+  z-index: 2 !important;
+  width: min(100%, 440px) !important;
+  max-width: 440px !important;
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.96);
+  will-change: transform, opacity;
+  transition:
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1) 50ms,
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1) 50ms !important;
+}
+
+.pront-privacy-shield.is-open > .pront-privacy-card-slot {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.pront-privacy-shield.is-exiting > .pront-privacy-card-slot {
+  opacity: 0;
+  transform: translate3d(0, 4px, 0) scale(0.975);
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Card central Apple Liquid Glass com borda suavizada e transparência integrada às silhuetas */
+#pront-privacy-card.pront-privacy-card {
+  position: relative !important;
+  width: 100% !important;
+  max-width: 440px !important;
+  padding: 36px 32px 28px !important;
+  box-sizing: border-box !important;
+  border-radius: 26px !important;
+  corner-shape: round !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  outline: 0 !important;
+  overflow: hidden !important;
+  isolation: isolate !important;
+  box-shadow:
+    0 24px 56px -16px rgba(2, 6, 18, 0.72),
+    0 8px 20px -8px rgba(2, 6, 18, 0.44) !important;
+  text-align: center !important;
+}
+
+#pront-privacy-card.pront-privacy-card[data-lg-mode="fallback"] {
+  backdrop-filter: blur(18px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(135%) !important;
+  box-shadow:
+    0 24px 56px -16px rgba(2, 6, 18, 0.72) !important;
+}
+
+#pront-privacy-card.pront-privacy-card > .lg-layers {
+  z-index: -1 !important;
+  border-radius: inherit !important;
+  overflow: hidden !important;
+}
+
+#pront-privacy-card.pront-privacy-card > .lg-layers > .lg-fill {
+  background: transparent !important;
+}
+
+/* Suaviza o brilho de quina do overlay Liquid Glass para não marcar contorno branco excessivo */
+#pront-privacy-card.pront-privacy-card > .lg-layers > .lg-overlay {
+  opacity: 0.22 !important;
+}
+
+/* Scrim interno de vidro translúcido (0.56) deixando o brilho azulado dos avatares transparecer sutilmente */
+.pront-privacy-scrim {
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(56, 189, 248, 0.10) 0%, rgba(56, 189, 248, 0) 56%),
+    rgba(11, 18, 34, 0.56) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+}
+
+.pront-privacy-inner {
+  position: relative !important;
+  z-index: 2 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+}
+
+/* Emblema Escudo + Cadeado com halo contido */
+.pront-privacy-emblem {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 68px !important;
+  height: 68px !important;
+  margin-bottom: 18px !important;
+}
+
+.pront-privacy-emblem-halo {
+  position: absolute !important;
+  inset: -10px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(29, 78, 216, 0.08) 46%, transparent 72%) !important;
+  pointer-events: none !important;
+}
+
+.pront-privacy-shield-svg {
+  position: relative !important;
+  z-index: 1 !important;
+  display: block !important;
+}
+
+.pront-lock-shackle {
+  transform-origin: 37.5px 29.5px;
+  transition: transform 140ms cubic-bezier(0.22, 1.35, 0.36, 1) !important;
+}
+
+#pront-privacy-card.is-unlocking .pront-lock-shackle {
+  transform: translateY(-2.4px) rotate(14deg);
+}
+
+/* Tipografia de precisão clínica */
+.pront-privacy-title {
+  margin: 0 0 10px 0 !important;
+  color: #F8FAFC !important;
+  font-size: 19px !important;
+  font-weight: 650 !important;
+  line-height: 1.26 !important;
+  letter-spacing: -0.02em !important;
+  text-transform: none !important;
+  text-wrap: balance;
+}
+
+.pront-privacy-desc {
+  margin: 0 0 18px 0 !important;
+  max-width: 356px !important;
+  color: #94A3B8 !important;
+  font-size: 13.5px !important;
+  font-weight: 450 !important;
+  line-height: 1.54 !important;
+  text-transform: none !important;
+  text-wrap: balance;
+}
+
+/* Pílula de metadados ao vivo (tabular-nums) */
+.pront-privacy-meta-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  max-width: 100% !important;
+  padding: 6px 12px !important;
+  margin-bottom: 22px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  color: #CBD5E1 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: 0.005em !important;
+}
+
+.pront-meta-lock-ico {
+  flex-shrink: 0 !important;
+  color: #38BDF8 !important;
+}
+
+/* Botão principal: Retomar visualização (gradiente clínico refinado, zero neon estourado) */
+.pront-privacy-resume-btn {
+  width: 100% !important;
+  height: 46px !important;
+  padding: 0 16px !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(125, 211, 252, 0.28) !important;
+  background: linear-gradient(135deg, #2563EB 0%, #0284C7 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 24px -10px rgba(2, 132, 199, 0.62) !important;
+  color: #F8FAFC !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  display: grid !important;
+  grid-template-columns: 28px 1fr auto !important;
+  align-items: center !important;
+  gap: 8px !important;
+  cursor: pointer !important;
+  transition:
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 160ms ease,
+    box-shadow 180ms ease !important;
+}
+
+.pront-privacy-resume-btn:hover {
+  filter: brightness(1.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 14px 28px -10px rgba(2, 132, 199, 0.72) !important;
+}
+
+.pront-privacy-resume-btn:active,
+#pront-privacy-card.is-unlocking .pront-privacy-resume-btn {
+  transform: scale(0.972) !important;
+}
+
+.pront-privacy-resume-btn:focus-visible {
+  outline: none !important;
+  box-shadow:
+    0 0 0 2px rgba(125, 211, 252, 0.85),
+    0 0 0 5px rgba(37, 99, 235, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+}
+
+.pront-resume-ico {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  color: #E0F2FE !important;
+}
+
+.pront-resume-shackle {
+  transform-origin: 8px 11px;
+  transition: transform 120ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+#pront-privacy-card.is-unlocking .pront-resume-shackle {
+  transform: translateY(-2px) rotate(-14deg);
+}
+
+.pront-resume-label {
+  text-align: center !important;
+}
+
+.pront-resume-kbd {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 22px !important;
+  padding: 0 7px !important;
+  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  color: rgba(248, 250, 252, 0.92) !important;
+  font-family: inherit !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em !important;
+}
+
+/* Ação secundária discreta: Sair com segurança */
+.pront-privacy-logout-btn {
+  margin-top: 12px !important;
+  padding: 7px 14px !important;
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: #94A3B8 !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  cursor: pointer !important;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease !important;
+}
+
+.pront-privacy-logout-btn:hover {
+  color: #F1F5F9 !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.pront-privacy-logout-btn:focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 2px rgba(125, 211, 252, 0.55) !important;
+}
+
+.pront-privacy-logout-btn.hidden {
+  display: none !important;
+}
+
+/* Cabeçalho: pílula "Sessão Protegida • Offline/Online" durante bloqueio LGPD */
+#prescription-pro-sidebar.is-prontuario-active .panel-sync-chip.is-protected {
+  background: rgba(14, 116, 144, 0.22) !important;
+  border: 1px solid rgba(56, 189, 248, 0.36) !important;
+  color: #BAE6FD !important;
+  max-width: 240px !important;
+}
+
+#prescription-pro-sidebar.is-prontuario-active .panel-sync-chip.is-protected .panel-sync-dot {
+  display: none !important;
+}
+
+#prescription-pro-sidebar.is-prontuario-active .panel-sync-chip.is-protected #panel-sync-chip-text {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  white-space: nowrap !important;
+}
+
+.panel-sync-lock-ico {
+  flex-shrink: 0 !important;
+  color: #38BDF8 !important;
+}
+
+/* Tema claro (Classic Light) */
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar .pront-privacy-veil,
+html[data-theme="light"] body #app-interface #prescription-pro-sidebar .pront-privacy-veil,
+html[data-theme="classic-light"] .pront-privacy-veil,
+html[data-theme="light"] .pront-privacy-veil {
+  background: radial-gradient(circle at 50% 45%, rgba(241, 245, 249, 0.28) 0%, rgba(226, 232, 240, 0.58) 100%) !important;
+}
+
+html[data-theme="classic-light"] #pront-privacy-card.pront-privacy-card,
+html[data-theme="light"] #pront-privacy-card.pront-privacy-card {
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow:
+    0 24px 54px -18px rgba(15, 23, 42, 0.20),
+    0 8px 20px -8px rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-theme="classic-light"] .pront-privacy-scrim,
+html[data-theme="light"] .pront-privacy-scrim {
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(56, 189, 248, 0.10) 0%, rgba(56, 189, 248, 0) 56%),
+    rgba(255, 255, 255, 0.68) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+
+html[data-theme="classic-light"] .pront-privacy-title,
+html[data-theme="light"] .pront-privacy-title {
+  color: #0F172A !important;
+}
+
+html[data-theme="classic-light"] .pront-privacy-desc,
+html[data-theme="light"] .pront-privacy-desc {
+  color: #475569 !important;
+}
+
+html[data-theme="classic-light"] .pront-privacy-meta-pill,
+html[data-theme="light"] .pront-privacy-meta-pill {
+  background: rgba(15, 23, 42, 0.045) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  color: #334155 !important;
+}
+
+html[data-theme="classic-light"] .pront-meta-lock-ico,
+html[data-theme="light"] .pront-meta-lock-ico {
+  color: #0284C7 !important;
+}
+
+html[data-theme="classic-light"] .pront-privacy-logout-btn,
+html[data-theme="light"] .pront-privacy-logout-btn {
+  color: #475569 !important;
+}
+
+html[data-theme="classic-light"] .pront-privacy-logout-btn:hover,
+html[data-theme="light"] .pront-privacy-logout-btn:hover {
+  color: #0F172A !important;
+  background: rgba(15, 23, 42, 0.06) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+html[data-theme="classic-light"] #prescription-pro-sidebar.is-prontuario-active .panel-sync-chip.is-protected,
+html[data-theme="light"] #prescription-pro-sidebar.is-prontuario-active .panel-sync-chip.is-protected {
+  background: rgba(2, 132, 199, 0.10) !important;
+  border-color: rgba(2, 132, 199, 0.28) !important;
+  color: #0369A1 !important;
+}
+
+html[data-theme="classic-light"] .panel-sync-lock-ico,
+html[data-theme="light"] .panel-sync-lock-ico {
+  color: #0284C7 !important;
+}
+
+@media (max-width: 480px) {
+  #pront-privacy-card.pront-privacy-card {
+    padding: 28px 20px 22px !important;
+    border-radius: 22px !important;
+  }
+}
+
+/* ==========================================================================
+   7. FOLHA A4 COMO PRÉ-VISUALIZAÇÃO SOMENTE LEITURA
+   ========================================================================== */
+.pront-a4-pill {
+  position: absolute !important;
+  top: 18px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  z-index: 600 !important;
+  height: 36px !important;
+  padding: 0 16px !important;
+  border-radius: 999px !important;
+  background: rgba(11, 20, 42, 0.88) !important;
+  backdrop-filter: blur(20px) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(170%) !important;
+  border: 1px solid rgba(124, 200, 255, 0.40) !important;
+  box-shadow: 0 12px 30px -6px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  color: #e0f2fe !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  pointer-events: auto !important;
+  animation: prontBannerIn 220ms var(--pront-spring) forwards;
+}
+
+.pront-a4-pill.hidden {
+  display: none !important;
+}
+
+.pront-a4-pill-dot {
+  width: 7px !important;
+  height: 7px !important;
+  border-radius: 50% !important;
+  background: var(--pront-accent) !important;
+}
+
+.pront-a4-pill-close-mobile {
+  display: none !important;
+  margin-left: 8px !important;
+  height: 24px !important;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(124, 200, 255, 0.35) !important;
+  background: rgba(124, 200, 255, 0.16) !important;
+  color: #ffffff !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+.pront-a4-empty {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 40 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 14px !important;
+  padding: 32px !important;
+  text-align: center !important;
+  pointer-events: none !important;
+  animation: prontFade200 200ms ease forwards;
+}
+
+.pront-a4-empty.hidden {
+  display: none !important;
+}
+
+.pront-a4-empty-card {
+  padding: 28px 32px !important;
+  border-radius: 22px !important;
+  background: rgba(14, 26, 51, 0.72) !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
+  box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.6) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 12px !important;
+  max-width: 320px !important;
+}
+
+.pront-a4-empty-icon {
+  width: 52px !important;
+  height: 52px !important;
+  border-radius: 16px !important;
+  background: rgba(124, 200, 255, 0.12) !important;
+  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+  color: var(--pront-accent) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.pront-a4-empty-text {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  color: rgba(224, 242, 254, 0.88) !important;
+  line-height: 1.4 !important;
+}
+
+.preview-pane.is-history-preview #preview-container {
+  transition: opacity 200ms ease !important;
+}
+
+.preview-pane.is-history-preview #preview-container.is-crossfading {
+  opacity: 0 !important;
+}
+
+.preview-pane.is-history-preview #preview-container .a4-page,
+.preview-pane.is-history-preview #preview-container .a4-page-pro {
+  user-select: none !important;
+}
+
+.preview-pane.is-history-preview #preview-container [contenteditable] {
+  pointer-events: none !important;
+}
+
+.preview-pane.is-history-empty .pz-frame,
+.preview-pane.is-history-empty #preview-container {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+@keyframes prontFade200 {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ==========================================================================
+   8. TOAST DE VIDRO COM "DESFAZER" (CANTO SUPERIOR DIREITO, ATÉ 380PX)
+   ========================================================================== */
+.pront-toast {
+  position: fixed !important;
+  top: 64px !important;
+  right: 20px !important;
+  z-index: 999999 !important;
+  max-width: min(380px, calc(100vw - 32px)) !important;
+  padding: 12px 14px !important;
+  border-radius: 16px !important;
+  background: rgba(11, 20, 42, 0.92) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  border: 1px solid rgba(124, 200, 255, 0.42) !important;
+  box-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  overflow: hidden !important;
+  animation: prontToastIn 260ms var(--pront-spring) forwards;
+}
+
+.pront-toast.is-hiding {
+  animation: prontToastOut 200ms ease forwards !important;
+}
+
+@keyframes prontToastIn {
+  from { opacity: 0; transform: translateY(-10px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes prontToastOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-8px) scale(0.96); }
+}
+
+.pront-toast-msg {
+  flex: 1 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: #ffffff !important;
+  line-height: 1.35 !important;
+}
+
+.pront-toast-undo {
+  height: 32px !important;
+  padding: 0 12px !important;
+  border-radius: 9px !important;
+  border: 1px solid rgba(124, 200, 255, 0.42) !important;
+  background: rgba(124, 200, 255, 0.16) !important;
+  color: var(--pront-accent) !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background 0.15s ease, color 0.15s ease !important;
+}
+
+.pront-toast-undo:hover {
+  background: rgba(124, 200, 255, 0.28) !important;
+  color: #ffffff !important;
+}
+
+.pront-toast-bar {
+  position: absolute !important;
+  left: 0 !important;
+  bottom: 0 !important;
+  height: 2px !important;
+  background: var(--pront-accent) !important;
+  width: 100% !important;
+  transform-origin: left center !important;
+}
+
+/* Clone FLIP voador */
+.pront-flip-ghost {
+  position: fixed !important;
+  z-index: 999990 !important;
+  pointer-events: none !important;
+  border-radius: 16px !important;
+  background: rgba(20, 42, 86, 0.90) !important;
+  border: 1px solid rgba(124, 200, 255, 0.55) !important;
+  box-shadow: 0 24px 50px -12px rgba(47, 125, 255, 0.50) !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+/* ==========================================================================
+   9. ACESSIBILIDADE: REDUCED-MOTION, REDUCED-TRANSPARENCY & RESPONSIVO MOBILE
+   ========================================================================== */
+.pront-sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-view-pane.view-enter-from-right,
+  .panel-view-pane.view-enter-from-left,
+  .pront-patient-row.is-stagger-in,
+  .pront-recipe-card,
+  #ui-items-list .item-row.pront-cascade-in,
+  .pront-loaded-banner,
+  .pront-toast {
+    animation: prontFadeReduced 120ms ease forwards !important;
+  }
+
+  .pront-subview,
+  .panel-mode-indicator,
+  .pro-segmented-slider,
+  .pront-recipe-expandable,
+  .pront-expand-btn svg {
+    transition-duration: 120ms !important;
+    transition-timing-function: ease !important;
+  }
+
+  .pront-skeleton-row {
+    animation: none !important;
+  }
+
+  .patients-protected-content,
+  .pront-privacy-veil,
+  .pront-privacy-card-slot,
+  .pront-lock-shackle,
+  .pront-resume-shackle,
+  .pront-privacy-resume-btn {
+    transition: opacity 140ms linear !important;
+    transform: none !important;
+  }
+
+  @keyframes prontFadeReduced {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  #prescription-pro-sidebar,
+  .pront-group-header,
+  .pront-popover,
+  .pront-toast,
+  .pront-a4-pill,
+  .pront-a4-empty-card {
+    background: var(--pront-solid-bg) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  html[data-theme] body #app-interface #prescription-pro-sidebar .pront-privacy-veil,
+  .pront-privacy-veil {
+    background: #070B16 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar .pront-privacy-veil,
+  html[data-theme="light"] body #app-interface #prescription-pro-sidebar .pront-privacy-veil,
+  html[data-theme="classic-light"] .pront-privacy-veil,
+  html[data-theme="light"] .pront-privacy-veil {
+    background: #F1F5F9 !important;
+  }
+
+  .pront-privacy-scrim {
+    background: #0B1222 !important;
+  }
+
+  html[data-theme="classic-light"] .pront-privacy-scrim,
+  html[data-theme="light"] .pront-privacy-scrim {
+    background: #FFFFFF !important;
+  }
+}
+
+/* Mobile (390x844): prontuário ocupa a tela inteira; A4 vira pré-visualização em tela cheia */
+.pront-mobile-preview-btn {
+  display: none !important;
+}
+
+@media (min-width: 769px) {
+  .preview-pane.is-history-preview {
+    max-width: calc(100vw - 862px) !important;
+  }
+  body.sidebar-collapsed .preview-pane.is-history-preview,
+  #prescript-nav-sidebar.is-collapsed ~ .preview-pane.is-history-preview {
+    max-width: calc(100vw - 662px) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  body.prontuario-mobile-open #prescript-nav-sidebar {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) ~ #prescription-pro-sidebar.is-prontuario-active,
+  #app-interface #prescript-nav-sidebar ~ #prescription-pro-sidebar.is-prontuario-active,
+  body #app-interface #prescription-pro-sidebar.is-prontuario-active {
+    position: fixed !important;
+    inset: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: 100vw !important;
+    min-width: 0 !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    z-index: 10000 !important;
+  }
+
+  .pront-mobile-preview-btn {
+    display: inline-flex !important;
+  }
+
+  .pront-recipe-actions {
+    flex-wrap: wrap !important;
+  }
+
+  .pront-recipe-actions .pront-btn-load-primary {
+    flex: 1 0 100% !important;
+  }
+
+  .pront-recipe-actions .pront-btn-dup-ghost {
+    flex: 1 !important;
+  }
+
+  body #app-interface .preview-pane.is-mobile-fullscreen-preview {
+    position: fixed !important;
+    inset: 0 !important;
+    left: 0 !important;
+    top: 0 !important;
+    margin-left: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    z-index: 10050 !important;
+    background: #070c1a !important;
+    display: flex !important;
+  }
+
+  body #app-interface .preview-pane.is-mobile-fullscreen-preview .pront-a4-pill-close-mobile {
+    display: inline-flex !important;
+    align-items: center !important;
+  }
+}
+
+/* ==========================================================================
+   10. REFINAMENTO TEORIA DO DESIGN (ESCALA MODULAR, WCAG 2.1 AA, AFFORDANCE E FÍSICA)
+   ========================================================================== */
+#prescription-pro-sidebar #panel-view-prontuario .pront-search-box {
+  background: var(--g-field-bg, rgba(255, 255, 255, 0.04)) !important;
+  border: 1px solid var(--border-rest, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: var(--g-field-inner, inset 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.06)) !important;
+  border-radius: 14px !important;
+  transition: all var(--dur-ui, 0.2s) var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)) !important;
+}
+
+#prescription-pro-sidebar #panel-view-prontuario .pront-search-box:hover:not(:focus-within) {
+  background: var(--g-field-hover-bg, rgba(255, 255, 255, 0.058)) !important;
+  border-color: var(--border-hover, rgba(255, 255, 255, 0.18)) !important;
+}
+
+#prescription-pro-sidebar #panel-view-prontuario .pront-search-box:focus-within {
+  background: var(--g-field-bg, rgba(255, 255, 255, 0.04)) !important;
+  border-color: rgba(124, 200, 255, 0.52) !important;
+  box-shadow: var(--g-field-inner, inset 0 1px 2px rgba(0, 0, 0, 0.35)), var(--focus-glow, 0 0 0 2px rgba(124, 200, 255, 0.40), 0 0 14px rgba(47, 125, 255, 0.25)) !important;
+}
+
+#prescription-pro-sidebar #panel-view-prontuario input.pront-search-input {
+  font-size: var(--text-base, 15px) !important;
+  line-height: var(--lh-base, 22px) !important;
+}
+
+#prescription-pro-sidebar #panel-view-prontuario input.pront-search-input::placeholder {
+  color: var(--ink-placeholder, rgba(255, 255, 255, 0.42)) !important;
+}
+
+/* Contraste WCAG 2.1 AA + Escala Modular + Tabular-Nums no Prontuário */
+.panel-header-counter {
+  font-size: var(--text-sm, 13px) !important;
+  line-height: var(--lh-sm, 18px) !important;
+  color: var(--ink-secondary, rgba(226, 232, 240, 0.80)) !important;
+  font-variant-numeric: tabular-nums !important;
+  font-feature-settings: "tnum" 1 !important;
+}
+
+.pront-patient-name {
+  font-size: var(--text-base, 15px) !important;
+  line-height: var(--lh-base, 22px) !important;
+  color: var(--ink-strong, #ffffff) !important;
+}
+
+.pront-patient-card-name {
+  font-size: var(--text-md, 18px) !important;
+  line-height: var(--lh-md, 24px) !important;
+  color: var(--ink-strong, #ffffff) !important;
+}
+
+.pront-patient-meta,
+.pront-patient-card-stats,
+.pront-recipe-meta,
+.pront-recipe-item-poso,
+.pront-state-desc {
+  font-size: var(--text-sm, 13px) !important;
+  line-height: var(--lh-sm, 18px) !important;
+  color: var(--ink-secondary, rgba(226, 232, 240, 0.80)) !important;
+}
+
+.pront-patient-card-stats,
+.pront-cns-row,
+.pront-date-chip,
+.pront-recipe-date,
+.pront-med-count-label,
+.pront-status-chip {
+  font-variant-numeric: tabular-nums !important;
+  font-feature-settings: "tnum" 1 !important;
+}
+
+.pront-date-chip,
+.pront-status-chip,
+.pront-group-header,
+.pront-patient-disambig {
+  font-size: var(--text-xs, 11px) !important;
+  line-height: var(--lh-xs, 16px) !important;
+}
+
+.pront-recipe-date,
+.pront-state-title {
+  font-size: var(--text-base, 15px) !important;
+  line-height: var(--lh-base, 22px) !important;
+}
+
+.pront-chip,
+.pront-sort-btn,
+.pront-detail-back-btn,
+.pront-pin-btn,
+.pront-ghost-btn,
+.pront-btn-load-primary,
+.pront-btn-dup-ghost,
+.pront-more-btn,
+.pront-confirm-btn,
+.pront-search-clear,
+.pront-expand-btn,
+.pront-cns-action,
+.pront-load-more-btn,
+.panel-back-btn,
+.pront-unlink-btn,
+.pront-toast-undo {
+  transition: all var(--dur-ui, 0.2s) var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)) !important;
+}
+
+.pront-chip:active,
+.pront-sort-btn:active,
+.pront-detail-back-btn:active,
+.pront-pin-btn:active,
+.pront-ghost-btn:active,
+.pront-btn-load-primary:active,
+.pront-btn-dup-ghost:active,
+.pront-more-btn:active,
+.pront-confirm-btn:active,
+.pront-search-clear:active,
+.pront-expand-btn:active,
+.pront-cns-action:active,
+.pront-load-more-btn:active,
+.panel-back-btn:active,
+.pront-unlink-btn:active,
+.pront-toast-undo:active {
+  transform: scale(0.98) !important;
+}
+
+.pront-chip:focus-visible,
+.pront-sort-btn:focus-visible,
+.pront-detail-back-btn:focus-visible,
+.pront-pin-btn:focus-visible,
+.pront-ghost-btn:focus-visible,
+.pront-btn-load-primary:focus-visible,
+.pront-btn-dup-ghost:focus-visible,
+.pront-more-btn:focus-visible,
+.pront-confirm-btn:focus-visible,
+.pront-search-clear:focus-visible,
+.pront-expand-btn:focus-visible,
+.pront-cns-action:focus-visible,
+.pront-load-more-btn:focus-visible,
+.panel-back-btn:focus-visible,
+.pront-unlink-btn:focus-visible,
+.pront-toast-undo:focus-visible,
+.pront-patient-row:focus-visible {
+  outline: none !important;
+  box-shadow: var(--focus-glow, 0 0 0 2px rgba(124, 200, 255, 0.40), 0 0 14px rgba(47, 125, 255, 0.25)) !important;
+}
+
+/* Impressão: esconder pílula, empty state, toasts e overlays — e bloquear dados ocultos por LGPD */
+@media print {
+  .pront-a4-pill,
+  .pront-a4-empty,
+  .pront-toast,
+  .pront-privacy-shield,
+  .pront-flip-ghost {
+    display: none !important;
+  }
+
+  html[data-theme] body.pront-privacy-locked #app-interface #panel-view-prontuario,
+  html[data-theme] body.pront-privacy-locked #app-interface #preview-container,
+  html[data-theme] body.pront-privacy-locked #app-interface .preview-pane,
+  body.pront-privacy-locked #panel-view-prontuario,
+  body.pront-privacy-locked #preview-container,
+  body.pront-privacy-locked .preview-pane {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+}
+
+
+/* ============================================================================
+   PRONTUÁRIO SIMPLIFICADO & DIRETO AO PONTO (v2026.11.28)
+   - Remove duplicidade de botão voltar
+   - Cartão do paciente compacto com Fixar integrado
+   - Filtros revelados apenas quando há 3+ receitas
+   - Medicamentos e posologia sempre legíveis direto no cartão
+   - Ação principal única e óbvia ("Usar esta receita") + atalho 1-clique na lista
+   ============================================================================ */
+
+/* Cabeçalho limpo no modo Prontuário (sem data competindo com datas das receitas) */
+#prescription-pro-sidebar.is-prontuario-active .panel-header-date {
+  display: none !important;
+}
+
+#prescription-pro-sidebar.is-prontuario-active .panel-sync-chip {
+  padding: 4px 10px !important;
+  font-size: 11px !important;
+  height: 24px !important;
+  gap: 6px !important;
+}
+
+/* Barra duplicada "← Pacientes | Fixar" ocultada (o ← único no topo já volta) */
+#prontuario-view-detail .pront-detail-topbar.hidden {
+  display: none !important;
+}
+
+#prontuario-view-detail {
+  gap: 12px !important;
+  padding-top: 4px !important;
+}
+
+/* Cartão compacto do paciente */
+#prontuario-view-detail .pront-patient-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 10px !important;
+  padding: 14px 16px !important;
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid rgba(186, 224, 255, 0.11) !important;
+}
+
+html[data-theme="light"] #prontuario-view-detail .pront-patient-card,
+html[data-theme="apple-light"] #prontuario-view-detail .pront-patient-card,
+body.theme-light #prontuario-view-detail .pront-patient-card {
+  background: rgba(15, 23, 42, 0.03) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+}
+
+.pront-patient-card-top {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  width: 100% !important;
+}
+
+.pront-avatar.pront-avatar-md {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  border-radius: 50% !important;
+}
+
+.pront-pin-icon-btn {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(186, 224, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+  color: rgba(203, 213, 225, 0.7) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: all 180ms ease !important;
+}
+
+.pront-pin-icon-btn:hover {
+  color: #f8fafc !important;
+  border-color: rgba(124, 200, 255, 0.32) !important;
+  background: rgba(124, 200, 255, 0.10) !important;
+}
+
+.pront-pin-icon-btn.is-pinned {
+  color: #7cc8ff !important;
+  border-color: rgba(124, 200, 255, 0.42) !important;
+  background: rgba(124, 200, 255, 0.16) !important;
+}
+
+/* Botão "Agendar consulta/retorno" injetado pela Agenda fica alinhado e discreto */
+#pront-patient-card .ag-pront-btn,
+#pront-patient-card button[data-ag-pront] {
+  align-self: flex-start !important;
+  margin-top: 2px !important;
+  padding: 6px 11px !important;
+  border-radius: 9px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  background: rgba(124, 200, 255, 0.08) !important;
+  border: 1px solid rgba(124, 200, 255, 0.16) !important;
+  color: rgba(210, 234, 255, 0.9) !important;
+}
+
+#pront-patient-card .ag-pront-btn:hover,
+#pront-patient-card button[data-ag-pront]:hover {
+  background: rgba(124, 200, 255, 0.15) !important;
+  border-color: rgba(124, 200, 255, 0.34) !important;
+}
+
+/* Cabeçalho claro da lista de receitas */
+.pront-recipes-section-head {
+  display: flex !important;
+  align-items: baseline !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding: 4px 18px 0 !important;
+}
+
+.pront-recipes-section-title {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: rgba(241, 245, 249, 0.92) !important;
+  letter-spacing: -0.01em !important;
+}
+
+.pront-recipes-section-hint {
+  font-size: 11.5px !important;
+  color: rgba(148, 163, 184, 0.75) !important;
+}
+
+html[data-theme="light"] .pront-recipes-section-title,
+html[data-theme="apple-light"] .pront-recipes-section-title,
+body.theme-light .pront-recipes-section-title {
+  color: #0f172a !important;
+}
+
+/* Oculta filtros/busca automaticamente quando há <= 2 receitas */
+.pront-detail-filters.is-auto-hidden {
+  display: none !important;
+}
+
+/* Cartão simplificado de receita */
+.pront-recipe-card--simple {
+  padding: 15px 16px !important;
+  border-radius: 16px !important;
+  gap: 12px !important;
+  background: rgba(255, 255, 255, 0.032) !important;
+  border: 1px solid rgba(186, 224, 255, 0.11) !important;
+  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease !important;
+}
+
+.pront-recipe-card--simple:hover {
+  background: rgba(255, 255, 255, 0.048) !important;
+  border-color: rgba(124, 200, 255, 0.28) !important;
+}
+
+.pront-recipe-card--simple.is-selected {
+  background: rgba(124, 200, 255, 0.065) !important;
+  border-color: rgba(124, 200, 255, 0.44) !important;
+  box-shadow: 0 10px 26px -12px rgba(47, 125, 255, 0.34) !important;
+}
+
+html[data-theme="light"] .pront-recipe-card--simple,
+html[data-theme="apple-light"] .pront-recipe-card--simple,
+body.theme-light .pront-recipe-card--simple {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+.pront-recipe-date-line {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+.pront-newest-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 20px !important;
+  padding: 0 8px !important;
+  border-radius: 999px !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  color: #7cc8ff !important;
+  background: rgba(124, 200, 255, 0.14) !important;
+  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+}
+
+/* Lista legível de medicamentos + posologia direto no cartão */
+.pront-simple-meds-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 10px 12px !important;
+  border-radius: 12px !important;
+  background: rgba(6, 12, 26, 0.36) !important;
+  border: 1px solid rgba(255, 255, 255, 0.05) !important;
+}
+
+html[data-theme="light"] .pront-simple-meds-list,
+html[data-theme="apple-light"] .pront-simple-meds-list,
+body.theme-light .pront-simple-meds-list {
+  background: rgba(15, 23, 42, 0.035) !important;
+  border-color: rgba(15, 23, 42, 0.06) !important;
+}
+
+.pront-simple-med-row {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 9px !important;
+}
+
+.pront-simple-med-dot {
+  width: 6px !important;
+  height: 6px !important;
+  min-width: 6px !important;
+  border-radius: 50% !important;
+  background: #7cc8ff !important;
+  margin-top: 6px !important;
+  opacity: 0.85 !important;
+}
+
+.pront-simple-med-text {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+}
+
+.pront-simple-med-name {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: rgba(244, 247, 252, 0.95) !important;
+  line-height: 1.3 !important;
+}
+
+.pront-simple-med-poso {
+  font-size: 11.5px !important;
+  color: rgba(168, 186, 210, 0.80) !important;
+  line-height: 1.35 !important;
+}
+
+html[data-theme="light"] .pront-simple-med-name,
+html[data-theme="apple-light"] .pront-simple-med-name,
+body.theme-light .pront-simple-med-name {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .pront-simple-med-poso,
+html[data-theme="apple-light"] .pront-simple-med-poso,
+body.theme-light .pront-simple-med-poso {
+  color: #475569 !important;
+}
+
+.pront-simple-more-meds {
+  align-self: flex-start !important;
+  margin-top: 2px !important;
+  padding: 2px 0 !important;
+  border: none !important;
+  background: transparent !important;
+  color: #7cc8ff !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+}
+
+.pront-simple-more-meds:hover {
+  text-decoration: underline !important;
+}
+
+.pront-simple-obs {
+  margin-top: 2px !important;
+  padding-top: 7px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+  font-size: 11.5px !important;
+  color: rgba(186, 204, 228, 0.78) !important;
+}
+
+/* Botão único e claro: "Usar esta receita" */
+.pront-recipe-actions--single {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-top: 2px !important;
+}
+
+.pront-recipe-actions--single .pront-btn-load-primary {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  background: linear-gradient(180deg, rgba(64, 146, 255, 0.94) 0%, rgba(37, 99, 235, 0.96) 100%) !important;
+  border: 1px solid rgba(186, 230, 255, 0.34) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px -8px rgba(37, 99, 235, 0.6) !important;
+}
+
+.pront-recipe-actions--single .pront-btn-load-primary:hover {
+  filter: brightness(1.06) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 10px 24px -8px rgba(56, 152, 255, 0.7) !important;
+}
+
+/* Atalho 1-clique "Usar última" direto na linha do paciente */
+.pront-quick-use-btn {
+  padding: 5px 10px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+  background: rgba(124, 200, 255, 0.11) !important;
+  color: #bae6fd !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  opacity: 0.78 !important;
+  transition: opacity 160ms ease, background 160ms ease, border-color 160ms ease, transform 140ms ease !important;
+}
+
+.pront-patient-row:hover .pront-quick-use-btn,
+.pront-patient-row:focus-within .pront-quick-use-btn,
+.pront-quick-use-btn:hover {
+  opacity: 1 !important;
+  background: rgba(56, 152, 255, 0.24) !important;
+  border-color: rgba(124, 200, 255, 0.54) !important;
+  color: #ffffff !important;
+}
+
+.pront-quick-use-btn:active {
+  transform: scale(0.96) !important;
+}
+
+html[data-theme="light"] .pront-quick-use-btn,
+html[data-theme="apple-light"] .pront-quick-use-btn,
+body.theme-light .pront-quick-use-btn {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.22) !important;
+  color: #1d4ed8 !important;
+}
+
+/* Centralização exata da pílula "Pré-visualização do histórico" acima da folha A4
+   (vence #app-interface.app-fade-in .preview-pane > * que aplicava transform: none !important) */
+html body #app-interface.app-fade-in .preview-pane > #pront-a4-pill.pront-a4-pill,
+html body #app-interface .preview-pane > #pront-a4-pill.pront-a4-pill {
+  position: absolute !important;
+  top: 18px !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translate3d(-50%, 0, 0) !important;
+  animation: none !important;
+  margin: 0 !important;
+}
+
+html body #app-interface.app-fade-in .preview-pane > #pront-a4-pill.pront-a4-pill.hidden,
+html body #app-interface .preview-pane > #pront-a4-pill.pront-a4-pill.hidden {
+  display: none !important;
+}

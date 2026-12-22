@@ -1,0 +1,234 @@
+rules_version = '2';
+
+// ============================================================================
+// PRESCRIPT — REGRAS ESTRITAS DO CLOUD FIRESTORE (CAPS III · TEMPO REAL · LGPD)
+// Escopo em 2 níveis:
+//   1) Institucional compartilhado: units/{unitId}/... (mesma unidade CAPS III)
+//   2) Individual do médico:        usuarios/{uid}/minhas_medicacoes & rascunhos
+// Princípio do menor privilégio · RBAC · Auditoria imutável · Soft Delete
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Funções auxiliares de autenticação e RBAC ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/usuarios/$(uid);
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(userPath(request.auth.uid));
+    }
+
+    function currentUser() {
+      return get(userPath(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return hasUserProfile() && currentUser().ativo == true;
+    }
+
+    function sameUnit(unitId) {
+      return isActiveUser() && currentUser().unitId == unitId;
+    }
+
+    function isPrescriber() {
+      return isActiveUser() && currentUser().role in ['medico', 'admin_unidade'];
+    }
+
+    function isUnitAdmin() {
+      return isActiveUser() && currentUser().role == 'admin_unidade';
+    }
+
+    // Impede que o próprio usuário altere privilégios (role, ativo, unitId)
+    function onlySelfSafeFieldsChanged() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasOnly([
+        'pinHash',
+        'termoAceito',
+        'ultimoAcessoEm',
+        'atualizadoEm',
+        'profiles',
+        'units'
+      ]);
+    }
+
+    function validActiveOrArchivedStatus() {
+      return request.resource.data.status in ['ativo', 'arquivado'];
+    }
+
+    function validPrescriptionStatus() {
+      return request.resource.data.status in ['ativa', 'ativo', 'cancelada', 'cancelado', 'arquivado'];
+    }
+
+    // ========================================================================
+    // 1. PERFIL RBAC E DADOS PESSOAIS DO MÉDICO — usuarios/{uid}
+    // ========================================================================
+    match /usuarios/{uid} {
+      // Leitura: próprio usuário ou admin da mesma unidade
+      allow get: if isSignedIn() && (
+        request.auth.uid == uid ||
+        (isUnitAdmin() && resource.data.unitId == currentUser().unitId)
+      );
+
+      // Listagem restrita ao administrador da mesma unidade
+      allow list: if isUnitAdmin() && resource.data.unitId == currentUser().unitId;
+
+      // Criação restrita à coordenação da unidade (sem cadastro público aberto)
+      allow create: if isUnitAdmin()
+        && request.resource.data.unitId == currentUser().unitId
+        && request.resource.data.role in ['medico', 'equipe_apoio', 'admin_unidade']
+        && request.resource.data.ativo is bool;
+
+      // Atualização:
+      // - Próprio usuário ativo: apenas campos seguros (JAMAIS role, ativo ou unitId)
+      // - Admin da unidade: gestão dos profissionais da própria unidade
+      allow update: if (
+        isActiveUser()
+        && request.auth.uid == uid
+        && onlySelfSafeFieldsChanged()
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.ativo == resource.data.ativo
+        && request.resource.data.unitId == resource.data.unitId
+      ) || (
+        isUnitAdmin()
+        && resource.data.unitId == currentUser().unitId
+        && request.resource.data.unitId == currentUser().unitId
+      );
+
+      allow delete: if false;
+
+      // ---- 1A. Minhas medicações (isolamento estrito por UID do médico) ----
+      match /minhas_medicacoes/{medId} {
+        allow read: if isActiveUser() && request.auth.uid == uid;
+        allow create: if isActiveUser()
+          && request.auth.uid == uid
+          && request.resource.data.ownerUid == uid
+          && validActiveOrArchivedStatus();
+        allow update: if isActiveUser()
+          && request.auth.uid == uid
+          && request.resource.data.ownerUid == uid
+          && validActiveOrArchivedStatus();
+        allow delete: if false;
+      }
+
+      // ---- 1B. Rascunho ativo da prescrição (isolamento estrito por UID) ----
+      match /rascunhos/{draftId} {
+        allow read: if isActiveUser() && request.auth.uid == uid;
+        allow create, update: if isActiveUser()
+          && request.auth.uid == uid
+          && request.resource.data.status in ['rascunho', 'limpo'];
+        allow delete: if false;
+      }
+    }
+
+    // ========================================================================
+    // 2. ESCOPO INSTITUCIONAL COMPARTILHADO (CAPS III) — units/{unitId}/...
+    // ========================================================================
+    match /units/{unitId} {
+      allow read: if sameUnit(unitId);
+      allow write: if isUnitAdmin() && sameUnit(unitId);
+      allow delete: if false;
+
+      // Pacientes — compartilhados em tempo real entre todos os terminais da unidade
+      match /pacientes/{pacienteId} {
+        allow read: if sameUnit(unitId);
+        allow create: if sameUnit(unitId)
+          && request.resource.data.unitId == unitId
+          && validActiveOrArchivedStatus();
+        allow update: if sameUnit(unitId)
+          && request.resource.data.unitId == unitId
+          && validActiveOrArchivedStatus();
+        allow delete: if false;
+      }
+
+      // Prescrições e evoluções — criação/cancelamento apenas por médico ou admin_unidade
+      match /prescricoes/{prescricaoId} {
+        allow read: if sameUnit(unitId);
+        allow create: if isPrescriber()
+          && sameUnit(unitId)
+          && request.resource.data.unitId == unitId
+          && request.resource.data.medicoUid == request.auth.uid
+          && request.resource.data.status in ['ativa', 'ativo'];
+        allow update: if isPrescriber()
+          && sameUnit(unitId)
+          && request.resource.data.unitId == unitId
+          && validPrescriptionStatus();
+        allow delete: if false;
+      }
+
+      // LMEs (Alto-Custo) — compartilhados na unidade; criação/edição apenas prescritores
+      match /lmes/{lmeId} {
+        allow read: if sameUnit(unitId);
+        allow create: if isPrescriber()
+          && sameUnit(unitId)
+          && request.resource.data.unitId == unitId
+          && request.resource.data.medicoUid == request.auth.uid
+          && validActiveOrArchivedStatus();
+        allow update: if isPrescriber()
+          && sameUnit(unitId)
+          && request.resource.data.unitId == unitId
+          && validActiveOrArchivedStatus();
+        allow delete: if false;
+      }
+
+      // Agenda de retornos e atendimentos da unidade
+      match /agenda/{eventoId} {
+        allow read: if sameUnit(unitId);
+        allow create: if sameUnit(unitId)
+          && request.resource.data.unitId == unitId;
+        allow update: if sameUnit(unitId)
+          && request.resource.data.unitId == unitId;
+        allow delete: if false;
+      }
+
+      // Residências Terapêuticas vinculadas à unidade
+      match /residencias/{residenciaId} {
+        allow read: if sameUnit(unitId);
+        allow create: if sameUnit(unitId)
+          && request.resource.data.unitId == unitId
+          && validActiveOrArchivedStatus();
+        allow update: if sameUnit(unitId)
+          && request.resource.data.unitId == unitId
+          && validActiveOrArchivedStatus();
+        allow delete: if false;
+      }
+
+      // Medicamentos customizados da farmácia da unidade
+      match /medicamentos_custom/{medId} {
+        allow read: if sameUnit(unitId);
+        allow create: if isPrescriber()
+          && sameUnit(unitId)
+          && request.resource.data.unitId == unitId
+          && validActiveOrArchivedStatus();
+        allow update: if isPrescriber()
+          && sameUnit(unitId)
+          && request.resource.data.unitId == unitId
+          && validActiveOrArchivedStatus();
+        allow delete: if false;
+      }
+
+      // Trilha de Auditoria Imutável (LGPD / CFM) — SOMENTE CREATE; UPDATE/DELETE PROIBIDOS
+      match /audit_logs/{logId} {
+        allow read: if isUnitAdmin() && sameUnit(unitId);
+        allow create: if sameUnit(unitId)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.unitId == unitId
+          && request.resource.data.acao is string
+          && request.resource.data.acao.size() > 0
+          && request.resource.data.acao.size() <= 64
+          && request.resource.data.criadoEm == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // ---- Bloqueio padrão (Deny by Default) para qualquer outro caminho ----
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

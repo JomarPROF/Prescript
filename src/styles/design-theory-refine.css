@@ -1,0 +1,2319 @@
+/* ==========================================================================
+   PRESCRIPT — REFINAMENTO POR TEORIA DE DESIGN (FONTE ÚNICA DA VERDADE)
+   Consistência · Cor 60-30-10 (100% azul #7cc8ff) · Hierarquia · Gestalt ·
+   Equilíbrio · Feedback · Tipografia (400/500/600 · 11/12/14/16/18px)
+   ========================================================================== */
+
+:root {
+  /* Tipografia — 1 família, 3 pesos (400, 500, 600), 5 tamanhos (11, 12, 14, 16, 18) */
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --t-title: 600 18px/24px var(--font-ui);
+  --t-label: 500 12px/16px var(--font-ui);
+  --t-value: 500 14px/20px var(--font-ui);
+  --t-body: 400 14px/20px var(--font-ui);
+  --t-helper: 400 11px/16px var(--font-ui);
+
+  /* Cor 60-30-10 — 100% Azul (#7cc8ff / #2f7dff) + Neutros + Vinho (#c9768a) só em destrutivo/erro */
+  --bg-top: #0b1226;
+  --bg-bottom: #070c1a;
+  --glass-1: rgba(255, 255, 255, 0.035);
+  --glass-2: rgba(255, 255, 255, 0.045);
+  --glass-3: rgba(255, 255, 255, 0.06);
+  --glass-4: rgba(255, 255, 255, 0.085);
+
+  --acc-cyan: #7cc8ff;
+  --acc-blue: #2f7dff;
+  --ink-92: rgba(255, 255, 255, 0.92);
+  --ink-65: rgba(255, 255, 255, 0.65);
+  --ink-55: rgba(255, 255, 255, 0.55);
+  --ink-45: rgba(255, 255, 255, 0.45);
+  --danger-wine: #c9768a;
+
+  /* Escala única de raios (concêntricos) */
+  --r-1: 8px;
+  --r-2: 12px;
+  --r-3: 16px;
+  --r-4: 20px;
+  --r-5: 26px;
+
+  /* Elevação — 3 níveis + painel */
+  --e0: inset 0 1px 2px rgba(0, 0, 0, 0.30), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  --e1: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.18);
+  --e2: 0 10px 24px -10px rgba(0, 0, 0, 0.50);
+  --e3: var(--g-shadow, 0 28px 70px -18px rgba(3, 8, 28, 0.78));
+
+  /* Hairlines */
+  --hairline: rgba(255, 255, 255, 0.08);
+  --field-border: rgba(255, 255, 255, 0.09);
+  --field-border-hover: rgba(255, 255, 255, 0.16);
+  --field-border-focus: rgba(255, 255, 255, 0.22);
+  --focus-ring-blue: 0 0 0 2px rgba(124, 200, 255, 0.55);
+
+  /* Espaçamento preservado */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-6: 24px;
+}
+
+/* ==========================================================================
+   1. FUNDO 60% AZUL-MARINHO + PAINÉIS 30% LIQUID GLASS (MANTÉM --g-*)
+   ========================================================================== */
+html[data-theme="modern-executive"],
+html[data-theme="modern-executive"] body,
+html[data-theme="modern-executive"] body::before {
+  background: linear-gradient(160deg, var(--bg-top) 0%, var(--bg-bottom) 100%) !important;
+  font-family: var(--font-ui) !important;
+}
+
+/* Mantém toda a interface da central e barra lateral 100% na paleta azul */
+html[data-theme="modern-executive"] {
+  --accent: var(--acc-cyan);
+  --accent-rgb: 124, 200, 255;
+  --accent-strong: var(--acc-blue);
+  --accent-strong-rgb: 47, 125, 255;
+  --ok: var(--acc-cyan);
+  --ok-rgb: 124, 200, 255;
+  --danger: var(--danger-wine);
+  --danger-rgb: 201, 118, 138;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.glass,
+html[data-theme] body #app-interface #prescription-pro-sidebar.glass,
+html[data-theme] body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar {
+  border-radius: var(--r-5) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.025) 100%), rgba(14, 22, 46, 0.62) !important;
+  backdrop-filter: blur(26px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(160%) !important;
+  border: 1px solid var(--hairline) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), var(--e3) !important;
+  font-family: var(--font-ui) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.glass::before,
+html[data-theme] body #app-interface #prescript-nav-sidebar.glass::after,
+html[data-theme] body #app-interface #prescription-pro-sidebar.glass::before,
+html[data-theme] body #app-interface #prescription-pro-sidebar.glass::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* ==========================================================================
+   2. CABEÇALHO DO PAINEL (TÍTULO 18/24 600 + DATA CONTEXTUAL 11/16 400)
+   ========================================================================== */
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-sidebar-header {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: var(--s-3) !important;
+  padding: 14px 24px 12px 24px !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  flex-shrink: 0 !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar .panel-header-top-row {
+  width: 100% !important;
+  display: flex !important;
+  align-items: baseline !important;
+  justify-content: space-between !important;
+  gap: var(--s-3) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-sidebar-title,
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-header-title.pro-sidebar-title {
+  font: var(--t-title) !important;
+  color: var(--ink-92) !important;
+  letter-spacing: -0.015em !important;
+  margin: 0 !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar .panel-header-date {
+  font: var(--t-helper) !important;
+  color: var(--ink-55) !important;
+  font-variant-numeric: tabular-nums !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  margin-left: auto !important;
+}
+
+/* ==========================================================================
+   3. ESTRUTURA EM 3 REGIÕES (GESTALT) + ELIMINAÇÃO DO VAZIO MORTO (~140px)
+   ========================================================================== */
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-views-stage {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-view-prescricao:not([hidden]) {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-view-prescricao #pro-form-scrollable,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-form-scrollable {
+  position: relative !important;
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 12px 24px 10px 24px !important;
+  gap: 0 !important;
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+}
+
+/* Reset total das seções contêiner (.pro-section) — elimina QUALQUER card fantasma/sobreposto e hover legado */
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-section,
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-section:hover,
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-section-patient,
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-section-patient:hover,
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-patient-id,
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-patient-id:hover,
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main,
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main:hover,
+html[data-theme] body #app-interface #prescription-pro-sidebar #card-items,
+html[data-theme] body #app-interface #prescription-pro-sidebar #card-items:hover,
+html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card-content,
+html[data-theme] body #app-interface #prescription-pro-sidebar #manual-ui,
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-views-stage,
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-view-prescricao {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+  outline: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-section::before,
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-section::after,
+html[data-theme] body #app-interface #prescription-pro-sidebar #region-medication-box::before,
+html[data-theme] body #app-interface #prescription-pro-sidebar #region-medication-box::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* Região A — Identificação (sem caixa; divisor reto estático de 1px, SEM animação no hover) */
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-patient-id,
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-patient-id:hover {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  padding: 0 0 16px 0 !important;
+  margin: 0 0 16px 0 !important;
+  border: none !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  border-radius: 0 !important;
+  transition: none !important;
+  animation: none !important;
+  flex-shrink: 0 !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-patient-title-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  margin: 0 0 6px 0 !important;
+}
+
+/* Validação em linha (erro de paciente) */
+html[data-theme] body #app-interface #prescription-pro-sidebar .patient-inline-error {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin-top: 6px !important;
+  font: var(--t-helper) !important;
+  color: var(--danger-wine) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .patient-inline-error.hidden {
+  display: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .patient-inline-error svg {
+  width: 14px !important;
+  height: 14px !important;
+  flex-shrink: 0 !important;
+  color: currentColor !important;
+}
+
+/* Região B — Medicamento (UMA única caixa de região; divisor reto estático, SEM animação no hover) */
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main,
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main:hover {
+  margin: 0 !important;
+  padding: 0 0 16px 0 !important;
+  border: none !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  border-radius: 0 !important;
+  transition: none !important;
+  animation: none !important;
+  flex-shrink: 0 !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #region-medication-box.region-medication-box,
+html[data-theme] body #app-interface #prescription-pro-sidebar #region-medication-box.region-medication-box:hover {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  padding: 16px !important;
+  border-radius: var(--r-4) !important;
+  background: var(--glass-1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  box-shadow: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #manual-ui:not(.hidden) {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #manual-ui.hidden,
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui.hidden,
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-pack-obs-row.hidden {
+  display: none !important;
+}
+
+/* Modo Lote (#fast-ui): alinhamento limpo sem vazio superior + campos no mesmo vidro translúcido da central */
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui:not(.hidden) {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui #lote-dock-toolbar.lote-apple-toolbar,
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui .lote-apple-toolbar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 4px 6px !important;
+  margin: 0 !important;
+  border-radius: var(--r-2) !important;
+  background: var(--glass-2) !important;
+  background-color: var(--glass-2) !important;
+  background-image: none !important;
+  border: 1px solid var(--field-border) !important;
+  box-shadow: var(--e0) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui .lote-apple-btn {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--r-1) !important;
+  color: var(--ink-65) !important;
+  font: 500 12px/16px var(--font-ui) !important;
+  height: 30px !important;
+  padding: 0 8px !important;
+  box-shadow: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui .lote-apple-btn:hover {
+  background: var(--glass-3) !important;
+  border-color: var(--hairline) !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui .lote-apple-btn-danger:hover {
+  background: rgba(201, 118, 138, 0.14) !important;
+  border-color: rgba(201, 118, 138, 0.36) !important;
+  color: var(--danger-wine) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui #lote-editor-wrapper {
+  position: relative !important;
+  width: 100% !important;
+  min-height: 156px !important;
+  max-height: 260px !important;
+  margin: 0 !important;
+  border-radius: var(--r-2) !important;
+  background: var(--glass-2) !important;
+  background-color: var(--glass-2) !important;
+  background-image: none !important;
+  border: 1px solid var(--field-border) !important;
+  box-shadow: var(--e0) !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui #lote-editor-wrapper:hover:not(:focus-within) {
+  border-color: var(--field-border-hover) !important;
+  background: var(--glass-2) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui #lote-editor-wrapper:focus-within {
+  background: rgba(255, 255, 255, 0.055) !important;
+  border-color: var(--field-border-focus) !important;
+  box-shadow: var(--e0), var(--focus-ring-blue) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui #lote-editor-wrapper #fast-input,
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui #lote-editor-wrapper #fast-input-highlights {
+  padding: 12px 14px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: var(--r-2) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui #lote-editor-wrapper #fast-input:focus,
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui #lote-editor-wrapper #fast-input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui #lote-editor-wrapper #fast-input::placeholder {
+  color: var(--ink-45) !important;
+  font: 400 13px/20px var(--font-ui) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui .lote-apple-footer {
+  padding: 2px 2px 0 2px !important;
+  margin: 0 !important;
+  color: var(--ink-55) !important;
+  font: var(--t-helper) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui .lote-apple-footer-meta,
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui .lote-apple-status-pill {
+  color: var(--ink-55) !important;
+  font: var(--t-helper) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui .lote-apple-guide-pill {
+  height: 26px !important;
+  padding: 0 10px !important;
+  border-radius: var(--r-1) !important;
+  background: var(--glass-2) !important;
+  border: 1px solid var(--field-border) !important;
+  color: var(--ink-65) !important;
+  font: 500 11px/16px var(--font-ui) !important;
+  box-shadow: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui .lote-apple-guide-pill:hover {
+  background: var(--glass-3) !important;
+  border-color: var(--field-border-hover) !important;
+  color: var(--ink-92) !important;
+}
+
+/* Região C — Itens (cabeçalho acima da lista, lista flexível flex:1) */
+html[data-theme] body #app-interface #prescription-pro-sidebar #card-items {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 0% !important;
+  min-height: 120px !important;
+  margin-top: 16px !important;
+  padding: 0 !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card-items-header {
+  height: 28px !important;
+  min-height: 28px !important;
+  margin: 0 0 8px 0 !important;
+  padding: 0 !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card-items-header::before {
+  display: none !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card-items-title-group {
+  font: 600 14px/20px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+  gap: var(--s-2) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card-items-title-group svg {
+  width: 16px !important;
+  height: 16px !important;
+  color: var(--acc-cyan) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #items-count-badge.card-items-badge {
+  height: 20px !important;
+  min-width: 24px !important;
+  padding: 0 8px !important;
+  border-radius: var(--r-1) !important;
+  background: rgba(124, 200, 255, 0.14) !important;
+  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+  box-shadow: var(--e1) !important;
+  color: var(--acc-cyan) !important;
+  font: 600 11px/20px var(--font-ui) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card-content {
+  flex: 1 1 0% !important;
+  min-height: 88px !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list.scrollable-list {
+  flex: 1 1 0% !important;
+  min-height: 88px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--s-2) !important;
+  overflow-y: auto !important;
+  padding: 0 !important;
+}
+
+/* Estado vazio CENTRALIZADO na área flexível (elimina o vazio de ~140px) */
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .empty-list-placeholder {
+  flex: 1 1 auto !important;
+  min-height: 70px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  gap: 2px !important;
+  padding: 6px 14px !important;
+  border-radius: var(--r-3) !important;
+  background: var(--glass-1) !important;
+  border: 1px solid var(--hairline) !important;
+  box-shadow: var(--e1) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar .empty-list-icon {
+  width: 22px !important;
+  height: 22px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: rgba(124, 200, 255, 0.72) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .empty-list-icon svg {
+  width: 22px !important;
+  height: 22px !important;
+  stroke-width: 1.6 !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .empty-list-title {
+  font: 500 14px/20px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .empty-list-subtitle {
+  font: var(--t-helper) !important;
+  color: var(--ink-55) !important;
+}
+
+/* ==========================================================================
+   4. COMPONENTE ÚNICO DE CAMPO ([data-field]) — AUDITORIA A (100% CONSISTENTE)
+   ========================================================================== */
+html[data-theme] body #app-interface #prescription-pro-sidebar label,
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-label,
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-title-main {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font: var(--t-label) !important;
+  color: var(--ink-65) !important;
+  margin: 0 0 8px 0 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+/* Ícones de turno (Manhã, Tarde, Noite) — 14px em rgba(124,200,255,.8), texto 100% neutro */
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-standard .pro-col:nth-child(1) .pro-label,
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-standard .pro-col:nth-child(2) .pro-label,
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-standard .pro-col:nth-child(3) .pro-label,
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-standard .pro-col .pro-label {
+  color: var(--ink-65) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-standard .pro-col .pro-label .period-ico {
+  width: 14px !important;
+  height: 14px !important;
+  color: rgba(124, 200, 255, 0.80) !important;
+  stroke-width: 1.6 !important;
+  flex-shrink: 0 !important;
+}
+
+/* TODOS os campos [data-field]: 1 única altura (44px), 1 raio (12px), 1 fundo (.045), 1 borda (.09), 1 sombra (e0) */
+html[data-theme] body #app-interface #prescription-pro-sidebar [data-field],
+html[data-theme] body #app-interface #prescription-pro-sidebar input#patient-name,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field,
+html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper,
+html[data-theme] body #app-interface #prescription-pro-sidebar .apple-select-trigger,
+html[data-theme] body #app-interface #prescription-pro-sidebar input#med-obs {
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
+  border-radius: var(--r-2) !important;
+  background: var(--glass-2) !important;
+  background-color: var(--glass-2) !important;
+  background-image: none !important;
+  border: 1px solid var(--field-border) !important;
+  box-shadow: var(--e0) !important;
+  font: var(--t-value) !important;
+  color: var(--ink-92) !important;
+  box-sizing: border-box !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease, opacity 160ms ease !important;
+}
+
+@media (max-height: 760px) {
+  html[data-theme] body #app-interface #prescription-pro-sidebar [data-field],
+  html[data-theme] body #app-interface #prescription-pro-sidebar input#patient-name,
+  html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field,
+  html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper,
+  html[data-theme] body #app-interface #prescription-pro-sidebar .apple-select-trigger,
+  html[data-theme] body #app-interface #prescription-pro-sidebar input#med-obs {
+    height: 40px !important;
+    min-height: 40px !important;
+    max-height: 40px !important;
+  }
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar [data-field]:hover:not(:disabled),
+html[data-theme] body #app-interface #prescription-pro-sidebar .apple-select-trigger:hover {
+  border-color: var(--field-border-hover) !important;
+  background: var(--glass-2) !important;
+  background-color: var(--glass-2) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar [data-field]:focus,
+html[data-theme] body #app-interface #prescription-pro-sidebar [data-field]:focus-within,
+html[data-theme] body #app-interface #prescription-pro-sidebar input#patient-name:focus,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field:focus-within,
+html[data-theme] body #app-interface #prescription-pro-sidebar input#med-obs:focus,
+html[data-theme] body #app-interface #prescription-pro-sidebar .apple-select-wrapper.open .apple-select-trigger,
+html[data-theme] body #app-interface #prescription-pro-sidebar .apple-select-trigger:focus-visible {
+  border-color: var(--field-border-focus) !important;
+  box-shadow: var(--e0), var(--focus-ring-blue) !important;
+  outline: none !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar [data-field].is-error,
+html[data-theme] body #app-interface #prescription-pro-sidebar input#patient-name.is-error {
+  border-color: rgba(201, 118, 138, 0.60) !important;
+  box-shadow: var(--e0), 0 0 0 2px rgba(201, 118, 138, 0.30) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar [data-field]:disabled {
+  opacity: 0.5 !important;
+  cursor: not-allowed !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar [data-field]::placeholder,
+html[data-theme] body #app-interface #prescription-pro-sidebar [data-field] input::placeholder {
+  font: 400 14px/20px var(--font-ui) !important;
+  color: var(--ink-45) !important;
+}
+
+/* Variante Busca: remove caixa interna #apple-search-master-wrap e unifica com [data-field] */
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field {
+  display: flex !important;
+  align-items: center !important;
+  gap: var(--s-2) !important;
+  padding: 0 6px 0 12px !important;
+  margin: 0 !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field #apple-search-master-wrap,
+html[data-theme] body #app-interface #prescription-pro-sidebar #apple-search-master-wrap {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  flex: 1 1 0% !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #apple-search-master-wrap:focus-within {
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .pro-search-icon-svg {
+  width: 18px !important;
+  height: 18px !important;
+  color: var(--ink-55) !important;
+  stroke-width: 1.6 !important;
+  flex-shrink: 0 !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field input#med-search,
+html[data-theme] body #app-interface #prescription-pro-sidebar #apple-search-master-wrap input#med-search,
+html[data-theme] body #app-interface #prescription-pro-sidebar input#med-search {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  font: var(--t-value) !important;
+  color: var(--ink-92) !important;
+  outline: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field input#med-search:focus,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field input#med-search:focus-visible,
+html[data-theme] body #app-interface #prescription-pro-sidebar .dose-control-wrapper input.dose-input-liquid:focus,
+html[data-theme] body #app-interface #prescription-pro-sidebar .dose-control-wrapper input.dose-input-liquid:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .pro-icon-btn {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  border-radius: var(--r-1) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+  color: var(--ink-65) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .pro-icon-btn:hover {
+  background: var(--glass-3) !important;
+  border-color: var(--hairline) !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .pro-icon-btn.active {
+  background: rgba(124, 200, 255, 0.14) !important;
+  border-color: rgba(124, 200, 255, 0.30) !important;
+  color: var(--acc-cyan) !important;
+}
+
+/* Variante Seletor (Embalagem — .apple-select-trigger): 14px/500, sem fundo preto nem negrito */
+html[data-theme] body #app-interface #prescription-pro-sidebar .apple-select-trigger {
+  padding: 0 12px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .apple-select-trigger > span {
+  font: var(--t-value) !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .apple-select-trigger svg {
+  width: 16px !important;
+  height: 16px !important;
+  color: var(--ink-65) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar select#pack-type option {
+  background-color: #0b1226 !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+
+/* Variante Paciente e Observação */
+html[data-theme] body #app-interface #prescription-pro-sidebar input#patient-name,
+html[data-theme] body #app-interface #prescription-pro-sidebar input#med-obs {
+  padding: 0 12px !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar input#patient-name {
+  padding-right: 36px !important;
+}
+
+/* Variante Stepper (Manhã / Tarde / Noite): SEM caixa interna ao redor do número! */
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-standard.pro-grid {
+  margin: 0 !important;
+  gap: var(--s-3) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper {
+  display: grid !important;
+  grid-template-columns: 28px minmax(0, 1fr) 28px !important;
+  align-items: center !important;
+  padding: 0 7px !important;
+  gap: 4px !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper .spin-btn-circle {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper .spin-btn-circle:hover {
+  background: rgba(124, 200, 255, 0.16) !important;
+  border-color: rgba(124, 200, 255, 0.34) !important;
+  color: #ffffff !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper .spin-btn-circle:active {
+  transform: scale(0.98) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper input.dose-input-liquid {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  font: 600 16px/20px var(--font-ui) !important;
+  font-variant-numeric: tabular-nums !important;
+  text-align: center !important;
+  color: var(--ink-55) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper input.dose-input-liquid.is-dose-active,
+html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper.is-dose-active input.dose-input-liquid {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--ink-92) !important;
+}
+
+/* ==========================================================================
+   5. BOTÕES DE MODO LOTE / FRAÇÕES / DATA — 3 CHIPS TÁTEIS INDEPENDENTES
+   (Sem trilho duplo, sem desalinhamento, estado ON/OFF limpo mesmo combinados)
+   ========================================================================== */
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented.pro-segmented {
+  position: relative !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+}
+
+/* Remove TODOS os pseudo-elementos e sliders legados */
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented::before,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented::after,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-seg-indicator,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segmented-slider,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-seg-icon,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item::before,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item::after,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-label::before,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-label::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* O <label class="pro-segment-item"> é apenas wrapper flexível invisível */
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item:hover,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item:has(input:checked) {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+  cursor: pointer !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item input[type="checkbox"] {
+  position: absolute !important;
+  opacity: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Botão chip tátil individual (OFF: vidro discreto / ON: vidro azulado limpo + LED ciano) */
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-label {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  width: 100% !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  border-radius: var(--r-2) !important;
+  font: 500 12px/16px var(--font-ui) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--ink-65) !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  background-image: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.085) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-sizing: border-box !important;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 120ms ease !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-seg-ico {
+  width: 14px !important;
+  height: 14px !important;
+  flex-shrink: 0 !important;
+  color: var(--ink-55) !important;
+  transition: color 160ms ease !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-seg-state-dot {
+  width: 5px !important;
+  height: 5px !important;
+  border-radius: 999px !important;
+  flex-shrink: 0 !important;
+  margin-left: 2px !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  transition: background 160ms ease, box-shadow 160ms ease, transform 160ms ease !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item:hover .pro-segment-label {
+  background: rgba(255, 255, 255, 0.065) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item:hover .pro-seg-ico {
+  color: var(--ink-92) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item:active .pro-segment-label {
+  transform: scale(0.98) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item input:checked + .pro-segment-label,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item:hover input:checked + .pro-segment-label {
+  background: rgba(124, 200, 255, 0.13) !important;
+  background-image: linear-gradient(180deg, rgba(124, 200, 255, 0.16) 0%, rgba(47, 125, 255, 0.09) 100%) !important;
+  border: 1px solid rgba(124, 200, 255, 0.36) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 8px -3px rgba(47, 125, 255, 0.30) !important;
+  color: #ffffff !important;
+  font-weight: 500 !important;
+  transform: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item input:checked + .pro-segment-label .pro-seg-ico {
+  color: var(--acc-cyan) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item input:checked + .pro-segment-label .pro-seg-state-dot {
+  background: var(--acc-cyan) !important;
+  box-shadow: 0 0 0 2px rgba(124, 200, 255, 0.24) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item input:focus-visible + .pro-segment-label {
+  box-shadow: var(--focus-ring-blue) !important;
+}
+
+/* Ponto extra em "Data" oculto (o próprio pro-seg-state-dot já indica estado) */
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-seg-dot {
+  display: none !important;
+}
+
+/* ==========================================================================
+   7. BOTÕES & HIERARQUIA POR ESTADO ("ADICIONAR" AZUL TONAL + "IMPRIMIR" ACENDE)
+   ========================================================================== */
+html[data-theme] body #app-interface #prescription-pro-sidebar .add-btn-container {
+  margin: 4px 0 0 0 !important;
+  padding: 0 !important;
+}
+
+/* Botão "Adicionar medicamento" — azul TONAL (nunca verde/petróleo!) */
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn,
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn.lote-apple-hero-btn {
+  height: 44px !important;
+  min-height: 44px !important;
+  border-radius: var(--r-2) !important;
+  background: linear-gradient(180deg, rgba(124, 200, 255, 0.30) 0%, rgba(47, 125, 255, 0.26) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30) !important;
+  font: 600 14px/20px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+  text-transform: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: opacity 200ms ease, background 200ms ease, border-color 200ms ease, transform 140ms ease !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn svg {
+  width: 16px !important;
+  height: 16px !important;
+  color: currentColor !important;
+  stroke-width: 1.6 !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn:hover:not(.is-add-disabled):not(:disabled) {
+  background: linear-gradient(180deg, rgba(124, 200, 255, 0.38) 0%, rgba(47, 125, 255, 0.34) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.30) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn:active:not(.is-add-disabled):not(:disabled) {
+  transform: scale(0.98) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn.is-add-disabled,
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn:disabled {
+  opacity: 0.5 !important;
+  background: var(--glass-3) !important;
+  border-color: var(--hairline) !important;
+  box-shadow: none !important;
+  color: var(--ink-65) !important;
+  cursor: not-allowed !important;
+}
+
+/* Ações fantasma 32px no cabeçalho de Itens ("Copiar" e "Excluir") — neutras em repouso! */
+html[data-theme] body #app-interface #prescription-pro-sidebar .items-header-icon-btn,
+html[data-theme] body #app-interface #prescription-pro-sidebar button#clear-all.items-header-icon-btn.is-danger,
+html[data-theme] body #app-interface #prescription-pro-sidebar .items-header-icon-btn.is-danger {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  border-radius: var(--r-1) !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+  color: var(--ink-65) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .items-header-icon-btn:hover:not(:disabled) {
+  background: var(--glass-3) !important;
+  border-color: var(--hairline) !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar button#clear-all.items-header-icon-btn.is-danger:hover:not(:disabled),
+html[data-theme] body #app-interface #prescription-pro-sidebar .items-header-icon-btn.is-danger:hover:not(:disabled) {
+  background: rgba(201, 118, 138, 0.14) !important;
+  border-color: rgba(201, 118, 138, 0.36) !important;
+  color: var(--danger-wine) !important;
+}
+
+/* Cartões da lista de itens */
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .item-row {
+  border-radius: var(--r-3) !important;
+  background: var(--glass-2) !important;
+  border: 1px solid var(--hairline) !important;
+  box-shadow: var(--e1) !important;
+  padding: 12px !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .item-row-med-name {
+  font: 600 14px/20px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .item-row-med-poso {
+  font: 400 12px/16px var(--font-ui) !important;
+  color: var(--ink-65) !important;
+  background: rgba(124, 200, 255, 0.08) !important;
+  border: 1px solid rgba(124, 200, 255, 0.16) !important;
+  border-radius: var(--r-1) !important;
+}
+
+/* Rodapé de impressão + "Imprimir e registrar" (em fluxo flex, SEM sobreposição!) */
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-view-prescricao #pro-dock-container,
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-view-prescricao footer#pro-dock-container.pro-sidebar-footer,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-dock-container,
+html[data-theme] body #app-interface #prescription-pro-sidebar footer.pro-sidebar-footer {
+  position: relative !important;
+  top: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: auto !important;
+  padding: 10px 24px 14px 24px !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-top: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  flex-shrink: 0 !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar button#btn-print.btn-print-liquid {
+  height: 56px !important;
+  min-height: 56px !important;
+  border-radius: var(--r-3) !important;
+  background: linear-gradient(180deg, rgba(124, 200, 255, 0.42) 0%, rgba(47, 125, 255, 0.62) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.26) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), var(--e2) !important;
+  color: #ffffff !important;
+  opacity: 1 !important;
+  cursor: pointer !important;
+  transition: background 240ms ease, border-color 240ms ease, box-shadow 240ms ease, opacity 240ms ease, transform 140ms ease !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar button#btn-print.btn-print-liquid:active:not(.is-print-disabled) {
+  transform: scale(0.98) !important;
+}
+
+/* Estado desabilitado (0 itens): opacity .5, sem gradiente saturado, sem sombra */
+html[data-theme] body #app-interface #prescription-pro-sidebar button#btn-print.btn-print-liquid.is-print-disabled {
+  opacity: 0.5 !important;
+  background: var(--glass-3) !important;
+  border: 1px solid var(--hairline) !important;
+  box-shadow: none !important;
+  cursor: not-allowed !important;
+  filter: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar button#btn-print.btn-print-liquid.is-print-disabled:hover {
+  filter: none !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar button#btn-print .btn-print-title {
+  font: 600 14px/20px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar button#btn-print .badge-count-text {
+  font: var(--t-helper) !important;
+  color: var(--ink-65) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar button#btn-print .btn-print-icon-box {
+  border-radius: var(--r-1) !important;
+  background: rgba(255, 255, 255, 0.10) !important;
+  border: 1px solid var(--hairline) !important;
+}
+
+/* ==========================================================================
+   8. BARRA LATERAL (#prescript-nav-sidebar) — VIDRO CLARO, 14PX/500, SEM CORTE
+   ========================================================================== */
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-brand-text {
+  font: 600 16px/20px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-unit-label,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-section-title,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-section-label,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-crm {
+  font: var(--t-helper) !important;
+  color: var(--ink-55) !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+
+/* Unidade: nome completo em até 2 linhas sem corte brusco (somente expandida) */
+html[data-theme] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-unit-btn {
+  min-height: 44px !important;
+  height: auto !important;
+  padding: 8px 10px !important;
+  border-radius: var(--r-2) !important;
+  background: var(--glass-2) !important;
+  border: 1px solid var(--field-border) !important;
+  box-shadow: var(--e0) !important;
+  align-items: center !important;
+}
+html[data-theme] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-unit-name,
+html[data-theme] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #sidebar-current-unit {
+  font: 500 12px/16px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+  white-space: normal !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+  text-align: left !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-search-box {
+  height: 40px !important;
+  border-radius: var(--r-2) !important;
+  background: var(--glass-2) !important;
+  border: 1px solid var(--field-border) !important;
+  box-shadow: var(--e0) !important;
+}
+html[data-theme] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-search-placeholder {
+  font: 400 14px/20px var(--font-ui) !important;
+  color: var(--ink-45) !important;
+}
+
+/* Remove efeito elástico/bouncing (.lg-stretch-y / .lg-tactile inflate) nos botões da barra lateral
+   e substitui por clique preciso e suave (micro-pressão 0.985 + realce luminoso limpo sem overshoot) */
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.lg-tactile,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.lg-stretch-y,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.lg-stretch-x,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-unit-btn,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-search-box,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-collapse-btn,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-card {
+  animation: none !important;
+  transition:
+    background 160ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 160ms cubic-bezier(0.2, 0, 0, 1),
+    color 160ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 160ms cubic-bezier(0.2, 0, 0, 1),
+    transform 110ms ease-out !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item:active,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.is-lg-pressed,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.lg-tactile:active,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.lg-tactile.is-lg-pressed,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-unit-btn:active,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-search-box:active,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-collapse-btn:active,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-card:active {
+  animation: none !important;
+  transform: scale(0.985) !important;
+  background: rgba(124, 200, 255, 0.14) !important;
+  border-color: rgba(124, 200, 255, 0.24) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.active,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.is-active,
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-nav-item.item.active {
+  animation: none !important;
+  transition:
+    background 180ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+    color 180ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 180ms cubic-bezier(0.2, 0, 0, 1),
+    transform 110ms ease-out !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-active-indicator {
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), opacity 160ms ease !important;
+}
+
+/* Itens da barra lateral: 14px/500, ícones 20px stroke 1.6, inativos 66% */
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item,
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-nav-item.item {
+  min-height: 40px !important;
+  border-radius: var(--r-2) !important;
+  font: 500 14px/20px var(--font-ui) !important;
+  color: rgba(255, 255, 255, 0.66) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item .sidebar-nav-text {
+  font: 500 14px/20px var(--font-ui) !important;
+}
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item svg,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item .sidebar-nav-icon {
+  width: 20px !important;
+  height: 20px !important;
+  stroke-width: 1.6 !important;
+  color: currentColor !important;
+}
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item:hover,
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-nav-item.item:hover {
+  background: var(--glass-3) !important;
+  color: var(--ink-92) !important;
+}
+
+/* Item ATIVO: pílula de vidro clara (sem azul sólido!) + barra 3px #7cc8ff + ícone #7cc8ff + texto 100% */
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.active,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.is-active,
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-nav-item.item.active {
+  background: linear-gradient(180deg, rgba(124, 200, 255, 0.22) 0%, rgba(124, 200, 255, 0.05) 100%), rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: var(--e1) !important;
+  color: #ffffff !important;
+  border-radius: var(--r-2) !important;
+}
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.active::before,
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-nav-item.item.active::before,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.active .sidebar-nav-indicator {
+  width: 3px !important;
+  background: var(--acc-cyan) !important;
+  box-shadow: none !important;
+}
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.active svg,
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-nav-item.item.active .sidebar-nav-icon {
+  color: var(--acc-cyan) !important;
+}
+
+/* Badge de notificações: pílula 20px ciano com texto #0a1f4a */
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-counter-pill,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-badge {
+  height: 20px !important;
+  min-width: 20px !important;
+  padding: 0 6px !important;
+  border-radius: 999px !important;
+  background: var(--acc-cyan) !important;
+  border: none !important;
+  color: #0a1f4a !important;
+  font: 600 11px/20px var(--font-ui) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* Perfil do profissional: 14px/600 sem corte ("Nome Sobrenome") + avatar 100% azul */
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-card {
+  border-radius: var(--r-2) !important;
+  background: var(--glass-2) !important;
+  border: 1px solid var(--hairline) !important;
+  box-shadow: var(--e1) !important;
+}
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-name {
+  font: 600 14px/20px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-avatar {
+  background: linear-gradient(135deg, #4b9eff 0%, #2f7dff 100%) !important;
+  color: #ffffff !important;
+  font: 600 12px/16px var(--font-ui) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+}
+
+/* ==========================================================================
+   9. KEYCAPS DISCRETOS, BARRA RECOLHIDA, BARRA DE ZOOM, TOASTS E FOCO AA
+   ========================================================================== */
+html[data-theme] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) kbd,
+html[data-theme] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-search-kbd,
+html[data-theme] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-nav-badge,
+html[data-theme] body #app-interface #prescription-pro-sidebar button#btn-print kbd,
+html[data-theme] body #app-interface #prescription-pro-sidebar kbd {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 6px !important;
+  border-radius: var(--r-1) !important;
+  background: var(--glass-3) !important;
+  border: 1px solid var(--hairline) !important;
+  box-shadow: none !important;
+  font: 500 11px/16px var(--font-ui) !important;
+  font-variant-numeric: tabular-nums !important;
+  color: var(--ink-65) !important;
+}
+
+/* Estado RECOLHIDO (.is-collapsed / .collapsed): ícones 100% centralizados, zero texto/kbd vazando */
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-brand-text,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-brand-text,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-unit-label,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-unit-label,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-unit-name,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-unit-name,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed #sidebar-current-unit,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed #sidebar-current-unit,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-chevron-icon,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-chevron-icon,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-search-placeholder,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-search-placeholder,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-search-kbd,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-search-kbd,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-nav-section-title,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-nav-section-title,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-nav-text,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-nav-text,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-nav-badge,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-nav-badge,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed kbd,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed kbd,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-profile-info,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-profile-info,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-profile-more-btn,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-profile-more-btn {
+  display: none !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-unit-btn,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-unit-btn,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-search-box,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-search-box {
+  width: 42px !important;
+  height: 42px !important;
+  min-width: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  padding: 0 !important;
+  margin: 0 auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  border-radius: var(--r-2) !important;
+  background: var(--glass-2) !important;
+  border: 1px solid var(--field-border) !important;
+  box-shadow: var(--e0) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-nav-item,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-nav-item {
+  position: relative !important;
+  width: 42px !important;
+  height: 42px !important;
+  min-width: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  padding: 0 !important;
+  margin: 0 auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0 !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-counter-pill:not(.hidden),
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-counter-pill:not(.hidden) {
+  position: absolute !important;
+  top: 4px !important;
+  right: 4px !important;
+  height: 15px !important;
+  min-width: 15px !important;
+  padding: 0 4px !important;
+  font: 600 10px/15px var(--font-ui) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-profile-card,
+html[data-theme] body #app-interface #prescript-nav-sidebar.collapsed .sidebar-profile-card {
+  width: 42px !important;
+  height: 42px !important;
+  padding: 0 !important;
+  margin: 0 auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Pré-visualizador A4 sem clarão/halo azul ou branco em volta da folha */
+html[data-theme] body .preview-pane .a4-page,
+html[data-theme] body .preview-pane .lme-bg-page,
+html[data-theme] body .preview-pane .a4-page-pro {
+  box-shadow: 0 22px 48px -16px rgba(0, 0, 0, 0.68), 0 4px 12px rgba(0, 0, 0, 0.28) !important;
+}
+
+/* Barra de controle da folha (#pz-hud): 100% paleta azul, camada única (sem ::before/::after duplicado) */
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud,
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud {
+  border-radius: var(--r-3) !important;
+  background: rgba(14, 22, 46, 0.80) !important;
+  backdrop-filter: blur(20px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
+  border: 1px solid var(--hairline) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), var(--e2) !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud::before,
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud::after,
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud::before,
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud::after,
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud .pz-group::before,
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud .pz-group::after,
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud #nav-controls::before,
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud #nav-controls::after {
+  content: none !important;
+  display: none !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud .pz-group,
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud #nav-controls {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud #page-indicator,
+html[data-theme] body .preview-pane.pz-enabled #pz-hud #pz-zoom-val.pz-pct-val,
+html[data-theme] body .preview-pane.pz-enabled #pz-hud button#pz-lock-btn .pz-lock-label {
+  font: 500 12px/16px var(--font-ui) !important;
+  font-variant-numeric: tabular-nums !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.is-locked button#pz-lock-btn.pz-lock {
+  border-radius: var(--r-2) !important;
+  background: rgba(124, 200, 255, 0.14) !important;
+  border: 1px solid rgba(124, 200, 255, 0.30) !important;
+  color: var(--acc-cyan) !important;
+  box-shadow: none !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.is-locked button#pz-lock-btn .pz-lock-label {
+  color: var(--acc-cyan) !important;
+}
+
+/* Mantém rótulo "Edição travada" visível em 1280px–1440px+ sem cortar à direita */
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud {
+  gap: 4px !important;
+  padding: 5px 8px !important;
+  max-width: calc(100% - 16px) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud .pz-btn,
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud .pz-nav-btn {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud .pz-divider {
+  margin: 0 2px !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud #page-indicator {
+  padding: 0 4px !important;
+  min-width: 0 !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud #pz-zoom-val.pz-pct-val {
+  min-width: 42px !important;
+  padding: 0 4px !important;
+}
+@media (min-width: 1201px) {
+  html[data-theme] body .preview-pane.pz-enabled #pz-hud.is-locked button#pz-lock-btn.pz-lock {
+    width: auto !important;
+    min-width: 0 !important;
+    height: 28px !important;
+    padding: 0 8px !important;
+    gap: 5px !important;
+  }
+  html[data-theme] body .preview-pane.pz-enabled #pz-hud.is-locked button#pz-lock-btn.pz-lock .pz-lock-label {
+    max-width: 140px !important;
+    opacity: 1 !important;
+    overflow: visible !important;
+    white-space: nowrap !important;
+  }
+}
+
+/* Toasts na mesma paleta azul (+ vinho só em erro) */
+html[data-theme] body #cyber-toast-container .cyber-toast,
+html[data-theme] body .cyber-toast {
+  border-radius: var(--r-3) !important;
+  background: rgba(14, 22, 46, 0.88) !important;
+  border: 1px solid var(--hairline) !important;
+  box-shadow: var(--e2) !important;
+  --toast-color: #7cc8ff;
+  --toast-bg-color: rgba(124, 200, 255, 0.14);
+  --toast-border-color: rgba(124, 200, 255, 0.30);
+}
+html[data-theme] body .cyber-toast.error {
+  --toast-color: #c9768a;
+  --toast-bg-color: rgba(201, 118, 138, 0.14);
+  --toast-border-color: rgba(201, 118, 138, 0.36);
+}
+html[data-theme] body .cyber-toast-title {
+  font: 600 12px/16px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+}
+html[data-theme] body .cyber-toast-msg {
+  font: 400 12px/16px var(--font-ui) !important;
+  color: var(--ink-65) !important;
+}
+html[data-theme] body #cyber-toast-container {
+  z-index: 2147483647 !important;
+}
+html[data-theme] body .cyber-toast .cyber-toast-action-btn {
+  margin-left: 12px !important;
+  height: 28px !important;
+  padding: 0 11px !important;
+  border-radius: 8px !important;
+  background: rgba(124, 200, 255, 0.14) !important;
+  border: 1px solid rgba(124, 200, 255, 0.34) !important;
+  color: #e0f2fe !important;
+  font: 600 11.5px/1 var(--font-ui) !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+}
+html[data-theme] body .cyber-toast .cyber-toast-action-btn:hover {
+  background: rgba(124, 200, 255, 0.26) !important;
+  border-color: rgba(124, 200, 255, 0.54) !important;
+  color: #ffffff !important;
+}
+html[data-theme="classic-light"] body .cyber-toast .cyber-toast-action-btn {
+  background: rgba(37, 99, 235, 0.10) !important;
+  border-color: rgba(37, 99, 235, 0.28) !important;
+  color: #1d4ed8 !important;
+}
+html[data-theme="classic-light"] body .cyber-toast .cyber-toast-action-btn:hover {
+  background: rgba(37, 99, 235, 0.18) !important;
+  color: #1e40af !important;
+}
+
+/* ==========================================================================
+   10. TOOLTIP LIQUID GLASS SUTIL DA BARRA LATERAL (#sidebar-lg-tooltip)
+   Discreto, leve, sem seta nem ponto brilhante — padrão macOS/visionOS
+   ========================================================================== */
+html body #sidebar-lg-tooltip.sidebar-lg-tooltip {
+  position: fixed !important;
+  top: 0;
+  left: 0;
+  z-index: 2147483600 !important;
+  pointer-events: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  max-width: 260px !important;
+  padding: 5px 10px !important;
+  border-radius: 8px !important;
+  background: rgba(11, 18, 38, 0.74) !important;
+  backdrop-filter: blur(16px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 8px 20px -6px rgba(2, 6, 20, 0.45) !important;
+  font: 500 11.5px/15px var(--font-ui) !important;
+  color: rgba(255, 255, 255, 0.86) !important;
+  letter-spacing: -0.005em !important;
+  white-space: nowrap !important;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(-3px, -50%, 0);
+  transition: opacity 120ms ease, transform 140ms cubic-bezier(0.2, 0, 0, 1), visibility 120ms ease !important;
+}
+
+html body #sidebar-lg-tooltip.sidebar-lg-tooltip.is-visible {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: translate3d(0, -50%, 0) !important;
+}
+
+html body #sidebar-lg-tooltip.sidebar-lg-tooltip::before,
+html body #sidebar-lg-tooltip.sidebar-lg-tooltip .lg-tt-dot {
+  display: none !important;
+  content: none !important;
+}
+
+html body #sidebar-lg-tooltip.sidebar-lg-tooltip .lg-tt-label {
+  font: 500 11.5px/15px var(--font-ui) !important;
+  color: rgba(255, 255, 255, 0.86) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+html body #sidebar-lg-tooltip.sidebar-lg-tooltip .lg-tt-kbd {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding-left: 7px !important;
+  border: none !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  height: 12px !important;
+  font: 500 10.5px/12px var(--font-ui) !important;
+  font-variant-numeric: tabular-nums !important;
+  color: rgba(226, 232, 240, 0.50) !important;
+  flex-shrink: 0 !important;
+}
+
+/* Adaptação clara no tema Classic Light */
+html[data-theme="classic-light"] body #sidebar-lg-tooltip.sidebar-lg-tooltip {
+  background: rgba(255, 255, 255, 0.84) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  color: rgba(15, 23, 42, 0.86) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 8px 18px -6px rgba(15, 23, 42, 0.16) !important;
+}
+html[data-theme="classic-light"] body #sidebar-lg-tooltip.sidebar-lg-tooltip .lg-tt-label {
+  color: rgba(15, 23, 42, 0.86) !important;
+}
+html[data-theme="classic-light"] body #sidebar-lg-tooltip.sidebar-lg-tooltip .lg-tt-kbd {
+  background: transparent !important;
+  border-left-color: rgba(15, 23, 42, 0.14) !important;
+  color: rgba(15, 23, 42, 0.48) !important;
+}
+
+/* Foco visível por teclado em todos os controles */
+html[data-theme] body #app-interface button:focus-visible,
+html[data-theme] body #app-interface a:focus-visible,
+html[data-theme] body #app-interface input:focus-visible,
+html[data-theme] body #app-interface select:focus-visible,
+html[data-theme] body #app-interface textarea:focus-visible {
+  outline: none !important;
+  box-shadow: var(--focus-ring-blue) !important;
+}
+
+/* Respeito estrito a acessibilidade de movimento e transparência */
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] body #app-interface *,
+  html[data-theme] body #app-interface *::before,
+  html[data-theme] body #app-interface *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme] body #app-interface #prescript-nav-sidebar.glass,
+  html[data-theme] body #app-interface #prescription-pro-sidebar.glass,
+  html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: #0d152c !important;
+  }
+}
+
+/* ==========================================================================
+   IMPRESSÃO (@media print) — ALTA ESPECIFICIDADE CONTRA OVERRIDES DE TEMA/GLASS
+   Garante que APENAS as folhas A4 da receita saiam na impressão (fundo branco,
+   zero barra lateral, zero formulário, zero HUD, zero popover/tooltip).
+   ========================================================================== */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  html[data-theme],
+  html[data-theme] body {
+    width: 210mm !important;
+    min-width: 210mm !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    color-scheme: light !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html[data-theme] body::before,
+  html[data-theme] body::after {
+    display: none !important;
+    content: none !important;
+  }
+
+  /* Oculta tudo fora do #app-interface (overlays, portais, parallax, tooltips, autocomplete, modais) */
+  html[data-theme] body > *:not(#app-interface),
+  html[data-theme] body #med-ac-popover,
+  html[data-theme] body #med-ac-scrim,
+  html[data-theme] body #sidebar-lg-tooltip,
+  html[data-theme] body #lg-scene-stage,
+  html[data-theme] body #prescript-parallax-bg,
+  html[data-theme] body .toast-notification,
+  html[data-theme] body .modal-overlay,
+  html[data-theme] body #print-hub-modal {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+
+  /* Reseta o container principal para fluxo de documento puro */
+  html[data-theme] body #app-interface {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    width: 210mm !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+
+  /* Oculta barra lateral, formulário de prescrição, prontuário, agenda, manual e qualquer outro irmão */
+  html[data-theme] body #app-interface > *:not(.preview-pane),
+  html[data-theme] body #app-interface #prescript-nav-sidebar,
+  html[data-theme] body #app-interface #prescript-nav-sidebar.glass,
+  html[data-theme] body #app-interface #prescription-pro-sidebar,
+  html[data-theme] body #app-interface #prescription-pro-sidebar.glass,
+  html[data-theme] body #app-interface #app-sidebar,
+  html[data-theme] body #app-interface .sidebar,
+  html[data-theme] body #app-interface .right-sidebar,
+  html[data-theme] body #app-interface #prontuario-panel,
+  html[data-theme] body #app-interface #agenda-workspace,
+  html[data-theme] body #app-interface #manual-med-view,
+  html[data-theme] body #app-interface #rt-workspace {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    width: 0 !important;
+    height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  /* Superfície da pré-visualização vira a folha limpa */
+  html[data-theme] body #app-interface .preview-pane,
+  html[data-theme] body .preview-pane.pz-enabled {
+    display: block !important;
+    position: static !important;
+    width: 210mm !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Oculta HUD de zoom, moldura e controles flutuantes dentro da preview-pane */
+  html[data-theme] body #app-interface .preview-pane > *:not(#preview-container),
+  html[data-theme] body .preview-pane.pz-enabled #pz-hud,
+  html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud,
+  html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud,
+  html[data-theme] body .preview-pane.pz-enabled .pz-hud,
+  html[data-theme] body .preview-pane.pz-enabled .pz-frame,
+  html[data-theme] body .preview-pane.pz-enabled .pz-hint,
+  html[data-theme] body #preview-floating-actions {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+
+  /* Container das páginas A4 sem zoom/transform */
+  html[data-theme] body #app-interface #preview-container,
+  html[data-theme] body #app-interface .zoom-container {
+    display: block !important;
+    position: static !important;
+    transform: none !important;
+    -webkit-transform: none !important;
+    width: 210mm !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  /* Folhas A4 limpas, sem sombra nem bordas arredondadas */
+  html[data-theme] body #app-interface #preview-container > .a4-page,
+  html[data-theme] body #app-interface #preview-container > .lme-bg-page,
+  html[data-theme] body #app-interface #preview-container > .a4-page-pro {
+    display: block !important;
+    position: relative !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    overflow: hidden !important;
+  }
+
+  html[data-theme] body #app-interface #preview-container > .a4-page:last-of-type,
+  html[data-theme] body #app-interface #preview-container > .lme-bg-page:last-of-type,
+  html[data-theme] body #app-interface #preview-container > .a4-page-pro:last-of-type,
+  html[data-theme] body #app-interface #preview-container > *:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  /* Mantém a supressão exata de páginas desmarcadas no Print Hub */
+  html[data-theme] body #app-interface #preview-container > .skip-print-page,
+  html[data-theme] body #app-interface #preview-container > [data-skip-print="true"],
+  html[data-theme] body #app-interface .skip-print-page {
+    display: none !important;
+    visibility: hidden !important;
+    width: 0 !important;
+    height: 0 !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+}
+
+/* ==========================================================================
+   MENU POPOVER DO PERFIL (#sidebar-profile-popover) — UI/UX LIQUID GLASS LIMPO
+   - Alinhado 100% às bordas do card de perfil (ou flutuando à direita se recolhida)
+   - Camada única de vidro óptico (zero bordas duplas, zero caixas dentro de caixas)
+   - Grade de 8pt, contraste WCAG AA, navegação completa por teclado e tema claro
+   ========================================================================== */
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-card.is-popover-open {
+  background: rgba(124, 200, 255, 0.12) !important;
+  border-color: rgba(124, 200, 255, 0.36) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 20px -10px rgba(0, 0, 0, 0.55) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-card.is-popover-open .sidebar-profile-more-btn {
+  color: #7cc8ff !important;
+  background: rgba(124, 200, 255, 0.14) !important;
+}
+
+html[data-theme] body #sidebar-profile-popover.sidebar-profile-popover,
+html body #sidebar-profile-popover.sidebar-profile-popover {
+  position: fixed !important;
+  isolation: isolate !important;
+  width: auto;
+  min-width: 204px !important;
+  max-width: calc(100vw - 24px) !important;
+  padding: 8px !important;
+  border-radius: 16px !important;
+  background:
+    linear-gradient(170deg, rgba(17, 30, 60, 0.92) 0%, rgba(9, 16, 34, 0.97) 100%) !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  border: none !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(124, 200, 255, 0.06),
+    0 24px 56px -14px rgba(2, 6, 23, 0.88),
+    0 8px 20px -6px rgba(2, 6, 23, 0.56) !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  z-index: 100000 !important;
+  font-family: var(--font-ui, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif) !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transform-origin: bottom center !important;
+  transform: translate3d(0, 8px, 0) scale(0.97) !important;
+  animation: none !important;
+  transition:
+    opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 180ms linear !important;
+}
+
+html[data-theme] body #sidebar-profile-popover.sidebar-profile-popover[data-placement="right"],
+html body #sidebar-profile-popover.sidebar-profile-popover[data-placement="right"] {
+  transform-origin: bottom left !important;
+  transform: translate3d(-8px, 0, 0) scale(0.97) !important;
+}
+
+html[data-theme] body #sidebar-profile-popover.sidebar-profile-popover.active,
+html body #sidebar-profile-popover.sidebar-profile-popover.active {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transform: translate3d(0, 0, 0) scale(1) !important;
+  animation: none !important;
+}
+
+/* Borda óptica única (anel biselado de 1px sem borda dupla) */
+html[data-theme] body #sidebar-profile-popover.sidebar-profile-popover::before,
+html body #sidebar-profile-popover.sidebar-profile-popover::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  padding: 1px !important;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.26) 0%, rgba(124, 200, 255, 0.28) 42%, rgba(255, 255, 255, 0.06) 100%) !important;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important;
+  -webkit-mask-composite: xor !important;
+  mask-composite: exclude !important;
+  pointer-events: none !important;
+  z-index: 4 !important;
+}
+
+/* Brilho especular discreto no canto superior esquerdo */
+html[data-theme] body #sidebar-profile-popover.sidebar-profile-popover::after,
+html body #sidebar-profile-popover.sidebar-profile-popover::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  background: radial-gradient(85% 40% at 18% 0%, rgba(124, 200, 255, 0.14), transparent 70%) !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+}
+
+html[data-theme] body #sidebar-profile-popover .popover-profile-header,
+html body #sidebar-profile-popover .popover-profile-header {
+  position: relative !important;
+  z-index: 2 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 8px 8px 10px 8px !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+html[data-theme] body #sidebar-profile-popover .popover-avatar,
+html body #sidebar-profile-popover .popover-avatar {
+  position: relative !important;
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 11px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 6px 14px -4px rgba(2, 6, 23, 0.65) !important;
+}
+
+html[data-theme] body #sidebar-profile-popover .popover-status-dot,
+html body #sidebar-profile-popover .popover-status-dot {
+  position: absolute !important;
+  right: -2px !important;
+  bottom: -2px !important;
+  width: 9px !important;
+  height: 9px !important;
+  border-radius: 50% !important;
+  background: #50a0e8 !important;
+  border: 2px solid #0e1a36 !important;
+  box-shadow: 0 0 8px rgba(80, 160, 232, 0.65) !important;
+}
+
+html[data-theme] body #sidebar-profile-popover .popover-user-meta,
+html body #sidebar-profile-popover .popover-user-meta {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  text-align: left !important;
+}
+
+html[data-theme] body #sidebar-profile-popover .popover-user-name,
+html body #sidebar-profile-popover .popover-user-name {
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  white-space: normal !important;
+  overflow: hidden !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.28 !important;
+  letter-spacing: -0.01em !important;
+  color: rgba(244, 247, 255, 0.96) !important;
+  text-shadow: none !important;
+}
+
+html[data-theme] body #sidebar-profile-popover .popover-user-crm,
+html body #sidebar-profile-popover .popover-user-crm {
+  display: block !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1.3 !important;
+  letter-spacing: 0 !important;
+  color: rgba(124, 200, 255, 0.88) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  width: auto !important;
+}
+
+html[data-theme] body #sidebar-profile-popover .popover-divider,
+html body #sidebar-profile-popover .popover-divider {
+  position: relative !important;
+  z-index: 2 !important;
+  width: calc(100% - 16px) !important;
+  height: 1px !important;
+  margin: 4px auto !important;
+  background: rgba(186, 224, 255, 0.10) !important;
+  border: none !important;
+}
+
+html[data-theme] body #sidebar-profile-popover .popover-actions,
+html body #sidebar-profile-popover .popover-actions {
+  position: relative !important;
+  z-index: 2 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+/* Linhas de ação minimalistas (ZERO borda e ZERO caixa em repouso; fill translúcido apenas no hover/foco) */
+html[data-theme] body #sidebar-profile-popover button.popover-action-item,
+html body #sidebar-profile-popover button.popover-action-item {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-height: 40px !important;
+  margin: 0 !important;
+  padding: 8px 10px !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+  color: rgba(240, 246, 255, 0.90) !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.005em !important;
+  text-align: left !important;
+  transform: none !important;
+  outline: none !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+  transition:
+    background 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 150ms ease,
+    box-shadow 150ms ease,
+    transform 120ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+html[data-theme] body #sidebar-profile-popover button.popover-action-item .popover-action-icon,
+html body #sidebar-profile-popover button.popover-action-item .popover-action-icon {
+  width: 20px !important;
+  height: 20px !important;
+  border-radius: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: rgba(174, 187, 232, 0.82) !important;
+  transition: color 150ms ease !important;
+}
+
+html[data-theme] body #sidebar-profile-popover button.popover-action-item .popover-action-icon svg,
+html body #sidebar-profile-popover button.popover-action-item .popover-action-icon svg {
+  color: inherit !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+html[data-theme] body #sidebar-profile-popover button.popover-action-item .popover-action-label,
+html body #sidebar-profile-popover button.popover-action-item .popover-action-label {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+html[data-theme] body #sidebar-profile-popover button.popover-action-item .popover-action-chevron,
+html body #sidebar-profile-popover button.popover-action-item .popover-action-chevron {
+  flex-shrink: 0 !important;
+  color: rgba(174, 187, 232, 0.42) !important;
+  opacity: 0.72 !important;
+  transform: translateX(0) !important;
+  filter: none !important;
+  transition: opacity 150ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease !important;
+}
+
+html[data-theme] body #sidebar-profile-popover button.popover-action-item:not(.text-danger):hover,
+html body #sidebar-profile-popover button.popover-action-item:not(.text-danger):hover {
+  background: rgba(124, 200, 255, 0.13) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+  transform: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+}
+
+html[data-theme] body #sidebar-profile-popover button.popover-action-item:not(.text-danger):hover .popover-action-icon,
+html body #sidebar-profile-popover button.popover-action-item:not(.text-danger):hover .popover-action-icon,
+html[data-theme] body #sidebar-profile-popover button.popover-action-item:not(.text-danger):focus-visible .popover-action-icon,
+html body #sidebar-profile-popover button.popover-action-item:not(.text-danger):focus-visible .popover-action-icon {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #7cc8ff !important;
+}
+
+html[data-theme] body #sidebar-profile-popover button.popover-action-item:not(.text-danger):hover .popover-action-chevron,
+html body #sidebar-profile-popover button.popover-action-item:not(.text-danger):hover .popover-action-chevron {
+  opacity: 1 !important;
+  color: #7cc8ff !important;
+  transform: translateX(2px) !important;
+}
+
+html[data-theme] body #sidebar-profile-popover button.popover-action-item:focus-visible,
+html body #sidebar-profile-popover button.popover-action-item:focus-visible {
+  background: rgba(124, 200, 255, 0.14) !important;
+  border-color: transparent !important;
+  box-shadow: 0 0 0 2px rgba(124, 200, 255, 0.72) !important;
+  color: #ffffff !important;
+}
+
+/* Ação de saída: vinho dessaturado institucional (limpo em repouso, sem caixa vermelha gritante) */
+html[data-theme] body #sidebar-profile-popover button.popover-action-item.text-danger,
+html body #sidebar-profile-popover button.popover-action-item.text-danger {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #e69aa9 !important;
+}
+
+html[data-theme] body #sidebar-profile-popover button.popover-action-item.text-danger .popover-action-icon,
+html body #sidebar-profile-popover button.popover-action-item.text-danger .popover-action-icon {
+  background: transparent !important;
+  border: none !important;
+  color: #e2889b !important;
+}
+
+html[data-theme] body #sidebar-profile-popover button.popover-action-item.text-danger:hover,
+html body #sidebar-profile-popover button.popover-action-item.text-danger:hover {
+  background: rgba(201, 118, 138, 0.15) !important;
+  border-color: transparent !important;
+  color: #ffe0e6 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme] body #sidebar-profile-popover button.popover-action-item.text-danger:hover .popover-action-icon,
+html body #sidebar-profile-popover button.popover-action-item.text-danger:hover .popover-action-icon,
+html[data-theme] body #sidebar-profile-popover button.popover-action-item.text-danger:focus-visible .popover-action-icon,
+html body #sidebar-profile-popover button.popover-action-item.text-danger:focus-visible .popover-action-icon {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #ffb8c6 !important;
+}
+
+html[data-theme] body #sidebar-profile-popover button.popover-action-item.text-danger:focus-visible,
+html body #sidebar-profile-popover button.popover-action-item.text-danger:focus-visible {
+  background: rgba(201, 118, 138, 0.16) !important;
+  box-shadow: 0 0 0 2px rgba(226, 136, 155, 0.75) !important;
+  color: #ffe0e6 !important;
+}
+
+html[data-theme] body #sidebar-profile-popover button.popover-action-item:active,
+html body #sidebar-profile-popover button.popover-action-item:active {
+  transform: scale(0.985) !important;
+}
+
+/* Tema Claro (classic-light / theme-light) */
+html[data-theme="classic-light"] body #sidebar-profile-popover.sidebar-profile-popover,
+html[data-theme="light"] body #sidebar-profile-popover.sidebar-profile-popover,
+body.theme-light #sidebar-profile-popover.sidebar-profile-popover {
+  background: linear-gradient(170deg, rgba(252, 253, 255, 0.96) 0%, rgba(241, 246, 255, 0.96) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 20px 44px -12px rgba(15, 23, 42, 0.22),
+    0 4px 12px rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="classic-light"] body #sidebar-profile-popover.sidebar-profile-popover::before,
+html[data-theme="light"] body #sidebar-profile-popover.sidebar-profile-popover::before,
+body.theme-light #sidebar-profile-popover.sidebar-profile-popover::before {
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.12) 0%, rgba(37, 99, 235, 0.22) 50%, rgba(15, 23, 42, 0.08) 100%) !important;
+}
+
+html[data-theme="classic-light"] body #sidebar-profile-popover .popover-user-name,
+html[data-theme="light"] body #sidebar-profile-popover .popover-user-name,
+body.theme-light #sidebar-profile-popover .popover-user-name {
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] body #sidebar-profile-popover .popover-user-crm,
+html[data-theme="light"] body #sidebar-profile-popover .popover-user-crm,
+body.theme-light #sidebar-profile-popover .popover-user-crm {
+  color: #2563eb !important;
+}
+
+html[data-theme="classic-light"] body #sidebar-profile-popover .popover-status-dot,
+html[data-theme="light"] body #sidebar-profile-popover .popover-status-dot,
+body.theme-light #sidebar-profile-popover .popover-status-dot {
+  border-color: #f8fafc !important;
+}
+
+html[data-theme="classic-light"] body #sidebar-profile-popover .popover-divider,
+html[data-theme="light"] body #sidebar-profile-popover .popover-divider,
+body.theme-light #sidebar-profile-popover .popover-divider {
+  background: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="classic-light"] body #sidebar-profile-popover button.popover-action-item,
+html[data-theme="light"] body #sidebar-profile-popover button.popover-action-item,
+body.theme-light #sidebar-profile-popover button.popover-action-item {
+  color: #1e293b !important;
+}
+
+html[data-theme="classic-light"] body #sidebar-profile-popover button.popover-action-item .popover-action-icon,
+html[data-theme="light"] body #sidebar-profile-popover button.popover-action-item .popover-action-icon,
+body.theme-light #sidebar-profile-popover button.popover-action-item .popover-action-icon {
+  color: #475569 !important;
+}
+
+html[data-theme="classic-light"] body #sidebar-profile-popover button.popover-action-item:not(.text-danger):hover,
+html[data-theme="light"] body #sidebar-profile-popover button.popover-action-item:not(.text-danger):hover,
+body.theme-light #sidebar-profile-popover button.popover-action-item:not(.text-danger):hover {
+  background: rgba(37, 99, 235, 0.09) !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] body #sidebar-profile-popover button.popover-action-item:not(.text-danger):hover .popover-action-icon,
+html[data-theme="light"] body #sidebar-profile-popover button.popover-action-item:not(.text-danger):hover .popover-action-icon,
+body.theme-light #sidebar-profile-popover button.popover-action-item:not(.text-danger):hover .popover-action-icon {
+  color: #2563eb !important;
+}
+
+html[data-theme="classic-light"] body #sidebar-profile-popover button.popover-action-item.text-danger,
+html[data-theme="light"] body #sidebar-profile-popover button.popover-action-item.text-danger,
+body.theme-light #sidebar-profile-popover button.popover-action-item.text-danger {
+  color: #b91c3a !important;
+}
+
+html[data-theme="classic-light"] body #sidebar-profile-popover button.popover-action-item.text-danger .popover-action-icon,
+html[data-theme="light"] body #sidebar-profile-popover button.popover-action-item.text-danger .popover-action-icon,
+body.theme-light #sidebar-profile-popover button.popover-action-item.text-danger .popover-action-icon {
+  color: #be123c !important;
+}
+
+html[data-theme="classic-light"] body #sidebar-profile-popover button.popover-action-item.text-danger:hover,
+html[data-theme="light"] body #sidebar-profile-popover button.popover-action-item.text-danger:hover,
+body.theme-light #sidebar-profile-popover button.popover-action-item.text-danger:hover {
+  background: rgba(190, 18, 60, 0.08) !important;
+  color: #9f1239 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] body #sidebar-profile-popover.sidebar-profile-popover {
+    transition: opacity 120ms ease !important;
+    transform: none !important;
+  }
+}
+
+@media print {
+  html[data-theme] body #sidebar-profile-popover.sidebar-profile-popover,
+  html body #sidebar-profile-popover.sidebar-profile-popover {
+    display: none !important;
+  }
+}

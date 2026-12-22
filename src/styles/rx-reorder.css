@@ -1,0 +1,333 @@
+/* ============================================================================
+   PRESCRIPT CLOUD — TACTILE LIQUID GLASS DRAG & REORDER (#ui-items-list)
+   Física de segurar (elevação + inclinação dinâmica + selo de posição) e troca
+   fluida com animação FLIP de mola para os itens da receita.
+   ============================================================================ */
+
+/* Respiro interno de 6px no topo e 4px nas laterais para que o 1º card nunca seja cortado
+   pelo overflow da lista ao passar o mouse, clicar, expandir ou pousar */
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list.scrollable-list,
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list,
+html body #app-interface #prescription-pro-sidebar #ui-items-list.scrollable-list,
+html body #app-interface #prescription-pro-sidebar #ui-items-list {
+  padding: 6px 4px 18px 4px !important;
+  margin: -4px -4px 0 -4px !important;
+  width: calc(100% + 8px) !important;
+  box-sizing: border-box !important;
+}
+
+#ui-items-list .item-row {
+  cursor: grab !important;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease !important;
+}
+
+#ui-items-list .item-row:active {
+  cursor: grabbing !important;
+}
+
+/* Micro-compressão tátil imediata no instante em que o usuário segura o card */
+#ui-items-list .item-row.rx-is-pressing {
+  transform: scale(0.986) !important;
+  border-color: rgba(124, 200, 255, 0.42) !important;
+  box-shadow: 0 0 0 1px rgba(124, 200, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+
+/* Alça sutil de 6 pontos à esquerda do medicamento */
+#ui-items-list .rx-drag-grip,
+.rx-drag-floating .rx-drag-grip {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 16px !important;
+  min-width: 16px !important;
+  height: 24px !important;
+  margin-right: 4px !important;
+  color: rgba(186, 210, 240, 0.30) !important;
+  flex-shrink: 0 !important;
+  transition: color 180ms ease, transform 180ms ease !important;
+}
+
+#ui-items-list .item-row:hover .rx-drag-grip,
+#ui-items-list .item-row.rx-is-pressing .rx-drag-grip {
+  color: rgba(124, 200, 255, 0.85) !important;
+}
+
+.rx-drag-floating .rx-drag-grip {
+  color: #7cc8ff !important;
+  transform: scale(1.08) !important;
+}
+
+/* Durante o arrasto, silencia o hover nos demais itens */
+#ui-items-list.rx-is-reordering .item-row {
+  cursor: grabbing !important;
+}
+
+#ui-items-list.rx-is-reordering .item-row:hover {
+  border-color: rgba(186, 224, 255, 0.12) !important;
+}
+
+/* Oculta completamente o item de origem enquanto o card flutuante está no ar */
+html body #ui-items-list .item-row.rx-is-hidden-source {
+  display: none !important;
+}
+
+/* ============================================================================
+   SLOT MAGNÉTICO DE DESTINO (PLACEHOLDER REBAIXADO EM VIDRO LÍQUIDO)
+   ============================================================================ */
+.rx-drag-placeholder {
+  position: relative !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  flex-shrink: 0 !important;
+  border-radius: 14px !important;
+  border: 1.5px dashed rgba(124, 200, 255, 0.52) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(124, 200, 255, 0.095) 0%,
+    rgba(37, 99, 235, 0.055) 100%
+  ) !important;
+  box-shadow:
+    inset 0 0 22px rgba(124, 200, 255, 0.12),
+    0 0 18px -6px rgba(124, 200, 255, 0.26) !important;
+  pointer-events: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  animation: rxPlaceholderPulse 1.6s ease-in-out infinite !important;
+}
+
+.rx-drag-placeholder::after {
+  content: "";
+  width: 48px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(124, 200, 255, 0.72), transparent);
+}
+
+@keyframes rxPlaceholderPulse {
+  0%, 100% {
+    border-color: rgba(124, 200, 255, 0.36);
+    background-color: rgba(124, 200, 255, 0.045);
+  }
+  50% {
+    border-color: rgba(124, 200, 255, 0.68);
+    background-color: rgba(124, 200, 255, 0.10);
+  }
+}
+
+/* ============================================================================
+   CARD FLUTUANTE LIQUID GLASS (ITEM SENDO SEGURADO PELO USUÁRIO)
+   ============================================================================ */
+.rx-drag-floating {
+  position: fixed !important;
+  right: auto !important;
+  bottom: auto !important;
+  z-index: 99999 !important;
+  margin: 0 !important;
+  padding: 12px 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: none !important;
+  box-sizing: border-box !important;
+  border-radius: 16px !important;
+  overflow: visible !important;
+  padding: 0 !important;
+  cursor: grabbing !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+
+  /* Aparência Liquid Glass elevada de alto destaque (fundo denso para leitura nítida sobre outros cards) */
+  background: linear-gradient(
+    140deg,
+    rgba(22, 42, 82, 0.96) 0%,
+    rgba(10, 19, 42, 0.98) 55%,
+    rgba(16, 34, 68, 0.96) 100%
+  ) !important;
+  backdrop-filter: blur(22px) saturate(180%) brightness(1.08) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) brightness(1.08) !important;
+  border: 1.5px solid rgba(145, 212, 255, 0.78) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.56),
+    inset 0 -1px 2px rgba(124, 200, 255, 0.38),
+    0 26px 54px -12px rgba(2, 6, 20, 0.88),
+    0 10px 24px -6px rgba(47, 125, 255, 0.46),
+    0 0 0 3px rgba(124, 200, 255, 0.16) !important;
+
+  transform-origin: center center !important;
+  will-change: transform, top, left !important;
+  transition: box-shadow 220ms ease, border-color 220ms ease !important;
+}
+
+/* Estilos autocontidos do conteúdo clonado dentro do card flutuante (compatível com rx-swipe-item) */
+.rx-drag-floating .rx-item-action,
+.rx-drag-floating .rx-item-controls,
+.rx-drag-floating .rx-item-hover-actions,
+.rx-drag-floating .item-row-actions-v2 {
+  display: none !important;
+}
+
+.rx-drag-floating .rx-item-card,
+.rx-drag-floating .item-row-content-v2 {
+  width: 100% !important;
+  height: 100% !important;
+  padding: 12px 14px 12px 8px !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.rx-drag-floating .rx-drag-handle {
+  flex: 0 0 auto !important;
+  width: 32px !important;
+  height: 44px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #7cc8ff !important;
+  opacity: 0.95 !important;
+}
+
+.rx-drag-floating .rx-item-text,
+.rx-drag-floating .item-row-text-col {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 3px !important;
+}
+
+.rx-drag-floating .rx-item-name,
+.rx-drag-floating .item-row-med-name {
+  font-size: 14px !important;
+  line-height: 19px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  color: rgba(255, 255, 255, 0.95) !important;
+  max-width: 100% !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.rx-drag-floating .rx-item-poso,
+.rx-drag-floating .item-row-med-poso {
+  font-size: 12px !important;
+  line-height: 16.5px !important;
+  font-weight: 400 !important;
+  color: rgba(255, 255, 255, 0.68) !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  max-width: 100% !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+
+/* Selo vivo de posição (#1, #2, #3...) no canto superior direito do card segurado */
+.rx-drag-pos-badge {
+  position: absolute !important;
+  top: -10px !important;
+  right: 12px !important;
+  height: 22px !important;
+  min-width: 28px !important;
+  padding: 0 8px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, #5eb8ff 0%, #2563eb 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  box-shadow: 0 6px 14px -3px rgba(37, 99, 235, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+  color: #ffffff !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.rx-drag-pos-badge.is-bump {
+  transform: scale(1.22) !important;
+}
+
+/* Transição magnética de pouso no slot de destino */
+.rx-drag-floating.is-settling {
+  transition:
+    top 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    left 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 230ms ease,
+    border-color 230ms ease !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 6px 16px -6px rgba(2, 6, 20, 0.45) !important;
+  border-color: rgba(124, 200, 255, 0.45) !important;
+}
+
+.rx-drag-floating.is-settling .rx-drag-pos-badge {
+  opacity: 0 !important;
+  transform: scale(0.75) !important;
+  transition: opacity 150ms ease, transform 150ms ease !important;
+}
+
+/* Flash cristalino discreto de confirmação quando o medicamento pousa na nova posição */
+#ui-items-list .item-row.rx-is-landed {
+  animation: rxLandConfirm 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+
+@keyframes rxLandConfirm {
+  0% {
+    border-color: rgba(124, 200, 255, 0.82);
+    box-shadow: 0 0 0 2px rgba(124, 200, 255, 0.28), 0 10px 24px -10px rgba(47, 125, 255, 0.45);
+  }
+  100% {
+    border-color: rgba(186, 224, 255, 0.14);
+    box-shadow: none;
+  }
+}
+
+/* ============================================================================
+   ADAPTAÇÃO PARA TEMAS CLAROS
+   ============================================================================ */
+html[data-theme="classic-light"] .rx-drag-floating,
+html[data-theme="light"] .rx-drag-floating,
+html[data-theme="apple-light"] .rx-drag-floating,
+body.theme-light .rx-drag-floating {
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.96) 0%, rgba(238, 246, 255, 0.94) 100%) !important;
+  border-color: rgba(37, 99, 235, 0.55) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    0 24px 48px -14px rgba(15, 23, 42, 0.24),
+    0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+}
+
+html[data-theme="classic-light"] .rx-drag-placeholder,
+html[data-theme="light"] .rx-drag-placeholder,
+html[data-theme="apple-light"] .rx-drag-placeholder,
+body.theme-light .rx-drag-placeholder {
+  border-color: rgba(37, 99, 235, 0.42) !important;
+  background: rgba(37, 99, 235, 0.05) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rx-drag-placeholder {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,707 @@
+/* ============================================================================
+   PRESCRIPT — NAVEGADOR DE PÁGINAS APPLE LIQUID GLASS (DYNAMIC ISLAND)
+   1. Zero popover / balão de hover (apenas realce sutil no próprio botão)
+   2. Curvas 100% lisas sem serrilhado nem borda dupla:
+      - Contorno especular único gerado pela biblioteca liquid-glass.js (.lg-overlay)
+      - Zero border/outline CSS conflitante no container .glass em modo backdrop
+      - Bisel calibrado (9px) e refração limpa (24px) proporcionais à altura de 38px
+   3. Auto-retração estilo Dynamic Island por zona de proximidade (~80px)
+      com histerese de 420ms, expansão por teclado (Alt+←/→) e suporte touch
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   1. RESPIRO VERTICAL DA FOLHA A4 QUANDO HÁ MÚLTIPLAS PÁGINAS (ZERO COLISÃO)
+   ---------------------------------------------------------------------------- */
+@media screen {
+  html[data-theme] body:not(.agenda-mode-active) #app-interface .preview-pane.pz-enabled.has-multi-pages:not(.is-history-empty):not(.is-history-preview),
+  body:not(.agenda-mode-active) .preview-pane.pz-enabled.has-multi-pages:not(.is-history-empty):not(.is-history-preview) {
+    padding-bottom: 136px !important;
+  }
+
+  html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud {
+    bottom: 16px !important;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   2. ÂNCORA POSICIONAL ESTÁTICA (.pz-page-nav-anchor) + CÁPSULA LIQUID GLASS
+   - Centralização estrutural via flexbox (left: 0; right: 0; justify-content: center)
+   - Zero dependência de left: 50% + translateX(-50%), imune a qualquer transform
+   - z-index: 1180 (estritamente abaixo do #pz-hud z-index: 1200 e seus popovers)
+   - Supressão suave (150ms) enquanto popovers como "Itens por folha" estão abertos
+   ---------------------------------------------------------------------------- */
+html[data-theme] body .preview-pane.pz-enabled > .pz-page-nav-anchor,
+html body .preview-pane.pz-enabled > .pz-page-nav-anchor,
+.pz-page-nav-anchor {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 78px !important;
+  padding: 0 16px !important;
+  margin: 0 !important;
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+  pointer-events: none !important;
+  /* Estritamente abaixo do #pz-hud (z-index: 1200) e de qualquer popover dele */
+  z-index: 1180 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: translate3d(0, 0, 0) !important;
+  transition:
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0ms linear 0ms !important;
+}
+
+/* Estado suprimido quando "Itens por folha" ou outro popover do HUD inferior está aberto */
+html[data-theme] body .preview-pane.pz-enabled[data-popover-open="true"] > .pz-page-nav-anchor,
+html body .preview-pane.pz-enabled[data-popover-open="true"] > .pz-page-nav-anchor,
+.pz-page-nav-anchor.is-suppressed {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transform: translate3d(0, 6px, 0) !important;
+  transition:
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0ms linear 150ms !important;
+}
+
+.pz-page-nav-anchor.is-suppressed #pz-page-nav-hud.pz-lg-nav,
+.preview-pane.pz-enabled[data-popover-open="true"] #pz-page-nav-hud.pz-lg-nav {
+  pointer-events: none !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav,
+html body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav,
+#pz-page-nav-hud.pz-lg-nav {
+  position: relative !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  margin: 0 !important;
+  width: auto !important;
+  max-width: min(640px, 100%) !important;
+  height: 38px !important;
+  padding: 4px 6px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  border-radius: 999px !important;
+  corner-shape: round !important;
+  /* Zero border/outline/background opaco conflitante com o mapa SVG e .lg-overlay */
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow:
+    0 12px 30px -10px rgba(2, 6, 18, 0.65),
+    0 3px 10px -2px rgba(2, 6, 18, 0.36) !important;
+  color: #f1f5f9 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif !important;
+  isolation: isolate !important;
+  overflow: hidden !important;
+  z-index: 1 !important;
+  /* Mantém opacity: 1 no elemento .glass (regra Chromium backdrop root) */
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transform: none !important;
+  transition:
+    padding 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    gap 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+/* Estado retraído (Dynamic Island compacta): apenas pílula ativa discreta */
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav.is-collapsed,
+#pz-page-nav-hud.pz-lg-nav.is-collapsed {
+  padding: 4px 10px !important;
+  gap: 0 !important;
+  box-shadow:
+    0 8px 22px -8px rgba(2, 6, 18, 0.52),
+    0 2px 6px -2px rgba(2, 6, 18, 0.28) !important;
+}
+
+/* Em modo fallback (sem .lg-overlay SVG), aplica uma única borda suave de 1px */
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav[data-lg-mode="fallback"],
+#pz-page-nav-hud.pz-lg-nav[data-lg-mode="fallback"] {
+  box-shadow:
+    0 0 0 1px rgba(186, 224, 255, 0.22),
+    0 12px 30px -10px rgba(2, 6, 18, 0.65) !important;
+}
+
+/* Desativa ::before / ::after legados completamente */
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav::before,
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav::after,
+#pz-page-nav-hud.pz-lg-nav::before,
+#pz-page-nav-hud.pz-lg-nav::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* Película fumê limpa (SEM inset box-shadow para nunca criar linha dupla com .lg-overlay!) */
+#pz-page-nav-hud.pz-lg-nav > .pz-lg-veil {
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  background: linear-gradient(
+    180deg,
+    rgba(11, 17, 31, 0.72) 0%,
+    rgba(6, 10, 20, 0.80) 100%
+  ) !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+  transition: background 220ms ease, opacity 220ms ease !important;
+}
+
+#pz-page-nav-hud.pz-lg-nav.is-collapsed > .pz-lg-veil {
+  background: linear-gradient(
+    180deg,
+    rgba(11, 17, 31, 0.66) 0%,
+    rgba(6, 10, 20, 0.74) 100%
+  ) !important;
+}
+
+/* Contraste cristalino quando a folha branca A4 passa atrás da cápsula em zoom alto */
+#pz-page-nav-hud.pz-lg-nav.is-over-paper > .pz-lg-veil {
+  background: linear-gradient(
+    180deg,
+    rgba(9, 14, 26, 0.88) 0%,
+    rgba(4, 8, 18, 0.92) 100%
+  ) !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav.is-over-paper,
+#pz-page-nav-hud.pz-lg-nav.is-over-paper {
+  box-shadow:
+    0 14px 34px -8px rgba(2, 6, 18, 0.48),
+    0 2px 10px rgba(2, 6, 18, 0.30) !important;
+}
+
+/* Oculto quando há <= 1 página ou em telas sem folha */
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav:not(.has-pages),
+html[data-theme] body .preview-pane.pz-enabled.is-history-empty #pz-page-nav-hud.pz-lg-nav,
+body.agenda-mode-active #pz-page-nav-hud.pz-lg-nav {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+/* Camadas internas da biblioteca liquid-glass.js preservadas sem distorção */
+#pz-page-nav-hud.pz-lg-nav > .lg-layers {
+  z-index: -1 !important;
+  border-radius: inherit !important;
+  overflow: hidden !important;
+}
+
+#pz-page-nav-hud.pz-lg-nav[data-lg-mode="backdrop"] > .lg-layers > .lg-fill {
+  background: transparent !important;
+}
+
+/* Suaviza levemente o rim overlay nas curvas para 0 serrilhado em 200% zoom */
+#pz-page-nav-hud.pz-lg-nav > .lg-layers > .lg-overlay {
+  opacity: 0.72 !important;
+}
+
+#pz-page-nav-hud.pz-lg-nav > :not(.lg-layers):not(.pz-lg-veil) {
+  position: relative;
+  z-index: 2;
+}
+
+/* ----------------------------------------------------------------------------
+   3. SETAS DE NAVEGAÇÃO LATERAIS (‹ / ›) — RECOLHEM NO ESTADO RETRAÍDO
+   ---------------------------------------------------------------------------- */
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-arrow,
+#pz-page-nav-hud.pz-lg-nav .pz-lg-arrow {
+  flex: 0 0 auto !important;
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 0 !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: rgba(226, 232, 240, 0.76) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+  cursor: pointer !important;
+  opacity: 1 !important;
+  transition:
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease,
+    background-color 140ms ease,
+    color 140ms ease,
+    transform 120ms ease !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav.is-collapsed .pz-lg-arrow,
+#pz-page-nav-hud.pz-lg-nav.is-collapsed .pz-lg-arrow {
+  width: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-arrow:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-arrow:active:not(:disabled) {
+  transform: scale(0.88) !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav:not(.is-collapsed) .pz-lg-arrow:disabled {
+  opacity: 0.24 !important;
+  cursor: default !important;
+  pointer-events: none !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-arrow:focus-visible {
+  outline: 2px solid #7cc8ff !important;
+  outline-offset: 1px !important;
+}
+
+/* ----------------------------------------------------------------------------
+   4. TRILHA ROLÁVEL SEM SCROLLBAR NATIVA + LENTE LÍQUIDA DESLIZANTE SEM RECORTE
+   ---------------------------------------------------------------------------- */
+#pz-page-nav-hud.pz-lg-nav,
+#pz-page-nav-hud.pz-lg-nav *,
+#pz-page-nav-hud.pz-lg-nav .pz-lg-scroll-wrap {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+#pz-page-nav-hud.pz-lg-nav::-webkit-scrollbar,
+#pz-page-nav-hud.pz-lg-nav *::-webkit-scrollbar,
+#pz-page-nav-hud.pz-lg-nav .pz-lg-scroll-wrap::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+.pz-lg-scroll-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  /* Com poucas páginas (2-5 abas) mantém overflow: hidden para jamais disparar scrollbar;
+     só ativa rolagem horizontal (invisível) quando .is-scrollable estiver presente */
+  overflow: hidden !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  border-radius: 999px;
+}
+
+.pz-lg-scroll-wrap.is-scrollable {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+
+.pz-lg-scroll-wrap::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+#pz-page-nav-hud.pz-lg-nav:not(.is-collapsed) .pz-lg-scroll-wrap.has-fade-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 100%);
+}
+
+#pz-page-nav-hud.pz-lg-nav:not(.is-collapsed) .pz-lg-scroll-wrap.has-fade-right {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
+}
+
+#pz-page-nav-hud.pz-lg-nav:not(.is-collapsed) .pz-lg-scroll-wrap.has-fade-left.has-fade-right {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 calc(100% - 18px), transparent 100%);
+}
+
+.pz-lg-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding-block: 1px;
+  box-sizing: border-box;
+  overflow: hidden;
+  touch-action: pan-y;
+  transition: gap 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#pz-page-nav-hud.pz-lg-nav.is-collapsed .pz-lg-track {
+  gap: 0;
+}
+
+/* Lente / Pílula ativa deslizante (ZERO .glass aninhado; 28px centralizada em trilha de 30px para 0 recorte no topo/base) */
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-pill,
+#pz-page-nav-hud.pz-lg-nav .pz-lg-pill {
+  position: absolute !important;
+  top: 1px !important;
+  left: 0 !important;
+  height: 28px !important;
+  box-sizing: border-box !important;
+  width: 40px;
+  border-radius: 999px !important;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(165, 212, 255, 0.13) 55%,
+    rgba(255, 255, 255, 0.08) 100%
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 2px 6px -2px rgba(2, 6, 20, 0.38) !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+  opacity: 1 !important;
+  transform-origin: center center !important;
+  will-change: transform, width, opacity !important;
+  transition: opacity 180ms ease, box-shadow 180ms ease, border-color 180ms ease !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav.is-collapsed .pz-lg-pill,
+#pz-page-nav-hud.pz-lg-nav.is-collapsed .pz-lg-pill {
+  opacity: 0 !important;
+}
+
+#pz-page-nav-hud.pz-lg-nav .pz-lg-pill.is-scrubbing {
+  border-color: rgba(186, 230, 253, 0.5) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    0 4px 14px -2px rgba(56, 189, 248, 0.26) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   5. ABAS SEMÂNTICAS (AUTO-RETRAÇÃO SUAVE + REALCE SUTIL DE HOVER)
+   ---------------------------------------------------------------------------- */
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-tab,
+#pz-page-nav-hud.pz-lg-nav .pz-lg-tab {
+  position: relative !important;
+  z-index: 2 !important;
+  flex: 0 0 auto !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  max-width: 170px !important;
+  padding: 0 11px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: rgba(226, 232, 240, 0.72) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  letter-spacing: -0.005em !important;
+  font-variant-numeric: tabular-nums !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  cursor: pointer !important;
+  outline: none !important;
+  opacity: 1 !important;
+  transition:
+    max-width 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease,
+    color 150ms ease,
+    background-color 150ms ease !important;
+}
+
+/* Realce sutil de hover diretamente no botão (sem balão/popover flutuante) */
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav:not(.is-collapsed) .pz-lg-tab:hover:not(.is-active) {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: rgba(255, 255, 255, 0.96) !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-tab.is-active {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+/* Estado retraído: recolhe todas as abas inativas e mantém a ativa com opacidade levemente suavizada */
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav.is-collapsed .pz-lg-tab:not(.is-active),
+#pz-page-nav-hud.pz-lg-nav.is-collapsed .pz-lg-tab:not(.is-active) {
+  max-width: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav.is-collapsed .pz-lg-tab.is-active,
+#pz-page-nav-hud.pz-lg-nav.is-collapsed .pz-lg-tab.is-active {
+  padding: 0 4px !important;
+  opacity: 0.84 !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-tab:focus-visible {
+  outline: 2px solid #7cc8ff !important;
+  outline-offset: -2px !important;
+}
+
+.pz-lg-num {
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  opacity: 0.88;
+}
+
+.pz-lg-tab.is-active .pz-lg-num {
+  opacity: 1;
+}
+
+.pz-lg-dot {
+  width: 6px !important;
+  height: 6px !important;
+  border-radius: 50% !important;
+  flex-shrink: 0 !important;
+  background: #38bdf8;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pz-lg-tab.is-active .pz-lg-dot {
+  transform: scale(1.12);
+}
+
+/* Paleta semântica por tipo de documento */
+.pz-lg-tab[data-kind="rx"] .pz-lg-dot     { background: #38bdf8; box-shadow: 0 0 6px rgba(56, 189, 248, 0.5); }
+.pz-lg-tab[data-kind="guide"] .pz-lg-dot  { background: #00d2d3; box-shadow: 0 0 6px rgba(0, 210, 211, 0.5); }
+.pz-lg-tab[data-kind="lme"] .pz-lg-dot    { background: #34d399; box-shadow: 0 0 6px rgba(52, 211, 153, 0.5); }
+.pz-lg-tab[data-kind="6m"] .pz-lg-dot     { background: #60a5fa; box-shadow: 0 0 6px rgba(96, 165, 250, 0.5); }
+.pz-lg-tab[data-kind="ward"] .pz-lg-dot   { background: #a78bfa; box-shadow: 0 0 6px rgba(167, 139, 250, 0.5); }
+.pz-lg-tab[data-kind="exams"] .pz-lg-dot  { background: #fbbf24; box-shadow: 0 0 6px rgba(251, 191, 36, 0.5); }
+.pz-lg-tab[data-kind="ctrl"] .pz-lg-dot   { background: #f472b6; box-shadow: 0 0 6px rgba(244, 114, 182, 0.5); }
+
+.pz-lg-label {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 96px;
+  opacity: 1;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  transition: max-width 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, margin 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* No modo compacto (4+ páginas), inativas escondem rótulo de Receita e mantêm apenas "01 •" */
+.pz-lg-track.is-compact-mode .pz-lg-tab:not(.is-active) {
+  padding: 0 8px !important;
+  gap: 5px !important;
+}
+
+.pz-lg-track.is-compact-mode .pz-lg-tab:not(.is-active) .pz-lg-label.is-collapsible {
+  max-width: 0;
+  opacity: 0;
+  margin-left: -5px;
+}
+
+/* ----------------------------------------------------------------------------
+   6. TRANSIÇÃO ZERO-BLINK NA FOLHA A4 (EMPILHADA — SEM QUEDA DE OPACIDADE SOBRE FUNDO ESCURO)
+   - Folha anterior permanece 100% opaca por baixo enquanto a nova entra por cima (mesma escala)
+   - Trocas entre escalas distintas (ex.: LME <-> 6 meses, Receita <-> Guia) são síncronas e limpas
+   ---------------------------------------------------------------------------- */
+.preview-pane.pz-enabled #preview-container {
+  position: relative;
+}
+
+@keyframes pzSheetRevealNext {
+  from {
+    opacity: 0;
+    transform: translate3d(7px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pzSheetRevealPrev {
+  from {
+    opacity: 0;
+    transform: translate3d(-7px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media screen {
+  .preview-pane.pz-enabled #preview-container > .pz-sheet-outgoing {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: none !important;
+    z-index: 1 !important;
+  }
+
+  .preview-pane.pz-enabled #preview-container > .a4-page.vsg-a4-page.pz-sheet-outgoing {
+    display: flex !important;
+  }
+
+  .preview-pane.pz-enabled #preview-container > .pz-sheet-entering-next {
+    position: relative !important;
+    z-index: 2 !important;
+    animation: pzSheetRevealNext 145ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+
+  .preview-pane.pz-enabled #preview-container > .pz-sheet-entering-prev {
+    position: relative !important;
+    z-index: 2 !important;
+    animation: pzSheetRevealPrev 145ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   7. TEMA CLARO (CLASSIC-LIGHT / data-glass-appearance="light")
+   ---------------------------------------------------------------------------- */
+html[data-theme="classic-light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav,
+html[data-theme="light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav {
+  box-shadow:
+    0 12px 28px -10px rgba(15, 23, 42, 0.20),
+    0 3px 10px -2px rgba(15, 23, 42, 0.10) !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav[data-lg-mode="fallback"],
+html[data-theme="light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav[data-lg-mode="fallback"] {
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.14),
+    0 12px 28px -10px rgba(15, 23, 42, 0.18) !important;
+}
+
+html[data-theme="classic-light"] #pz-page-nav-hud.pz-lg-nav > .pz-lg-veil,
+html[data-theme="light"] #pz-page-nav-hud.pz-lg-nav > .pz-lg-veil {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(241, 245, 249, 0.90) 100%
+  ) !important;
+}
+
+html[data-theme="classic-light"] #pz-page-nav-hud.pz-lg-nav.is-over-paper > .pz-lg-veil,
+html[data-theme="light"] #pz-page-nav-hud.pz-lg-nav.is-over-paper > .pz-lg-veil {
+  background: linear-gradient(
+    180deg,
+    rgba(248, 250, 252, 0.94) 0%,
+    rgba(236, 243, 252, 0.96) 100%
+  ) !important;
+}
+
+html[data-theme="classic-light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-pill,
+html[data-theme="light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-pill {
+  background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%) !important;
+  border: 1px solid rgba(36, 102, 229, 0.24) !important;
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.14) !important;
+}
+
+html[data-theme="classic-light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-tab,
+html[data-theme="light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-tab {
+  color: #475569 !important;
+}
+
+html[data-theme="classic-light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav:not(.is-collapsed) .pz-lg-tab:hover:not(.is-active),
+html[data-theme="light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav:not(.is-collapsed) .pz-lg-tab:hover:not(.is-active) {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-tab.is-active,
+html[data-theme="light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-tab.is-active {
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-arrow,
+html[data-theme="light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-arrow {
+  color: #475569 !important;
+}
+
+html[data-theme="classic-light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-arrow:hover:not(:disabled),
+html[data-theme="light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-nav .pz-lg-arrow:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.07) !important;
+  color: #0f172a !important;
+}
+
+/* ----------------------------------------------------------------------------
+   8. ACESSIBILIDADE (REDUCE MOTION / REDUCE TRANSPARENCY) & IMPRESSÃO
+   ---------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .pz-page-nav-anchor,
+  #pz-page-nav-hud.pz-lg-nav,
+  #pz-page-nav-hud.pz-lg-nav .pz-lg-arrow,
+  #pz-page-nav-hud.pz-lg-nav .pz-lg-track,
+  #pz-page-nav-hud.pz-lg-nav .pz-lg-tab,
+  #pz-page-nav-hud.pz-lg-nav .pz-lg-label,
+  #pz-page-nav-hud.pz-lg-nav .pz-lg-pill,
+  .preview-pane.pz-enabled #preview-container > .pz-sheet-entering-next,
+  .preview-pane.pz-enabled #preview-container > .pz-sheet-entering-prev {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme="dark"] #pz-page-nav-hud.pz-lg-nav:not([data-lg-mode="backdrop"]) > .pz-lg-veil {
+    background: #0b1222 !important;
+  }
+  html[data-theme="classic-light"] #pz-page-nav-hud.pz-lg-nav:not([data-lg-mode="backdrop"]) > .pz-lg-veil {
+    background: #ffffff !important;
+  }
+}
+
+@media print {
+  .pz-page-nav-anchor,
+  #pz-page-nav-anchor,
+  #pz-page-nav-hud,
+  #pz-page-nav-hud.pz-lg-nav {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  #preview-container > .pz-sheet-outgoing,
+  #preview-container > .pz-sheet-entering-next,
+  #preview-container > .pz-sheet-entering-prev {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    z-index: 1 !important;
+  }
+}

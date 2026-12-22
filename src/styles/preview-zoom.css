@@ -1,0 +1,998 @@
+/* ==========================================================================
+   PREVIEW ZOOM & PAN — Navegação livre do pré-visualizador de receitas
+   (arrastar com o mouse, zoom pela bolinha, HUD de zoom e bloqueio)
+   ========================================================================== */
+
+/* O painel deixa de rolar: a navegação passa a ser feita por arrastar/zoom */
+.preview-pane.pz-enabled {
+    overflow: hidden !important;
+    overscroll-behavior: contain;
+    background: transparent !important;
+}
+.preview-pane.pz-enabled {
+    cursor: grab;
+}
+.preview-pane.pz-space-grab,
+.preview-pane.pz-space-grab * {
+    cursor: grab !important;
+}
+.preview-pane.pz-enabled #preview-container {
+    transform-origin: 50% 0 !important;
+    zoom: 1 !important;
+    -webkit-font-smoothing: auto !important;
+    -moz-osx-font-smoothing: auto !important;
+    text-rendering: optimizeLegibility !important;
+}
+
+/* ==========================================================================
+   NITIDEZ VETORIAL EM PASSE ÚNICO (Elimina dupla escala e serrilhado/borrão)
+   - Remove qualquer transform: scale(...) ou zoom fixo aninhado nas folhas
+   - Aplica um único CSS zoom nativo (--pz-sheet-zoom) que re-rasteriza
+     fontes (ClearType/DirectWrite), bordas e imagens em alta definição real
+   ========================================================================== */
+@media screen {
+    /* Centralização vertical simétrica do Receituário entre o topo da janela e o HUD inferior */
+    html[data-theme] body:not(.agenda-mode-active):not(.ward-mode-active):not(.lme-mode-active) #app-interface .preview-pane.pz-enabled:not(.is-history-empty):not(.is-history-preview),
+    body:not(.agenda-mode-active):not(.ward-mode-active):not(.lme-mode-active) .preview-pane.pz-enabled:not(.is-history-empty):not(.is-history-preview) {
+        padding-top: 24px !important;
+        padding-bottom: 92px !important;
+        justify-content: center !important;
+    }
+
+    html[data-theme] body:not(.agenda-mode-active) #app-interface .preview-pane.pz-enabled #preview-container,
+    body:not(.agenda-mode-active) .preview-pane.pz-enabled #preview-container {
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+    }
+
+    /* Quando há barra/dica no topo (Internamento, Alto-Custo ou Histórico A4), centraliza entre a barra superior e o HUD inferior */
+    html[data-theme] body.ward-mode-active #app-interface .preview-pane.pz-enabled:not(.is-history-empty),
+    body.ward-mode-active .preview-pane.pz-enabled:not(.is-history-empty),
+    html[data-theme] body.lme-mode-active #app-interface .preview-pane.pz-enabled:not(.is-history-empty),
+    body.lme-mode-active .preview-pane.pz-enabled:not(.is-history-empty),
+    html[data-theme] body #app-interface .preview-pane.pz-enabled.is-history-preview,
+    .preview-pane.pz-enabled.is-history-preview {
+        padding-top: 68px !important;
+        padding-bottom: 84px !important;
+        justify-content: center !important;
+    }
+
+    .preview-pane.pz-enabled #preview-container > .a4-page,
+    .preview-pane.pz-enabled #preview-container > .a4-page-pro,
+    .preview-pane.pz-enabled #preview-container > .lme-bg-page,
+    .preview-pane.pz-enabled #preview-container > .ward-print-wrapper > .ward-landscape-page {
+        zoom: var(--pz-sheet-zoom, 1) !important;
+        transform: none !important;
+        margin-bottom: 0 !important;
+        -webkit-font-smoothing: auto !important;
+        -moz-osx-font-smoothing: auto !important;
+        text-rendering: optimizeLegibility !important;
+    }
+
+    .preview-pane.pz-enabled #preview-container img {
+        image-rendering: auto !important;
+    }
+}
+
+/* Elevação realista de papel físico (Studio multi-layer shadow stack) */
+.preview-pane.pz-enabled .a4-page,
+.preview-pane.pz-enabled .lme-bg-page,
+.preview-pane.pz-enabled .a4-page-pro {
+    border: none !important;
+    border-radius: 4px !important;
+    box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.08),
+        0 4px 12px -2px rgba(0, 0, 0, 0.28),
+        0 16px 36px -6px rgba(0, 0, 0, 0.52),
+        0 36px 80px -14px rgba(0, 0, 0, 0.72),
+        0 0 0 1px rgba(0, 0, 0, 0.07) !important;
+    transition: box-shadow 0.3s ease !important;
+}
+
+@media print {
+    .preview-pane.pz-enabled .a4-page,
+    .preview-pane.pz-enabled .lme-bg-page,
+    .preview-pane.pz-enabled .a4-page-pro {
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+}
+
+/* Durante o arraste */
+body .preview-pane.pz-dragging,
+body .preview-pane.pz-dragging * {
+    cursor: grabbing !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   Moldura de estado (brilho ao bloquear)
+   -------------------------------------------------------------------------- */
+.pz-frame {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    z-index: 1150;
+    box-shadow: inset 0 0 0 0 rgba(255, 255, 255, 0);
+    transition: box-shadow 0.3s ease;
+}
+.preview-pane.pz-locked .pz-frame {
+    box-shadow: none !important;
+    border: none !important;
+}
+.pz-frame.pz-flash-lock,
+.pz-frame.pz-flash-unlock {
+    animation: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   HUD (cápsula flutuante estilo Apple Dynamic Island)
+   -------------------------------------------------------------------------- */
+.pz-hud {
+    position: absolute;
+    left: 0;
+    right: 0;
+    margin: 0 auto;
+    width: max-content;
+    bottom: 20px;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 10px;
+    border-radius: 999px;
+    background: rgba(20, 24, 36, 0.78);
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow:
+        0 20px 45px -12px rgba(0, 0, 0, 0.75),
+        0 4px 12px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: #e2e8f0;
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease, opacity 0.3s ease;
+}
+.pz-hud.pz-intro {
+    animation: pzHudIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.pz-hud.is-active {
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow:
+        0 20px 45px -12px rgba(0, 0, 0, 0.75),
+        0 4px 12px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+.pz-hud.is-locked {
+    border-color: rgba(255, 255, 255, 0.12);
+}
+.pz-hud.pz-shake {
+    animation: pzShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+.preview-pane:has(#preview-container:empty) .pz-hud {
+    opacity: 0.55;
+}
+
+/* --------------------------------------------------------------------------
+   Limit Popover & Group (Integrado perfeitamente no HUD principal)
+   -------------------------------------------------------------------------- */
+.pz-limit-group {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+#pz-hud .pz-limit-popover {
+    position: absolute;
+    bottom: calc(100% + 14px);
+    left: 0;
+    width: 268px;
+    background:
+        radial-gradient(110% 75% at 16% 0%, rgba(124, 200, 255, 0.14) 0%, rgba(124, 200, 255, 0) 58%),
+        linear-gradient(180deg, rgba(13, 21, 42, 0.97) 0%, rgba(9, 15, 32, 0.985) 100%) !important;
+    backdrop-filter: blur(28px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+    border: none !important;
+    border-radius: 18px !important;
+    padding: 14px 16px 12px 16px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        inset 0 -1px 0 rgba(124, 200, 255, 0.06),
+        0 24px 48px -12px rgba(0, 0, 0, 0.78),
+        0 8px 20px -6px rgba(0, 0, 0, 0.5) !important;
+    font-family: var(--font-ui, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
+    isolation: isolate;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px) scale(0.97);
+    transform-origin: bottom left;
+    transition: opacity 160ms ease, transform 180ms cubic-bezier(0.2, 0, 0, 1), visibility 160ms ease;
+    pointer-events: none;
+    z-index: 1300;
+}
+#pz-hud .pz-limit-popover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(124, 200, 255, 0.26) 42%, rgba(255, 255, 255, 0.06) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 2;
+}
+#pz-hud .pz-limit-group.is-open .pz-limit-popover {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+}
+#pz-hud .pz-limit-group.is-open #pz-limit-toggle {
+    background: rgba(124, 200, 255, 0.16);
+    color: #7cc8ff;
+}
+
+.pz-lp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.pz-lp-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.pz-lp-ico {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: rgba(124, 200, 255, 0.14);
+    border: 1px solid rgba(124, 200, 255, 0.26);
+    color: #7cc8ff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.pz-lp-title {
+    font-size: 13px;
+    line-height: 17px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.94);
+    letter-spacing: -0.01em;
+}
+.pz-lp-sub {
+    font-size: 11px;
+    line-height: 14px;
+    color: rgba(226, 232, 240, 0.56);
+    margin-top: 1px;
+}
+.pz-lp-val-pill {
+    min-width: 28px;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: rgba(124, 200, 255, 0.14);
+    border: 1px solid rgba(124, 200, 255, 0.34);
+    color: #7cc8ff;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.pz-lp-slider-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 0 2px;
+}
+.pz-lp-track-box {
+    position: relative;
+    height: 22px;
+    display: flex;
+    align-items: center;
+}
+.pz-lp-track-bg {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.10);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+    pointer-events: none;
+}
+.pz-lp-track-fill {
+    height: 100%;
+    width: 57.14%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #3b82f6 0%, #7cc8ff 100%);
+    box-shadow: 0 0 10px rgba(124, 200, 255, 0.55);
+    transition: width 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#pz-hud .pz-limit-popover input.pz-lp-range {
+    position: relative;
+    z-index: 2;
+    width: 100% !important;
+    height: 22px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    cursor: pointer;
+    outline: none !important;
+}
+#pz-hud .pz-limit-popover input.pz-lp-range::-webkit-slider-runnable-track {
+    height: 6px;
+    background: transparent;
+    border: none;
+}
+#pz-hud .pz-limit-popover input.pz-lp-range::-webkit-slider-thumb {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    width: 18px;
+    height: 18px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #dbeeff 58%, #93c5fd 100%);
+    border: 1.5px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+        0 2px 10px rgba(2, 6, 20, 0.65),
+        0 0 0 3px rgba(124, 200, 255, 0.22);
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+}
+#pz-hud .pz-limit-popover input.pz-lp-range:hover::-webkit-slider-thumb,
+#pz-hud .pz-limit-popover input.pz-lp-range:active::-webkit-slider-thumb {
+    transform: scale(1.14);
+    box-shadow:
+        0 3px 14px rgba(2, 6, 20, 0.72),
+        0 0 0 4px rgba(124, 200, 255, 0.36);
+}
+#pz-hud .pz-limit-popover input.pz-lp-range::-moz-range-track {
+    height: 6px;
+    background: transparent;
+    border: none;
+}
+#pz-hud .pz-limit-popover input.pz-lp-range::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #dbeeff 58%, #93c5fd 100%);
+    border: 1.5px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 2px 10px rgba(2, 6, 20, 0.65), 0 0 0 3px rgba(124, 200, 255, 0.22);
+}
+
+.pz-lp-scale {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+}
+#pz-hud .pz-limit-popover button.pz-lp-tick {
+    position: relative;
+    width: 22px !important;
+    height: 20px !important;
+    min-height: 20px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: rgba(203, 213, 225, 0.52) !important;
+    font-family: inherit !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer;
+    transition: color 140ms ease, background 140ms ease;
+}
+#pz-hud .pz-limit-popover button.pz-lp-tick:hover {
+    color: rgba(248, 250, 252, 0.92) !important;
+    background: rgba(124, 200, 255, 0.12) !important;
+}
+#pz-hud .pz-limit-popover button.pz-lp-tick.is-active {
+    color: #7cc8ff !important;
+    font-weight: 700 !important;
+    background: rgba(124, 200, 255, 0.14) !important;
+}
+#pz-hud .pz-limit-popover button.pz-lp-tick.is-rec::after {
+    content: "";
+    position: absolute;
+    bottom: -2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: rgba(124, 200, 255, 0.72);
+}
+
+.pz-lp-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.pz-lp-density {
+    font-size: 11px;
+    color: rgba(226, 232, 240, 0.56);
+}
+#pz-hud .pz-limit-popover button.pz-lp-reset {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #7cc8ff !important;
+    font-family: inherit !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+    cursor: pointer;
+    padding: 3px 6px !important;
+    margin: -3px -6px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    border-radius: 6px !important;
+    transition: background 140ms ease, color 140ms ease;
+}
+#pz-hud .pz-limit-popover button.pz-lp-reset:hover {
+    background: rgba(124, 200, 255, 0.14) !important;
+    color: #a8dcff !important;
+}
+
+@keyframes pzHudIn {
+    from { opacity: 0; transform: translateY(14px) scale(0.96); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes pzShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(3px); }
+}
+
+.pz-sep {
+    width: 1px;
+    height: 26px;
+    margin: 0 6px;
+    background: rgba(255, 255, 255, 0.1);
+    flex-shrink: 0;
+}
+
+.pz-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    transition: opacity 0.3s ease, filter 0.3s ease;
+}
+.pz-hud.is-locked .pz-group:not(#nav-controls):not(#preview-floating-actions) {
+    opacity: 0.38;
+    filter: saturate(0.4);
+}
+#pz-hud #nav-controls {
+    display: flex !important;
+    align-items: center !important;
+    position: static !important;
+    transform: none !important;
+    bottom: auto !important;
+    left: auto !important;
+    background: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    border: none !important;
+    margin: 0 !important;
+    width: auto !important;
+    gap: 2px !important;
+}
+#pz-hud #nav-controls.hidden,
+#pz-hud #preview-floating-actions.hidden {
+    display: none !important;
+}
+#pz-hud #nav-controls button.pz-btn,
+#pz-hud #nav-controls button {
+    padding: 0 !important;
+    min-width: 42px !important;
+    max-width: 42px !important;
+    width: 42px !important;
+    height: 42px !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    font-size: unset !important;
+    color: #cbd5e1 !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    border-radius: 999px !important;
+    transform: none !important;
+}
+#pz-hud #nav-controls button.pz-btn:not(:disabled):hover,
+#pz-hud #nav-controls button:not(:disabled):hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #f8fafc !important;
+    transform: none !important;
+    box-shadow: none !important;
+}
+#pz-hud #nav-controls button.pz-btn:active,
+#pz-hud #nav-controls button:active {
+    transform: scale(0.88) !important;
+    box-shadow: none !important;
+}
+#pz-hud #nav-controls button.pz-btn:disabled,
+#pz-hud #nav-controls button:disabled {
+    opacity: 0.3 !important;
+    background: transparent !important;
+    color: #cbd5e1 !important;
+    cursor: not-allowed !important;
+    transform: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+}
+#pz-hud #nav-controls span, 
+#pz-hud #page-indicator {
+    color: #cbd5e1 !important;
+    font-weight: 600 !important;
+    font-size: 13px !important;
+    min-width: 85px !important;
+    text-align: center !important;
+    padding: 0 4px !important;
+    letter-spacing: normal !important;
+    background: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    user-select: none !important;
+    white-space: nowrap !important;
+}
+#pz-hud #nav-controls .pz-pct,
+#pz-hud #nav-controls .pz-pct:hover {
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+}
+#pz-hud, #pz-hud * {
+    text-shadow: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   Seletor de Páginas Nível Apple (Dynamic Island / Floating Pill Capsule)
+   Apenas os números de página (ex.: 01, 02, 03) fosco e 100% sem brilhos
+   -------------------------------------------------------------------------- */
+#pz-page-nav-hud {
+    position: absolute;
+    bottom: 92px;
+    left: 0;
+    right: 0;
+    margin: 0 auto;
+    width: max-content;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 5px;
+    background: rgba(18, 22, 34, 0.82);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+    transition: opacity 0.16s ease, transform 0.16s ease;
+    z-index: 1200;
+}
+#pz-page-nav-hud:not(.has-pages),
+#pz-page-nav-hud:empty {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+/* Ponte invisível para transição suave de hover sem interrupção */
+#pz-page-nav-hud::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: -20px;
+    right: -20px;
+    height: 32px;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    pointer-events: auto;
+}
+#pz-page-nav-hud.has-pages.is-visible,
+#pz-page-nav-hud.has-pages:hover,
+#pz-hud:hover ~ #pz-page-nav-hud.has-pages {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+}
+.pz-page-btn {
+    position: relative;
+    background: transparent;
+    border: 1px solid transparent;
+    color: rgba(226, 232, 240, 0.7);
+    border-radius: 9999px;
+    min-width: 36px;
+    height: 28px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 12px;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+    user-select: none;
+    -webkit-user-select: none;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    outline: none !important;
+}
+.pz-page-btn:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.12);
+}
+.pz-page-btn:active {
+    transform: scale(0.95);
+}
+.pz-page-btn.is-active {
+    color: #ffffff !important;
+    background: rgba(255, 255, 255, 0.22) !important;
+    font-weight: 700 !important;
+    border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+    text-shadow: none !important;
+}
+
+/* Botões redondos */
+.pz-btn {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.25s ease,
+        transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.pz-btn svg {
+    width: 20px;
+    height: 20px;
+    display: block;
+}
+.pz-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.09);
+    color: #ffffff;
+}
+.pz-btn:active:not(:disabled) {
+    transform: scale(0.86);
+}
+.pz-btn:disabled {
+    opacity: 0.32;
+    cursor: not-allowed;
+}
+.pz-btn:focus-visible,
+.pz-pct:focus-visible,
+.pz-btn:focus,
+.pz-pct:focus {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+/* Indicador de percentual */
+.pz-pct {
+    position: relative;
+    min-width: 76px;
+    height: 42px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #f8fafc;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: background 0.2s ease, box-shadow 0.25s ease;
+}
+.pz-pct:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.1);
+}
+.pz-pct:disabled {
+    cursor: not-allowed;
+}
+.pz-pct-val {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.2px;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.25s ease;
+}
+.pz-pct.is-custom .pz-pct-val {
+    color: #7dd3fc;
+}
+.pz-pct-track {
+    display: block;
+    width: 36px;
+    height: 3px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+.pz-pct-fill {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #38bdf8, #818cf8);
+    box-shadow: none;
+    transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Botão de bloqueio (vira pílula com rótulo quando ativo) */
+.pz-lock {
+    width: auto;
+    min-width: 34px;
+    padding: 0 9px;
+    gap: 0;
+}
+.pz-lock .pz-ico {
+    display: none;
+}
+.pz-lock .pz-ico-unlocked {
+    display: block;
+}
+.pz-hud.is-locked .pz-lock .pz-ico-unlocked {
+    display: none;
+}
+.pz-hud.is-locked .pz-lock .pz-ico-locked {
+    display: block;
+    animation: pzIconIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.pz-hud:not(.is-locked) .pz-lock .pz-ico-unlocked.pz-anim {
+    animation: pzIconIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes pzIconIn {
+    from { transform: scale(0.5) rotate(-25deg); opacity: 0; }
+    to   { transform: scale(1) rotate(0); opacity: 1; }
+}
+.pz-lock-label {
+    display: block;
+    max-width: 0;
+    opacity: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    transition: max-width 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease, margin 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.pz-hud.is-locked .pz-lock {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #e2e8f0 !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+}
+.pz-hud.is-locked .pz-lock .pz-ico-locked {
+    color: #fbbf24 !important;
+}
+.pz-hud.is-locked .pz-lock:hover {
+    background: rgba(255, 255, 255, 0.13) !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.24) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+}
+.pz-hud.is-locked .pz-lock-label {
+    max-width: 90px;
+    opacity: 1;
+    margin-left: 7px;
+}
+
+/* --------------------------------------------------------------------------
+   Dica de uso (desativada para evitar caixas flutuantes aleatórias na tela)
+   -------------------------------------------------------------------------- */
+.pz-hint {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+    transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.pz-hint.is-visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+.pz-hint::after {
+    content: '';
+    position: absolute;
+    right: 92px;
+    bottom: -6px;
+    width: 10px;
+    height: 10px;
+    background: inherit;
+    border-right: 1px solid rgba(255, 255, 255, 0.09);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    transform: rotate(45deg);
+}
+.pz-chip {
+    display: inline-block;
+    padding: 3px 7px;
+    margin-right: 4px;
+    border-radius: 6px;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    color: #7dd3fc;
+    font-size: 11px;
+    font-weight: 700;
+}
+.pz-hint-dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pz-hud, .pz-hint, .pz-frame, .pz-btn, .pz-pct-fill, .pz-lock-label {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+@media print {
+    #pz-page-nav-hud,
+    .pz-page-nav-hud,
+    .pz-page-btn,
+    #pz-hud,
+    .pz-hud,
+    .pz-hint,
+    .pz-frame,
+    .pz-limit-popover,
+    .pz-limit-group,
+    #preview-floating-actions,
+    .preview-floating-bar,
+    .card-items-actions-grid {
+        display: none !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+        position: absolute !important;
+        left: -99999px !important;
+        top: -99999px !important;
+        width: 0 !important;
+        height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    #preview-container,
+    .zoom-container {
+        display: block !important;
+        position: static !important;
+        transform: none !important;
+        -webkit-transform: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+    }
+
+    #preview-container > .a4-page,
+    #preview-container > .lme-bg-page,
+    #preview-container > .a4-page-pro,
+    #preview-container > .ward-print-wrapper,
+    #preview-container > .ward-print-wrapper > .ward-landscape-page,
+    .a4-page,
+    .lme-bg-page,
+    .a4-page-pro,
+    .ward-print-wrapper,
+    .ward-landscape-page {
+        zoom: 1 !important;
+        display: block !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        position: relative !important;
+        top: auto !important;
+        left: auto !important;
+        z-index: 1 !important;
+    }
+
+    #preview-container .hidden,
+    #preview-container .page-inactive-pro,
+    .a4-page.hidden,
+    .lme-bg-page.hidden,
+    .a4-page-pro.hidden,
+    .page-inactive-pro {
+        display: block !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        position: relative !important;
+        top: auto !important;
+        left: auto !important;
+        z-index: 1 !important;
+    }
+
+    #preview-container > .skip-print-page,
+    #preview-container > [data-skip-print="true"],
+    .a4-page.skip-print-page,
+    .lme-bg-page.skip-print-page,
+    .a4-page-pro.skip-print-page,
+    .skip-print-page {
+        display: none !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+        position: absolute !important;
+        left: -99999px !important;
+        top: -99999px !important;
+        width: 0 !important;
+        height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
+
+    .a4-page:last-of-type,
+    .lme-bg-page:last-of-type,
+    .a4-page-pro:last-of-type,
+    #preview-container > *:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+    }
+}
+
+

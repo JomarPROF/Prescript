@@ -1,0 +1,715 @@
+/* ============================================================================
+   PRESCRIPT CLOUD — SHIMMER SKELETON SYSTEM (v2)
+   Efeito de esqueleto shimmer sincronizado no:
+     1) Menu Inicial (#prescript-login-card — Estado A & Estado B)
+     2) Menu Lateral do Workspace (#prescript-nav-sidebar)
+     3) Gerenciador de Receituários (#prescription-pro-sidebar + .preview-pane)
+   ============================================================================ */
+
+:root {
+  --ps-skel-surface: rgba(156, 198, 248, 0.095);
+  --ps-skel-surface-strong: rgba(156, 198, 248, 0.155);
+  --ps-skel-surface-accent: rgba(111, 179, 255, 0.20);
+  --ps-skel-border: rgba(186, 224, 255, 0.085);
+  --ps-skel-card-bg: rgba(15, 25, 48, 0.44);
+  --ps-skel-panel-bg: transparent;
+  --ps-skel-wave: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(124, 200, 255, 0.07) 26%,
+    rgba(216, 242, 255, 0.30) 50%,
+    rgba(124, 200, 255, 0.07) 74%,
+    transparent 100%
+  );
+  --ps-skel-paper-bg: #ffffff;
+  --ps-skel-paper-bone: rgba(15, 23, 42, 0.085);
+  --ps-skel-paper-bone-strong: rgba(15, 23, 42, 0.14);
+  --ps-skel-paper-wave: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(124, 200, 255, 0.11) 26%,
+    rgba(255, 255, 255, 0.94) 50%,
+    rgba(124, 200, 255, 0.11) 74%,
+    transparent 100%
+  );
+  --ps-skel-duration: 1.2s;
+}
+
+/* Adaptação automática para temas claros (incluindo classic-light) */
+html[data-theme="classic-light"],
+html[data-theme="light"],
+html[data-theme="apple-light"],
+html[data-theme="clinical-light"],
+html[data-theme-mode="light"],
+body.theme-light {
+  --ps-skel-surface: rgba(15, 23, 42, 0.08);
+  --ps-skel-surface-strong: rgba(15, 23, 42, 0.135);
+  --ps-skel-surface-accent: rgba(37, 99, 235, 0.16);
+  --ps-skel-border: rgba(15, 23, 42, 0.075);
+  --ps-skel-card-bg: rgba(15, 23, 42, 0.04);
+  --ps-skel-panel-bg: transparent;
+  --ps-skel-wave: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.30) 26%,
+    rgba(255, 255, 255, 0.92) 50%,
+    rgba(255, 255, 255, 0.30) 74%,
+    transparent 100%
+  );
+}
+
+/* ============================================================================
+   BASE SHIMMER BONE PRIMITIVE (GPU-COMPOSITED)
+   ============================================================================ */
+.ps-bone {
+  position: relative !important;
+  overflow: hidden !important;
+  background: var(--ps-skel-surface);
+  border: 1px solid var(--ps-skel-border);
+  border-radius: 8px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.ps-bone::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  transform: translate3d(-115%, 0, 0);
+  background: var(--ps-skel-wave);
+  animation: psShimmerSweep var(--ps-skel-duration) cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.ps-bone--strong {
+  background: var(--ps-skel-surface-strong);
+}
+
+.ps-bone--accent {
+  background: var(--ps-skel-surface-accent);
+  border-color: rgba(124, 200, 255, 0.24);
+}
+
+.ps-bone--pill {
+  border-radius: 999px;
+}
+
+.ps-bone--circle {
+  border-radius: 50%;
+}
+
+.ps-bone--paper {
+  background: var(--ps-skel-paper-bone);
+  border: none;
+}
+
+.ps-bone--paper-strong {
+  background: var(--ps-skel-paper-bone-strong);
+  border: none;
+}
+
+.ps-bone--paper::after,
+.ps-bone--paper-strong::after {
+  background: var(--ps-skel-paper-wave);
+}
+
+@keyframes psShimmerSweep {
+  0% {
+    transform: translate3d(-115%, 0, 0);
+  }
+  100% {
+    transform: translate3d(115%, 0, 0);
+  }
+}
+
+/* Stagger orgânico sutil para sensação de onda contínua */
+.ps-delay-1::after { animation-delay: 0.05s; }
+.ps-delay-2::after { animation-delay: 0.11s; }
+.ps-delay-3::after { animation-delay: 0.17s; }
+.ps-delay-4::after { animation-delay: 0.23s; }
+.ps-delay-5::after { animation-delay: 0.29s; }
+.ps-delay-6::after { animation-delay: 0.35s; }
+
+/* ============================================================================
+   OCULTAÇÃO LIMPA DO CONTEÚDO SUBJACENTE (PRESERVA .lg-layers DO LIQUID GLASS)
+   ============================================================================ */
+html body [data-ps-skeleton="active"] > :not(.ps-skel-overlay):not(.lg-layers):not(.liquid-specular-sweep),
+html body #prescript-login-card[data-ps-skeleton="active"] > :not(.ps-skel-overlay):not(.lg-layers):not(.liquid-specular-sweep),
+html body #prescript-nav-sidebar[data-ps-skeleton="active"]:not([data-ps-preserve-header="true"]) > :not(.ps-skel-overlay):not(.lg-layers):not(.liquid-specular-sweep),
+html body #prescript-nav-sidebar[data-ps-skeleton="active"][data-ps-preserve-header="true"] > :not(.ps-skel-overlay):not(.lg-layers):not(.liquid-specular-sweep):not(.prescript-sidebar-header),
+html body #prescription-pro-sidebar[data-ps-skeleton="active"] > :not(.ps-skel-overlay):not(.lg-layers):not(.liquid-specular-sweep),
+html body .preview-pane[data-ps-skeleton="active"] > :not(.ps-skel-overlay):not(.lg-layers),
+html body #app-interface .preview-pane[data-ps-skeleton="active"] > :not(.ps-skel-overlay):not(.lg-layers),
+html body #app-interface .preview-pane[data-ps-skeleton="active"] #preview-container,
+html body #app-interface .preview-pane[data-ps-skeleton="active"] #pz-hud,
+html body #app-interface .preview-pane[data-ps-skeleton="active"] #pz-page-nav-hud,
+html body #app-interface .preview-pane[data-ps-skeleton="active"] .pz-hud,
+html body #app-interface .preview-pane[data-ps-skeleton="active"] .pz-frame,
+html body #app-interface .preview-pane[data-ps-skeleton="active"] .pz-viewport {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+html body #login-screen #prescript-login-card[data-ps-skeleton="revealing"] > :not(.ps-skel-overlay):not(.lg-layers):not(.liquid-specular-sweep),
+html body #app-interface #prescript-nav-sidebar[data-ps-skeleton="revealing"] > :not(.ps-skel-overlay):not(.lg-layers):not(.liquid-specular-sweep),
+html body #app-interface #prescription-pro-sidebar[data-ps-skeleton="revealing"] > :not(.ps-skel-overlay):not(.lg-layers):not(.liquid-specular-sweep),
+html body [data-ps-skeleton="revealing"] > :not(.ps-skel-overlay):not(.lg-layers):not(.liquid-specular-sweep) {
+  visibility: visible !important;
+  opacity: 1 !important;
+  transition: opacity 360ms cubic-bezier(0.16, 1, 0.3, 1) 20ms !important;
+}
+
+/* Na área da folha A4 preserva o transform de centralização do HUD de zoom */
+html body #app-interface .preview-pane[data-ps-skeleton="revealing"] > :not(.ps-skel-overlay):not(.lg-layers),
+html body #app-interface .preview-pane[data-ps-skeleton="revealing"] #preview-container,
+html body #app-interface .preview-pane[data-ps-skeleton="revealing"] #pz-hud,
+html body #app-interface .preview-pane[data-ps-skeleton="revealing"] #pz-page-nav-hud,
+html body #app-interface .preview-pane[data-ps-skeleton="revealing"] .pz-hud,
+html body #app-interface .preview-pane[data-ps-skeleton="revealing"] .pz-frame,
+html body #app-interface .preview-pane[data-ps-skeleton="revealing"] .pz-viewport {
+  visibility: visible !important;
+  opacity: 1 !important;
+  transition: opacity 360ms cubic-bezier(0.16, 1, 0.3, 1) 20ms !important;
+}
+
+html body #login-screen #prescript-login-card > .ps-skel-overlay,
+html body #app-interface.app-fade-in #prescript-nav-sidebar > .ps-skel-overlay,
+html body #app-interface #prescript-nav-sidebar > .ps-skel-overlay,
+html body #app-interface.app-fade-in #prescription-pro-sidebar > .ps-skel-overlay,
+html body #app-interface #prescription-pro-sidebar > .ps-skel-overlay,
+html body #app-interface.app-fade-in .preview-pane > .ps-skel-overlay,
+html body #app-interface .preview-pane > .ps-skel-overlay,
+html body .ps-skel-overlay {
+  position: absolute !important;
+  inset: 0 !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  z-index: 1400 !important;
+  border-radius: inherit !important;
+  overflow: hidden !important;
+  pointer-events: auto !important;
+  animation: none !important;
+  opacity: 1 !important;
+  will-change: opacity !important;
+  transition: opacity 360ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+  box-sizing: border-box !important;
+  user-select: none !important;
+}
+
+html body #login-screen #prescript-login-card > .ps-skel-overlay.is-exiting,
+html body #app-interface.app-fade-in #prescript-nav-sidebar > .ps-skel-overlay.is-exiting,
+html body #app-interface #prescript-nav-sidebar > .ps-skel-overlay.is-exiting,
+html body #app-interface.app-fade-in #prescription-pro-sidebar > .ps-skel-overlay.is-exiting,
+html body #app-interface #prescription-pro-sidebar > .ps-skel-overlay.is-exiting,
+html body #app-interface.app-fade-in .preview-pane > .ps-skel-overlay.is-exiting,
+html body #app-interface .preview-pane > .ps-skel-overlay.is-exiting,
+html body .ps-skel-overlay.is-exiting {
+  animation: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* ============================================================================
+   1. MENU INICIAL (#prescript-login-card) — LIQUID GLASS TRANSPARENT OVERLAY
+   Preserva integralmente a refração óptica da lente Liquid Glass do card
+   ============================================================================ */
+html body #prescript-login-card .ps-skel-overlay--login {
+  background: transparent !important;
+  padding: 0 !important;
+  display: block !important;
+}
+
+.ps-skel-mapped,
+.ps-skel-login-mapped {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.ps-bone--abs {
+  position: absolute !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.ps-skel-frame {
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.ps-skel-frame--card {
+  background: var(--ps-skel-card-bg);
+  border: 1px solid var(--ps-skel-border);
+}
+
+.ps-skel-frame--accent {
+  background: var(--ps-skel-surface-accent);
+  border: 1px solid rgba(124, 200, 255, 0.24);
+}
+
+.ps-skel-divider {
+  background: var(--ps-skel-border);
+  border: none;
+}
+
+/* Mantém registro 0px no cross-dissolve do Menu Inicial (sem blur pesado) */
+html body #login-screen #prescript-login-card > .ps-skel-overlay--login.is-exiting {
+  opacity: 0 !important;
+}
+
+/* Bones mais luminosos dentro da lente Liquid Glass translúcida */
+.ps-skel-overlay--login .ps-bone {
+  background: rgba(215, 236, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.ps-skel-overlay--login .ps-bone--strong {
+  background: rgba(225, 242, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.20);
+}
+
+.ps-skel-overlay--login .ps-bone--accent {
+  background: rgba(124, 200, 255, 0.22);
+  border-color: rgba(165, 224, 255, 0.28);
+}
+
+.ps-skel-overlay--login .ps-bone::after {
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 25%,
+    rgba(220, 244, 255, 0.36) 50%,
+    rgba(255, 255, 255, 0.08) 75%,
+    transparent 100%
+  );
+}
+
+/* Estado A: Portal Inicial */
+.ps-skel-login-a {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ps-skel-login-logo {
+  width: 58px;
+  height: 58px;
+  border-radius: 17px;
+  margin-bottom: 18px;
+}
+
+.ps-skel-login-title {
+  width: 168px;
+  height: 22px;
+  border-radius: 7px;
+  margin-bottom: 10px;
+}
+
+.ps-skel-login-sub {
+  width: 224px;
+  height: 12px;
+  border-radius: 6px;
+  margin-bottom: 30px;
+}
+
+.ps-skel-login-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.ps-skel-login-btn {
+  width: 100%;
+  height: 46px;
+}
+
+.ps-skel-login-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.ps-skel-login-switch {
+  width: 38px;
+  height: 20px;
+}
+
+.ps-skel-login-toggle-txt {
+  width: 130px;
+  height: 12px;
+}
+
+.ps-skel-login-foot {
+  width: 180px;
+  height: 10px;
+  opacity: 0.78;
+}
+
+/* Seletor de usuários (Estado B): nunca aplicar skeleton */
+html body #prescript-login-card[data-state="B"] .ps-skel-overlay--login {
+  display: none !important;
+}
+
+/* ============================================================================
+   2. MENU LATERAL DO WORKSPACE (#prescript-nav-sidebar) — MAPEADO 1:1
+   ============================================================================ */
+html body .ps-skel-overlay--nav {
+  background: var(--ps-skel-panel-bg) !important;
+  padding: 0 !important;
+  display: block !important;
+}
+
+.ps-skel-nav-head {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ps-skel-border);
+}
+
+.ps-skel-nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.ps-skel-nav-unit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ps-skel-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.ps-skel-nav-row {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+.ps-skel-nav-row--active {
+  background: var(--ps-skel-surface-accent);
+  border: 1px solid rgba(124, 200, 255, 0.22);
+}
+
+.ps-skel-nav-spacer {
+  flex: 1;
+  min-height: 12px;
+}
+
+.ps-skel-nav-profile {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--ps-skel-card-bg);
+  border: 1px solid var(--ps-skel-border);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+/* Adaptação automática quando a barra lateral estiver recolhida */
+#prescript-nav-sidebar.is-collapsed .ps-skel-nav-brand-txt,
+#prescript-nav-sidebar.is-collapsed .ps-skel-nav-collapse-btn,
+#prescript-nav-sidebar.is-collapsed .ps-skel-nav-unit,
+#prescript-nav-sidebar.is-collapsed .ps-skel-nav-search,
+#prescript-nav-sidebar.is-collapsed .ps-skel-nav-caption,
+#prescript-nav-sidebar.is-collapsed .ps-skel-nav-row-txt,
+#prescript-nav-sidebar.is-collapsed .ps-skel-nav-row-badge,
+#prescript-nav-sidebar.is-collapsed .ps-skel-nav-profile-info {
+  display: none !important;
+}
+
+#prescript-nav-sidebar.is-collapsed .ps-skel-overlay--nav {
+  padding: 16px 12px !important;
+  align-items: center !important;
+}
+
+#prescript-nav-sidebar.is-collapsed .ps-skel-nav-row {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+}
+
+/* ============================================================================
+   3. PAINEL DO GERENCIADOR DE RECEITUÁRIOS (#prescription-pro-sidebar) — 1:1
+   ============================================================================ */
+html body .ps-skel-overlay--pro {
+  background: var(--ps-skel-panel-bg) !important;
+  padding: 0 !important;
+  display: block !important;
+}
+
+.ps-skel-pro-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ps-skel-border);
+}
+
+.ps-skel-pro-block {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ps-skel-pro-segments {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.ps-skel-pro-composer {
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--ps-skel-card-bg);
+  border: 1px solid var(--ps-skel-border);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ps-skel-pro-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ps-skel-pro-doses {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.ps-skel-pro-dose-col {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ps-skel-pro-pair {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: 10px;
+}
+
+.ps-skel-pro-items-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ps-skel-pro-items-box {
+  flex: 1;
+  min-height: 118px;
+  border-radius: 16px;
+  background: var(--ps-skel-card-bg);
+  border: 1px solid var(--ps-skel-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px;
+  box-sizing: border-box;
+}
+
+.ps-skel-pro-dock {
+  margin-top: auto;
+  padding: 13px 16px;
+  border-radius: 16px;
+  background: var(--ps-skel-card-bg);
+  border: 1px solid var(--ps-skel-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* ============================================================================
+   4. ÁREA DE VISUALIZAÇÃO DA FOLHA A4 (.preview-pane)
+   ============================================================================ */
+.preview-pane {
+  position: relative;
+}
+
+/* Quando o skeleton shimmer está ativo na entrada pós-login, a folha A4 entra imediatamente com as colunas */
+html body #app-interface.rx-app-reveal .preview-pane[data-ps-skeleton="active"],
+html body #app-interface.rx-app-reveal .preview-pane[data-ps-skeleton="revealing"] {
+  opacity: 1 !important;
+  animation: rxPanelIn 280ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both !important;
+}
+
+html body .ps-skel-overlay--preview {
+  background: transparent !important;
+  padding: 0 !important;
+  display: block !important;
+}
+
+.ps-skel-preview-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 68px 28px 20px;
+  box-sizing: border-box;
+}
+
+.ps-skel-paper {
+  width: min(482px, calc(100% - 24px));
+  height: min(681px, calc(100% - 82px));
+  aspect-ratio: 210 / 297;
+  background: var(--ps-skel-paper-bg);
+  border-radius: 6px;
+  box-shadow: 0 24px 60px rgba(2, 6, 20, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.14);
+  padding: 36px 34px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.ps-skel-paper-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+.ps-skel-paper-inst {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.ps-skel-paper-body {
+  flex: 1;
+  padding: 26px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.ps-skel-paper-patient {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ps-skel-paper-rx-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 8px;
+}
+
+.ps-skel-paper-rx-item {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ps-skel-paper-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding-top: 14px;
+}
+
+.ps-skel-paper-date {
+  align-self: flex-end;
+}
+
+.ps-skel-paper-sig {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.ps-skel-preview-toolbar {
+  width: min(460px, calc(100% - 24px));
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: rgba(13, 21, 44, 0.92);
+  border: 1px solid rgba(186, 224, 255, 0.14);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+html[data-theme="classic-light"] .ps-skel-preview-toolbar,
+html[data-theme="light"] .ps-skel-preview-toolbar,
+html[data-theme="apple-light"] .ps-skel-preview-toolbar,
+body.theme-light .ps-skel-preview-toolbar {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+/* ============================================================================
+   ACESSIBILIDADE & IMPRESSÃO
+   ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .ps-bone::after {
+    animation: none !important;
+    transform: none !important;
+    background: none !important;
+  }
+  .ps-bone {
+    animation: psReducedPulse 1.8s ease-in-out infinite;
+  }
+  @keyframes psReducedPulse {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 0.92; }
+  }
+}
+
+@media print {
+  .ps-skel-overlay {
+    display: none !important;
+    visibility: hidden !important;
+  }
+  [data-ps-skeleton] > * {
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+}

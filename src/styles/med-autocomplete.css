@@ -1,0 +1,710 @@
+/* ============================================================================
+   PRESCRIPT — LISTA DE SELEÇÃO DE MEDICAMENTOS (AUTOCOMPLETE LIQUID GLASS)
+   Portal ancorado (0px esq/dir, 8px gap) · Paleta 100% azul (#7cc8ff) ·
+   Sem emoji · Sem blur aninhado · Reutiliza --g-*, --s-*, --r-*, --t-*
+   ============================================================================ */
+
+:root {
+  --mac-bg: var(--solid-panel, #111936);
+  --mac-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.55);
+  --mac-scrim: rgba(7, 12, 26, 0.55);
+  --mac-radius: var(--r-3, 16px);
+  --mac-row-radius: var(--r-2, 12px);
+  --mac-row-h: 52px;
+  --mac-accent: #7cc8ff;
+  --mac-danger: #c9768a;
+  --mac-ink-92: rgba(255, 255, 255, 0.92);
+  --mac-ink-70: rgba(255, 255, 255, 0.70);
+  --mac-ink-68: rgba(255, 255, 255, 0.68);
+  --mac-ink-55: rgba(255, 255, 255, 0.55);
+  --mac-hairline: rgba(255, 255, 255, 0.08);
+}
+
+/* Suprime os dropdowns legados (#med-dropdown e #portal-med-dropdown de script.js:16842) */
+html body #med-dropdown,
+html[data-theme] body #med-dropdown,
+#apple-search-master-wrap #med-dropdown,
+html body #portal-med-dropdown,
+html[data-theme] body #portal-med-dropdown {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+}
+
+/* 1. SCRIM DESATIVADO NO DESKTOP (mantém barra de busca e folha A4 100% nítidas e clicáveis);
+   ativo apenas no Bottom Sheet mobile (< 600px) */
+#med-ac-scrim.med-ac-scrim {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 4505 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 140ms ease !important;
+}
+#med-ac-scrim.med-ac-scrim.is-open {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+@media (max-width: 599px) {
+  #med-ac-scrim.med-ac-scrim {
+    background: var(--mac-scrim) !important;
+  }
+  #med-ac-scrim.med-ac-scrim.is-open {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+}
+
+/* Destaque nítido na barra de busca enquanto a lista está aberta */
+html[data-theme] body #prescription-pro-sidebar #med-search-field.is-mac-open,
+#med-search-field.is-mac-open,
+#apple-search-master-wrap.is-mac-open {
+  border-color: rgba(124, 200, 255, 0.56) !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  filter: none !important;
+  opacity: 1 !important;
+}
+
+html[data-theme] body #prescription-pro-sidebar #med-search-field.is-mac-open #med-search,
+#med-search-field.is-mac-open #med-search,
+#apple-search-master-wrap.is-mac-open #med-search {
+  color: #ffffff !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+/* 2. POPOVER PORTAL EM LIQUID GLASS REAL (SEM BORDA DUPLA) */
+#med-ac-popover.med-ac-popover,
+#med-ac-popover.med-ac-popover * {
+  box-sizing: border-box !important;
+}
+
+#med-ac-popover.med-ac-popover {
+  position: fixed !important;
+  z-index: 4510 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: var(--s-2, 8px) !important;
+  border-radius: var(--mac-radius) !important;
+  background: var(--mac-bg) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--border-strong, #374563) !important;
+  box-shadow: var(--mac-shadow) !important;
+  container-type: inline-size;
+  container-name: med-menu;
+  box-sizing: border-box !important;
+  font-family: var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
+  color: var(--mac-ink-92) !important;
+  isolation: isolate !important;
+  overflow: hidden !important;
+  transform-origin: top center !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(0, -4px, 0) scale(0.985);
+  transition:
+    opacity 150ms cubic-bezier(0.2, 0, 0, 1),
+    transform 150ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 150ms ease !important;
+}
+
+#med-ac-popover.med-ac-popover.is-flipped {
+  transform-origin: bottom center !important;
+  transform: translate3d(0, 4px, 0) scale(0.985);
+}
+
+#med-ac-popover.med-ac-popover.is-open {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transform: translate3d(0, 0, 0) scale(1) !important;
+}
+
+#med-ac-popover.med-ac-popover.is-closing {
+  opacity: 0 !important;
+  transform: translate3d(0, -3px, 0) scale(0.988) !important;
+  transition: opacity 110ms ease, transform 110ms ease !important;
+}
+
+/* Superfície contínua, inclusive sob o cabeçalho fixo. */
+#med-ac-popover.med-ac-popover::before,
+#med-ac-popover.med-ac-popover::after {content:none!important}
+#med-ac-popover {
+  --mac-ink-55:#a6b5cf;
+  --mac-ink-68:#b6c4d9;
+  --mac-ink-70:#cbd8ec;
+  --mac-tint:rgba(119,181,255,.13);
+  --mac-stroke:rgba(135,192,255,.25);
+}
+html[data-theme="classic-light"] #med-ac-popover {
+  --mac-ink-92:#102340;
+  --mac-ink-70:#344967;
+  --mac-ink-68:#415876;
+  --mac-ink-55:#506380;
+  --mac-accent:#145bb3;
+  --mac-hairline:#d6e0ed;
+  --mac-tint:#e6efff;
+  --mac-stroke:#b4d1fa;
+  --mac-shadow:0 14px 36px -14px #24385d42;
+}
+html[data-theme="classic-light"] #med-ac-popover :is(.mac-name,.mac-conc) mark {color:#104279!important}
+html[data-theme="classic-light"] #med-ac-popover .mac-badge.is-mpp {color:#922f52!important}
+
+/* Alça de arraste e busca fixa (apenas em Bottom Sheet < 600px) */
+#med-ac-popover .mac-sheet-handle,
+#med-ac-popover .mac-sheet-search {
+  display: none !important;
+}
+
+/* 3. ÁREA DE ROLAGEM */
+#med-ac-popover .mac-list-wrap {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  z-index: 2 !important;
+}
+
+#med-ac-popover .mac-listbox {
+  position: relative !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  scroll-padding-block: 36px 6px;
+  scrollbar-gutter: stable !important;
+  overscroll-behavior: contain !important;
+  padding: 0 2px 6px 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--mac-stroke) transparent !important;
+}
+#med-ac-popover .mac-listbox.is-scrolling {
+  scrollbar-color: var(--mac-ink-55) transparent !important;
+}
+#med-ac-popover .mac-listbox::-webkit-scrollbar {
+  width: 8px !important;
+}
+#med-ac-popover .mac-listbox::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+#med-ac-popover .mac-listbox::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+#med-ac-popover .mac-listbox::-webkit-scrollbar-thumb {
+  background: transparent !important;
+  border: 2px solid transparent !important;
+  background-clip: content-box !important;
+  border-radius: 999px !important;
+  transition: background 240ms ease !important;
+}
+#med-ac-popover .mac-listbox.is-scrolling::-webkit-scrollbar-thumb,
+#med-ac-popover .mac-listbox:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border: 2px solid transparent !important;
+  background-clip: content-box !important;
+}
+
+/* Indicador deslizante do item ativo (SLIDE_ATIVO) */
+#med-ac-popover .mac-active-slider {
+  position: absolute !important;
+  left: 0 !important;
+  right: 4px !important;
+  top: 0 !important;
+  height: var(--mac-row-h) !important;
+  border-radius: var(--mac-row-radius) !important;
+  background: var(--mac-tint) !important;
+  border: 1px solid var(--mac-stroke) !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+  opacity: 0;
+  transform: translateY(0);
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1), opacity 120ms ease !important;
+}
+#med-ac-popover .mac-active-slider::before {
+  content: "" !important;
+  position: absolute !important;
+  left: 4px !important;
+  top: 10px !important;
+  bottom: 10px !important;
+  width: 3px !important;
+  border-radius: 999px !important;
+  background: var(--mac-accent) !important;
+}
+#med-ac-popover .mac-active-slider.is-visible {
+  opacity: 1 !important;
+}
+
+/* 4. GRUPOS (CABEÇALHO FIXO, SENTENCE CASE, SEM DEGRADÊ, SEM BLUR ANINHADO) */
+#med-ac-popover .mac-group {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+#med-ac-popover .mac-group-header {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 5 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  margin: 0 !important;
+  padding: 8px 10px 7px !important;
+  background: var(--mac-bg) !important;
+  box-shadow: 0 -4px 0 0 var(--mac-bg) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  font: 600 12px/16px var(--font-ui, 'Inter', sans-serif) !important;
+  color: var(--mac-ink-55) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+#med-ac-popover .mac-group-count {
+  font-variant-numeric: tabular-nums !important;
+  color: var(--mac-ink-55) !important;
+}
+
+/* 5. LINHA DE MEDICAMENTO (ALTURA EXATA 52PX, SEM FILETES, SEM BLUR ANINHADO) */
+#med-ac-popover .mac-option {
+  position: relative !important;
+  z-index: 1 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: var(--s-3, 12px) !important;
+  height: var(--mac-row-h) !important;
+  min-height: var(--mac-row-h) !important;
+  max-height: var(--mac-row-h) !important;
+  padding: 8px 10px !important;
+  border-radius: var(--mac-row-radius) !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  box-sizing: border-box !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  transition: transform 110ms ease-out, background 140ms ease, border-color 140ms ease !important;
+}
+#med-ac-popover .mac-option.is-entering {
+  animation: macRowEnter 160ms cubic-bezier(0.2, 0, 0, 1) both !important;
+}
+@keyframes macRowEnter {
+  from { opacity: 0; transform: translateY(-3px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Quando SLIDE_ATIVO está desligado, a própria linha desenha a pílula ativa */
+#med-ac-popover.no-slider .mac-option.is-active {
+  background: var(--mac-tint) !important;
+  border: 1px solid var(--mac-stroke) !important;
+  box-shadow: none !important;
+}
+#med-ac-popover.no-slider .mac-option.is-active::before {
+  content: "" !important;
+  position: absolute !important;
+  left: 4px !important;
+  top: 10px !important;
+  bottom: 10px !important;
+  width: 3px !important;
+  border-radius: 999px !important;
+  background: var(--mac-accent) !important;
+}
+#med-ac-popover .mac-option:active {
+  transform: scale(0.985) !important;
+}
+
+/* Tile de ícone por forma farmacêutica (32px, raio 10px, SVG 18px stroke 1.6) */
+#med-ac-popover .mac-icon-tile {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: var(--mac-accent) !important;
+  flex-shrink: 0 !important;
+}
+#med-ac-popover .mac-icon-tile svg {
+  width: 18px !important;
+  height: 18px !important;
+  stroke-width: 1.6 !important;
+}
+#med-ac-popover .mac-option.is-confirmed .mac-icon-tile {
+  background: rgba(124, 200, 255, 0.22) !important;
+  border-color: rgba(124, 200, 255, 0.45) !important;
+  color: #ffffff !important;
+}
+
+/* Nome (sentence case) + Concentração (tabular-nums) + Metadados AA */
+#med-ac-popover .mac-main {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 1px !important;
+}
+#med-ac-popover .mac-name-line {
+  display: flex !important;
+  align-items: baseline !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+#med-ac-popover .mac-name {
+  overflow:hidden;text-overflow:ellipsis;
+  font: 600 14px/18px var(--font-ui, 'Inter', sans-serif) !important;
+  color: var(--mac-ink-92) !important;
+}
+#med-ac-popover .mac-conc {
+  flex-shrink:0;max-width:55%;overflow:hidden;text-overflow:ellipsis;
+  font: 400 14px/18px var(--font-ui, 'Inter', sans-serif) !important;
+  font-variant-numeric: tabular-nums !important;
+  color: var(--mac-ink-70) !important;
+}
+#med-ac-popover .mac-name mark,
+#med-ac-popover .mac-conc mark {
+  background: rgba(124, 200, 255, 0.22) !important;
+  color: #ffffff !important;
+  border-radius: 4px !important;
+  padding: 0 2px !important;
+}
+#med-ac-popover .mac-meta {
+  font: 400 12px/16px var(--font-ui, 'Inter', sans-serif) !important;
+  color: var(--mac-ink-68) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* Badges (20px, 11px/500, máx 2 + +N) */
+#med-ac-popover .mac-badges {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+}
+#med-ac-popover .mac-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  height: 20px !important;
+  padding: 0 6px !important;
+  border-radius: 6px !important;
+  background: rgba(124, 200, 255, 0.12) !important;
+  border: 1px solid rgba(124, 200, 255, 0.26) !important;
+  color: var(--mac-accent) !important;
+  font: 500 11px/16px var(--font-ui, 'Inter', sans-serif) !important;
+  white-space: nowrap !important;
+}
+#med-ac-popover .mac-badge.is-mpp {
+  background: rgba(201, 118, 138, 0.14) !important;
+  border-color: rgba(201, 118, 138, 0.36) !important;
+  color: #e4a3b2 !important;
+}
+#med-ac-popover .mac-badge svg {
+  width: 11px !important;
+  height: 11px !important;
+}
+
+/* Ações da linha (Estrela 28px + Info Manual 28px) */
+#med-ac-popover .mac-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  flex-shrink: 0 !important;
+}
+#med-ac-popover .mac-act-btn {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  border-radius: 8px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--mac-ink-55) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  opacity: 0;
+  transition: opacity 130ms ease, background 130ms ease, color 130ms ease !important;
+}
+#med-ac-popover .mac-option.is-active .mac-act-btn,
+#med-ac-popover .mac-option:hover .mac-act-btn,
+#med-ac-popover .mac-act-btn:focus-visible,
+#med-ac-popover .mac-act-btn.is-fav {
+  opacity: 1 !important;
+}
+#med-ac-popover .mac-act-btn:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: var(--mac-hairline) !important;
+  color: var(--mac-ink-92) !important;
+}
+#med-ac-popover .mac-act-btn.is-fav {
+  color: var(--mac-accent) !important;
+}
+#med-ac-popover .mac-act-btn svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+/* Linha de aviso de truncamento (Mostrando 50 de N) */
+#med-ac-popover .mac-more-note {
+  padding: 8px 10px !important;
+  text-align: center !important;
+  font: 400 11px/16px var(--font-ui, 'Inter', sans-serif) !important;
+  color: var(--mac-ink-55) !important;
+}
+
+/* 6. ESTADOS: SKELETON, VAZIO E ERRO */
+#med-ac-popover .mac-skel-row {
+  height: var(--mac-row-h) !important;
+  padding: 8px 10px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+#med-ac-popover .mac-skel-box {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 25%, rgba(255, 255, 255, 0.11) 50%, rgba(255, 255, 255, 0.05) 75%) !important;
+  background-size: 200% 100% !important;
+  animation: macShimmer 1.2s ease-in-out infinite !important;
+  border-radius: 8px !important;
+}
+@keyframes macShimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+#med-ac-popover .mac-state-box {
+  padding: 24px 16px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  gap: 6px !important;
+}
+#med-ac-popover .mac-state-ico {
+  width: 32px !important;
+  height: 32px !important;
+  color: var(--mac-accent) !important;
+  opacity: 0.75 !important;
+}
+#med-ac-popover .mac-state-box.is-error .mac-state-ico {
+  color: var(--mac-danger) !important;
+}
+#med-ac-popover .mac-state-title {
+  font: 500 14px/20px var(--font-ui, 'Inter', sans-serif) !important;
+  color: var(--mac-ink-92) !important;
+}
+#med-ac-popover .mac-state-sub {
+  font: 400 12px/16px var(--font-ui, 'Inter', sans-serif) !important;
+  color: var(--mac-ink-68) !important;
+}
+#med-ac-popover .mac-state-btn {
+  margin-top: 6px !important;
+  height: 32px !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  background: rgba(124, 200, 255, 0.14) !important;
+  border: 1px solid rgba(124, 200, 255, 0.30) !important;
+  color: var(--mac-accent) !important;
+  font: 500 12px/16px var(--font-ui, 'Inter', sans-serif) !important;
+  cursor: pointer !important;
+}
+
+/* Grupos indivisíveis. O rodapé se adapta ao espaço real da busca. */
+#med-ac-popover .mac-footer {
+  flex:none; display:flex; flex-wrap:wrap; align-items:center;
+  gap:9px 16px; margin-top:5px; padding:9px 8px 3px;
+  border-top:1px solid var(--mac-hairline);
+  color:var(--mac-ink-68);
+  font:500 12px/16px var(--font-ui,Inter,sans-serif);
+  font-variant-numeric:tabular-nums;
+}
+#med-ac-popover .mac-footer-left {
+  display:flex; flex:1 0 auto; align-items:center; gap:8px;
+  flex-wrap:wrap; white-space:nowrap;
+}
+#med-ac-popover .mac-offline-chip {
+  padding:2px 6px; border-radius:6px; background:var(--mac-tint);
+  color:var(--mac-accent); font-size:11px;
+}
+#med-ac-popover #mac-open-custom-studio {
+  display:inline-flex!important; align-items:center; justify-content:center;
+  margin:0 0 0 auto!important; gap:6px; white-space:nowrap;
+  width:auto!important; height:31px!important; padding:0 10px!important;
+  background:var(--mac-tint)!important; color:var(--mac-accent)!important;
+  border:1px solid var(--mac-stroke)!important; border-radius:9px!important;
+  font:600 12px/16px var(--font-ui,Inter,sans-serif)!important;
+  box-shadow:none!important; transition:border-color .14s;
+}
+#med-ac-popover #mac-open-custom-studio:hover {border-color:var(--mac-accent)!important}
+#med-ac-popover #mac-open-custom-studio:focus-visible {outline:2px solid var(--mac-accent);outline-offset:2px}
+#med-ac-popover .mac-kbd-hints {
+  display:flex;align-items:center;gap:12px;white-space:nowrap;
+  font-size:11.5px;color:var(--mac-ink-55);
+}
+#med-ac-popover .mac-kbd-hints span {display:inline-flex;align-items:center;gap:5px}
+#med-ac-popover .mac-kbd-hints kbd {
+  display:inline-grid;place-items:center;min-width:26px;height:20px;padding:0 5px;
+  font:600 11px/1 var(--font-ui,Inter,sans-serif);color:var(--mac-ink-70);
+  border-radius:5px;border:1px solid var(--mac-hairline);
+  background:color-mix(in srgb,currentColor 7%,transparent);
+}
+@container med-menu (max-width: 575px) {
+  #med-ac-popover .mac-kbd-hints {flex-basis:100%;justify-content:space-between;gap:5px}
+}
+@container med-menu (max-width: 300px) {
+  #med-ac-popover .mac-kbd-hints {display:none}
+}
+@media (pointer:coarse), (max-width:599px) {
+  #med-ac-popover .mac-kbd-hints {display:none}
+  #med-ac-popover #mac-open-custom-studio {height:40px!important}
+}
+
+/* 8. CHIP DO MEDICAMENTO SELECIONADO DENTRO DE #med-search-field */
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .mac-selected-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  height: 32px !important;
+  padding: 0 6px 0 8px !important;
+  border-radius: 8px !important;
+  background: rgba(124, 200, 255, 0.12) !important;
+  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+  color: var(--mac-ink-92) !important;
+  font: 500 13px/18px var(--font-ui, 'Inter', sans-serif) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .mac-selected-chip.hidden {
+  display: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .mac-selected-chip svg {
+  width: 15px !important;
+  height: 15px !important;
+  color: var(--mac-accent) !important;
+  flex-shrink: 0 !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .mac-chip-label {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .mac-chip-meta {
+  color: var(--mac-ink-68) !important;
+  font-weight: 400 !important;
+  font-size: 12px !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .mac-chip-clear {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 6px !important;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: var(--mac-ink-92) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .mac-chip-clear:hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field.has-selected-chip input#med-search,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field.has-selected-chip .pro-search-icon-svg,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field.has-selected-chip .apple-search-icon-v3 {
+  display: none !important;
+}
+
+/* 9. BOTTOM SHEET EM TELAS < 600PX */
+@media (max-width: 599px) {
+  #med-ac-popover.med-ac-popover {
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    bottom: 0 !important;
+    width: 100vw !important;
+    height: 70dvh !important;
+    max-height: 70dvh !important;
+    border-radius: 20px 20px 0 0 !important;
+    transform-origin: bottom center !important;
+  }
+  #med-ac-popover .mac-sheet-handle {
+    display: block !important;
+    width: 36px !important;
+    height: 4px !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.24) !important;
+    margin: 2px auto 8px auto !important;
+    flex-shrink: 0 !important;
+  }
+  #med-ac-popover .mac-sheet-search {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    height: 40px !important;
+    padding: 0 12px !important;
+    margin-bottom: 8px !important;
+    border-radius: 12px !important;
+    background: var(--mac-tint) !important;
+    border: 1px solid var(--mac-stroke) !important;
+    flex-shrink: 0 !important;
+  }
+  #med-ac-popover .mac-sheet-search > svg {
+    width:18px!important;height:18px!important;flex:none;color:var(--mac-accent);
+  }
+  #med-ac-popover .mac-sheet-search input {
+    flex: 1 !important;
+    width:0!important;min-width:0!important;margin:0!important;padding:0!important;
+    text-align:left!important;
+    box-shadow:none!important;
+    background: transparent !important;
+    border: none !important;
+    outline: none !important;
+    color: var(--mac-ink-92) !important;
+    font: 500 14px/20px var(--font-ui) !important;
+  }
+}
+
+/* 10. REDUCED MOTION & PRINT */
+@media (prefers-reduced-motion: reduce) {
+  #med-ac-popover.med-ac-popover,
+  #med-ac-popover .mac-active-slider,
+  #med-ac-popover .mac-option,
+  #med-ac-scrim.med-ac-scrim {
+    transition: none !important;
+    animation: none !important;
+    filter: none !important;
+  }
+}
+
+@media print {
+  #med-ac-popover.med-ac-popover,
+  #med-ac-scrim.med-ac-scrim {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+}

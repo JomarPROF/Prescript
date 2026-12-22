@@ -1,0 +1,37 @@
+# Quarentena e revisao manual (nunca versionar nem publicar)
+_quarentena_revisao/
+
+# Pontos de restauracao e backups locais
+.restore_points/
+backup_sistema_estavel/
+*.bak
+*.old
+*.log
+
+# Ambientes, caches e arquivos temporarios
+node_modules/
+chrome_temp_profile/
+scratch/
+check_*.js
+diagnose_sidebar.js
+recovered_script.js
+script_test.js
+crop_*.png
+im2_*.png
+thresh_*.png
+visual_check.png
+user_*.png
+.DS_Store
+Thumbs.db
+
+# Credenciais, chaves privadas e variaveis locais
+.env
+.env.local
+.env.*.local
+env.local.js
+*.pem
+*.key
+*.p12
+*.pfx
+serviceAccountKey*.json
+*-firebase-adminsdk-*.json

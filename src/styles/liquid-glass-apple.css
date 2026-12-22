@@ -1,0 +1,1335 @@
+/* ==========================================================================
+   PRESCRIPT — APPLE LIQUID GLASS SYSTEM (iOS 26 / macOS Tahoe / visionOS)
+   7 Camadas Ópticas · 3 Materiais (Regular / Clear / Tinted) × 5 Temas
+   ZERO cor fixa em componentes — 100% derivado dos tokens por tema/acento.
+   ========================================================================== */
+
+/* ==========================================================================
+   1. TOKENS LIQUID GLASS POR TEMA (5 IDENTIDADES PRÓPRIAS)
+   ========================================================================== */
+
+/* 1.1 MODERN EXECUTIVE — "Glassmorphism suave e equilibrado" */
+:root,
+[data-theme="modern-executive"] {
+  --lg-blur: 32px;
+  --lg-blur-clear: 20px;
+  --lg-blur-tinted: 16px;
+  --lg-saturate: 165%;
+  --lg-brightness: 1.03;
+  --lg-refract: 8;
+  --lg-refract-clear: 16;
+  --lg-refract-tinted: 12;
+  --lg-bezel: 12;
+  --lg-bezel-clear: 14;
+
+  --lg-canvas-grad: linear-gradient(145deg, #101933 0%, #0b1226 48%, #0e1730 100%);
+  --lg-canvas-veil: radial-gradient(90% 70% at 22% 18%, rgba(76, 118, 214, 0.14), transparent 72%), radial-gradient(80% 65% at 80% 82%, rgba(56, 128, 196, 0.10), transparent 72%);
+
+  --lg-tint: rgba(140, 172, 235, 0.055);
+  --lg-tint-clear: rgba(24, 34, 64, 0.52);
+  --lg-tint-dock: rgba(20, 29, 54, 0.54);
+  --lg-tint-panel: rgba(24, 34, 62, 0.52);
+  --lg-tint-card: rgba(255, 255, 255, 0.048);
+  --lg-tint-bar: rgba(20, 29, 54, 0.62);
+
+  --lg-top: rgba(255, 255, 255, 0.045);
+  --lg-bottom: rgba(10, 16, 36, 0.12);
+  --lg-inner-glow: rgba(175, 202, 255, 0.055);
+
+  --lg-rim-hi: rgba(210, 226, 255, 0.24);
+  --lg-rim-lo: rgba(155, 185, 240, 0.08);
+  --lg-rim-top: rgba(255, 255, 255, 0.14);
+  --lg-rim-bottom: rgba(6, 10, 24, 0.34);
+  --lg-outer-stroke: rgba(190, 210, 250, 0.11);
+  --lg-caustic: rgba(120, 175, 245, 0.12);
+
+  --lg-spec: 0.10;
+  --lg-spec-blend: soft-light;
+  --lg-noise-op: 0.018;
+
+  --lg-shadow:
+    0 24px 64px -18px rgba(4, 9, 26, 0.64),
+    0 8px 22px -8px rgba(4, 9, 26, 0.42);
+  --lg-shadow-sm:
+    0 8px 20px -8px rgba(4, 9, 26, 0.42),
+    0 2px 6px -2px rgba(4, 9, 26, 0.28);
+
+  --lg-scrim: rgba(16, 24, 48, 0.42);
+  --lg-card-glass: rgba(255, 255, 255, 0.045);
+  --lg-well-bg: rgba(14, 21, 44, 0.48);
+  --lg-well-hover: rgba(19, 28, 56, 0.58);
+  --lg-well-border: rgba(188, 208, 248, 0.12);
+
+  /* Tom adaptativo sobre folha A4 branca */
+  --lg-over-paper-bg: rgba(18, 26, 50, 0.78);
+  --lg-over-paper-border: rgba(200, 218, 255, 0.20);
+  --lg-over-paper-text: var(--p-me-text-1);
+  --lg-over-paper-shadow: 0 14px 32px -10px rgba(4, 10, 32, 0.52), 0 4px 10px rgba(4, 10, 32, 0.28);
+
+  --lg-scene-ribbon-1: rgba(72, 130, 255, 0.20);
+  --lg-scene-ribbon-2: rgba(112, 92, 230, 0.16);
+  --lg-scene-ribbon-3: rgba(44, 176, 224, 0.15);
+  --lg-scene-grid: rgba(165, 205, 255, 0.04);
+  --lg-scene-line: rgba(255, 255, 255, 0.06);
+
+  /* Raios concêntricos */
+  --lg-pad: 16px;
+  --lg-r-inner: 12px;
+  --lg-r-panel: calc(var(--lg-r-inner) + var(--lg-pad));
+  --lg-r-card: 16px;
+  --lg-r-control: 12px;
+  --lg-r-pill: 999px;
+}
+
+/* 1.2 EXECUTIVE BLUE — "Safira acetinada" */
+[data-theme="executive-blue"] {
+  --lg-blur: 30px;
+  --lg-blur-clear: 18px;
+  --lg-blur-tinted: 14px;
+  --lg-saturate: 170%;
+  --lg-brightness: 1.02;
+  --lg-refract: 7;
+  --lg-refract-clear: 14;
+  --lg-refract-tinted: 11;
+  --lg-bezel: 11;
+  --lg-bezel-clear: 13;
+
+  --lg-canvas-grad: linear-gradient(150deg, #0b1b42 0%, #07122e 52%, #0a193c 100%);
+  --lg-canvas-veil: radial-gradient(85% 68% at 24% 18%, rgba(44, 118, 232, 0.14), transparent 72%), radial-gradient(75% 60% at 78% 82%, rgba(42, 152, 236, 0.09), transparent 72%);
+
+  --lg-tint: rgba(54, 112, 235, 0.07);
+  --lg-tint-clear: rgba(14, 32, 74, 0.56);
+  --lg-tint-dock: rgba(12, 28, 66, 0.58);
+  --lg-tint-panel: rgba(15, 34, 78, 0.54);
+  --lg-tint-card: rgba(165, 205, 255, 0.055);
+  --lg-tint-bar: rgba(12, 28, 68, 0.64);
+
+  --lg-top: rgba(180, 215, 255, 0.045);
+  --lg-bottom: rgba(5, 14, 42, 0.14);
+  --lg-inner-glow: rgba(100, 175, 255, 0.06);
+
+  --lg-rim-hi: rgba(190, 220, 255, 0.24);
+  --lg-rim-lo: rgba(90, 165, 245, 0.10);
+  --lg-rim-top: rgba(195, 224, 255, 0.14);
+  --lg-rim-bottom: rgba(3, 10, 32, 0.38);
+  --lg-outer-stroke: rgba(135, 185, 255, 0.13);
+  --lg-caustic: rgba(72, 198, 250, 0.16);
+
+  --lg-spec: 0.09;
+  --lg-spec-blend: soft-light;
+  --lg-noise-op: 0.015;
+
+  --lg-shadow:
+    0 24px 60px -18px rgba(2, 9, 30, 0.66),
+    0 8px 20px -8px rgba(2, 10, 34, 0.44);
+  --lg-shadow-sm:
+    0 8px 18px -8px rgba(2, 8, 28, 0.44),
+    0 2px 6px -2px rgba(2, 8, 28, 0.30);
+
+  --lg-scrim: rgba(10, 24, 58, 0.44);
+  --lg-card-glass: rgba(170, 208, 255, 0.05);
+  --lg-well-bg: rgba(9, 21, 52, 0.50);
+  --lg-well-hover: rgba(13, 28, 66, 0.60);
+  --lg-well-border: rgba(145, 190, 255, 0.14);
+
+  --lg-over-paper-bg: rgba(11, 26, 64, 0.80);
+  --lg-over-paper-border: rgba(155, 200, 255, 0.22);
+  --lg-over-paper-text: var(--p-eb-text-1);
+  --lg-over-paper-shadow: 0 14px 30px -10px rgba(2, 10, 38, 0.54), 0 4px 10px rgba(2, 10, 38, 0.30);
+
+  --lg-scene-ribbon-1: rgba(36, 100, 235, 0.20);
+  --lg-scene-ribbon-2: rgba(52, 162, 245, 0.16);
+  --lg-scene-ribbon-3: rgba(28, 128, 224, 0.14);
+  --lg-scene-grid: rgba(120, 185, 255, 0.045);
+  --lg-scene-line: rgba(150, 205, 255, 0.07);
+
+  --lg-pad: 14px;
+  --lg-r-inner: 10px;
+  --lg-r-panel: calc(var(--lg-r-inner) + var(--lg-pad));
+  --lg-r-card: 15px;
+  --lg-r-control: 10px;
+  --lg-r-pill: 999px;
+}
+
+/* 1.3 DARK CHARCOAL — "Grafite fosco suave" (neutro, sem croma, sem contraste agressivo) */
+[data-theme="dark-charcoal"] {
+  --lg-blur: 30px;
+  --lg-blur-clear: 18px;
+  --lg-blur-tinted: 14px;
+  --lg-saturate: 108%;
+  --lg-brightness: 1.02;
+  --lg-refract: 8;
+  --lg-refract-clear: 16;
+  --lg-refract-tinted: 12;
+  --lg-bezel: 12;
+  --lg-bezel-clear: 14;
+
+  --lg-canvas-grad: linear-gradient(150deg, #17191d 0%, #111316 52%, #15171b 100%);
+  --lg-canvas-veil: radial-gradient(85% 68% at 22% 18%, rgba(255, 255, 255, 0.045), transparent 72%), radial-gradient(75% 60% at 80% 82%, rgba(255, 255, 255, 0.03), transparent 72%);
+
+  --lg-tint: rgba(255, 255, 255, 0.035);
+  --lg-tint-clear: rgba(34, 36, 41, 0.58);
+  --lg-tint-dock: rgba(28, 30, 35, 0.58);
+  --lg-tint-panel: rgba(33, 36, 42, 0.54);
+  --lg-tint-card: rgba(255, 255, 255, 0.042);
+  --lg-tint-bar: rgba(28, 30, 35, 0.66);
+
+  --lg-top: rgba(255, 255, 255, 0.04);
+  --lg-bottom: rgba(0, 0, 0, 0.12);
+  --lg-inner-glow: rgba(255, 255, 255, 0.03);
+
+  --lg-rim-hi: rgba(255, 255, 255, 0.20);
+  --lg-rim-lo: rgba(255, 255, 255, 0.06);
+  --lg-rim-top: rgba(255, 255, 255, 0.12);
+  --lg-rim-bottom: rgba(0, 0, 0, 0.36);
+  --lg-outer-stroke: rgba(255, 255, 255, 0.09);
+  --lg-caustic: rgba(255, 255, 255, 0.06);
+
+  --lg-spec: 0.09;
+  --lg-spec-blend: soft-light;
+  --lg-noise-op: 0.018;
+
+  --lg-shadow:
+    0 24px 60px -18px rgba(0, 0, 0, 0.62),
+    0 8px 20px -8px rgba(0, 0, 0, 0.40);
+  --lg-shadow-sm:
+    0 8px 18px -8px rgba(0, 0, 0, 0.44),
+    0 2px 6px -2px rgba(0, 0, 0, 0.28);
+
+  --lg-scrim: rgba(24, 26, 30, 0.48);
+  --lg-card-glass: rgba(255, 255, 255, 0.04);
+  --lg-well-bg: rgba(20, 22, 26, 0.52);
+  --lg-well-hover: rgba(26, 28, 34, 0.62);
+  --lg-well-border: rgba(255, 255, 255, 0.10);
+
+  --lg-over-paper-bg: rgba(26, 28, 32, 0.80);
+  --lg-over-paper-border: rgba(255, 255, 255, 0.18);
+  --lg-over-paper-text: var(--p-dc-text-1);
+  --lg-over-paper-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.48), 0 4px 10px rgba(0, 0, 0, 0.26);
+
+  --lg-scene-ribbon-1: rgba(255, 255, 255, 0.10);
+  --lg-scene-ribbon-2: rgba(220, 224, 230, 0.08);
+  --lg-scene-ribbon-3: rgba(180, 184, 192, 0.06);
+  --lg-scene-grid: rgba(255, 255, 255, 0.035);
+  --lg-scene-line: rgba(255, 255, 255, 0.06);
+
+  --lg-pad: 14px;
+  --lg-r-inner: 11px;
+  --lg-r-panel: calc(var(--lg-r-inner) + var(--lg-pad));
+  --lg-r-card: 15px;
+  --lg-r-control: 11px;
+  --lg-r-pill: 999px;
+}
+
+/* 1.4 CLASSIC LIGHT — "Vidro fosco claro equilibrado" */
+[data-theme="classic-light"] {
+  --lg-blur: 28px;
+  --lg-blur-clear: 18px;
+  --lg-blur-tinted: 14px;
+  --lg-saturate: 155%;
+  --lg-brightness: 1.04;
+  --lg-refract: 8;
+  --lg-refract-clear: 16;
+  --lg-refract-tinted: 12;
+  --lg-bezel: 12;
+  --lg-bezel-clear: 14;
+
+  --lg-canvas-grad: linear-gradient(150deg, #e9eff7 0%, #e1e9f4 52%, #e6edf6 100%);
+  --lg-canvas-veil: radial-gradient(85% 65% at 20% 18%, rgba(145, 185, 245, 0.22), transparent 72%), radial-gradient(75% 60% at 82% 80%, rgba(175, 165, 240, 0.16), transparent 72%);
+
+  --lg-tint: rgba(255, 255, 255, 0.56);
+  --lg-tint-clear: rgba(255, 255, 255, 0.64);
+  --lg-tint-dock: rgba(255, 255, 255, 0.62);
+  --lg-tint-panel: rgba(255, 255, 255, 0.64);
+  --lg-tint-card: rgba(255, 255, 255, 0.72);
+  --lg-tint-bar: rgba(252, 253, 255, 0.76);
+
+  --lg-top: rgba(255, 255, 255, 0.42);
+  --lg-bottom: rgba(226, 236, 250, 0.18);
+  --lg-inner-glow: rgba(255, 255, 255, 0.52);
+
+  --lg-rim-hi: rgba(255, 255, 255, 0.90);
+  --lg-rim-lo: rgba(24, 48, 96, 0.12);
+  --lg-rim-top: rgba(255, 255, 255, 0.88);
+  --lg-rim-bottom: rgba(24, 48, 96, 0.12);
+  --lg-outer-stroke: rgba(24, 48, 96, 0.12);
+  --lg-caustic: rgba(130, 175, 240, 0.22);
+
+  --lg-spec: 0.25;
+  --lg-spec-blend: overlay;
+  --lg-noise-op: 0.012;
+
+  --lg-shadow:
+    0 1px 2px rgba(20, 40, 90, 0.06),
+    0 10px 28px rgba(20, 40, 90, 0.09),
+    0 24px 56px rgba(20, 40, 90, 0.11);
+  --lg-shadow-sm:
+    0 1px 2px rgba(20, 40, 90, 0.06),
+    0 6px 16px rgba(20, 40, 90, 0.08);
+
+  --lg-scrim: rgba(248, 250, 254, 0.76);
+  --lg-card-glass: rgba(255, 255, 255, 0.68);
+  --lg-well-bg: rgba(232, 238, 248, 0.62);
+  --lg-well-hover: rgba(225, 233, 246, 0.78);
+  --lg-well-border: rgba(24, 48, 96, 0.14);
+
+  --lg-over-paper-bg: rgba(238, 243, 252, 0.86);
+  --lg-over-paper-border: rgba(24, 48, 96, 0.18);
+  --lg-over-paper-text: var(--p-cl-text-1);
+  --lg-over-paper-shadow: 0 1px 2px rgba(20, 40, 90, 0.09), 0 10px 24px rgba(20, 40, 90, 0.13);
+
+  --lg-scene-ribbon-1: rgba(125, 178, 250, 0.42);
+  --lg-scene-ribbon-2: rgba(178, 158, 248, 0.36);
+  --lg-scene-ribbon-3: rgba(124, 218, 198, 0.34);
+  --lg-scene-grid: rgba(20, 45, 100, 0.04);
+  --lg-scene-line: rgba(255, 255, 255, 0.45);
+
+  --lg-pad: 14px;
+  --lg-r-inner: 11px;
+  --lg-r-panel: calc(var(--lg-r-inner) + var(--lg-pad));
+  --lg-r-card: 15px;
+  --lg-r-control: 11px;
+  --lg-r-pill: 999px;
+}
+
+/* 1.5 TRUE BLACK — "OLED suave sem clarões" */
+[data-theme="true-black"] {
+  --lg-blur: 0px;
+  --lg-blur-clear: 8px;
+  --lg-blur-tinted: 8px;
+  --lg-saturate: 130%;
+  --lg-brightness: 1.02;
+  --lg-refract: 0;
+  --lg-refract-clear: 16;
+  --lg-refract-tinted: 12;
+  --lg-bezel: 0;
+  --lg-bezel-clear: 14;
+
+  --lg-canvas-grad: #000000;
+  --lg-canvas-veil: none;
+
+  --lg-tint: rgba(255, 255, 255, 0.03);
+  --lg-tint-clear: rgba(18, 18, 22, 0.78);
+  --lg-tint-dock: rgba(14, 14, 17, 0.96);
+  --lg-tint-panel: rgba(16, 16, 20, 0.96);
+  --lg-tint-card: rgba(255, 255, 255, 0.042);
+  --lg-tint-bar: rgba(14, 14, 18, 0.88);
+
+  --lg-top: rgba(255, 255, 255, 0.025);
+  --lg-bottom: rgba(0, 0, 0, 0.14);
+  --lg-inner-glow: rgba(255, 255, 255, 0.02);
+
+  --lg-rim-hi: rgba(255, 255, 255, 0.18);
+  --lg-rim-lo: rgba(255, 255, 255, 0.06);
+  --lg-rim-top: rgba(255, 255, 255, 0.12);
+  --lg-rim-bottom: rgba(0, 0, 0, 0.80);
+  --lg-outer-stroke: rgba(255, 255, 255, 0.10);
+  --lg-caustic: rgba(var(--accent-rgb), 0.10);
+
+  --lg-spec: 0.08;
+  --lg-spec-blend: soft-light;
+  --lg-noise-op: 0;
+
+  --lg-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10);
+  --lg-shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 16px -8px rgba(0, 0, 0, 0.76);
+
+  --lg-scrim: rgba(12, 12, 15, 0.72);
+  --lg-card-glass: rgba(255, 255, 255, 0.038);
+  --lg-well-bg: rgba(8, 8, 10, 0.82);
+  --lg-well-hover: rgba(16, 16, 20, 0.90);
+  --lg-well-border: rgba(255, 255, 255, 0.11);
+
+  --lg-over-paper-bg: rgba(10, 10, 13, 0.86);
+  --lg-over-paper-border: rgba(255, 255, 255, 0.22);
+  --lg-over-paper-text: var(--p-tb-text-1);
+  --lg-over-paper-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 10px 24px -8px rgba(0, 0, 0, 0.68);
+
+  --lg-scene-ribbon-1: transparent;
+  --lg-scene-ribbon-2: transparent;
+  --lg-scene-ribbon-3: transparent;
+  --lg-scene-grid: transparent;
+  --lg-scene-line: transparent;
+
+  --lg-pad: 12px;
+  --lg-r-inner: 10px;
+  --lg-r-panel: calc(var(--lg-r-inner) + var(--lg-pad));
+  --lg-r-card: 14px;
+  --lg-r-control: 10px;
+  --lg-r-pill: 999px;
+}
+
+/* ==========================================================================
+   2. FUNDO ATMOSFÉRICO SUAVE (SEM MANCHAS DE BRILHO, DÁ PROFUNDIDADE AO GLASSMORPHISM)
+   ========================================================================== */
+html[data-theme] body::before {
+  content: "" !important;
+  position: fixed !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+  z-index: -3 !important;
+  background: var(--lg-canvas-veil), var(--lg-canvas-grad) !important;
+  animation: none !important;
+}
+
+#lg-scene-stage {
+  display: none !important;
+}
+
+html[data-theme="true-black"] body::before {
+  background: var(--bg) !important;
+  animation: none !important;
+}
+
+/* Ruído fino 2-3% (zero em True Black) */
+html[data-theme] body::after {
+  opacity: var(--lg-noise-op) !important;
+}
+
+/* ==========================================================================
+   3. ANATOMIA DE 7 CAMADAS DO LIQUID GLASS (.lg + 3 MATERIAIS)
+   ========================================================================== */
+.lg,
+.lg-regular,
+.lg-clear,
+.lg-tinted {
+  position: relative;
+  isolation: isolate;
+  --rim-angle: 215deg;
+  --mx: 28%;
+  --my: 0%;
+  --lg-pointer-on: 0.42;
+}
+
+@supports (corner-shape: superellipse(1.5)) {
+  .lg,
+  .lg-regular,
+  .lg-clear,
+  .lg-tinted,
+  #prescript-nav-sidebar,
+  #prescription-pro-sidebar,
+  #pz-hud {
+    corner-shape: superellipse(1.5);
+  }
+}
+
+/* Camada 4: Rim especular cônico reativo ao ponteiro (--rim-angle) */
+.lg::before,
+.lg-regular::before,
+.lg-clear::before,
+.lg-tinted::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--rim-angle, 215deg),
+    var(--lg-rim-hi) 0%,
+    transparent 24%,
+    transparent 56%,
+    var(--lg-rim-lo) 76%,
+    var(--lg-rim-hi) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* Highlight ao passar o cursor e varredura especular desativados para conforto visual */
+.lg::after,
+.lg-regular::after,
+.lg-clear::after,
+.lg-tinted::after,
+.lg-sweep-overlay {
+  display: none !important;
+  opacity: 0 !important;
+  animation: none !important;
+}
+
+/* Material 1: REGULAR (dock, painéis, folhas de modal) */
+.lg-regular {
+  border-radius: var(--lg-r-panel);
+  background:
+    linear-gradient(180deg, var(--lg-top) 0%, transparent 38%, var(--lg-bottom) 100%),
+    var(--lg-tint-panel);
+  backdrop-filter: var(--lg-filter-url, ) blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
+  box-shadow:
+    var(--lg-shadow),
+    0 0 0 1px var(--lg-outer-stroke),
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    inset 0 0 18px var(--lg-inner-glow);
+}
+
+/* Material 2: CLEAR (barra de zoom, cabeçalho/rodapé sobre scroll, lentes, toasts, popovers) */
+.lg-clear {
+  border-radius: var(--lg-r-pill);
+  background:
+    linear-gradient(180deg, var(--lg-top) 0%, transparent 50%, var(--lg-bottom) 100%),
+    var(--lg-tint-clear);
+  backdrop-filter: var(--lg-filter-url, ) blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
+  -webkit-backdrop-filter: blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
+  box-shadow:
+    var(--lg-shadow-sm),
+    0 0 0 1px var(--lg-outer-stroke),
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    inset 0 0 14px var(--lg-inner-glow);
+}
+
+/* Material 3: TINTED (botão primário, secundário menta, lente ativa, switches ligados, chips) */
+.lg-tinted {
+  border-radius: var(--lg-r-pill);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, transparent 48%, rgba(0, 0, 0, 0.14) 100%),
+    rgba(var(--accent-rgb), 0.32);
+  backdrop-filter: var(--lg-filter-url, ) blur(var(--lg-blur-tinted)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
+  -webkit-backdrop-filter: blur(var(--lg-blur-tinted)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
+  box-shadow:
+    var(--lg-shadow-sm),
+    0 0 0 1px rgba(var(--accent-rgb), 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.46),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    inset 0 0 18px rgba(var(--accent-rgb), 0.34);
+}
+
+/* Cáustica na aresta inferior para Executive Blue (ciano) e Classic Light (pastel céu/lilás/menta) */
+html[data-theme="executive-blue"] #prescript-nav-sidebar.glass,
+html[data-theme="executive-blue"] #prescription-pro-sidebar.glass,
+html[data-theme="executive-blue"] .qa-theme-stage[data-theme="executive-blue"] .lg-regular {
+  box-shadow:
+    var(--lg-shadow),
+    0 0 0 1px var(--lg-outer-stroke),
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -2px 10px -2px var(--lg-caustic),
+    inset 0 0 20px var(--lg-inner-glow) !important;
+}
+
+html[data-theme="classic-light"] #prescript-nav-sidebar.glass,
+html[data-theme="classic-light"] #prescription-pro-sidebar.glass,
+[data-theme="classic-light"] .lg-regular {
+  box-shadow:
+    var(--lg-shadow),
+    0 0 0 1px var(--lg-outer-stroke),
+    inset 0 1.5px 0 var(--lg-rim-top),
+    inset 0 -2px 12px -3px rgba(130, 175, 255, 0.42),
+    inset 0 0 20px var(--lg-inner-glow) !important;
+}
+
+/* Vinheta interna 10% mais escura nos cantos do Dark Charcoal */
+html[data-theme="dark-charcoal"] #prescript-nav-sidebar.glass,
+html[data-theme="dark-charcoal"] #prescription-pro-sidebar.glass,
+[data-theme="dark-charcoal"] .lg-regular {
+  box-shadow:
+    var(--lg-shadow),
+    0 0 0 1px var(--lg-outer-stroke),
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    inset 0 0 32px rgba(0, 0, 0, 0.36) !important;
+}
+
+/* ==========================================================================
+   4. MOVIMENTO LÍQUIDO (LENTE ELÁSTICA, INFLAR AO TOQUE, ENTRADA SUAVE)
+   ========================================================================== */
+@keyframes lgLensStretchX {
+  0%   { transform: scaleX(1) scaleY(1); }
+  40%  { transform: scaleX(1.12) scaleY(0.94); }
+  75%  { transform: scaleX(0.98) scaleY(1.02); }
+  100% { transform: scaleX(1) scaleY(1); }
+}
+
+@keyframes lgLensStretchY {
+  0%   { transform: scaleY(1) scaleX(1); }
+  40%  { transform: scaleY(1.14) scaleX(0.94); }
+  75%  { transform: scaleY(0.98) scaleX(1.02); }
+  100% { transform: scaleY(1) scaleX(1); }
+}
+
+@keyframes lgPanelEnter {
+  from { opacity: 0; transform: scale(0.98) translateY(6px); filter: blur(4px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); }
+}
+
+.lg-stretch-x {
+  animation: lgLensStretchX 380ms cubic-bezier(0.34, 1.3, 0.5, 1) both !important;
+}
+.lg-stretch-y {
+  animation: lgLensStretchY 380ms cubic-bezier(0.34, 1.3, 0.5, 1) both !important;
+}
+
+/* Toque/Pressionar: infla (scale 1.04), intensifica highlight e refração (+20% via engine JS) */
+.lg-tactile {
+  transition:
+    transform 240ms cubic-bezier(0.34, 1.3, 0.5, 1),
+    box-shadow 200ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease !important;
+}
+.lg-tactile.is-lg-pressed,
+.lg-tactile:active:not(:disabled) {
+  transform: scale(1.04) !important;
+  --lg-pointer-on: 1.35;
+}
+
+/* ==========================================================================
+   5. APLICAÇÃO POR COMPONENTE NO PRESCRIPT (SEÇÃO 7 + LEGIBILIDADE SEÇÃO 8)
+   ========================================================================== */
+
+/* 5.1 Dock Lateral (#prescript-nav-sidebar) — REGULAR + Avatar com anel de vidro */
+html[data-theme] body #app-interface #prescript-nav-sidebar.glass,
+html[data-theme] body #app-interface #prescript-nav-sidebar {
+  isolation: isolate !important;
+  border-radius: var(--lg-r-panel) !important;
+  background:
+    linear-gradient(180deg, var(--lg-top) 0%, transparent 34%, var(--lg-bottom) 100%),
+    var(--lg-tint-dock) !important;
+  backdrop-filter: var(--lg-filter-url, ) blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  box-shadow:
+    var(--lg-shadow),
+    0 0 0 1px var(--lg-outer-stroke),
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    inset 0 0 18px var(--lg-inner-glow) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.glass::before,
+html[data-theme] body #app-interface #prescription-pro-sidebar.glass::before {
+  padding: 1px !important;
+  background: conic-gradient(
+    from var(--rim-angle, 215deg),
+    var(--lg-rim-hi) 0%,
+    transparent 24%,
+    transparent 56%,
+    var(--lg-rim-lo) 76%,
+    var(--lg-rim-hi) 100%
+  ) !important;
+}
+
+/* Desativa brilho/foco de cursor sobre o painel, barra lateral e cards do gerador de receituário */
+html[data-theme] body #app-interface #prescript-nav-sidebar.glass::after,
+html[data-theme] body #app-interface #prescription-pro-sidebar.glass::after,
+html[data-theme] body #app-interface #prescription-pro-sidebar .btn-shimmer-sweep,
+html[data-theme] body #app-interface #prescription-pro-sidebar .item-row::before,
+html[data-theme] body #app-interface #prescription-pro-sidebar .item-row::after {
+  display: none !important;
+  opacity: 0 !important;
+  background: none !important;
+  animation: none !important;
+}
+
+/* Hover limpo nos cards da receita (sem brilho/clarão ao passar o cursor) */
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .item-row:hover,
+html[data-theme] body #app-interface #prescription-pro-sidebar .empty-rx-card:hover,
+html[data-theme] body #app-interface #prescription-pro-sidebar .rx-empty-state:hover,
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-custom-poso .custom-poso-suggestion-card:hover {
+  background: var(--lg-card-glass) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 6px 16px -8px rgba(4, 9, 26, 0.34) !important;
+  border-color: rgba(195, 214, 255, 0.18) !important;
+  filter: none !important;
+}
+
+/* Item ativo do menu lateral — Lente fosca suave (sem clarão branco no topo) */
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.active,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.is-active,
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-nav-item.item.active {
+  position: relative !important;
+  border-radius: var(--lg-r-pill) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, transparent 55%),
+    rgba(var(--accent-rgb), 0.17) !important;
+  backdrop-filter: blur(14px) saturate(var(--lg-saturate)) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(var(--lg-saturate)) !important;
+  border: 1px solid rgba(var(--accent-rgb), 0.34) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 12px -4px rgba(0, 0, 0, 0.24) !important;
+  transition: transform 360ms cubic-bezier(0.34, 1.3, 0.5, 1), background 220ms ease, box-shadow 220ms ease !important;
+}
+
+/* Inputs da barra lateral (Unidade e Busca) — suaves e integrados ao vidro */
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-unit-btn,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-unit-btn,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-search-box,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-collapse-btn,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-card {
+  background: var(--lg-well-bg) !important;
+  border: 1px solid var(--lg-well-border) !important;
+  box-shadow: inset 0 1px 2px rgba(4, 8, 22, 0.24) !important;
+}
+
+html[data-theme="classic-light"] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.active,
+html[data-theme="classic-light"] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-nav-item.item.active {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(var(--accent-rgb), 0.14) 100%) !important;
+  border-color: rgba(var(--accent-rgb), 0.46) !important;
+  color: var(--p-cl-text-1) !important;
+  box-shadow:
+    0 2px 8px rgba(var(--accent-rgb), 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 0 12px rgba(var(--accent-rgb), 0.14) !important;
+}
+
+/* Avatar com anel de vidro e rim especular */
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-avatar {
+  box-shadow:
+    0 0 0 2px var(--lg-rim-top),
+    0 0 0 4px rgba(var(--accent-rgb), 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    var(--lg-shadow-sm) !important;
+}
+
+/* 5.2 Painel Central de Prescrição (#prescription-pro-sidebar) — REGULAR + Header/Footer CLEAR com scroll por baixo! */
+html[data-theme] body #app-interface #prescription-pro-sidebar.glass,
+html[data-theme] body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar {
+  isolation: isolate !important;
+  overflow: hidden !important;
+  border-radius: var(--lg-r-panel) !important;
+  background:
+    linear-gradient(180deg, var(--lg-top) 0%, transparent 34%, var(--lg-bottom) 100%),
+    var(--lg-tint-panel) !important;
+  backdrop-filter: var(--lg-filter-url, ) blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  box-shadow:
+    var(--lg-shadow),
+    0 0 0 1px var(--lg-outer-stroke),
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    inset 0 0 18px var(--lg-inner-glow) !important;
+}
+
+/* Conteúdo rolando POR BAIXO do cabeçalho e rodapé em Glassmorphism fosco suave */
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-sidebar-header {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 16 !important;
+  padding: 20px 24px 14px 24px !important;
+  border-radius: var(--lg-r-panel) var(--lg-r-panel) 0 0 !important;
+  background: var(--lg-tint-bar) !important;
+  backdrop-filter: blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) !important;
+  border-bottom: 1px solid var(--lg-outer-stroke) !important;
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    0 6px 16px -12px rgba(0, 0, 0, 0.22) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-view-prescricao:not([hidden]) {
+  position: relative !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+/* Área rolável passa fisicamente sob o header (topo) e o footer (base) */
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-view-prescricao #pro-form-scrollable,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-form-scrollable {
+  position: relative !important;
+  z-index: 2 !important;
+  flex: 1 1 0% !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 72px 24px 104px 24px !important;
+  scrollbar-width: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-view-prescricao #pro-form-scrollable::-webkit-scrollbar,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-form-scrollable::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+}
+
+/* Lista interna acompanha sem cortar a passagem sob o rodapé */
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list.scrollable-list {
+  flex: 0 0 auto !important;
+  min-height: 120px !important;
+  max-height: none !important;
+  overflow: visible !important;
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+  padding-bottom: 12px !important;
+}
+
+/* Rodapé em Glassmorphism fosco flutuante sobre o conteúdo rolável */
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-view-prescricao #pro-dock-container,
+html[data-theme] body #app-interface #prescription-pro-sidebar #pro-dock-container,
+html[data-theme] body #app-interface #prescription-pro-sidebar footer.pro-sidebar-footer {
+  position: absolute !important;
+  top: auto !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 16 !important;
+  padding: 14px 24px 20px 24px !important;
+  border-radius: 0 0 var(--lg-r-panel) var(--lg-r-panel) !important;
+  background: var(--lg-tint-bar) !important;
+  backdrop-filter: blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) !important;
+  border-top: none !important;
+  box-shadow: none !important;
+}
+
+/* True Black: rodapé limpo sem vazamento de brilho */
+html[data-theme="true-black"] body #app-interface #prescription-pro-sidebar #pro-dock-container,
+html[data-theme="true-black"] body #app-interface #prescription-pro-sidebar footer.pro-sidebar-footer {
+  background: rgba(6, 6, 8, 0.84) !important;
+}
+
+/* 5.3 Controle Segmentado (Lote / Frações / Data) — Cápsula + Lente TINTED/CLEAR elástica */
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main .pro-segmented {
+  border-radius: var(--lg-r-pill) !important;
+  background: var(--lg-well-bg) !important;
+  border: 1px solid var(--lg-outer-stroke) !important;
+  box-shadow:
+    inset 0 2px 5px var(--edge-dark),
+    inset 0 -1px 0 var(--lg-rim-top) !important;
+  padding: 4px !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main .pro-segment-label {
+  border-radius: var(--lg-r-pill) !important;
+  color: var(--text-2) !important;
+  font-weight: 500 !important;
+  transition:
+    transform 360ms cubic-bezier(0.34, 1.3, 0.5, 1),
+    background 240ms ease,
+    border-color 240ms ease,
+    box-shadow 240ms ease,
+    color 200ms ease !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main .pro-segmented .pro-segment-item input:checked + .pro-segment-label {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 55%),
+    rgba(var(--accent-rgb), 0.20) !important;
+  backdrop-filter: blur(14px) saturate(var(--lg-saturate)) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(var(--lg-saturate)) !important;
+  border: 1px solid rgba(var(--accent-rgb), 0.36) !important;
+  box-shadow:
+    0 3px 10px -4px rgba(var(--accent-strong-rgb), 0.30),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  color: var(--text-1) !important;
+  font-weight: 600 !important;
+}
+
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar #section-prescription-main .pro-segmented .pro-segment-item input:checked + .pro-segment-label {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(var(--accent-rgb), 0.14) 100%) !important;
+  border-color: rgba(var(--accent-rgb), 0.42) !important;
+  color: var(--p-cl-text-1) !important;
+  box-shadow:
+    0 2px 8px rgba(20, 40, 90, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+
+/* 5.4 Campos de Entrada — Vidro fosco rebaixado com contraste confortável */
+html[data-theme] body #app-interface #prescription-pro-sidebar input#patient-name,
+html[data-theme] body #app-interface #prescription-pro-sidebar input#med-obs,
+html[data-theme] body #app-interface #prescription-pro-sidebar select#pack-type,
+html[data-theme] body #app-interface #prescription-pro-sidebar textarea#obs-input,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field,
+html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper {
+  background: var(--lg-well-bg) !important;
+  background-color: var(--lg-well-bg) !important;
+  border: 1px solid var(--lg-well-border) !important;
+  box-shadow:
+    inset 0 1px 3px rgba(4, 8, 22, 0.24),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04) !important;
+  color: var(--text-1) !important;
+}
+
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar input#patient-name,
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar input#med-obs,
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar select#pack-type,
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar textarea#obs-input,
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar #med-search-field,
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper {
+  background: var(--lg-scrim) !important;
+  border-color: var(--lg-well-border) !important;
+  box-shadow: inset 0 1px 2px rgba(20, 40, 90, 0.06) !important;
+  color: var(--p-cl-text-1) !important;
+  font-weight: 500 !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar input#patient-name:focus,
+html[data-theme] body #app-interface #prescription-pro-sidebar input#med-obs:focus,
+html[data-theme] body #app-interface #prescription-pro-sidebar select#pack-type:focus,
+html[data-theme] body #app-interface #prescription-pro-sidebar textarea#obs-input:focus,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field:focus-within,
+html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper:focus-within {
+  border-color: var(--accent) !important;
+  box-shadow:
+    inset 0 1px 3px var(--edge-dark),
+    inset 0 0 14px rgba(var(--accent-rgb), 0.16),
+    var(--focus-ring) !important;
+}
+
+/* Link "Forma de uso livre" — alto contraste em TODOS os temas (corrige azul lavado no Classic Light!) */
+html[data-theme] body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link {
+  color: var(--accent) !important;
+  font-weight: 600 !important;
+  border-radius: var(--lg-r-pill) !important;
+  padding: 0 10px !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link:hover {
+  background: var(--accent-soft) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link {
+  color: var(--accent) !important;
+  background: rgba(var(--accent-rgb), 0.08) !important;
+  border: 1px solid rgba(var(--accent-rgb), 0.22) !important;
+}
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link:hover {
+  background: rgba(var(--accent-rgb), 0.16) !important;
+  border-color: rgba(var(--accent-rgb), 0.42) !important;
+  color: var(--p-cl-text-1) !important;
+}
+
+/* 5.5 Botão Secundário "Adicionar medicamento" (#add-btn) — Vidro fosco menta/teal suave */
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn,
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn.lote-apple-hero-btn {
+  position: relative !important;
+  isolation: isolate !important;
+  border-radius: var(--lg-r-pill) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, transparent 55%),
+    linear-gradient(135deg, rgba(var(--ok-rgb), 0.20) 0%, rgba(var(--ok-rgb), 0.12) 100%) !important;
+  backdrop-filter: blur(var(--lg-blur-tinted)) saturate(var(--lg-saturate)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur-tinted)) saturate(var(--lg-saturate)) !important;
+  border: 1px solid rgba(var(--ok-rgb), 0.34) !important;
+  color: var(--text-1) !important;
+  font-weight: 600 !important;
+  box-shadow:
+    0 6px 18px -8px rgba(var(--ok-rgb), 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  transition: transform 240ms cubic-bezier(0.34, 1.3, 0.5, 1), box-shadow 200ms ease, background 200ms ease, border-color 200ms ease !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn svg {
+  color: var(--ok) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn:hover {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, transparent 55%),
+    linear-gradient(135deg, rgba(var(--ok-rgb), 0.27) 0%, rgba(var(--ok-rgb), 0.17) 100%) !important;
+  border-color: rgba(var(--ok-rgb), 0.48) !important;
+  box-shadow:
+    0 8px 22px -8px rgba(var(--ok-rgb), 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
+}
+
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar button#add-btn,
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar button#add-btn.lote-apple-hero-btn {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(var(--ok-rgb), 0.12) 100%) !important;
+  border-color: rgba(var(--ok-rgb), 0.38) !important;
+  color: var(--ok) !important;
+  box-shadow:
+    0 1px 2px rgba(20, 40, 90, 0.06),
+    0 6px 16px -6px rgba(var(--ok-rgb), 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
+}
+
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar button#add-btn:hover {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(var(--ok-rgb), 0.19) 100%) !important;
+  border-color: rgba(var(--ok-rgb), 0.54) !important;
+}
+
+/* 5.6 Botão Primário "Imprimir e registrar" (#btn-print) — Gradiente sedoso sem faixa branca estourada */
+html[data-theme] body #app-interface #prescription-pro-sidebar button#btn-print.btn-print-liquid {
+  position: relative !important;
+  isolation: isolate !important;
+  border-radius: var(--lg-r-pill) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, transparent 48%, rgba(0, 0, 0, 0.10) 100%),
+    var(--btn-primary-bg) !important;
+  backdrop-filter: blur(var(--lg-blur-tinted)) saturate(var(--lg-saturate)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur-tinted)) saturate(var(--lg-saturate)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.20) !important;
+  box-shadow:
+    0 10px 26px -8px rgba(var(--accent-strong-rgb), 0.50),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22) !important;
+  transition: transform 240ms cubic-bezier(0.34, 1.3, 0.5, 1), box-shadow 220ms ease, filter 200ms ease !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar button#btn-print.btn-print-liquid:hover {
+  filter: brightness(1.05) !important;
+  box-shadow:
+    0 12px 30px -8px rgba(var(--accent-strong-rgb), 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.30) !important;
+}
+
+/* Teclas Ctrl / P como mini-lentes sutis dentro do botão primário */
+html[data-theme] body #app-interface #prescription-pro-sidebar button#btn-print.btn-print-liquid kbd {
+  border-radius: 7px !important;
+  background: color-mix(in srgb, var(--btn-primary-text) 16%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--btn-primary-text) 28%, transparent) !important;
+  box-shadow: none !important;
+  color: var(--btn-primary-text) !important;
+}
+
+/* 5.7 Botões de Ícone CLEAR pequenos & Ações Destrutivas sutis */
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-icon-btn,
+html[data-theme] body #app-interface #prescription-pro-sidebar .spin-btn-circle,
+html[data-theme] body #app-interface #prescription-pro-sidebar .items-header-icon-btn {
+  border-radius: var(--lg-r-pill) !important;
+  background: var(--lg-card-glass) !important;
+  backdrop-filter: blur(12px) saturate(var(--lg-saturate)) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(var(--lg-saturate)) !important;
+  border: 1px solid var(--lg-well-border) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  color: var(--text-2) !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar .items-header-icon-btn.is-danger,
+html[data-theme] body #app-interface #prescription-pro-sidebar .items-inline-btn.is-danger {
+  background: rgba(var(--danger-rgb), 0.14) !important;
+  border-color: rgba(var(--danger-rgb), 0.30) !important;
+  color: var(--danger) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Cartões de itens da receita — Glassmorphism leve e harmônico (sem buracos pretos nem faixa branca) */
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .item-row,
+html[data-theme] body #app-interface #prescription-pro-sidebar .empty-rx-card,
+html[data-theme] body #app-interface #prescription-pro-sidebar .rx-empty-state {
+  border-radius: var(--lg-r-card) !important;
+  background: var(--lg-card-glass) !important;
+  background-color: var(--lg-card-glass) !important;
+  background-image: none !important;
+  border: 1px solid var(--lg-outer-stroke) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 4px 14px -6px rgba(4, 9, 26, 0.28) !important;
+}
+
+/* 5.8 Barra de Zoom e Seletor de Páginas (#pz-hud, #pz-page-nav-hud) — CLEAR + Tom Adaptativo (--lg-over-paper) */
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud,
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud {
+  isolation: isolate !important;
+  border-radius: var(--lg-r-pill) !important;
+  background:
+    linear-gradient(180deg, var(--lg-top) 0%, transparent 48%, var(--lg-bottom) 100%),
+    var(--lg-tint-clear) !important;
+  backdrop-filter: var(--lg-filter-url, ) blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  border: 1px solid var(--lg-outer-stroke) !important;
+  box-shadow:
+    var(--lg-shadow-sm),
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    inset 0 0 16px var(--lg-inner-glow) !important;
+  transition: background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease !important;
+}
+
+/* Modo adaptativo quando o HUD flutua sobre a folha A4 branca */
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud.lg-over-paper,
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud.lg-over-paper {
+  background:
+    linear-gradient(180deg, var(--lg-top) 0%, transparent 44%),
+    var(--lg-over-paper-bg) !important;
+  border-color: var(--lg-over-paper-border) !important;
+  box-shadow:
+    var(--lg-over-paper-shadow),
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 0 14px var(--lg-inner-glow) !important;
+  color: var(--lg-over-paper-text) !important;
+}
+
+/* Botão "Travado" (#pz-lock-btn) — NUNCA parece desabilitado no Classic Light! */
+html[data-theme] body .preview-pane.pz-enabled #pz-hud button#pz-lock-btn.pz-lock {
+  border-radius: var(--lg-r-pill) !important;
+  background: var(--lg-tint-card) !important;
+  border: 1px solid var(--border-strong) !important;
+  color: var(--text-1) !important;
+  font-weight: 600 !important;
+  opacity: 1 !important;
+  box-shadow: inset 0 1px 0 var(--lg-rim-top) !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.is-locked button#pz-lock-btn.pz-lock {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, transparent 55%),
+    rgba(var(--accent-rgb), 0.28) !important;
+  border: 1px solid rgba(var(--accent-rgb), 0.56) !important;
+  color: var(--text-1) !important;
+  box-shadow:
+    0 4px 12px -4px rgba(var(--accent-strong-rgb), 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.46) !important;
+}
+
+html[data-theme="classic-light"] body .preview-pane.pz-enabled #pz-hud.is-locked button#pz-lock-btn.pz-lock {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(var(--accent-rgb), 0.18) 100%) !important;
+  border: 1px solid rgba(var(--accent-rgb), 0.58) !important;
+  color: var(--accent) !important;
+  box-shadow:
+    0 2px 8px rgba(20, 40, 90, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-hud .pz-btn,
+html[data-theme] body .preview-pane.pz-enabled #pz-hud #nav-controls button.pz-btn {
+  border-radius: var(--lg-r-pill) !important;
+  color: var(--text-1) !important;
+  transition: transform 220ms cubic-bezier(0.34, 1.3, 0.5, 1), background 180ms ease !important;
+}
+
+html[data-theme] body .preview-pane.pz-enabled #pz-hud .pz-btn:disabled {
+  opacity: 0.45 !important;
+  box-shadow: none !important;
+}
+
+/* 5.9 Toasts, Popovers, Dropdowns — CLEAR com entrada líquida */
+html[data-theme] body #cyber-toast-container .cyber-toast,
+html[data-theme] body .cyber-toast,
+html[data-theme] body #med-dropdown,
+html[data-theme] body #portal-suggestions-box,
+html[data-theme] body .unit-context-menu {
+  border-radius: var(--lg-r-card) !important;
+  background:
+    linear-gradient(180deg, var(--lg-top) 0%, transparent 45%, var(--lg-bottom) 100%),
+    var(--lg-scrim) !important;
+  backdrop-filter: var(--lg-filter-url, ) blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  border: 1px solid var(--lg-outer-stroke) !important;
+  box-shadow:
+    var(--lg-shadow-sm),
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    inset 0 0 16px var(--lg-inner-glow) !important;
+}
+
+html[data-theme] body #cyber-toast-container .cyber-toast {
+  animation: lgPanelEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+
+/* 5.10 Modais (Configurações, Alto Custo & LME) — Folha REGULAR + Header/Footer CLEAR + Overlay desfocado */
+html[data-theme] body #settings-pro-overlay,
+html[data-theme] body #lme-modal.lme-studio-overlay {
+  backdrop-filter: blur(14px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+}
+
+html[data-theme] body #settings-pro-overlay .sp-sheet,
+html[data-theme] body #lme-modal .lme-dialog {
+  border-radius: var(--lg-r-panel) !important;
+  background:
+    linear-gradient(180deg, var(--lg-top) 0%, transparent 32%, var(--lg-bottom) 100%),
+    var(--lg-tint-panel) !important;
+  backdrop-filter: var(--lg-filter-url, ) blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  box-shadow:
+    var(--lg-shadow),
+    0 0 0 1px var(--lg-outer-stroke),
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    inset 0 0 20px var(--lg-inner-glow) !important;
+}
+
+html[data-theme] body #settings-pro-overlay .sp-header,
+html[data-theme] body #settings-pro-overlay .sp-footer,
+html[data-theme] body #lme-modal .lme-header,
+html[data-theme] body #lme-modal .lme-footer {
+  background:
+    linear-gradient(180deg, var(--lg-top) 0%, var(--lg-tint-bar) 100%) !important;
+  backdrop-filter: blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+}
+
+/* Switch & Slider com polegar virando Lente de Vidro CLEAR ao arrastar/pressionar */
+html[data-theme] body #settings-pro-overlay .sp-switch input:checked + .sp-switch-track {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, transparent 50%),
+    var(--accent-strong) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 0 14px -2px rgba(var(--accent-rgb), 0.45) !important;
+}
+
+html[data-theme] body #settings-pro-overlay .sp-switch-thumb,
+.lg-switch-thumb {
+  transition: transform 280ms cubic-bezier(0.34, 1.3, 0.5, 1), background 180ms ease, box-shadow 180ms ease !important;
+}
+
+html[data-theme] body #settings-pro-overlay .sp-switch:active .sp-switch-thumb,
+html[data-theme] body #settings-pro-overlay .sp-switch.is-lg-dragging .sp-switch-thumb,
+.lg-switch:active .lg-switch-thumb,
+.lg-switch.is-lg-dragging .lg-switch-thumb {
+  background: rgba(255, 255, 255, 0.34) !important;
+  backdrop-filter: blur(4px) saturate(200%) brightness(1.18) !important;
+  -webkit-backdrop-filter: blur(4px) saturate(200%) brightness(1.18) !important;
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.20),
+    0 0 0 1px rgba(255, 255, 255, 0.72) !important;
+  transform: scale(1.22) !important;
+}
+
+html[data-theme] body #settings-pro-overlay input[type="range"].sp-range:active::-webkit-slider-thumb,
+input[type="range"].lg-range:active::-webkit-slider-thumb {
+  background: rgba(255, 255, 255, 0.32) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.88) !important;
+  box-shadow: 0 4px 16px rgba(var(--accent-rgb), 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  transform: scale(1.28) !important;
+}
+
+/* 5.11 Agenda (#agenda-workspace) — Barra superior e painel direito em vidro; grade semitransparente; chips mini-lentes */
+html[data-theme] #agenda-workspace {
+  --ag-bg-canvas: var(--lg-tint-panel);
+  --ag-bg-header: var(--lg-tint-bar);
+  --ag-bg-sidebar: var(--lg-tint-dock);
+  --ag-bg-surface: var(--lg-scrim);
+  border-radius: var(--lg-r-panel) !important;
+  box-shadow:
+    var(--lg-shadow),
+    0 0 0 1px var(--lg-outer-stroke),
+    inset 0 1px 0 var(--lg-rim-top) !important;
+}
+
+html[data-theme] #agenda-workspace .ag-header,
+html[data-theme] #agenda-workspace .ag-right-panel {
+  background:
+    linear-gradient(180deg, var(--lg-top) 0%, var(--lg-tint-bar) 100%) !important;
+  backdrop-filter: blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+}
+
+html[data-theme] #agenda-workspace .ag-event-block,
+html[data-theme] #agenda-workspace .ag-month-event-chip {
+  backdrop-filter: blur(6px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(160%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 4px 12px -4px rgba(0, 0, 0, 0.22) !important;
+}
+
+/* ==========================================================================
+   6. TRUE BLACK — REGRA OLED ESTRITA
+   Painéis grandes: ZERO blur ("vidro negro" definido por rim + spec).
+   Controles pequenos e flutuantes: Liquid Glass real com blur 6–8px!
+   ========================================================================== */
+html[data-theme="true-black"] body #app-interface #prescript-nav-sidebar.glass,
+html[data-theme="true-black"] body #app-interface #prescript-nav-sidebar,
+html[data-theme="true-black"] body #app-interface #prescription-pro-sidebar.glass,
+html[data-theme="true-black"] body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar,
+html[data-theme="true-black"] body #settings-pro-overlay .sp-sheet,
+html[data-theme="true-black"] body #lme-modal .lme-dialog,
+html[data-theme="true-black"] body #agenda-workspace,
+[data-theme="true-black"] .lg-regular {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.015) 100%),
+    rgba(255, 255, 255, 0.03) !important;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.90) !important;
+}
+
+/* ==========================================================================
+   7. FALLBACKS AUTOMÁTICOS (Safari/Firefox .lg-fallback · Blur OFF · A11y · Print)
+   ========================================================================== */
+html.lg-fallback .lg-regular,
+html.lg-fallback #prescript-nav-sidebar.glass,
+html.lg-fallback #prescription-pro-sidebar.glass,
+html.lg-fallback #settings-pro-overlay .sp-sheet,
+html.lg-fallback #lme-modal .lme-dialog {
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+}
+
+html.lg-fallback .lg-clear,
+html.lg-fallback #pz-hud.pz-hud,
+html.lg-fallback #pz-page-nav-hud,
+html.lg-fallback .cyber-toast,
+html.lg-fallback #prescription-pro-sidebar .pro-sidebar-header,
+html.lg-fallback #prescription-pro-sidebar .pro-sidebar-footer {
+  backdrop-filter: blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur-clear)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness)) !important;
+}
+
+/* Interruptor "Efeitos de Desfoque (Glassmorphism)" DESLIGADO = superfícies sólidas do tema */
+html[data-theme] body.sp-disable-blur *,
+html[data-theme] body.sp-disable-blur #app-interface #prescript-nav-sidebar.glass,
+html[data-theme] body.sp-disable-blur #app-interface #prescription-pro-sidebar.glass,
+html[data-theme] body.sp-disable-blur #app-interface #prescription-pro-sidebar .pro-sidebar-header,
+html[data-theme] body.sp-disable-blur #app-interface #prescription-pro-sidebar footer#pro-dock-container.pro-sidebar-footer,
+html[data-theme] body.sp-disable-blur .preview-pane.pz-enabled #pz-hud.pz-hud,
+html[data-theme] body.sp-disable-blur .preview-pane.pz-enabled #pz-page-nav-hud,
+html[data-theme] body.sp-disable-blur #lme-modal .lme-dialog,
+html[data-theme] body.sp-disable-blur #settings-pro-overlay .sp-sheet,
+html[data-theme] body.sp-disable-blur .cyber-toast,
+html[data-theme] body.sp-disable-blur .lg-regular,
+html[data-theme] body.sp-disable-blur .lg-clear,
+html[data-theme] body.sp-disable-blur .lg-tinted {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-theme] body.sp-disable-blur #app-interface #prescript-nav-sidebar.glass,
+html[data-theme] body.sp-disable-blur #app-interface #prescription-pro-sidebar.glass,
+html[data-theme] body.sp-disable-blur #app-interface #prescription-pro-sidebar .pro-sidebar-header,
+html[data-theme] body.sp-disable-blur #app-interface #prescription-pro-sidebar footer#pro-dock-container.pro-sidebar-footer {
+  background: var(--solid-panel) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-stretch-x,
+  .lg-stretch-y,
+  .lg-is-sweeping > .lg-sweep-overlay,
+  html[data-theme] body::before,
+  html[data-theme] body #cyber-toast-container .cyber-toast {
+    animation: none !important;
+  }
+  .lg-tactile,
+  .lg-tactile:active,
+  .lg-tactile.is-lg-pressed {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme] *:not(.lg-refract):not(.pz-lg-popover),
+  html[data-theme] .lg-regular,
+  html[data-theme] .lg-clear,
+  html[data-theme] .lg-tinted {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  html[data-theme] #prescript-nav-sidebar.glass,
+  html[data-theme] #prescription-pro-sidebar.glass {
+    background: var(--solid-panel) !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  html[data-theme] {
+    --lg-outer-stroke: var(--border-strong);
+    --lg-rim-hi: var(--text-1);
+    --lg-scrim: var(--solid-panel);
+  }
+}
+
+@media print {
+  #lg-scene-stage {
+    display: none !important;
+  }
+  html[data-theme],
+  html[data-theme] * {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}

@@ -1,0 +1,43 @@
+Crie o fundo parallax 3D da tela (login e tela principal) do meu app de receituários usando
+os arquivos de imagem anexados. Mantenha toda a lógica, IDs e funcionalidades do app.
+
+ARQUIVOS
+- fundo-wallpaper.jpg: fundo de luz fluida (escuro). Usar como camada mais distante.
+- 01 a 10 (.png com fundo transparente): elementos de vidro com tema de farmácia
+  (cápsulas, comprimido, placa Rx, frasco, anéis azul-gelo e azul-royal, gota, cruz médica), todos em tons de azul.
+- 11-bokeh-frente.png: camada de luzes desfocadas, tela cheia, por cima de tudo.
+- 12-grao-filme-tile.png: textura de grão, repetir em tile.
+- layout-parallax.json: posição (% da viewport), tamanho, rotação, desfoque, deslocamento do
+  mouse e flutuação de CADA elemento. Siga exatamente esses valores como ponto de partida.
+- preview-composicao.jpg: resultado visual esperado (referência).
+
+COMO MONTAR
+1. Camadas HTML/CSS (sem WebGL), position:fixed, inset:0, z-index negativo, pointer-events:none,
+   na ordem: fundo, camada "fundo", camada "meio", camada "frente", bokeh, grão.
+2. Parallax com o mouse: normalize o mouse para -1..1, interpole com lerp (~0.06 por frame) e
+   aplique transform: translate3d(x*shift, y*shift, 0) em cada camada, com o
+   "deslocamento_mouse_px" do JSON (fundo 10px, meio 24px, frente 44px, bokeh 60px).
+   Ao sair o mouse da janela, voltar suavemente ao centro. Em celular usar DeviceOrientation.
+3. Animação ambiente: cada elemento flutua (seno suave em Y, leve rotação ±2°) com
+   "flutuacao_px" e "duracao_flutuacao_s" do JSON, fases diferentes. Sem movimentos rápidos.
+4. Profundidade de campo: aplicar filter: blur() com o "desfoque_px" do JSON (camada frente
+   bem desfocada, meio nítida, fundo levemente desfocada).
+5. Wallpaper com leve deriva lenta (scale 1.08 + translate, 60s, ease-in-out, alternate).
+6. O centro da tela (x 36%-64%, y 20%-80%) fica livre para o card principal.
+
+CARD EM LIQUID GLASS (sobre este cenário)
+- background: rgba(255,255,255,.05); backdrop-filter: blur(22px) saturate(170%) brightness(1.05);
+- borda de luz em gradiente de 1px (clara no canto superior esquerdo, fraca no inferior direito),
+  inset 0 1px 0 rgba(255,255,255,.18), sombra ambiente grande e suave.
+- reflexo especular que segue o mouse (--mx/--my). Opcional: refração com filtro SVG
+  (feDisplacementMap) no Chromium, com fallback em blur nos outros navegadores.
+- texto branco >= 92% de opacidade (contraste AA).
+
+PERFORMANCE E ACESSIBILIDADE
+- Imagens com will-change: transform, loading="eager" no wallpaper, decoding="async".
+- prefers-reduced-motion: desligar flutuação e parallax. Ocultar tudo em @media print.
+- Paleta azul (derivada das imagens): marinho profundo #050912, azul-noite #0a1f4a, azul royal #2f7dff,
+  ciano-gelo #7cc8ff, índigo #2a2f9a. Usar UM acento (ciano-gelo) nos estados ativos e focos.
+
+ENTREGA: código completo em arquivo único + constantes de ajuste no topo (intensidade do
+parallax, velocidade da flutuação, desfoque por camada).

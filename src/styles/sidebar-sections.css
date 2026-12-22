@@ -1,0 +1,111 @@
+/* A grade recolhe o conteúdo do grupo sem animar a altura por quadro. */
+@layer prescriptRail {
+  #prescript-nav-sidebar #sidebar-nav-list {
+    min-height:0!important; position:relative!important;
+    overflow:auto!important; overflow-x:hidden!important;
+    scrollbar-width:none!important; overscroll-behavior:contain;
+    gap:var(--ps-gap,3px)!important;
+    & > * {flex-shrink:0!important}
+    & .sidebar-nav-spacer {flex:1 0 6px!important;height:auto!important}
+    & .ps-section {
+      border-top:1px solid var(--border,#ffffff16)!important;
+      margin-top:var(--ps-gap,7px)!important;padding-top:var(--ps-section,12px)!important;
+    }
+    & .sidebar-nav-item {
+      height:var(--ps-row,44px)!important;min-height:var(--ps-row,44px)!important;
+      flex-shrink:0!important;width:100%!important;
+    }
+    & #ps-tools {
+      width:100%;min-height:0;display:grid!important;grid-template-rows:0fr;
+      transition:none!important; padding:0; border:0;
+      &[hidden], &[popover]:not(:popover-open) {display:none!important}
+      &.ps-open, &.ps-leaving {grid-template-rows:1fr}
+      & .ps-tools-body {
+        display:flex;flex-direction:column;min-height:0;overflow:hidden;
+        position:relative;gap:var(--ps-gap,3px);
+      }
+      &:not([popover]) .ps-tools-body::before {
+        content:'';position:absolute;left:24px;top:5px;bottom:6px;
+        width:1px;background:rgba(255,255,255,.08);
+      }
+      & .sidebar-nav-item {
+        padding-left:39px!important; height:36px!important;min-height:36px!important;
+        font-size:13px!important;
+      }
+    }
+    & #ps-tools:popover-open {
+      position:fixed!important;inset:auto;margin:0!important;
+      width:min(246px,calc(100vw - 108px))!important;
+      max-height:calc(100dvh - 16px);overflow:auto;
+      padding:7px!important;box-sizing:border-box;
+      background:linear-gradient(150deg,#ffffff0c,transparent 72%),rgba(11,20,40,.96)!important;
+      color:#edf5ff!important;backdrop-filter:blur(16px);
+      border:1px solid #ffffff20!important;border-radius:17px!important;
+      box-shadow:inset 0 1px 0 #ffffff14,0 14px 36px #02071752!important;
+      & .ps-tools-body {overflow:auto}
+      & .sidebar-nav-item {
+        display:flex!important;gap:11px!important;justify-content:flex-start!important;
+        height:40px!important;min-height:40px!important;min-width:0!important;
+        width:100%!important;max-width:none!important; padding:0 11px!important;
+        margin:0!important;background:transparent!important;color:#d4e1f6!important;
+      }
+      & :is(.sidebar-nav-text,kbd) {
+        display:block!important;visibility:visible!important;opacity:1!important;
+        width:auto!important;max-width:none!important;color:inherit!important;
+        position:static!important;white-space:nowrap!important;
+      }
+      & kbd {margin-left:auto!important;padding:2px 6px!important;border:1px solid #ffffff1c!important;
+        border-radius:6px!important;background:#ffffff0d!important;font:500 11px/16px var(--font-ui,system-ui)!important}
+      & .sidebar-nav-item:is(.active,.is-active) {background:#2477dd40!important;color:white!important}
+    }
+  }
+  #ps-tools-toggle .ps-expand {margin-left:auto;opacity:.8;flex:none;transition:transform 210ms var(--rail-ease)!important}
+  #ps-tools-toggle[aria-expanded=true] .ps-expand {transform:rotate(180deg)}
+
+  /* Indicador sutil (ponto ciano 5px) quando um subitem de Ferramentas está ativo e o acordeão está recolhido */
+  #ps-tools-toggle .ps-tools-active-dot {
+    display:none!important;
+    width:5px!important;height:5px!important;border-radius:999px!important;
+    background:#38BDF8!important;box-shadow:0 0 7px rgba(56,189,248,.65)!important;
+    flex:0 0 5px!important;margin-left:2px!important;pointer-events:none!important;
+  }
+  #prescript-nav-sidebar:not(.is-collapsed,.collapsed) #ps-tools-toggle.has-active-child .ps-tools-active-dot {
+    display:inline-block!important;
+  }
+  #ps-tools-toggle.has-active-child .sidebar-nav-icon {
+    color:#38BDF8!important;
+  }
+
+  /* Pista visual minimalista de submenu (micro-chevron 8px) no canto inferior direito quando retraído */
+  #ps-tools-toggle .ps-tools-subcue {
+    display:none!important;
+    position:absolute!important;right:4px!important;bottom:4px!important;
+    width:8px!important;height:8px!important;
+    color:rgba(255,255,255,.45)!important;pointer-events:none!important;
+    transition:color 150ms ease,transform 150ms var(--rail-ease)!important;
+  }
+  #prescript-nav-sidebar:is(.is-collapsed,.collapsed) #ps-tools-toggle .ps-tools-subcue {
+    display:block!important;
+  }
+  #prescript-nav-sidebar:is(.is-collapsed,.collapsed) #ps-tools-toggle:is(:hover,.has-active-child,.ps-current,[aria-expanded="true"]) .ps-tools-subcue {
+    color:#38BDF8!important;
+    transform:translateX(.5px);
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar:is(.is-collapsed,.collapsed) #ps-tools-toggle .ps-tools-subcue {
+    color:rgba(226,238,255,.65)!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar:is(.is-collapsed,.collapsed) #ps-tools-toggle:is(:hover,.has-active-child,.ps-current,[aria-expanded="true"]) .ps-tools-subcue {
+    color:#7CC8FF!important;
+  }
+  #prescript-nav-sidebar #nav-item-guide[data-attached=true] .sidebar-nav-icon {color:var(--success,#4cc38a)!important}
+  @media(max-height:1060px) {
+    #sidebar-nav-list {--ps-row:36px;--ps-gap:2px;--ps-section:6px}
+  }
+  @media(max-height:810px) {
+    #sidebar-nav-list {--ps-row:34px;--ps-gap:1px;--ps-section:6px}
+  }
+}
+#pv-studio.ps-guide-menu #pv-form {display:grid;gap:10px;padding:18px 22px 22px}
+#pv-studio.ps-guide-menu #pv-form p {margin:0 0 5px;font-size:14px}
+#pv-studio.ps-guide-menu #pv-form button {width:100%;justify-content:flex-start;padding:13px 16px}
+#pv-studio.ps-guide-menu #pv-form [data-do=remove] {color:var(--pv-warn)}

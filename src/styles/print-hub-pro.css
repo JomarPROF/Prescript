@@ -1,0 +1,1115 @@
+/* ============================================================================
+   PRESCRIPT — CENTRAL DE IMPRESSÃO SIMPLIFICADA (LIQUID GLASS)
+   Design limpo, dinâmico e intuitivo no padrão azul Liquid Glass do Prescript.
+   Paleta: #070A14 / #0B1124 / #2F7DFF / #50A0E8 / #7CC8FF · Sistema 8pt · Zero emojis
+   ============================================================================ */
+
+#print-hub-modal.modal-overlay.ph-pro-v2 {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 999999 !important;
+  padding: 20px !important;
+  box-sizing: border-box !important;
+  background: radial-gradient(circle at 50% 42%, rgba(8, 16, 38, 0.62) 0%, rgba(3, 7, 18, 0.82) 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  align-items: center !important;
+  justify-content: center !important;
+  opacity: 0;
+  transition: opacity 180ms ease !important;
+}
+
+#print-hub-modal.modal-overlay.ph-pro-v2.is-open {
+  opacity: 1 !important;
+}
+
+/* Container Liquid Glass principal (largura adaptativa ao nº de folhas!) */
+#print-hub-modal.ph-pro-v2 .print-hub-container {
+  position: relative !important;
+  width: min(1060px, 94vw) !important;
+  max-width: 1220px !important;
+  height: min(760px, 90vh) !important;
+  max-height: 90vh !important;
+  border-radius: 26px !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  background:
+    radial-gradient(480px circle at 6% 0%, rgba(165, 224, 255, 0.14) 0%, transparent 56%),
+    radial-gradient(520px circle at 96% 100%, rgba(47, 125, 255, 0.13) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(16, 28, 58, 0.88) 0%, rgba(9, 17, 38, 0.94) 100%) !important;
+  backdrop-filter: blur(28px) saturate(165%) brightness(1.04) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(165%) brightness(1.04) !important;
+  border: 1px solid rgba(186, 226, 255, 0.22) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(124, 200, 255, 0.10),
+    0 36px 90px -22px rgba(2, 6, 22, 0.85),
+    0 8px 24px -8px rgba(10, 44, 110, 0.36) !important;
+  color: rgba(244, 247, 255, 0.94) !important;
+  font-family: var(--font-ui, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif) !important;
+  font-variant-numeric: tabular-nums !important;
+  animation: phProModalIn 280ms cubic-bezier(0.22, 1.12, 0.36, 1) forwards !important;
+}
+
+#print-hub-modal.ph-pro-v2[data-page-count="1"] .print-hub-container {
+  width: min(680px, 92vw) !important;
+}
+
+#print-hub-modal.ph-pro-v2[data-page-count="2"] .print-hub-container {
+  width: min(1040px, 94vw) !important;
+}
+
+#print-hub-modal.ph-pro-v2[data-page-count="many"] .print-hub-container {
+  width: min(1240px, 95vw) !important;
+}
+
+@keyframes phProModalIn {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+#print-hub-modal.ph-pro-v2 *,
+#print-hub-modal.ph-pro-v2 *::before,
+#print-hub-modal.ph-pro-v2 *::after {
+  box-sizing: border-box !important;
+}
+
+#print-hub-modal.ph-pro-v2 :focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 2px #7cc8ff !important;
+}
+
+/* ----------------------------------------------------------------------------
+   1. CABEÇALHO LIMPO (64px)
+   ---------------------------------------------------------------------------- */
+#print-hub-modal.ph-pro-v2 .ph-header {
+  flex: 0 0 64px !important;
+  height: 64px !important;
+  padding: 0 24px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: none !important;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-header-left {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-brand-dot {
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 50% !important;
+  background: #50A0E8 !important;
+  box-shadow: 0 0 10px rgba(80, 160, 232, 0.78) !important;
+  flex-shrink: 0 !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-title {
+  margin: 0 !important;
+  font-size: 17px !important;
+  line-height: 22px !important;
+  font-weight: 600 !important;
+  color: rgba(248, 250, 255, 0.96) !important;
+  letter-spacing: normal !important;
+  white-space: nowrap !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-meta-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 26px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  background: rgba(124, 200, 255, 0.10) !important;
+  border: 1px solid rgba(124, 200, 255, 0.18) !important;
+  color: rgba(219, 234, 254, 0.90) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 440px !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-header-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-toggle-all-btn {
+  height: 36px !important;
+  padding: 0 13px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.045) !important;
+  color: rgba(236, 244, 255, 0.86) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-toggle-all-btn:hover {
+  background: rgba(124, 200, 255, 0.14) !important;
+  border-color: rgba(124, 200, 255, 0.34) !important;
+  color: #ffffff !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-toggle-all-btn.hidden {
+  display: none !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-close-btn {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 11px !important;
+  background: transparent !important;
+  color: rgba(216, 228, 248, 0.72) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: background 140ms ease, color 140ms ease, transform 120ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-close-btn:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-close-btn:active {
+  transform: scale(0.95) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   2. PALCO DINÂMICO DE FOLHAS
+   ---------------------------------------------------------------------------- */
+#print-hub-modal.ph-pro-v2 .ph-stage-wrapper {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 20px 24px 16px 24px !important;
+  background: rgba(4, 9, 24, 0.26) !important;
+  overflow: hidden !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-horizontal-track {
+  width: 100% !important;
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 20px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  padding: 4px 8px !important;
+  scroll-snap-type: x proximity !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(124, 200, 255, 0.25) transparent !important;
+}
+
+#print-hub-modal.ph-pro-v2[data-page-count="many"] .ph-horizontal-track {
+  justify-content: flex-start !important;
+  padding: 4px 44px 8px 44px !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-horizontal-track::-webkit-scrollbar {
+  height: 6px !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-horizontal-track::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-horizontal-track::-webkit-scrollbar-thumb {
+  background: rgba(124, 200, 255, 0.28) !important;
+  border-radius: 999px !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-horizontal-track::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Setas laterais: só aparecem quando há 3+ folhas */
+#print-hub-modal.ph-pro-v2 .ph-nav-arrow {
+  position: absolute !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  z-index: 15 !important;
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 50% !important;
+  border: 1px solid rgba(186, 226, 255, 0.22) !important;
+  background: rgba(12, 24, 52, 0.88) !important;
+  color: rgba(240, 246, 255, 0.90) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.7) !important;
+  transition: background 150ms ease, transform 150ms ease, opacity 150ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2:not([data-page-count="many"]) .ph-nav-arrow {
+  display: none !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-arrow-prev { left: 14px !important; }
+#print-hub-modal.ph-pro-v2 .ph-arrow-next { right: 14px !important; }
+
+#print-hub-modal.ph-pro-v2 .ph-nav-arrow:hover:not(:disabled) {
+  background: rgba(47, 125, 255, 0.32) !important;
+  border-color: rgba(124, 200, 255, 0.5) !important;
+  color: #ffffff !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-nav-arrow:disabled {
+  opacity: 0.25 !important;
+  cursor: default !important;
+}
+
+/* Cartão da Folha — Minimalista, Tátil e Sem Ruído */
+#print-hub-modal.ph-pro-v2 .ph-slide {
+  flex: 0 0 436px !important;
+  width: 436px !important;
+  max-width: 86vw !important;
+  height: 100% !important;
+  max-height: 580px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  border-radius: 18px !important;
+  overflow: hidden !important;
+  background: rgba(255, 255, 255, 0.036) !important;
+  border: 1px solid rgba(186, 226, 255, 0.14) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 20px 44px -16px rgba(2, 6, 22, 0.72) !important;
+  transition: transform 220ms cubic-bezier(0.22, 1.15, 0.36, 1), border-color 180ms ease, box-shadow 200ms ease, opacity 180ms ease !important;
+  scroll-snap-align: center !important;
+  animation: phSlideEnter 260ms cubic-bezier(0.22, 1.1, 0.36, 1) both !important;
+}
+
+#print-hub-modal.ph-pro-v2[data-page-count="1"] .ph-slide {
+  flex: 0 0 470px !important;
+  width: 470px !important;
+}
+
+@keyframes phSlideEnter {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide.is-selected {
+  border-color: rgba(124, 200, 255, 0.42) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 22px 48px -14px rgba(10, 44, 118, 0.56),
+    0 0 0 1px rgba(124, 200, 255, 0.14) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide.is-selected:hover {
+  transform: translate3d(0, -2px, 0) !important;
+  border-color: rgba(124, 200, 255, 0.62) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide.is-unselected {
+  opacity: 0.62 !important;
+  filter: none !important;
+  transform: scale(0.985) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide.is-unselected:hover {
+  opacity: 0.84 !important;
+}
+
+/* Cabeçalho limpo de cada folha */
+#print-hub-modal.ph-pro-v2 .ph-slide-control-bar {
+  flex: 0 0 48px !important;
+  height: 48px !important;
+  padding: 0 12px 0 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  background: rgba(10, 19, 42, 0.54) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide-meta {
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  min-width: 0 !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide-num {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 50% !important;
+  background: rgba(124, 200, 255, 0.16) !important;
+  color: #bce4ff !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide-badge {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: rgba(245, 249, 255, 0.94) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide-actions-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-btn-zoom-slide {
+  width: 32px !important;
+  height: 32px !important;
+  padding: 0 !important;
+  border-radius: 9px !important;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: rgba(216, 228, 248, 0.78) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: background 140ms ease, color 140ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-btn-zoom-slide:hover {
+  background: rgba(124, 200, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+/* Botão Check simples e intuitivo ("Imprimir" / "Retirada") */
+#print-hub-modal.ph-pro-v2 .ph-slide-toggle-btn {
+  height: 32px !important;
+  padding: 0 11px 0 8px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  cursor: pointer !important;
+  border: 1px solid transparent !important;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide-toggle-btn:active {
+  transform: scale(0.96) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-check-dot {
+  width: 17px !important;
+  height: 17px !important;
+  border-radius: 50% !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: background 150ms ease, border-color 150ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide-toggle-btn.btn-active {
+  background: rgba(47, 125, 255, 0.18) !important;
+  border-color: rgba(124, 200, 255, 0.40) !important;
+  color: #e6f4ff !important;
+  box-shadow: none !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide-toggle-btn.btn-active .ph-check-dot {
+  background: #2f7dff !important;
+  color: #ffffff !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide-toggle-btn.btn-active:hover {
+  background: rgba(47, 125, 255, 0.28) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide-toggle-btn.btn-inactive {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: rgba(216, 226, 242, 0.64) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide-toggle-btn.btn-inactive .ph-check-dot {
+  border: 1.5px solid rgba(216, 226, 242, 0.42) !important;
+  background: transparent !important;
+  color: transparent !important;
+}
+
+/* Área da folha branca A4 (ajustada para caber 100% nítida sem barra de rolagem) */
+#print-hub-modal.ph-pro-v2 .ph-slide-viewport {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  position: relative !important;
+  background: radial-gradient(circle at 50% 30%, rgba(16, 28, 56, 0.46), rgba(6, 12, 28, 0.72)) !important;
+  overflow: hidden !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+  cursor: pointer !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-paper-frame {
+  position: relative !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  border-radius: 8px !important;
+  background: #ffffff !important;
+  overflow: hidden !important;
+  box-shadow:
+    0 18px 40px -12px rgba(2, 6, 20, 0.78),
+    0 4px 12px -4px rgba(2, 6, 20, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.14) !important;
+  pointer-events: none !important;
+  user-select: none !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-paper-frame.is-single-via {
+  width: 344px !important;
+  height: 486px !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-paper-frame.is-single-via .a4-page {
+  width: 105mm !important;
+  height: 148.5mm !important;
+  min-height: 148.5mm !important;
+  max-height: 148.5mm !important;
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  transform: scale(0.866) !important;
+  transform-origin: top center !important;
+  flex-shrink: 0 !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-paper-frame.is-single-via .a4-page .quadrante {
+  width: 100% !important;
+  height: 100% !important;
+  padding: 10mm !important;
+  display: flex !important;
+  flex-direction: column !important;
+  position: relative !important;
+  font-family: Arial, sans-serif !important;
+  color: #000000 !important;
+  text-align: left !important;
+  border: none !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-paper-frame.is-single-via .a4-page .quadrante:nth-child(n+2) {
+  display: none !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-paper-frame.is-full-a4 {
+  width: 344px !important;
+  height: 486px !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-paper-frame.is-full-a4 > * {
+  width: 210mm !important;
+  height: 297mm !important;
+  min-height: 297mm !important;
+  display: block !important;
+  margin: 0 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  transform: scale(0.433) !important;
+  transform-origin: top center !important;
+  flex-shrink: 0 !important;
+}
+
+/* Quando há 3+ folhas (filmstrip visível), reduz suavemente a escala para manter respiro nas 4 bordas */
+#print-hub-modal.ph-pro-v2[data-page-count="many"] .ph-slide {
+  flex: 0 0 400px !important;
+  width: 400px !important;
+}
+
+#print-hub-modal.ph-pro-v2[data-page-count="many"] .ph-paper-frame.is-single-via,
+#print-hub-modal.ph-pro-v2[data-page-count="many"] .ph-paper-frame.is-full-a4 {
+  width: 312px !important;
+  height: 440px !important;
+}
+
+#print-hub-modal.ph-pro-v2[data-page-count="many"] .ph-paper-frame.is-single-via .a4-page {
+  transform: scale(0.785) !important;
+}
+
+#print-hub-modal.ph-pro-v2[data-page-count="many"] .ph-paper-frame.is-full-a4 > * {
+  transform: scale(0.392) !important;
+}
+
+/* Véu limpo quando uma folha está desmarcada */
+#print-hub-modal.ph-pro-v2 .ph-unselected-overlay {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: rgba(8, 16, 36, 0.66) !important;
+  backdrop-filter: blur(4px) !important;
+  -webkit-backdrop-filter: blur(4px) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 180ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-slide.is-unselected .ph-unselected-overlay {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-unselected-box {
+  padding: 18px 20px !important;
+  border-radius: 16px !important;
+  background: rgba(13, 24, 52, 0.94) !important;
+  border: 1px solid rgba(186, 226, 255, 0.22) !important;
+  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.72) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 8px !important;
+  text-align: center !important;
+  max-width: 240px !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-unselected-title {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: rgba(244, 248, 255, 0.94) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-unselected-subtitle {
+  font-size: 12px !important;
+  line-height: 17px !important;
+  color: rgba(203, 218, 242, 0.72) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-btn-reselect {
+  margin-top: 4px !important;
+  height: 36px !important;
+  padding: 0 14px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(124, 200, 255, 0.42) !important;
+  background: rgba(47, 125, 255, 0.24) !important;
+  color: #ffffff !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  cursor: pointer !important;
+  transition: background 140ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-btn-reselect:hover {
+  background: rgba(47, 125, 255, 0.42) !important;
+}
+
+/* Barra de navegação minimalista: só aparece quando há 3+ folhas */
+#print-hub-modal.ph-pro-v2 .ph-filmstrip-bar {
+  flex: 0 0 auto !important;
+  padding: 8px 24px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  background: transparent !important;
+  border-top: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+#print-hub-modal.ph-pro-v2:not([data-page-count="many"]) .ph-filmstrip-bar {
+  display: none !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-filmstrip-inner {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-thumb-pill {
+  height: 30px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: rgba(216, 228, 248, 0.78) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  cursor: pointer !important;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-thumb-pill.is-active {
+  background: rgba(47, 125, 255, 0.22) !important;
+  border-color: rgba(124, 200, 255, 0.44) !important;
+  color: #ffffff !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-thumb-pill.is-unselected {
+  opacity: 0.5 !important;
+}
+
+/* ----------------------------------------------------------------------------
+   3. RODAPÉ LIMPO E DIRETO (74px)
+   ---------------------------------------------------------------------------- */
+#print-hub-modal.ph-pro-v2 .ph-footer {
+  flex: 0 0 74px !important;
+  height: 74px !important;
+  padding: 0 24px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  background: transparent !important;
+  border-top: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-footer-hint {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  font-size: 12.5px !important;
+  color: rgba(203, 218, 242, 0.70) !important;
+  min-width: 0 !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-footer-hint svg {
+  color: #7cc8ff !important;
+  flex-shrink: 0 !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-footer-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  flex-shrink: 0 !important;
+  position: relative !important;
+}
+
+/* Menu discreto "Exportar ▾" (Word / Web HTML em 1 clique) */
+#print-hub-modal.ph-pro-v2 .ph-export-wrap {
+  position: relative !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-btn-export {
+  height: 44px !important;
+  padding: 0 14px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(255, 255, 255, 0.045) !important;
+  color: rgba(236, 244, 255, 0.88) !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  cursor: pointer !important;
+  transition: background 140ms ease, border-color 140ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-btn-export:hover {
+  background: rgba(124, 200, 255, 0.12) !important;
+  border-color: rgba(124, 200, 255, 0.34) !important;
+  color: #ffffff !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-export-popover {
+  position: absolute !important;
+  right: 0 !important;
+  bottom: calc(100% + 8px) !important;
+  min-width: 242px !important;
+  padding: 6px !important;
+  border-radius: 15px !important;
+  background: rgba(12, 22, 48, 0.97) !important;
+  border: 1px solid rgba(186, 226, 255, 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 22px 48px -12px rgba(0, 4, 18, 0.86) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  z-index: 30 !important;
+  animation: phPopUp 140ms cubic-bezier(0.22, 1.25, 0.36, 1) both !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-export-popover.hidden {
+  display: none !important;
+}
+
+@keyframes phPopUp {
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+#print-hub-modal.ph-pro-v2 .ph-export-opt {
+  width: 100% !important;
+  padding: 10px 12px !important;
+  border: none !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: rgba(244, 248, 255, 0.94) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  transition: background 140ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-export-opt:hover {
+  background: rgba(124, 200, 255, 0.14) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-export-opt svg {
+  color: #7cc8ff !important;
+  flex-shrink: 0 !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-export-opt-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 1px !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-export-opt-title {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: rgba(248, 250, 255, 0.96) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-export-opt-sub {
+  font-size: 11.5px !important;
+  color: rgba(196, 214, 242, 0.66) !important;
+}
+
+/* Botão secundário "Voltar" */
+#print-hub-modal.ph-pro-v2 .ph-btn-cancel {
+  height: 44px !important;
+  padding: 0 16px !important;
+  border-radius: 12px !important;
+  border: none !important;
+  background: transparent !important;
+  color: rgba(216, 228, 248, 0.80) !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: background 140ms ease, color 140ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #ffffff !important;
+}
+
+/* Único CTA primário (Imprimir) */
+#print-hub-modal.ph-pro-v2 .ph-btn-action {
+  height: 44px !important;
+  padding: 0 20px !important;
+  border-radius: 12px !important;
+  border: none !important;
+  background: linear-gradient(180deg, #3b8bff 0%, #2466e5 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 10px 24px -8px rgba(36, 102, 229, 0.78) !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  cursor: pointer !important;
+  transition: transform 130ms ease, filter 130ms ease, opacity 140ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-btn-action:hover:not(:disabled) {
+  filter: brightness(1.07) !important;
+  transform: translate3d(0, -1px, 0) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-btn-action:active:not(:disabled) {
+  transform: scale(0.98) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-btn-action:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+  filter: saturate(0.4) !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-kbd-hint {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 22px !important;
+  padding: 0 6px !important;
+  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: rgba(255, 255, 255, 0.90) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  font-family: inherit !important;
+  margin-left: 2px !important;
+}
+
+/* ----------------------------------------------------------------------------
+   4. LIGHTBOX DE ZOOM NÍTIDO (AMPLIAR FOLHA EM 1 CLIQUE)
+   ---------------------------------------------------------------------------- */
+#ph-lightbox-modal.ph-pro-lightbox {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1000010 !important;
+  background: rgba(4, 9, 22, 0.86) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 24px !important;
+  animation: phPopUp 160ms ease both !important;
+}
+
+#ph-lightbox-modal.ph-pro-lightbox .ph-lb-bar {
+  width: min(660px, 86vw) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  margin-bottom: 12px !important;
+  color: rgba(244, 248, 255, 0.94) !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+
+#ph-lightbox-modal.ph-pro-lightbox .ph-lb-bar.is-single-via {
+  width: min(calc(105mm * 1.22), 92vw) !important;
+}
+
+#ph-lightbox-modal.ph-pro-lightbox .ph-lb-close {
+  height: 36px !important;
+  padding: 0 14px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(186, 226, 255, 0.24) !important;
+  background: rgba(15, 27, 56, 0.88) !important;
+  color: #ffffff !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+}
+
+#ph-lightbox-modal.ph-pro-lightbox .ph-lb-paper {
+  max-height: 82vh !important;
+  overflow: auto !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+  box-shadow: 0 28px 70px -12px rgba(0, 0, 0, 0.88) !important;
+}
+
+#ph-lightbox-modal.ph-pro-lightbox .ph-lb-paper.is-single-via .a4-page {
+  width: 105mm !important;
+  height: 148.5mm !important;
+  min-height: 148.5mm !important;
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: scale(1.22) !important;
+  transform-origin: top left !important;
+}
+
+#ph-lightbox-modal.ph-pro-lightbox .ph-lb-paper.is-single-via {
+  width: calc(105mm * 1.22) !important;
+  height: min(82vh, calc(148.5mm * 1.22)) !important;
+}
+
+#ph-lightbox-modal.ph-pro-lightbox .ph-lb-paper.is-single-via .a4-page .quadrante {
+  width: 100% !important;
+  height: 100% !important;
+  padding: 10mm !important;
+  display: flex !important;
+  flex-direction: column !important;
+  color: #000000 !important;
+  font-family: Arial, sans-serif !important;
+  border: none !important;
+}
+
+#ph-lightbox-modal.ph-pro-lightbox .ph-lb-paper.is-single-via .a4-page .quadrante:nth-child(n+2) {
+  display: none !important;
+}
+
+#ph-lightbox-modal.ph-pro-lightbox .ph-lb-paper.is-full-a4 {
+  width: min(86vw, 660px) !important;
+  height: min(82vh, 932px) !important;
+  display: flex !important;
+  justify-content: center !important;
+  align-items: flex-start !important;
+  overflow: auto !important;
+}
+
+#ph-lightbox-modal.ph-pro-lightbox .ph-lb-paper.is-full-a4 > * {
+  width: 210mm !important;
+  height: 297mm !important;
+  min-height: 297mm !important;
+  display: block !important;
+  margin: 0 !important;
+  transform: scale(0.82) !important;
+  transform-origin: top center !important;
+  flex-shrink: 0 !important;
+}
+
+/* Ajuste compacto de altura para notebooks 1366x768 (mantém 100% da folha visível) */
+@media (max-height: 820px) {
+  #print-hub-modal.ph-pro-v2 {
+    padding: 12px !important;
+  }
+  #print-hub-modal.ph-pro-v2 .print-hub-container {
+    height: min(690px, 94vh) !important;
+    max-height: 94vh !important;
+  }
+  #print-hub-modal.ph-pro-v2 .ph-header {
+    flex: 0 0 58px !important;
+    height: 58px !important;
+  }
+  #print-hub-modal.ph-pro-v2 .ph-footer {
+    flex: 0 0 68px !important;
+    height: 68px !important;
+  }
+  #print-hub-modal.ph-pro-v2 .ph-stage-wrapper {
+    padding: 14px 20px 12px 20px !important;
+  }
+  #print-hub-modal.ph-pro-v2 .ph-slide {
+    flex: 0 0 388px !important;
+    width: 388px !important;
+    max-height: 516px !important;
+  }
+  #print-hub-modal.ph-pro-v2[data-page-count="1"] .ph-slide {
+    flex: 0 0 420px !important;
+    width: 420px !important;
+  }
+  #print-hub-modal.ph-pro-v2 .ph-slide-viewport {
+    padding: 12px !important;
+  }
+  #print-hub-modal.ph-pro-v2 .ph-paper-frame.is-single-via,
+  #print-hub-modal.ph-pro-v2 .ph-paper-frame.is-full-a4 {
+    width: 296px !important;
+    height: 418px !important;
+  }
+  #print-hub-modal.ph-pro-v2 .ph-paper-frame.is-single-via .a4-page {
+    transform: scale(0.745) !important;
+  }
+  #print-hub-modal.ph-pro-v2 .ph-paper-frame.is-full-a4 > * {
+    transform: scale(0.372) !important;
+  }
+}
+
+/* Tema Claro */
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .print-hub-container {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(242, 247, 255, 0.98)) !important;
+  border-color: rgba(37, 99, 235, 0.16) !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-title,
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-slide-badge {
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-meta-pill {
+  background: rgba(37, 99, 235, 0.08) !important;
+  color: #1e3a8a !important;
+}
+
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-stage-wrapper {
+  background: rgba(226, 235, 248, 0.55) !important;
+}
+
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-slide {
+  background: rgba(255, 255, 255, 0.85) !important;
+  border-color: rgba(37, 99, 235, 0.16) !important;
+}
+
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-slide-control-bar {
+  background: rgba(241, 246, 255, 0.92) !important;
+}
+
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-footer-hint,
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-btn-cancel,
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-btn-export,
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-toggle-all-btn {
+  color: #334155 !important;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  #print-hub-modal.ph-pro-v2,
+  #print-hub-modal.ph-pro-v2 .print-hub-container,
+  #print-hub-modal.ph-pro-v2 .ph-slide,
+  #print-hub-modal.ph-pro-v2 .ph-export-popover {
+    animation: none !important;
+    transition: opacity 120ms ease !important;
+  }
+}
+
+/* Responsivo */
+@media (max-width: 780px) {
+  #print-hub-modal.ph-pro-v2 {
+    padding: 0 !important;
+  }
+  #print-hub-modal.ph-pro-v2 .print-hub-container {
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+  }
+  #print-hub-modal.ph-pro-v2 .ph-meta-pill,
+  #print-hub-modal.ph-pro-v2 .ph-footer-hint,
+  #print-hub-modal.ph-pro-v2 .ph-kbd-hint {
+    display: none !important;
+  }
+  #print-hub-modal.ph-pro-v2 .ph-footer {
+    justify-content: flex-end !important;
+  }
+}

@@ -1,0 +1,1215 @@
+/**
+ * ============================================================================
+ * PRESCRIPT — MOTOR DE SINCRONIZAÇÃO EM TEMPO REAL (CLOUD FIRESTORE v10+)
+ * - Cache 100% em memória RAM (zero persistência clínica em IndexedDB/localStorage)
+ * - Escopo em 2 níveis: units/{unitId}/... (CAPS III) e usuarios/{uid}/... (médico)
+ * - Registro central de listeners onSnapshot com limpeza total (unsubscribeAll)
+ * - Rascunho em nuvem sem conflito (clientSessionId + debounce 1500ms)
+ * - Atualizações parciais (updateDoc) + serverTimestamp() + Soft Delete + Offline Guard
+ * - Indicador compacto de conexão na barra lateral (Obsidian Dark & Classic Light)
+ * ============================================================================
+ */
+(function (global) {
+  'use strict';
+
+  const DRAFT_DEBOUNCE_MS = 1500;
+  const DEFAULT_HISTORY_LIMIT = 50;
+
+  const clientSessionId = (global.crypto && typeof global.crypto.randomUUID === 'function')
+    ? global.crypto.randomUUID()
+    : `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+
+  const listeners = new Map();
+  let activeContext = null; // { uid, unitId, nomeProfissional, crm, role }
+  let connectionState = 'local'; // 'local' | 'synced' | 'syncing' | 'offline'
+  let pendingWrites = 0;
+  let draftDebounceTimer = null;
+  let suppressDraftPush = false;
+  let lastAppliedRemoteDraftSig = '';
+  let offlineToastCooldownAt = 0;
+  let onlineToastCooldownAt = 0;
+
+  // Caches exclusivamente em memória RAM (zerados imediatamente no secureLogout / unsubscribeAll)
+  const mem = {
+    patientsById: new Map(),
+    prescriptionsById: new Map(),
+    patientStreamMeta: new Map(), // pacienteId -> { items, lastDoc, hasMore, loadingMore }
+    lmesById: new Map(),
+    agendaById: new Map(),
+    residenciasById: new Map(),
+    unitCustomMedsById: new Map(),
+    myMedsById: new Map(),
+    activeDraft: null
+  };
+
+  function getPaths() {
+    return global.PrescriptDbPaths;
+  }
+
+  function getBridge() {
+    return global.__prescriptFirestoreBridge || null;
+  }
+
+  function isCloudActive() {
+    return Boolean(activeContext && activeContext.uid && activeContext.unitId && getBridge()?.isReady?.());
+  }
+
+  function isNetworkOnline() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+    return connectionState !== 'offline';
+  }
+
+  function tsToIso(ts) {
+    if (!ts) return '';
+    if (typeof ts === 'string') return ts;
+    if (typeof ts.toDate === 'function') {
+      try { return ts.toDate().toISOString(); } catch { return ''; }
+    }
+    if (typeof ts.seconds === 'number') {
+      return new Date(ts.seconds * 1000).toISOString();
+    }
+    return '';
+  }
+
+  function tsToBrDate(ts) {
+    const iso = tsToIso(ts);
+    if (!iso) return new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    try {
+      return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    } catch {
+      return iso;
+    }
+  }
+
+  function tsToMillis(ts) {
+    if (!ts) return 0;
+    if (typeof ts.toMillis === 'function') {
+      try { return ts.toMillis(); } catch { return 0; }
+    }
+    if (typeof ts.seconds === 'number') return ts.seconds * 1000;
+    const parsed = Date.parse(String(ts));
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  function getActorMeta() {
+    const App = global.App;
+    const rbac = global.PrescriptSecurity?.currentUserDoc || null;
+    const prof = App?.currentProfile || null;
+    return {
+      uid: activeContext?.uid || App?.userUID || '',
+      unitId: activeContext?.unitId || rbac?.unitId || App?.UnitsDB?.getActive?.() || 'unit_caps3_joao_carlos',
+      nome: rbac?.nomeCompleto || prof?.name || activeContext?.nomeProfissional || 'Profissional',
+      crm: rbac?.crm || prof?.crm || activeContext?.crm || '',
+      role: rbac?.role || activeContext?.role || 'medico'
+    };
+  }
+
+  /* ========================================================================
+     1. INDICADOR DE STATUS NA BARRA LATERAL + MONITORAMENTO DE REDE
+     ======================================================================== */
+  function ensureSidebarStatusIndicator() {
+    const footer = document.getElementById('sidebar-footer-profile')
+      || document.querySelector('#prescript-nav-sidebar .sidebar-footer-profile')
+      || document.querySelector('#prescript-nav-sidebar .sidebar-footer');
+    if (!footer) return null;
+    let pill = document.getElementById('sidebar-cloud-sync-pill');
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'sidebar-cloud-sync-pill';
+      pill.className = 'sidebar-cloud-sync-pill is-local';
+      pill.setAttribute('role', 'status');
+      pill.setAttribute('aria-live', 'polite');
+      pill.setAttribute('data-sync-state', 'local');
+      pill.innerHTML =
+        '<span class="scsp-dot" aria-hidden="true"></span>' +
+        '<span class="scsp-label">Modo local</span>';
+      const profileCard = footer.querySelector('.sidebar-profile-card') || document.getElementById('sidebar-profile-card');
+      if (profileCard && profileCard.parentNode === footer) footer.insertBefore(pill, profileCard);
+      else footer.prepend(pill);
+    }
+    return pill;
+  }
+
+  function renderConnectionState() {
+    const pill = ensureSidebarStatusIndicator();
+    const state = connectionState;
+    const meta = {
+      synced: { label: 'Nuvem sincronizada', tip: 'Nuvem sincronizada em tempo real' },
+      syncing: { label: 'Sincronizando…', tip: 'Sincronizando alterações com a nuvem…' },
+      offline: { label: 'Sem conexão', tip: 'Sem conexão com a nuvem — salvamento pausado' },
+      local: { label: 'Modo local', tip: 'Sessão local (faça login Google para sincronizar entre PCs)' }
+    }[state] || { label: 'Modo local', tip: 'Modo local' };
+
+    if (pill) {
+      const cssClass = state === 'offline' ? 'is-disconnected' : `is-${state}`;
+      pill.classList.remove('is-synced', 'is-syncing', 'is-disconnected', 'is-local');
+      pill.classList.add(cssClass);
+      pill.setAttribute('data-sync-state', state);
+      pill.setAttribute('title', meta.tip);
+      pill.setAttribute('aria-label', meta.tip);
+      const lbl = pill.querySelector('.scsp-label');
+      if (lbl) lbl.textContent = meta.label;
+    }
+
+    // Atualiza também o indicador do cabeçalho de Pacientes (prontuario-panel) se presente
+    const prontDot = document.getElementById('pront-sync-status-badge');
+    if (prontDot) {
+      prontDot.setAttribute('data-sync-state', state);
+      prontDot.textContent = state === 'offline' ? 'Sem conexão' : (state === 'synced' ? 'Online · Nuvem' : (state === 'syncing' ? 'Sincronizando…' : 'Offline'));
+    }
+
+    try {
+      global.dispatchEvent(new CustomEvent('prescript:sync-state', {
+        detail: { state, label: meta.label, pendingWrites, cloudActive: isCloudActive() }
+      }));
+    } catch {}
+  }
+
+  function setConnectionState(next) {
+    if (connectionState === next) {
+      renderConnectionState();
+      return;
+    }
+    connectionState = next;
+    renderConnectionState();
+  }
+
+  function recomputeConnectionState() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setConnectionState('offline');
+      return;
+    }
+    if (!isCloudActive()) {
+      setConnectionState('local');
+      return;
+    }
+    setConnectionState(pendingWrites > 0 ? 'syncing' : 'synced');
+  }
+
+  function notifyOfflineBlocked(customReason) {
+    const now = Date.now();
+    if (now - offlineToastCooldownAt < 2500) return;
+    offlineToastCooldownAt = now;
+    const msg = customReason ||
+      'Sem conexão com a nuvem. Aguarde o retorno da rede para salvar na unidade (a impressão emergencial continua liberada).';
+    if (global.App && typeof global.App.showNotification === 'function') {
+      global.App.showNotification(msg, 'warning', { title: 'Sem conexão', duration: 5200 });
+    }
+  }
+
+  function assertOnlineForWrite(customReason) {
+    if (!isCloudActive()) return { ok: true, mode: 'local' };
+    if (!isNetworkOnline()) {
+      setConnectionState('offline');
+      notifyOfflineBlocked(customReason);
+      return { ok: false, blockedOffline: true };
+    }
+    return { ok: true, mode: 'cloud' };
+  }
+
+  async function trackCloudWrite(fn, offlineMessage) {
+    const gate = assertOnlineForWrite(offlineMessage);
+    if (!gate.ok) return { ok: false, blockedOffline: true };
+    if (gate.mode !== 'cloud') return { ok: true, localOnly: true };
+
+    pendingWrites += 1;
+    recomputeConnectionState();
+    try {
+      const value = await fn();
+      return { ok: true, value };
+    } catch (err) {
+      const code = String(err?.code || '');
+      const isOfflineErr = !navigator.onLine || code === 'unavailable' || code === 'deadline-exceeded' || /network|offline|failed to fetch/i.test(String(err?.message || ''));
+      if (isOfflineErr) {
+        setConnectionState('offline');
+        notifyOfflineBlocked(offlineMessage);
+        return { ok: false, blockedOffline: true, error: err };
+      }
+      if (code === 'permission-denied') {
+        if (global.App?.showNotification) {
+          global.App.showNotification('Permissão negada no servidor para esta ação clínica (verifique seu perfil RBAC).', 'error');
+        }
+      } else if (global.App?.showNotification) {
+        global.App.showNotification('Não foi possível confirmar a gravação na nuvem. Tente novamente.', 'error');
+      }
+      return { ok: false, error: err };
+    } finally {
+      pendingWrites = Math.max(0, pendingWrites - 1);
+      recomputeConnectionState();
+    }
+  }
+
+  /* ========================================================================
+     2. REGISTRO E LIMPEZA CENTRAL DE LISTENERS (onSnapshot)
+     ======================================================================== */
+  function registerListener(key, unsubscribeFn) {
+    if (!key) return;
+    unregisterListener(key);
+    if (typeof unsubscribeFn === 'function') {
+      listeners.set(key, unsubscribeFn);
+    }
+  }
+
+  function unregisterListener(key) {
+    const prev = listeners.get(key);
+    if (typeof prev === 'function') {
+      try { prev(); } catch {}
+    }
+    listeners.delete(key);
+  }
+
+  function clearMemoryCaches() {
+    mem.patientsById.clear();
+    mem.prescriptionsById.clear();
+    mem.patientStreamMeta.clear();
+    mem.lmesById.clear();
+    mem.agendaById.clear();
+    mem.residenciasById.clear();
+    mem.unitCustomMedsById.clear();
+    mem.myMedsById.clear();
+    mem.activeDraft = null;
+    lastAppliedRemoteDraftSig = '';
+  }
+
+  function unsubscribeAll() {
+    if (draftDebounceTimer) {
+      clearTimeout(draftDebounceTimer);
+      draftDebounceTimer = null;
+    }
+    for (const [, unsub] of listeners.entries()) {
+      try { unsub(); } catch {}
+    }
+    listeners.clear();
+    pendingWrites = 0;
+    activeContext = null;
+    clearMemoryCaches();
+    recomputeConnectionState();
+  }
+
+  function handleSnapshotError(scopeKey, err) {
+    const code = String(err?.code || '');
+    if (!navigator.onLine || code === 'unavailable') {
+      setConnectionState('offline');
+      return;
+    }
+    console.warn(`[RealtimeSync:${scopeKey}]`, code || 'listener_error');
+  }
+
+  /* ========================================================================
+     3. PROJEÇÃO EM TEMPO REAL PARA OS MÓDULOS DA INTERFACE (RAM ONLY)
+     ======================================================================== */
+  function rebuildAppDbFromCloud() {
+    const App = global.App;
+    if (!App || !isCloudActive()) return;
+
+    const nextDb = {};
+    // 1. Garante todos os pacientes ativos da unidade e sincroniza fixados em memória
+    const pinnedKeys = new Set();
+    for (const [, p] of mem.patientsById.entries()) {
+      if (!p || p.status === 'arquivado') continue;
+      const key = String(p.nome || '').trim().toUpperCase();
+      if (!key) continue;
+      if (!nextDb[key]) nextDb[key] = [];
+      if (p.fixado === true) pinnedKeys.add(key);
+    }
+    if (global.ProntuarioPanel && global.ProntuarioPanel.pinnedSet) {
+      global.ProntuarioPanel.pinnedSet = pinnedKeys;
+    }
+
+    // 2. Popula prescrições e evoluções ativas (ordenadas da mais recente para a mais antiga)
+    const allPresc = Array.from(mem.prescriptionsById.values())
+      .filter((r) => r && r.status !== 'arquivado')
+      .sort((a, b) => tsToMillis(b.criadoEm) - tsToMillis(a.criadoEm));
+
+    for (const r of allPresc) {
+      const pName = String(r.pacienteNome || '').trim().toUpperCase();
+      if (!pName) continue;
+      if (!nextDb[pName]) nextDb[pName] = [];
+      nextDb[pName].push({
+        id: r.id,
+        pacienteId: r.pacienteId,
+        d: r.dataFormatada || tsToBrDate(r.criadoEm),
+        items: Array.isArray(r.itens) ? r.itens : [],
+        obs: r.obs || '',
+        text: r.text || undefined,
+        tipo: r.tipo || 'receita',
+        status: r.status === 'cancelada' ? 'cancelado' : (r.status || 'ativo'),
+        doctor: r.medicoNome || '',
+        doctorCrm: r.medicoCrm || '',
+        medicoUid: r.medicoUid || '',
+        unitId: r.unitId || activeContext?.unitId || '',
+        criadoEmIso: tsToIso(r.criadoEm)
+      });
+    }
+
+    App.db = nextDb;
+
+    // Atualiza painéis visíveis sem recarregar a página
+    try {
+      if (global.ProntuarioPanel && typeof global.ProntuarioPanel.onRealtimeSyncUpdate === 'function') {
+        global.ProntuarioPanel.onRealtimeSyncUpdate();
+      } else if (global.ProntuarioPanel && typeof global.ProntuarioPanel.renderPatientList === 'function') {
+        global.ProntuarioPanel.renderPatientList();
+      }
+    } catch {}
+    try {
+      if (typeof App.renderHistory === 'function') App.renderHistory();
+    } catch {}
+  }
+
+  function applyRemoteDraftToWorkspace(draft) {
+    if (!draft || typeof draft !== 'object') return;
+    const isCleared = draft.status === 'limpo';
+    const sig = JSON.stringify({
+      s: draft.status || 'rascunho',
+      p: isCleared ? '' : (draft.pacienteNome || ''),
+      i: isCleared ? [] : (draft.itens || []),
+      o: isCleared ? '' : (draft.obs || '')
+    });
+    if (sig === lastAppliedRemoteDraftSig) return;
+    lastAppliedRemoteDraftSig = sig;
+
+    const App = global.App;
+    if (!App) return;
+
+    const appEl = document.getElementById('app-interface');
+    const inWorkspace = Boolean(appEl && !appEl.classList.contains('hidden'));
+
+    suppressDraftPush = true;
+    try {
+      const patInput = document.getElementById('patient-name');
+      if (patInput) {
+        patInput.value = isCleared ? '' : (typeof draft.pacienteNome === 'string' ? draft.pacienteNome : '');
+      }
+      const obsInput = document.getElementById('obs-input');
+      if (obsInput) {
+        obsInput.value = isCleared ? '' : (typeof draft.obs === 'string' ? draft.obs : '');
+      }
+      App.items = isCleared ? [] : (Array.isArray(draft.itens) ? JSON.parse(JSON.stringify(draft.itens)) : []);
+      if (typeof App.render === 'function' && inWorkspace) {
+        App.render({ rxImmediate: true });
+      }
+      if (!isCleared && inWorkspace && (draft.pacienteNome || (Array.isArray(draft.itens) && draft.itens.length > 0))) {
+        if (typeof App.showNotification === 'function') {
+          App.showNotification('Rascunho de prescrição sincronizado de outro terminal.', 'info', { duration: 3000 });
+        }
+      }
+    } finally {
+      setTimeout(() => { suppressDraftPush = false; }, 120);
+    }
+  }
+
+  /* ========================================================================
+     4. ASSINATURA DOS 2 NÍVEIS EM TEMPO REAL (units/{unitId} e usuarios/{uid})
+     ======================================================================== */
+  async function start(context) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!bridge || !P) return false;
+    const ready = await bridge.waitReady();
+    if (!ready) return false;
+
+    const uid = String(context?.uid || bridge.getCurrentUid() || '').trim();
+    if (!uid) return false;
+
+    const rbac = global.PrescriptSecurity?.currentUserDoc || null;
+    const unitId = P.safeSegment(
+      context?.unitId || rbac?.unitId || global.App?.UnitsDB?.getActive?.() || P.DEFAULT_UNIT_ID,
+      P.DEFAULT_UNIT_ID
+    );
+
+    // Se já estiver sincronizando o mesmo uid + unitId, apenas garante estado online
+    if (activeContext && activeContext.uid === uid && activeContext.unitId === unitId && listeners.size > 0) {
+      recomputeConnectionState();
+      return true;
+    }
+
+    unsubscribeAll();
+    activeContext = {
+      uid,
+      unitId,
+      nomeProfissional: context?.nomeProfissional || rbac?.nomeCompleto || global.App?.currentProfile?.name || 'Profissional',
+      crm: context?.crm || rbac?.crm || global.App?.currentProfile?.crm || '',
+      role: context?.role || rbac?.role || 'medico'
+    };
+
+    recomputeConnectionState();
+
+    // A) ESCOPO INSTITUCIONAL — Pacientes ativos da unidade
+    registerListener('unit:pacientes', bridge.subscribeCollection(
+      P.pacientes(unitId),
+      [
+        { type: 'where', field: 'status', op: '==', value: 'ativo' },
+        { type: 'orderBy', field: 'atualizadoEm', dir: 'desc' }
+      ],
+      (snap) => {
+        if (!snap.metadata.fromCache) recomputeConnectionState();
+        mem.patientsById.clear();
+        snap.docs.forEach((d) => mem.patientsById.set(d.id, { id: d.id, ...d.data }));
+        rebuildAppDbFromCloud();
+        try {
+          global.dispatchEvent(new CustomEvent('prescript:sync-patients', {
+            detail: { patients: Array.from(mem.patientsById.values()) }
+          }));
+        } catch {}
+      },
+      (err) => handleSnapshotError('pacientes', err)
+    ));
+
+    // B) ESCOPO INSTITUCIONAL — Prescrições recentes da unidade (visão geral em tempo real)
+    registerListener('unit:prescricoes', bridge.subscribeCollection(
+      P.prescricoes(unitId),
+      [
+        { type: 'where', field: 'status', op: '==', value: 'ativa' },
+        { type: 'orderBy', field: 'criadoEm', dir: 'desc' },
+        { type: 'limit', value: 120 }
+      ],
+      (snap) => {
+        if (!snap.metadata.fromCache) recomputeConnectionState();
+        mem.prescriptionsById.clear();
+        snap.docs.forEach((d) => mem.prescriptionsById.set(d.id, { id: d.id, ...d.data }));
+        rebuildAppDbFromCloud();
+        try {
+          global.dispatchEvent(new CustomEvent('prescript:sync-prescriptions', {
+            detail: { count: snap.docs.length }
+          }));
+        } catch {}
+      },
+      (err) => handleSnapshotError('prescricoes', err)
+    ));
+
+    // C) ESCOPO INSTITUCIONAL — LMEs (Alto-Custo) da unidade
+    registerListener('unit:lmes', bridge.subscribeCollection(
+      P.lmes(unitId),
+      [
+        { type: 'where', field: 'status', op: '==', value: 'ativo' },
+        { type: 'orderBy', field: 'atualizadoEm', dir: 'desc' },
+        { type: 'limit', value: 60 }
+      ],
+      (snap) => {
+        if (!snap.metadata.fromCache) recomputeConnectionState();
+        mem.lmesById.clear();
+        snap.docs.forEach((d) => mem.lmesById.set(d.id, { id: d.id, ...d.data }));
+        try {
+          global.dispatchEvent(new CustomEvent('prescript:sync-lmes', {
+            detail: { lmes: Array.from(mem.lmesById.values()) }
+          }));
+        } catch {}
+      },
+      (err) => handleSnapshotError('lmes', err)
+    ));
+
+    // D) ESCOPO INSTITUCIONAL — Agenda / Retornos da unidade
+    registerListener('unit:agenda', bridge.subscribeCollection(
+      P.agenda(unitId),
+      [
+        { type: 'where', field: 'arquivado', op: '==', value: false },
+        { type: 'orderBy', field: 'atualizadoEm', dir: 'desc' }
+      ],
+      (snap) => {
+        if (!snap.metadata.fromCache) recomputeConnectionState();
+        mem.agendaById.clear();
+        const events = [];
+        snap.docs.forEach((d) => {
+          const item = { id: d.id, ...d.data };
+          mem.agendaById.set(d.id, item);
+          events.push(item);
+        });
+        try {
+          if (global.PrescriptAgenda && typeof global.PrescriptAgenda.applyRemoteEvents === 'function') {
+            global.PrescriptAgenda.applyRemoteEvents(events);
+          }
+          global.dispatchEvent(new CustomEvent('prescript:sync-agenda', { detail: { events } }));
+        } catch {}
+      },
+      (err) => handleSnapshotError('agenda', err)
+    ));
+
+    // E) ESCOPO INSTITUCIONAL — Residências Terapêuticas da unidade
+    registerListener('unit:residencias', bridge.subscribeCollection(
+      P.residencias(unitId),
+      [
+        { type: 'where', field: 'status', op: '==', value: 'ativo' },
+        { type: 'orderBy', field: 'atualizadoEm', dir: 'desc' }
+      ],
+      (snap) => {
+        if (!snap.metadata.fromCache) recomputeConnectionState();
+        mem.residenciasById.clear();
+        const list = [];
+        snap.docs.forEach((d) => {
+          const item = { id: d.id, ...d.data };
+          mem.residenciasById.set(d.id, item);
+          list.push(item);
+        });
+        try {
+          if (global.PrescriptRT && typeof global.PrescriptRT.applyRemoteStore === 'function') {
+            global.PrescriptRT.applyRemoteStore(list);
+          }
+          global.dispatchEvent(new CustomEvent('prescript:sync-residencias', { detail: { residencias: list } }));
+        } catch {}
+      },
+      (err) => handleSnapshotError('residencias', err)
+    ));
+
+    // F) ESCOPO INSTITUCIONAL — Medicamentos customizados da unidade
+    registerListener('unit:medicamentos_custom', bridge.subscribeCollection(
+      P.medicamentosCustom(unitId),
+      [
+        { type: 'where', field: 'status', op: '==', value: 'ativo' },
+        { type: 'orderBy', field: 'nome', dir: 'asc' }
+      ],
+      (snap) => {
+        if (!snap.metadata.fromCache) recomputeConnectionState();
+        mem.unitCustomMedsById.clear();
+        snap.docs.forEach((d) => mem.unitCustomMedsById.set(d.id, { id: d.id, ...d.data }));
+        try {
+          global.dispatchEvent(new CustomEvent('prescript:sync-unit-meds', {
+            detail: { meds: Array.from(mem.unitCustomMedsById.values()) }
+          }));
+        } catch {}
+      },
+      (err) => handleSnapshotError('medicamentos_custom', err)
+    ));
+
+    // G) ESCOPO INDIVIDUAL DO MÉDICO — Minhas medicações (isoladas por UID!)
+    registerListener('user:minhas_medicacoes', bridge.subscribeCollection(
+      P.minhasMedicacoes(uid),
+      [
+        { type: 'where', field: 'status', op: '==', value: 'ativo' },
+        { type: 'orderBy', field: 'atualizadoEm', dir: 'desc' }
+      ],
+      (snap) => {
+        if (!snap.metadata.fromCache) recomputeConnectionState();
+        mem.myMedsById.clear();
+        const meds = [];
+        snap.docs.forEach((d) => {
+          const item = { id: d.id, ...d.data };
+          mem.myMedsById.set(d.id, item);
+          meds.push(item);
+        });
+        try {
+          const studio = global.PrescriptCustomMeds || global.CustomMedsStudio;
+          if (studio && typeof studio.applyRemoteItems === 'function') {
+            studio.applyRemoteItems(meds);
+          }
+          global.dispatchEvent(new CustomEvent('prescript:sync-my-meds', { detail: { meds } }));
+        } catch {}
+      },
+      (err) => handleSnapshotError('minhas_medicacoes', err)
+    ));
+
+    // H) ESCOPO INDIVIDUAL DO MÉDICO — Rascunho em nuvem sem conflito de digitação
+    registerListener('user:rascunho_atual', bridge.subscribeDoc(
+      P.rascunhoPrescricaoAtual(uid),
+      (snap) => {
+        if (!snap.metadata.fromCache) recomputeConnectionState();
+        if (!snap.exists || !snap.data) return;
+        // NUNCA sobrescreve digitação ativa desta própria aba!
+        if (snap.metadata.hasPendingWrites) return;
+        if (snap.data.updatedBySession === clientSessionId) return;
+
+        mem.activeDraft = snap.data;
+        applyRemoteDraftToWorkspace(snap.data);
+        try {
+          global.dispatchEvent(new CustomEvent('prescript:sync-draft', { detail: { draft: snap.data } }));
+        } catch {}
+      },
+      (err) => handleSnapshotError('rascunho_atual', err)
+    ));
+
+    return true;
+  }
+
+  /* ========================================================================
+     5. ASSINATURA SOB DEMANDA POR PACIENTE (limit(50) + Carregar Mais)
+     ======================================================================== */
+  function subscribePatientPrescriptions(pacienteIdOrName, options = {}) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!isCloudActive() || !bridge || !P) return;
+
+    const pacienteId = String(pacienteIdOrName || '').startsWith('pac_')
+      ? String(pacienteIdOrName)
+      : P.normalizePatientId(pacienteIdOrName);
+    const pageSize = Math.max(10, Math.min(100, Number(options.pageSize) || DEFAULT_HISTORY_LIMIT));
+
+    registerListener('patient:prescricoes_detail', bridge.subscribeCollection(
+      P.prescricoes(activeContext.unitId),
+      [
+        { type: 'where', field: 'pacienteId', op: '==', value: pacienteId },
+        { type: 'orderBy', field: 'criadoEm', dir: 'desc' },
+        { type: 'limit', value: pageSize }
+      ],
+      (snap) => {
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data }));
+        const prevMeta = mem.patientStreamMeta.get(pacienteId);
+        const extraOlder = prevMeta && Array.isArray(prevMeta.olderItems) ? prevMeta.olderItems : [];
+        const seen = new Set(items.map((x) => x.id));
+        const merged = [...items, ...extraOlder.filter((x) => !seen.has(x.id))];
+
+        mem.patientStreamMeta.set(pacienteId, {
+          items: merged,
+          olderItems: extraOlder,
+          lastDoc: prevMeta?.olderLastDoc || snap.lastDoc,
+          hasMore: snap.docs.length >= pageSize || Boolean(prevMeta?.hasMoreOlder),
+          loadingMore: false
+        });
+
+        // Mescla no mapa global para manter UI sincronizada
+        merged.forEach((rec) => mem.prescriptionsById.set(rec.id, rec));
+        rebuildAppDbFromCloud();
+
+        try {
+          global.dispatchEvent(new CustomEvent('prescript:sync-patient-history', {
+            detail: { pacienteId, items: merged, hasMore: mem.patientStreamMeta.get(pacienteId)?.hasMore || false }
+          }));
+        } catch {}
+      },
+      (err) => handleSnapshotError('patient_prescricoes', err)
+    ));
+  }
+
+  async function loadMorePatientPrescriptions(pacienteIdOrName, pageSize = DEFAULT_HISTORY_LIMIT) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!isCloudActive() || !bridge || !P) return { ok: false, items: [], hasMore: false };
+
+    const pacienteId = String(pacienteIdOrName || '').startsWith('pac_')
+      ? String(pacienteIdOrName)
+      : P.normalizePatientId(pacienteIdOrName);
+
+    const meta = mem.patientStreamMeta.get(pacienteId);
+    if (!meta || !meta.lastDoc || meta.loadingMore) {
+      return { ok: true, items: meta?.items || [], hasMore: Boolean(meta?.hasMore) };
+    }
+    meta.loadingMore = true;
+
+    const res = await trackCloudWrite(async () => {
+      return bridge.queryDocs(P.prescricoes(activeContext.unitId), [
+        { type: 'where', field: 'pacienteId', op: '==', value: pacienteId },
+        { type: 'orderBy', field: 'criadoEm', dir: 'desc' },
+        { type: 'startAfter', cursor: meta.lastDoc },
+        { type: 'limit', value: pageSize }
+      ]);
+    }, 'Sem conexão para carregar prescrições mais antigas.');
+
+    meta.loadingMore = false;
+    if (!res.ok) return { ok: false, items: meta.items, hasMore: meta.hasMore };
+
+    const moreItems = (res.value?.docs || []).map((d) => ({ id: d.id, ...d.data }));
+    const seen = new Set(meta.items.map((x) => x.id));
+    const newlyAdded = moreItems.filter((x) => !seen.has(x.id));
+    meta.olderItems = [...(meta.olderItems || []), ...newlyAdded];
+    meta.items = [...meta.items, ...newlyAdded];
+    if (res.value?.lastDoc) {
+      meta.olderLastDoc = res.value.lastDoc;
+      meta.lastDoc = res.value.lastDoc;
+    }
+    meta.hasMoreOlder = moreItems.length >= pageSize;
+    meta.hasMore = meta.hasMoreOlder;
+
+    newlyAdded.forEach((rec) => mem.prescriptionsById.set(rec.id, rec));
+    rebuildAppDbFromCloud();
+    return { ok: true, items: meta.items, hasMore: meta.hasMore };
+  }
+
+  /* ========================================================================
+     6. ESCRITAS PARCIAIS SEGURAS (updateDoc + serverTimestamp + Soft Delete)
+     ======================================================================== */
+  async function upsertPatient(patientPayload) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!P || !patientPayload) return { ok: false };
+
+    const nomeClean = String(patientPayload.nome || patientPayload.name || '').trim().toUpperCase();
+    if (!nomeClean) return { ok: false };
+
+    const actor = getActorMeta();
+    const pacienteId = patientPayload.id || P.normalizePatientId(nomeClean);
+
+    return trackCloudWrite(async () => {
+      const path = P.pacienteDoc(actor.unitId, pacienteId);
+      const ts = bridge.serverTimestamp();
+      const partial = {
+        nome: nomeClean,
+        nomeNormalizado: P.normalizeTextKey(nomeClean),
+        unitId: actor.unitId,
+        status: patientPayload.status || 'ativo',
+        atualizadoPorUid: actor.uid,
+        atualizadoEm: ts
+      };
+      if (patientPayload.cns !== undefined) partial.cns = String(patientPayload.cns || '').trim();
+      if (patientPayload.telefone !== undefined) partial.telefone = String(patientPayload.telefone || '').trim();
+      if (patientPayload.prontuario !== undefined) partial.prontuario = String(patientPayload.prontuario || '').trim();
+      if (patientPayload.cidCode !== undefined) partial.ultimoCidCode = String(patientPayload.cidCode || '').trim().toUpperCase();
+      if (patientPayload.cidDesc !== undefined) partial.ultimoCidDesc = String(patientPayload.cidDesc || '').trim();
+      if (patientPayload.pinned !== undefined) partial.fixado = Boolean(patientPayload.pinned);
+
+      const createObj = {
+        ...partial,
+        id: pacienteId,
+        criadoPorUid: actor.uid,
+        criadoEm: ts
+      };
+      await bridge.patchDoc(path, partial, createObj);
+      return { id: pacienteId, nome: nomeClean };
+    }, 'Sem conexão com a nuvem — não foi possível salvar o cadastro do paciente.');
+  }
+
+  async function archivePatient(pacienteIdOrName, motivo) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!P) return { ok: false };
+    const actor = getActorMeta();
+    const pacienteId = String(pacienteIdOrName || '').startsWith('pac_')
+      ? String(pacienteIdOrName)
+      : P.normalizePatientId(pacienteIdOrName);
+
+    return trackCloudWrite(async () => {
+      const ts = bridge.serverTimestamp();
+      await bridge.patchDoc(P.pacienteDoc(actor.unitId, pacienteId), {
+        unitId: actor.unitId,
+        status: 'arquivado',
+        canceladoPor: actor.uid,
+        canceladoEm: ts,
+        atualizadoEm: ts,
+        motivoCancelamento: String(motivo || 'Arquivado pelo profissional').slice(0, 180)
+      });
+      global.PrescriptAudit?.log?.('arquivou_paciente', {
+        entidade: 'paciente',
+        entidadeId: pacienteId,
+        detalhesResumidos: 'Paciente arquivado (Soft Delete)'
+      });
+      return { id: pacienteId };
+    }, 'Sem conexão — não foi possível arquivar o paciente.');
+  }
+
+  async function savePrescription(payload) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!P || !payload) return { ok: false };
+
+    const actor = getActorMeta();
+    const pacienteNome = String(payload.pacienteNome || '').trim().toUpperCase();
+    const pacienteId = payload.pacienteId || P.normalizePatientId(pacienteNome || 'PACIENTE');
+    const prescricaoId = payload.id || P.generateId('rx');
+
+    return trackCloudWrite(async () => {
+      // Garante paciente ativo registrado na unidade antes/junto com a prescrição
+      if (pacienteNome) {
+        await upsertPatient({ id: pacienteId, nome: pacienteNome });
+      }
+      const ts = bridge.serverTimestamp();
+      const docData = {
+        id: prescricaoId,
+        unitId: actor.unitId,
+        pacienteId,
+        pacienteNome,
+        itens: Array.isArray(payload.itens) ? JSON.parse(JSON.stringify(payload.itens)) : [],
+        obs: String(payload.obs || ''),
+        text: payload.text ? String(payload.text) : '',
+        tipo: payload.tipo || 'receita',
+        medicoUid: actor.uid,
+        prescritorUid: actor.uid,
+        medicoNome: actor.nome,
+        medicoCrm: actor.crm,
+        status: 'ativa',
+        dataFormatada: new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }),
+        criadoEm: ts,
+        atualizadoEm: ts
+      };
+      await bridge.createDoc(P.prescricaoDoc(actor.unitId, prescricaoId), docData);
+      global.PrescriptAudit?.log?.('gerou_receita', {
+        entidade: 'prescricao',
+        entidadeId: prescricaoId,
+        detalhesResumidos: `${docData.itens.length} item(ns) — ${docData.tipo}`
+      });
+      return { id: prescricaoId, pacienteId };
+    }, 'Sem conexão com a nuvem — a prescrição não pôde ser salva no histórico. A impressão continua disponível.');
+  }
+
+  async function cancelPrescription(prescricaoId, motivo) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!P || !prescricaoId) return { ok: false };
+    const actor = getActorMeta();
+
+    return trackCloudWrite(async () => {
+      const ts = bridge.serverTimestamp();
+      await bridge.patchDoc(P.prescricaoDoc(actor.unitId, prescricaoId), {
+        unitId: actor.unitId,
+        status: 'cancelada',
+        canceladoPor: actor.uid,
+        canceladoPorNome: actor.nome,
+        canceladoEm: ts,
+        atualizadoEm: ts,
+        motivoCancelamento: String(motivo || 'Cancelada pelo profissional').slice(0, 180)
+      });
+      global.PrescriptAudit?.log?.('cancelou_receita', {
+        entidade: 'prescricao',
+        entidadeId: prescricaoId,
+        detalhesResumidos: 'Prescrição cancelada (Soft Delete)'
+      });
+      return { id: prescricaoId };
+    }, 'Sem conexão — não foi possível cancelar a prescrição na nuvem.');
+  }
+
+  async function saveLme(lmePayload) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!P || !lmePayload) return { ok: false };
+    const actor = getActorMeta();
+    const pacienteNome = String(lmePayload.patientName || lmePayload.pacienteNome || '').trim().toUpperCase();
+    const pacienteId = lmePayload.pacienteId || P.normalizePatientId(pacienteNome || 'PACIENTE');
+    const lmeId = lmePayload.id || P.generateId('lme');
+
+    return trackCloudWrite(async () => {
+      if (pacienteNome) {
+        await upsertPatient({
+          id: pacienteId,
+          nome: pacienteNome,
+          cns: lmePayload.cns,
+          telefone: lmePayload.tel,
+          cidCode: lmePayload.cidCode,
+          cidDesc: lmePayload.cidDesc
+        });
+      }
+      const ts = bridge.serverTimestamp();
+      const partial = {
+        id: lmeId,
+        unitId: actor.unitId,
+        pacienteId,
+        pacienteNome,
+        cidCode: String(lmePayload.cidCode || '').trim().toUpperCase(),
+        cidDesc: String(lmePayload.cidDesc || '').trim(),
+        anamnese: String(lmePayload.anamnese || ''),
+        itens: Array.isArray(lmePayload.items || lmePayload.itens) ? JSON.parse(JSON.stringify(lmePayload.items || lmePayload.itens)) : [],
+        tratamentoPrevio: lmePayload.tratamentoPrevio || 'nao',
+        tratamentoPrevioDesc: String(lmePayload.tratamentoPrevioDesc || ''),
+        medicoUid: actor.uid,
+        prescritorUid: actor.uid,
+        medicoNome: actor.nome,
+        medicoCrm: actor.crm,
+        status: 'ativo',
+        atualizadoEm: ts
+      };
+      await bridge.patchDoc(P.lmeDoc(actor.unitId, lmeId), partial, { ...partial, criadoEm: ts });
+      global.PrescriptAudit?.log?.('gerou_lme', {
+        entidade: 'lme',
+        entidadeId: lmeId,
+        detalhesResumidos: `LME CID ${partial.cidCode || '—'}`
+      });
+      return { id: lmeId, pacienteId };
+    }, 'Sem conexão — não foi possível registrar o LME na nuvem.');
+  }
+
+  async function saveAgendaEvent(eventObj, isPartialUpdate = false) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!P || !eventObj) return { ok: false };
+    const actor = getActorMeta();
+    const eventoId = String(eventObj.id || P.generateId('ag'));
+
+    return trackCloudWrite(async () => {
+      const ts = bridge.serverTimestamp();
+      const clean = JSON.parse(JSON.stringify(eventObj));
+      const partial = {
+        ...clean,
+        id: eventoId,
+        unitId: actor.unitId,
+        arquivado: clean.arquivado === true || clean.status === 'arquivado',
+        status: clean.status || 'agendado',
+        atualizadoPorUid: actor.uid,
+        atualizadoEm: ts
+      };
+      if (isPartialUpdate) {
+        await bridge.patchDoc(P.agendaDoc(actor.unitId, eventoId), partial, { ...partial, criadoPorUid: actor.uid, criadoEm: ts });
+      } else {
+        await bridge.patchDoc(P.agendaDoc(actor.unitId, eventoId), partial, { ...partial, criadoPorUid: actor.uid, criadoEm: ts });
+      }
+      return { id: eventoId };
+    }, 'Sem conexão — não foi possível salvar o agendamento na nuvem.');
+  }
+
+  async function archiveAgendaEvent(eventoId, motivo) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!P || !eventoId) return { ok: false };
+    const actor = getActorMeta();
+
+    return trackCloudWrite(async () => {
+      const ts = bridge.serverTimestamp();
+      await bridge.patchDoc(P.agendaDoc(actor.unitId, String(eventoId)), {
+        unitId: actor.unitId,
+        arquivado: true,
+        status: 'arquivado',
+        canceladoPor: actor.uid,
+        canceladoEm: ts,
+        atualizadoEm: ts,
+        motivoCancelamento: String(motivo || 'Arquivado na agenda').slice(0, 180)
+      });
+      return { id: eventoId };
+    }, 'Sem conexão — não foi possível atualizar o agendamento na nuvem.');
+  }
+
+  async function saveResidencia(resObj) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!P || !resObj) return { ok: false };
+    const actor = getActorMeta();
+    const resId = String(resObj.id || P.generateId('rt'));
+
+    return trackCloudWrite(async () => {
+      const ts = bridge.serverTimestamp();
+      const clean = JSON.parse(JSON.stringify(resObj));
+      const partial = {
+        ...clean,
+        id: resId,
+        unitId: actor.unitId,
+        status: clean.status || 'ativo',
+        atualizadoPorUid: actor.uid,
+        atualizadoEm: ts
+      };
+      await bridge.patchDoc(P.residenciaDoc(actor.unitId, resId), partial, { ...partial, criadoPorUid: actor.uid, criadoEm: ts });
+      return { id: resId };
+    }, 'Sem conexão — não foi possível salvar os dados da residência na nuvem.');
+  }
+
+  async function saveUnitCustomMed(medObj) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!P || !medObj) return { ok: false };
+    const actor = getActorMeta();
+    const medId = String(medObj.id || P.generateId('umed'));
+
+    return trackCloudWrite(async () => {
+      const ts = bridge.serverTimestamp();
+      const partial = {
+        ...JSON.parse(JSON.stringify(medObj)),
+        id: medId,
+        unitId: actor.unitId,
+        nome: String(medObj.nome || medObj.name || '').trim(),
+        status: medObj.status || 'ativo',
+        atualizadoPorUid: actor.uid,
+        atualizadoEm: ts
+      };
+      await bridge.patchDoc(P.medicamentoCustomDoc(actor.unitId, medId), partial, { ...partial, criadoPorUid: actor.uid, criadoEm: ts });
+      return { id: medId };
+    }, 'Sem conexão — não foi possível salvar o medicamento da unidade.');
+  }
+
+  // ---- ESCOPO INDIVIDUAL DO MÉDICO (usuarios/{uid}/minhas_medicacoes) ----
+  async function saveMyMedication(medObj) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!P || !medObj) return { ok: false };
+    const actor = getActorMeta();
+    const medId = String(medObj.id || P.generateId('mymed'));
+
+    return trackCloudWrite(async () => {
+      const ts = bridge.serverTimestamp();
+      const partial = {
+        ...JSON.parse(JSON.stringify(medObj)),
+        id: medId,
+        ownerUid: actor.uid,
+        status: 'ativo',
+        atualizadoEm: ts
+      };
+      await bridge.patchDoc(P.minhaMedicacaoDoc(actor.uid, medId), partial, { ...partial, criadoEm: ts });
+      return { id: medId };
+    }, 'Sem conexão — não foi possível salvar em Minhas medicações.');
+  }
+
+  async function archiveMyMedication(medId) {
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!P || !medId) return { ok: false };
+    const actor = getActorMeta();
+
+    return trackCloudWrite(async () => {
+      const ts = bridge.serverTimestamp();
+      await bridge.patchDoc(P.minhaMedicacaoDoc(actor.uid, String(medId)), {
+        ownerUid: actor.uid,
+        status: 'arquivado',
+        canceladoEm: ts,
+        atualizadoEm: ts
+      });
+      return { id: medId };
+    }, 'Sem conexão — não foi possível remover a medicação na nuvem.');
+  }
+
+  // ---- RASCUNHO ATIVO NA NUVEM (usuarios/{uid}/rascunhos/prescricao_atual) ----
+  function scheduleDraftSave() {
+    if (!isCloudActive() || suppressDraftPush || !isNetworkOnline()) return;
+    if (draftDebounceTimer) clearTimeout(draftDebounceTimer);
+
+    draftDebounceTimer = setTimeout(async () => {
+      draftDebounceTimer = null;
+      if (!isCloudActive() || suppressDraftPush || !isNetworkOnline()) return;
+      const App = global.App;
+      const bridge = getBridge();
+      const P = getPaths();
+      if (!App || !bridge || !P) return;
+
+      const pacienteNome = String(document.getElementById('patient-name')?.value || '').trim();
+      const obs = String(document.getElementById('obs-input')?.value || '');
+      const itens = Array.isArray(App.items) ? JSON.parse(JSON.stringify(App.items)) : [];
+      if (!pacienteNome && !obs && itens.length === 0) return;
+
+      const payload = {
+        pacienteNome,
+        obs,
+        itens,
+        status: 'rascunho',
+        updatedBySession: clientSessionId,
+        atualizadoEm: bridge.serverTimestamp()
+      };
+      lastAppliedRemoteDraftSig = JSON.stringify({ s: 'rascunho', p: pacienteNome, i: itens, o: obs });
+
+      await trackCloudWrite(async () => {
+        await bridge.patchDoc(P.rascunhoPrescricaoAtual(activeContext.uid), payload, {
+          ...payload,
+          criadoEm: bridge.serverTimestamp()
+        });
+      });
+    }, DRAFT_DEBOUNCE_MS);
+  }
+
+  async function clearCloudDraft() {
+    if (draftDebounceTimer) {
+      clearTimeout(draftDebounceTimer);
+      draftDebounceTimer = null;
+    }
+    if (!isCloudActive() || !isNetworkOnline()) return { ok: true };
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!bridge || !P) return { ok: false };
+
+    lastAppliedRemoteDraftSig = '';
+    return trackCloudWrite(async () => {
+      const ts = bridge.serverTimestamp();
+      const cleared = {
+        pacienteNome: '',
+        obs: '',
+        itens: [],
+        status: 'limpo',
+        updatedBySession: clientSessionId,
+        atualizadoEm: ts
+      };
+      await bridge.patchDoc(P.rascunhoPrescricaoAtual(activeContext.uid), cleared, { ...cleared, criadoEm: ts });
+    });
+  }
+
+  /* ========================================================================
+     7. GATILHOS DE REDE, DIGITAÇÃO DE RASCUNHO E CICLO DE VIDA DA PÁGINA
+     ======================================================================== */
+  function bindGlobalListeners() {
+    global.addEventListener('online', () => {
+      if (activeContext && listeners.size === 0) {
+        start(activeContext);
+      } else {
+        recomputeConnectionState();
+      }
+      const now = Date.now();
+      if (isCloudActive() && global.App?.showNotification && now - onlineToastCooldownAt > 3000) {
+        onlineToastCooldownAt = now;
+        global.App.showNotification('Conexão restabelecida — sincronização em tempo real ativa.', 'success', { duration: 3000 });
+      }
+    });
+
+    global.addEventListener('offline', () => {
+      setConnectionState('offline');
+    });
+
+    // Atualiza assinatura institucional caso o administrador troque a unidade ativa
+    global.addEventListener('prescript:unit-change', () => {
+      if (!activeContext) return;
+      const rbac = global.PrescriptSecurity?.currentUserDoc || null;
+      // Se o RBAC fixa o unitId da conta, respeita o unitId do documento RBAC
+      const nextUnit = rbac?.unitId || global.App?.UnitsDB?.getActive?.() || activeContext.unitId;
+      if (nextUnit && nextUnit !== activeContext.unitId) {
+        start({ ...activeContext, unitId: nextUnit });
+      }
+    });
+
+    // Observa digitação de paciente/observação para rascunho em nuvem com debounce 1500ms
+    const bindDraftInputs = () => {
+      ensureSidebarStatusIndicator();
+      renderConnectionState();
+      ['patient-name', 'obs-input'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el && !el.dataset.rtDraftBound) {
+          el.dataset.rtDraftBound = '1';
+          el.addEventListener('input', () => scheduleDraftSave());
+        }
+      });
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bindDraftInputs, { once: true });
+    } else {
+      bindDraftInputs();
+    }
+    setTimeout(bindDraftInputs, 800);
+    setTimeout(bindDraftInputs, 2200);
+
+    global.addEventListener('beforeunload', () => {
+      unsubscribeAll();
+    });
+  }
+
+  bindGlobalListeners();
+
+  const api = {
+    clientSessionId,
+    start,
+    registerListener,
+    unregisterListener,
+    unsubscribeAll,
+    isCloudActive,
+    isNetworkOnline,
+    getConnectionState: () => connectionState,
+    getActiveContext: () => (activeContext ? { ...activeContext } : null),
+    getActiveListenerKeys: () => Array.from(listeners.keys()),
+    getPatients: () => Array.from(mem.patientsById.values()),
+    getPatientByName: (name) => {
+      const P = getPaths();
+      if (!P || !name) return null;
+      return mem.patientsById.get(P.normalizePatientId(name)) || null;
+    },
+    getPatientHistoryMeta: (pacienteIdOrName) => {
+      const P = getPaths();
+      if (!P) return null;
+      const id = String(pacienteIdOrName || '').startsWith('pac_') ? String(pacienteIdOrName) : P.normalizePatientId(pacienteIdOrName);
+      const meta = mem.patientStreamMeta.get(id);
+      if (!meta) return null;
+      return {
+        ...meta,
+        items: Array.isArray(meta.items) ? meta.items.slice() : []
+      };
+    },
+    getMyMedications: () => Array.from(mem.myMedsById.values()),
+    getAgendaEvents: () => Array.from(mem.agendaById.values()),
+    getResidencias: () => Array.from(mem.residenciasById.values()),
+    getLmes: () => Array.from(mem.lmesById.values()),
+    assertOnlineForWrite,
+    subscribePatientPrescriptions,
+    loadMorePatientPrescriptions,
+    upsertPatient,
+    archivePatient,
+    savePrescription,
+    cancelPrescription,
+    saveLme,
+    saveAgendaEvent,
+    archiveAgendaEvent,
+    saveResidencia,
+    saveUnitCustomMed,
+    saveMyMedication,
+    archiveMyMedication,
+    scheduleDraftSave,
+    clearCloudDraft,
+    refreshIndicator: renderConnectionState
+  };
+
+  global.PrescriptRealtimeSync = api;
+})(window);

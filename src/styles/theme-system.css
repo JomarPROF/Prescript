@@ -1,0 +1,2092 @@
+/* ==========================================================================
+   PRESCRIPT — SISTEMA DE TEMAS UNIFICADO (3 CAMADAS DE TOKENS)
+   Camada 1: Primitivos (paletas cruas)
+   Camada 2: Semânticos (html[data-theme] x html[data-accent])
+   Camada 3: Tokens de Componente (derivados 100% da Camada 2)
+   Camada 4: Aplicação em todo o aplicativo (ZERO cor fixa em componentes)
+   ========================================================================== */
+
+/* ==========================================================================
+   CAMADA 1 — PRIMITIVOS (ÚNICO LUGAR COM VALORES CRUS DE COR)
+   ========================================================================== */
+:root {
+  /* Tipografia compartilhada */
+  --font-ui: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-data: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Ruído sutil de filme (SVG inline, controlado por --noise-opacity) */
+  --p-noise-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+
+  /* Primitivos Modern Executive */
+  --p-me-bg: #070a14;
+  --p-me-bg-2: #0b1124;
+  --p-me-amb-1: #2f5bff;
+  --p-me-amb-2: #6a4dff;
+  --p-me-amb-3: #19b6e6;
+  --p-me-dock: rgba(10, 15, 34, 0.62);
+  --p-me-panel: rgba(18, 26, 56, 0.58);
+  --p-me-card: rgba(28, 40, 80, 0.52);
+  --p-me-well: rgba(6, 10, 26, 0.62);
+  --p-me-well-h: rgba(10, 16, 38, 0.74);
+  --p-me-overlay: rgba(5, 8, 20, 0.54);
+  --p-me-elev: rgba(16, 24, 52, 0.94);
+  --p-me-s-dock: #0a0f22;
+  --p-me-s-panel: #111936;
+  --p-me-s-card: #182348;
+  --p-me-s-well: #070b1a;
+  --p-me-s-overlay: rgba(5, 8, 20, 0.84);
+  --p-me-text-1: #f4f7ff;
+  --p-me-text-2: rgba(244, 247, 255, 0.78);
+  --p-me-text-3: rgba(244, 247, 255, 0.64);
+  --p-me-icon: #aebbe8;
+  --p-me-edge-l: rgba(255, 255, 255, 0.28);
+  --p-me-edge-d: rgba(4, 8, 22, 0.55);
+  --p-me-border: rgba(255, 255, 255, 0.10);
+  --p-me-border-s: rgba(255, 255, 255, 0.22);
+  --p-me-sh-low: 0 4px 16px -4px rgba(3, 8, 28, 0.48), 0 1px 2px rgba(3, 8, 28, 0.34);
+  --p-me-sh-mid: 0 18px 42px -12px rgba(3, 8, 28, 0.68), 0 4px 12px rgba(3, 8, 28, 0.42);
+  --p-me-sh-high: 0 36px 90px -18px rgba(3, 8, 28, 0.84), 0 10px 28px -8px rgba(3, 8, 28, 0.54);
+  --p-me-a4-sh: 0 22px 48px -16px rgba(0, 0, 0, 0.68), 0 4px 12px rgba(0, 0, 0, 0.28);
+
+  /* Primitivos Executive Blue */
+  --p-eb-bg: #040b1f;
+  --p-eb-bg-2: #06132e;
+  --p-eb-amb-1: #1e5bff;
+  --p-eb-amb-2: #2aa0ff;
+  --p-eb-amb-3: #1246c9;
+  --p-eb-dock: rgba(7, 19, 50, 0.70);
+  --p-eb-panel: rgba(12, 32, 80, 0.60);
+  --p-eb-card: rgba(20, 48, 110, 0.52);
+  --p-eb-well: rgba(3, 10, 32, 0.68);
+  --p-eb-well-h: rgba(6, 17, 50, 0.78);
+  --p-eb-overlay: rgba(3, 9, 26, 0.60);
+  --p-eb-elev: rgba(10, 26, 66, 0.96);
+  --p-eb-s-dock: #071332;
+  --p-eb-s-panel: #0c2050;
+  --p-eb-s-card: #14306e;
+  --p-eb-s-well: #040c24;
+  --p-eb-s-overlay: rgba(3, 9, 26, 0.86);
+  --p-eb-text-1: #f2f6ff;
+  --p-eb-text-2: rgba(224, 236, 255, 0.82);
+  --p-eb-text-3: rgba(196, 216, 248, 0.68);
+  --p-eb-icon: #9ec0f5;
+  --p-eb-edge-l: rgba(160, 200, 255, 0.26);
+  --p-eb-edge-d: rgba(2, 8, 28, 0.62);
+  --p-eb-border: rgba(140, 180, 255, 0.18);
+  --p-eb-border-s: rgba(140, 180, 255, 0.34);
+  --p-eb-sh-low: 0 4px 14px -4px rgba(2, 8, 28, 0.50);
+  --p-eb-sh-mid: 0 16px 38px -12px rgba(2, 8, 28, 0.66);
+  --p-eb-sh-high: 0 32px 80px -18px rgba(2, 8, 28, 0.82);
+  --p-eb-a4-sh: 0 22px 48px -16px rgba(0, 0, 0, 0.70), 0 4px 12px rgba(0, 0, 0, 0.28);
+
+  /* Primitivos Dark Charcoal */
+  --p-dc-bg: #0e0f11;
+  --p-dc-bg-2: #121417;
+  --p-dc-amb-1: rgba(255, 255, 255, 0.06);
+  --p-dc-dock: rgba(20, 21, 24, 0.72);
+  --p-dc-panel: rgba(30, 32, 36, 0.66);
+  --p-dc-card: rgba(42, 45, 50, 0.58);
+  --p-dc-well: rgba(10, 11, 13, 0.72);
+  --p-dc-well-h: rgba(15, 16, 19, 0.84);
+  --p-dc-overlay: rgba(9, 10, 12, 0.60);
+  --p-dc-elev: rgba(28, 30, 34, 0.96);
+  --p-dc-s-dock: #141518;
+  --p-dc-s-panel: #1e2024;
+  --p-dc-s-card: #2a2d32;
+  --p-dc-s-well: #0a0b0d;
+  --p-dc-s-overlay: rgba(9, 10, 12, 0.86);
+  --p-dc-text-1: #edeef0;
+  --p-dc-text-2: rgba(237, 238, 240, 0.76);
+  --p-dc-text-3: rgba(237, 238, 240, 0.62);
+  --p-dc-icon: #a9adb5;
+  --p-dc-edge-l: rgba(255, 255, 255, 0.14);
+  --p-dc-edge-d: rgba(0, 0, 0, 0.52);
+  --p-dc-border: rgba(255, 255, 255, 0.11);
+  --p-dc-border-s: rgba(255, 255, 255, 0.22);
+  --p-dc-sh-low: 0 4px 12px -4px rgba(0, 0, 0, 0.44);
+  --p-dc-sh-mid: 0 16px 36px -12px rgba(0, 0, 0, 0.60);
+  --p-dc-sh-high: 0 32px 76px -18px rgba(0, 0, 0, 0.76);
+  --p-dc-a4-sh: 0 24px 56px -14px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.10);
+
+  /* Primitivos Classic Light */
+  --p-cl-bg: #eef2f8;
+  --p-cl-bg-2: #e6ecf5;
+  --p-cl-amb-1: #bfd7ff;
+  --p-cl-amb-2: #d9ccff;
+  --p-cl-amb-3: #c8f0e6;
+  --p-cl-dock: rgba(255, 255, 255, 0.60);
+  --p-cl-panel: rgba(255, 255, 255, 0.76);
+  --p-cl-card: rgba(255, 255, 255, 0.88);
+  --p-cl-well: rgba(15, 30, 70, 0.055);
+  --p-cl-well-h: rgba(15, 30, 70, 0.085);
+  --p-cl-overlay: rgba(15, 27, 51, 0.34);
+  --p-cl-elev: rgba(255, 255, 255, 0.96);
+  --p-cl-s-dock: #edf1f8;
+  --p-cl-s-panel: #f7f9fc;
+  --p-cl-s-card: #ffffff;
+  --p-cl-s-well: #e6ecf5;
+  --p-cl-s-overlay: rgba(15, 27, 51, 0.52);
+  --p-cl-text-1: #0f1b33;
+  --p-cl-text-2: rgba(15, 27, 51, 0.76);
+  --p-cl-text-3: rgba(15, 27, 51, 0.64);
+  --p-cl-icon: #485b7c;
+  --p-cl-edge-l: rgba(255, 255, 255, 0.92);
+  --p-cl-edge-d: rgba(15, 30, 70, 0.12);
+  --p-cl-border: rgba(15, 30, 70, 0.12);
+  --p-cl-border-s: rgba(15, 30, 70, 0.24);
+  --p-cl-sh-low: 0 1px 2px rgba(20, 40, 90, 0.08), 0 4px 12px -4px rgba(20, 40, 90, 0.08);
+  --p-cl-sh-mid: 0 10px 30px rgba(20, 40, 90, 0.12), 0 2px 6px rgba(20, 40, 90, 0.06);
+  --p-cl-sh-high: 0 30px 70px rgba(20, 40, 90, 0.16), 0 8px 20px rgba(20, 40, 90, 0.08);
+  --p-cl-a4-sh: 0 18px 46px -12px rgba(20, 40, 90, 0.18), 0 2px 8px rgba(20, 40, 90, 0.08), 0 0 0 1px rgba(15, 30, 70, 0.10);
+
+  /* Primitivos True Black (OLED) */
+  --p-tb-bg: #000000;
+  --p-tb-dock: #050505;
+  --p-tb-panel: #0a0a0b;
+  --p-tb-card: #111113;
+  --p-tb-well: #000000;
+  --p-tb-well-h: #09090b;
+  --p-tb-overlay: rgba(0, 0, 0, 0.84);
+  --p-tb-elev: #0e0e11;
+  --p-tb-text-1: #f5f5f7;
+  --p-tb-text-2: rgba(245, 245, 247, 0.76);
+  --p-tb-text-3: rgba(245, 245, 247, 0.62);
+  --p-tb-icon: #a1a1aa;
+  --p-tb-edge-l: rgba(255, 255, 255, 0.08);
+  --p-tb-edge-d: rgba(0, 0, 0, 0.9);
+  --p-tb-border: rgba(255, 255, 255, 0.14);
+  --p-tb-border-s: #26262a;
+  --p-tb-border-hi: rgba(255, 255, 255, 0.26);
+  --p-tb-sh-low: 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --p-tb-sh-mid: 0 0 0 1px rgba(255, 255, 255, 0.12);
+  --p-tb-sh-high: 0 0 0 1px rgba(255, 255, 255, 0.16);
+  --p-tb-a4-sh: 0 18px 40px -12px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.08);
+
+  /* Primitivos Semânticos (Dark & Light + deslocamento anti-colisão 25deg) */
+  --p-white: #ffffff;
+  --p-near-black: #090e1a;
+  --p-transparent: transparent;
+
+  --p-ok-dark: #4cc38a;
+  --p-ok-dark-rgb: 76, 195, 138;
+  --p-ok-shift-dark: #2dd4bf;       /* +25° teal quando acento=green */
+  --p-ok-shift-dark-rgb: 45, 212, 191;
+  --p-ok-light: #0f764b;
+  --p-ok-light-rgb: 15, 118, 75;
+  --p-ok-shift-light: #0e7490;      /* +25° teal escuro no Light */
+  --p-ok-shift-light-rgb: 14, 116, 144;
+
+  --p-warn-dark: #f2b73b;
+  --p-warn-dark-rgb: 242, 183, 59;
+  --p-warn-light: #9a5b04;
+  --p-warn-light-rgb: 154, 91, 4;
+
+  --p-danger-dark: #f27482;
+  --p-danger-dark-rgb: 242, 116, 130;
+  --p-danger-shift-dark: #fb923c;   /* +25° laranja-coral quando acento=red */
+  --p-danger-shift-dark-rgb: 251, 146, 60;
+  --p-danger-light: #be123c;
+  --p-danger-light-rgb: 190, 18, 60;
+  --p-danger-shift-light: #c2410c;  /* +25° terracota no Light */
+  --p-danger-shift-light-rgb: 194, 65, 12;
+
+  --p-info-dark: #6fb3ff;
+  --p-info-dark-rgb: 111, 179, 255;
+  --p-info-light: #135bb5;
+  --p-info-light-rgb: 19, 91, 181;
+
+  /* Primitivos de Período do Dia (Manhã âmbar, Tarde coral, Noite índigo) */
+  --p-per-m-dark: #f5b951;
+  --p-per-m-dark-rgb: 245, 185, 81;
+  --p-per-t-dark: #f48673;
+  --p-per-t-dark-rgb: 244, 134, 115;
+  --p-per-n-dark: #9ba5ff;
+  --p-per-n-dark-rgb: 155, 165, 255;
+
+  --p-per-m-light: #9a5b04;
+  --p-per-m-light-rgb: 154, 91, 4;
+  --p-per-t-light: #b9382a;
+  --p-per-t-light-rgb: 185, 56, 42;
+  --p-per-n-light: #3b46a8;
+  --p-per-n-light-rgb: 59, 70, 168;
+
+  /* Primitivos de Acento calibrados em OKLCH (WCAG AA >= 4.5:1 verificado) */
+  /* Escala Dark (Modern / Executive Blue / Charcoal) */
+  --p-acc-blue-d: #6fb3ff;      --p-acc-blue-d-rgb: 111, 179, 255;   --p-acc-blue-ds: #1566c2;  --p-acc-blue-ds-rgb: 21, 102, 194;  --p-acc-blue-ds2: #2b4fd6;
+  --p-acc-green-d: #4cc38a;     --p-acc-green-d-rgb: 76, 195, 138;   --p-acc-green-ds: #28b878; --p-acc-green-ds-rgb: 40, 184, 120; --p-acc-green-ds2: #14a07a;
+  --p-acc-purple-d: #b28cff;    --p-acc-purple-d-rgb: 178, 140, 255; --p-acc-purple-ds: #7444dc;--p-acc-purple-ds-rgb: 116, 68, 220;--p-acc-purple-ds2: #573cc9;
+  --p-acc-amber-d: #f2b233;     --p-acc-amber-d-rgb: 242, 178, 51;   --p-acc-amber-ds: #e69e18; --p-acc-amber-ds-rgb: 230, 158, 24; --p-acc-amber-ds2: #d6850e;
+  --p-acc-red-d: #f07282;       --p-acc-red-d-rgb: 240, 114, 130;    --p-acc-red-ds: #cc224c;   --p-acc-red-ds-rgb: 204, 34, 76;    --p-acc-red-ds2: #a81c4a;
+  --p-acc-royal-d: #79a6ff;     --p-acc-royal-d-rgb: 121, 166, 255;  --p-acc-royal-ds: #245ce0; --p-acc-royal-ds-rgb: 36, 92, 224;  --p-acc-royal-ds2: #4640d6;
+
+  /* Escala True Black (L≈0.78 mais vibrante sobre #000) */
+  --p-acc-blue-tb: #86c5ff;     --p-acc-blue-tb-rgb: 134, 197, 255;  --p-acc-blue-tbs: #166ec9; --p-acc-blue-tbs-rgb: 22, 110, 201; --p-acc-blue-tbs2: #2f55e0;
+  --p-acc-green-tb: #45db94;    --p-acc-green-tb-rgb: 69, 219, 148;  --p-acc-green-tbs: #2ac47f;--p-acc-green-tbs-rgb: 42, 196, 127;--p-acc-green-tbs2: #15ab82;
+  --p-acc-purple-tb: #bfa1ff;   --p-acc-purple-tb-rgb: 191, 161, 255;--p-acc-purple-tbs: #7c4ce8;--p-acc-purple-tbs-rgb: 124, 76, 232;--p-acc-purple-tbs2: #6042d6;
+  --p-acc-amber-tb: #fab826;    --p-acc-amber-tb-rgb: 250, 184, 38;  --p-acc-amber-tbs: #eda61c;--p-acc-amber-tbs-rgb: 237, 166, 28;--p-acc-amber-tbs2: #d98c0f;
+  --p-acc-red-tb: #ff8090;      --p-acc-red-tb-rgb: 255, 128, 144;   --p-acc-red-tbs: #d91c50;  --p-acc-red-tbs-rgb: 217, 28, 80;   --p-acc-red-tbs2: #b81a4e;
+  --p-acc-royal-tb: #8cb3ff;    --p-acc-royal-tb-rgb: 140, 179, 255; --p-acc-royal-tbs: #2160eb;--p-acc-royal-tbs-rgb: 33, 96, 235;  --p-acc-royal-tbs2: #4942e0;
+
+  /* Escala Classic Light (L≈0.48–0.52 reduzida para contraste AA >= 5.5:1 sobre vidro branco) */
+  --p-acc-blue-l: #035f9c;      --p-acc-blue-l-rgb: 3, 95, 156;      --p-acc-blue-ls: #055d99;  --p-acc-blue-ls-rgb: 5, 93, 153;    --p-acc-blue-ls2: #174da6;
+  --p-acc-green-l: #0f6841;     --p-acc-green-l-rgb: 15, 104, 65;    --p-acc-green-ls: #0e633e; --p-acc-green-ls-rgb: 14, 99, 62;   --p-acc-green-ls2: #0d695b;
+  --p-acc-purple-l: #603bb6;    --p-acc-purple-l-rgb: 96, 59, 182;   --p-acc-purple-ls: #5c34b5;--p-acc-purple-ls-rgb: 92, 52, 181; --p-acc-purple-ls2: #4b31a6;
+  --p-acc-amber-l: #855a06;     --p-acc-amber-l-rgb: 133, 90, 6;     --p-acc-amber-ls: #8c5c05; --p-acc-amber-ls-rgb: 140, 92, 5;   --p-acc-amber-ls2: #9e4f04;
+  --p-acc-red-l: #b21c42;       --p-acc-red-l-rgb: 178, 28, 66;      --p-acc-red-ls: #ae103b;   --p-acc-red-ls-rgb: 174, 16, 59;    --p-acc-red-ls2: #941242;
+  --p-acc-royal-l: #194fc0;     --p-acc-royal-l-rgb: 25, 79, 192;    --p-acc-royal-ls: #1449bd; --p-acc-royal-ls-rgb: 20, 73, 189;  --p-acc-royal-ls2: #323cb5;
+}
+
+/* ==========================================================================
+   CAMADA 2 — TOKENS SEMÂNTICOS POR TEMA (ATRIBUTO data-theme NA RAIZ OU MINIATURA)
+   ========================================================================== */
+
+/* 2.1 Modern Executive — "Vidro luminoso" (padrão) */
+:root,
+[data-theme="modern-executive"] {
+  color-scheme: dark;
+  --theme-is-light: 0;
+  --bg: var(--p-me-bg);
+  --bg-2: var(--p-me-bg-2);
+  --bg-ambient-1: var(--p-me-amb-1);
+  --bg-ambient-2: var(--p-me-amb-2);
+  --bg-ambient-3: var(--p-me-amb-3);
+  --bg-ambient-op-1: 0.30;
+  --bg-ambient-op-2: 0.24;
+  --bg-ambient-op-3: 0.22;
+  --bg-ambient-blur: 140px;
+  --bg-ambient-anim: themeAmbientDrift 46s ease-in-out infinite alternate;
+
+  --surface-dock: var(--p-me-dock);
+  --surface-panel: var(--p-me-panel);
+  --surface-card: var(--p-me-card);
+  --surface-well: var(--p-me-well);
+  --surface-well-hover: var(--p-me-well-h);
+  --surface-overlay: var(--p-me-overlay);
+  --surface-elevated: var(--p-me-elev);
+
+  --solid-dock: var(--p-me-s-dock);
+  --solid-panel: var(--p-me-s-panel);
+  --solid-card: var(--p-me-s-card);
+  --solid-well: var(--p-me-s-well);
+  --solid-overlay: var(--p-me-s-overlay);
+
+  --edge-light: var(--p-me-edge-l);
+  --edge-dark: var(--p-me-edge-d);
+  --border: var(--p-me-border);
+  --border-strong: var(--p-me-border-s);
+  --rim-gradient: linear-gradient(135deg, var(--edge-light), rgba(255, 255, 255, 0.08) 34%, rgba(255, 255, 255, 0.02) 66%, rgba(var(--accent-rgb), 0.26));
+  --sheen-gradient: radial-gradient(64% 40% at 14% 0%, rgba(255, 255, 255, 0.08), transparent 70%);
+
+  --text-1: var(--p-me-text-1);
+  --text-2: var(--p-me-text-2);
+  --text-3: var(--p-me-text-3);
+  --icon-muted: var(--p-me-icon);
+
+  --ok: var(--p-ok-dark);          --ok-rgb: var(--p-ok-dark-rgb);
+  --warn: var(--p-warn-dark);      --warn-rgb: var(--p-warn-dark-rgb);
+  --danger: var(--p-danger-dark);  --danger-rgb: var(--p-danger-dark-rgb);
+  --info: var(--p-info-dark);      --info-rgb: var(--p-info-dark-rgb);
+
+  --period-morning: var(--p-per-m-dark);     --period-morning-rgb: var(--p-per-m-dark-rgb);
+  --period-afternoon: var(--p-per-t-dark);   --period-afternoon-rgb: var(--p-per-t-dark-rgb);
+  --period-night: var(--p-per-n-dark);       --period-night-rgb: var(--p-per-n-dark-rgb);
+
+  --shadow-low: var(--p-me-sh-low);
+  --shadow-mid: var(--p-me-sh-mid);
+  --shadow-high: var(--p-me-sh-high);
+  --a4-shadow: var(--p-me-a4-sh);
+
+  --glass-blur: 28px;
+  --glass-blur-sm: 14px;
+  --glass-saturate: 170%;
+  --noise-opacity: 0.025;
+  --radius-panel: 26px;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --primary-shadow-spread: 0 12px 28px -8px rgba(var(--accent-strong-rgb), 0.72);
+  --primary-grad-angle: 135deg;
+  --ag-chip-mix: 18%;
+}
+
+/* 2.2 Executive Blue — "Formal e profundo" */
+[data-theme="executive-blue"] {
+  color-scheme: dark;
+  --theme-is-light: 0;
+  --bg: var(--p-eb-bg);
+  --bg-2: var(--p-eb-bg-2);
+  --bg-ambient-1: var(--p-eb-amb-1);
+  --bg-ambient-2: var(--p-eb-amb-2);
+  --bg-ambient-3: var(--p-eb-amb-3);
+  --bg-ambient-op-1: 0.24;
+  --bg-ambient-op-2: 0.20;
+  --bg-ambient-op-3: 0.14;
+  --bg-ambient-blur: 130px;
+  --bg-ambient-anim: none;
+
+  --surface-dock: var(--p-eb-dock);
+  --surface-panel: var(--p-eb-panel);
+  --surface-card: var(--p-eb-card);
+  --surface-well: var(--p-eb-well);
+  --surface-well-hover: var(--p-eb-well-h);
+  --surface-overlay: var(--p-eb-overlay);
+  --surface-elevated: var(--p-eb-elev);
+
+  --solid-dock: var(--p-eb-s-dock);
+  --solid-panel: var(--p-eb-s-panel);
+  --solid-card: var(--p-eb-s-card);
+  --solid-well: var(--p-eb-s-well);
+  --solid-overlay: var(--p-eb-s-overlay);
+
+  --edge-light: var(--p-eb-edge-l);
+  --edge-dark: var(--p-eb-edge-d);
+  --border: var(--p-eb-border);
+  --border-strong: var(--p-eb-border-s);
+  --rim-gradient: linear-gradient(165deg, var(--edge-light), rgba(140, 180, 255, 0.10) 40%, rgba(140, 180, 255, 0.04) 72%, rgba(var(--accent-rgb), 0.22));
+  --sheen-gradient: linear-gradient(180deg, rgba(160, 200, 255, 0.045), transparent 45%);
+
+  --text-1: var(--p-eb-text-1);
+  --text-2: var(--p-eb-text-2);
+  --text-3: var(--p-eb-text-3);
+  --icon-muted: var(--p-eb-icon);
+
+  --ok: var(--p-ok-dark);          --ok-rgb: var(--p-ok-dark-rgb);
+  --warn: var(--p-warn-dark);      --warn-rgb: var(--p-warn-dark-rgb);
+  --danger: var(--p-danger-dark);  --danger-rgb: var(--p-danger-dark-rgb);
+  --info: var(--p-info-dark);      --info-rgb: var(--p-info-dark-rgb);
+
+  --period-morning: var(--p-per-m-dark);     --period-morning-rgb: var(--p-per-m-dark-rgb);
+  --period-afternoon: var(--p-per-t-dark);   --period-afternoon-rgb: var(--p-per-t-dark-rgb);
+  --period-night: var(--p-per-n-dark);       --period-night-rgb: var(--p-per-n-dark-rgb);
+
+  --shadow-low: var(--p-eb-sh-low);
+  --shadow-mid: var(--p-eb-sh-mid);
+  --shadow-high: var(--p-eb-sh-high);
+  --a4-shadow: var(--p-eb-a4-sh);
+
+  --glass-blur: 26px;
+  --glass-blur-sm: 14px;
+  --glass-saturate: 190%;
+  --noise-opacity: 0.015;
+  --radius-panel: 24px;
+  --radius-card: 14px;
+  --radius-control: 10px;
+  --primary-shadow-spread: 0 8px 20px -6px rgba(var(--accent-strong-rgb), 0.52);
+  --primary-grad-angle: 175deg;
+  --ag-chip-mix: 18%;
+}
+
+/* 2.3 Dark Charcoal — "Vidro fumê / neutro" */
+[data-theme="dark-charcoal"] {
+  color-scheme: dark;
+  --theme-is-light: 0;
+  --bg: var(--p-dc-bg);
+  --bg-2: var(--p-dc-bg-2);
+  --bg-ambient-1: var(--p-dc-amb-1);
+  --bg-ambient-2: var(--accent);
+  --bg-ambient-3: var(--p-transparent);
+  --bg-ambient-op-1: 1;
+  --bg-ambient-op-2: 0.08;
+  --bg-ambient-op-3: 0;
+  --bg-ambient-blur: 140px;
+  --bg-ambient-anim: none;
+
+  --surface-dock: var(--p-dc-dock);
+  --surface-panel: var(--p-dc-panel);
+  --surface-card: var(--p-dc-card);
+  --surface-well: var(--p-dc-well);
+  --surface-well-hover: var(--p-dc-well-h);
+  --surface-overlay: var(--p-dc-overlay);
+  --surface-elevated: var(--p-dc-elev);
+
+  --solid-dock: var(--p-dc-s-dock);
+  --solid-panel: var(--p-dc-s-panel);
+  --solid-card: var(--p-dc-s-card);
+  --solid-well: var(--p-dc-s-well);
+  --solid-overlay: var(--p-dc-s-overlay);
+
+  --edge-light: var(--p-dc-edge-l);
+  --edge-dark: var(--p-dc-edge-d);
+  --border: var(--p-dc-border);
+  --border-strong: var(--p-dc-border-s);
+  --rim-gradient: linear-gradient(135deg, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.06) 40%, rgba(255, 255, 255, 0.03) 100%);
+  --sheen-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 42%);
+
+  --text-1: var(--p-dc-text-1);
+  --text-2: var(--p-dc-text-2);
+  --text-3: var(--p-dc-text-3);
+  --icon-muted: var(--p-dc-icon);
+
+  --ok: var(--p-ok-dark);          --ok-rgb: var(--p-ok-dark-rgb);
+  --warn: var(--p-warn-dark);      --warn-rgb: var(--p-warn-dark-rgb);
+  --danger: var(--p-danger-dark);  --danger-rgb: var(--p-danger-dark-rgb);
+  --info: var(--p-info-dark);      --info-rgb: var(--p-info-dark-rgb);
+
+  --period-morning: var(--p-per-m-dark);     --period-morning-rgb: var(--p-per-m-dark-rgb);
+  --period-afternoon: var(--p-per-t-dark);   --period-afternoon-rgb: var(--p-per-t-dark-rgb);
+  --period-night: var(--p-per-n-dark);       --period-night-rgb: var(--p-per-n-dark-rgb);
+
+  --shadow-low: var(--p-dc-sh-low);
+  --shadow-mid: var(--p-dc-sh-mid);
+  --shadow-high: var(--p-dc-sh-high);
+  --a4-shadow: var(--p-dc-a4-sh);
+
+  --glass-blur: 24px;
+  --glass-blur-sm: 12px;
+  --glass-saturate: 108%;
+  --noise-opacity: 0.02;
+  --radius-panel: 24px;
+  --radius-card: 15px;
+  --radius-control: 11px;
+  --primary-shadow-spread: 0 8px 20px -8px rgba(0, 0, 0, 0.65);
+  --primary-grad-angle: 160deg;
+  --ag-chip-mix: 16%;
+}
+
+/* 2.4 Classic Light — "Claro clínico" (elevação invertida: mais alto = mais branco + sombra fria real) */
+[data-theme="classic-light"] {
+  color-scheme: light;
+  --theme-is-light: 1;
+  --bg: var(--p-cl-bg);
+  --bg-2: var(--p-cl-bg-2);
+  --bg-ambient-1: var(--p-cl-amb-1);
+  --bg-ambient-2: var(--p-cl-amb-2);
+  --bg-ambient-3: var(--p-cl-amb-3);
+  --bg-ambient-op-1: 0.50;
+  --bg-ambient-op-2: 0.35;
+  --bg-ambient-op-3: 0.30;
+  --bg-ambient-blur: 130px;
+  --bg-ambient-anim: none;
+
+  --surface-dock: var(--p-cl-dock);
+  --surface-panel: var(--p-cl-panel);
+  --surface-card: var(--p-cl-card);
+  --surface-well: var(--p-cl-well);
+  --surface-well-hover: var(--p-cl-well-h);
+  --surface-overlay: var(--p-cl-overlay);
+  --surface-elevated: var(--p-cl-elev);
+
+  --solid-dock: var(--p-cl-s-dock);
+  --solid-panel: var(--p-cl-s-panel);
+  --solid-card: var(--p-cl-s-card);
+  --solid-well: var(--p-cl-s-well);
+  --solid-overlay: var(--p-cl-s-overlay);
+
+  --edge-light: var(--p-cl-edge-l);
+  --edge-dark: var(--p-cl-edge-d);
+  --border: var(--p-cl-border);
+  --border-strong: var(--p-cl-border-s);
+  --rim-gradient: linear-gradient(160deg, var(--edge-light), rgba(15, 30, 70, 0.10) 46%, rgba(15, 30, 70, 0.14) 100%);
+  --sheen-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent 32%);
+
+  --text-1: var(--p-cl-text-1);
+  --text-2: var(--p-cl-text-2);
+  --text-3: var(--p-cl-text-3);
+  --icon-muted: var(--p-cl-icon);
+
+  --ok: var(--p-ok-light);         --ok-rgb: var(--p-ok-light-rgb);
+  --warn: var(--p-warn-light);     --warn-rgb: var(--p-warn-light-rgb);
+  --danger: var(--p-danger-light); --danger-rgb: var(--p-danger-light-rgb);
+  --info: var(--p-info-light);     --info-rgb: var(--p-info-light-rgb);
+
+  --period-morning: var(--p-per-m-light);    --period-morning-rgb: var(--p-per-m-light-rgb);
+  --period-afternoon: var(--p-per-t-light);  --period-afternoon-rgb: var(--p-per-t-light-rgb);
+  --period-night: var(--p-per-n-light);      --period-night-rgb: var(--p-per-n-light-rgb);
+
+  --shadow-low: var(--p-cl-sh-low);
+  --shadow-mid: var(--p-cl-sh-mid);
+  --shadow-high: var(--p-cl-sh-high);
+  --a4-shadow: var(--p-cl-a4-sh);
+
+  --glass-blur: 24px;
+  --glass-blur-sm: 12px;
+  --glass-saturate: 160%;
+  --noise-opacity: 0.012;
+  --radius-panel: 24px;
+  --radius-card: 16px;
+  --radius-control: 11px;
+  --primary-shadow-spread: 0 8px 20px -6px rgba(var(--accent-strong-rgb), 0.34);
+  --primary-grad-angle: 160deg;
+  --ag-chip-mix: 14%;
+}
+
+/* 2.5 True Black — "Preto OLED, contraste puro" (SEM ambient, SEM ruído, SEM blur) */
+[data-theme="true-black"] {
+  color-scheme: dark;
+  --theme-is-light: 0;
+  --bg: var(--p-tb-bg);
+  --bg-2: var(--p-tb-bg);
+  --bg-ambient-1: var(--p-transparent);
+  --bg-ambient-2: var(--p-transparent);
+  --bg-ambient-3: var(--p-transparent);
+  --bg-ambient-op-1: 0;
+  --bg-ambient-op-2: 0;
+  --bg-ambient-op-3: 0;
+  --bg-ambient-blur: 0px;
+  --bg-ambient-anim: none;
+
+  --surface-dock: var(--p-tb-dock);
+  --surface-panel: var(--p-tb-panel);
+  --surface-card: var(--p-tb-card);
+  --surface-well: var(--p-tb-well);
+  --surface-well-hover: var(--p-tb-well-h);
+  --surface-overlay: var(--p-tb-overlay);
+  --surface-elevated: var(--p-tb-elev);
+
+  --solid-dock: var(--p-tb-dock);
+  --solid-panel: var(--p-tb-panel);
+  --solid-card: var(--p-tb-card);
+  --solid-well: var(--p-tb-well);
+  --solid-overlay: var(--p-tb-overlay);
+
+  --edge-light: var(--p-tb-edge-l);
+  --edge-dark: var(--p-tb-edge-d);
+  --border: var(--p-tb-border);
+  --border-strong: var(--p-tb-border-hi);
+  --rim-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.10) 100%);
+  --sheen-gradient: none;
+
+  --text-1: var(--p-tb-text-1);
+  --text-2: var(--p-tb-text-2);
+  --text-3: var(--p-tb-text-3);
+  --icon-muted: var(--p-tb-icon);
+
+  --ok: var(--p-ok-dark);          --ok-rgb: var(--p-ok-dark-rgb);
+  --warn: var(--p-warn-dark);      --warn-rgb: var(--p-warn-dark-rgb);
+  --danger: var(--p-danger-dark);  --danger-rgb: var(--p-danger-dark-rgb);
+  --info: var(--p-info-dark);      --info-rgb: var(--p-info-dark-rgb);
+
+  --period-morning: var(--p-per-m-dark);     --period-morning-rgb: var(--p-per-m-dark-rgb);
+  --period-afternoon: var(--p-per-t-dark);   --period-afternoon-rgb: var(--p-per-t-dark-rgb);
+  --period-night: var(--p-per-n-dark);       --period-night-rgb: var(--p-per-n-dark-rgb);
+
+  --shadow-low: var(--p-tb-sh-low);
+  --shadow-mid: var(--p-tb-sh-mid);
+  --shadow-high: var(--p-tb-sh-high);
+  --a4-shadow: var(--p-tb-a4-sh);
+
+  --glass-blur: 0px;
+  --glass-blur-sm: 0px;
+  --glass-saturate: 100%;
+  --noise-opacity: 0;
+  --radius-panel: 22px;
+  --radius-card: 14px;
+  --radius-control: 10px;
+  --primary-shadow-spread: 0 0 18px -4px rgba(var(--accent-rgb), 0.58);
+  --primary-grad-angle: 150deg;
+  --ag-chip-mix: 16%;
+}
+
+/* ==========================================================================
+   CAMADA 2B — COR DE DESTAQUE (6 MATIZES × 3 ESCALAS DE TEMA + ANTI-COLISÃO)
+   ========================================================================== */
+:root,
+[data-accent="blue"] {
+  --accent: var(--p-acc-blue-d);
+  --accent-rgb: var(--p-acc-blue-d-rgb);
+  --accent-strong: var(--p-acc-blue-ds);
+  --accent-strong-rgb: var(--p-acc-blue-ds-rgb);
+  --accent-strong-2: var(--p-acc-blue-ds2);
+  --accent-on: var(--p-white);
+}
+[data-accent="green"] {
+  --accent: var(--p-acc-green-d);
+  --accent-rgb: var(--p-acc-green-d-rgb);
+  --accent-strong: var(--p-acc-green-ds);
+  --accent-strong-rgb: var(--p-acc-green-ds-rgb);
+  --accent-strong-2: var(--p-acc-green-ds2);
+  --accent-on: var(--p-near-black);
+  /* Desloca estado "confirmado" em ~25° (teal-ciano) para evitar colisão semântica */
+  --ok: var(--p-ok-shift-dark);
+  --ok-rgb: var(--p-ok-shift-dark-rgb);
+}
+[data-accent="purple"] {
+  --accent: var(--p-acc-purple-d);
+  --accent-rgb: var(--p-acc-purple-d-rgb);
+  --accent-strong: var(--p-acc-purple-ds);
+  --accent-strong-rgb: var(--p-acc-purple-ds-rgb);
+  --accent-strong-2: var(--p-acc-purple-ds2);
+  --accent-on: var(--p-white);
+}
+[data-accent="amber"] {
+  --accent: var(--p-acc-amber-d);
+  --accent-rgb: var(--p-acc-amber-d-rgb);
+  --accent-strong: var(--p-acc-amber-ds);
+  --accent-strong-rgb: var(--p-acc-amber-ds-rgb);
+  --accent-strong-2: var(--p-acc-amber-ds2);
+  --accent-on: var(--p-near-black);
+}
+[data-accent="red"] {
+  --accent: var(--p-acc-red-d);
+  --accent-rgb: var(--p-acc-red-d-rgb);
+  --accent-strong: var(--p-acc-red-ds);
+  --accent-strong-rgb: var(--p-acc-red-ds-rgb);
+  --accent-strong-2: var(--p-acc-red-ds2);
+  --accent-on: var(--p-white);
+  /* Desloca estado "perigo" em ~25° (laranja-coral) para evitar colisão semântica */
+  --danger: var(--p-danger-shift-dark);
+  --danger-rgb: var(--p-danger-shift-dark-rgb);
+}
+[data-accent="royal"] {
+  --accent: var(--p-acc-royal-d);
+  --accent-rgb: var(--p-acc-royal-d-rgb);
+  --accent-strong: var(--p-acc-royal-ds);
+  --accent-strong-rgb: var(--p-acc-royal-ds-rgb);
+  --accent-strong-2: var(--p-acc-royal-ds2);
+  --accent-on: var(--p-white);
+}
+
+/* Escala de Acento para True Black (L≈0.78 mais vibrante) */
+[data-theme="true-black"][data-accent="blue"],
+[data-theme="true-black"] [data-accent="blue"] {
+  --accent: var(--p-acc-blue-tb); --accent-rgb: var(--p-acc-blue-tb-rgb);
+  --accent-strong: var(--p-acc-blue-tbs); --accent-strong-rgb: var(--p-acc-blue-tbs-rgb); --accent-strong-2: var(--p-acc-blue-tbs2);
+  --accent-on: var(--p-white);
+}
+[data-theme="true-black"][data-accent="green"],
+[data-theme="true-black"] [data-accent="green"] {
+  --accent: var(--p-acc-green-tb); --accent-rgb: var(--p-acc-green-tb-rgb);
+  --accent-strong: var(--p-acc-green-tbs); --accent-strong-rgb: var(--p-acc-green-tbs-rgb); --accent-strong-2: var(--p-acc-green-tbs2);
+  --accent-on: var(--p-near-black);
+  --ok: var(--p-ok-shift-dark); --ok-rgb: var(--p-ok-shift-dark-rgb);
+}
+[data-theme="true-black"][data-accent="purple"],
+[data-theme="true-black"] [data-accent="purple"] {
+  --accent: var(--p-acc-purple-tb); --accent-rgb: var(--p-acc-purple-tb-rgb);
+  --accent-strong: var(--p-acc-purple-tbs); --accent-strong-rgb: var(--p-acc-purple-tbs-rgb); --accent-strong-2: var(--p-acc-purple-tbs2);
+  --accent-on: var(--p-white);
+}
+[data-theme="true-black"][data-accent="amber"],
+[data-theme="true-black"] [data-accent="amber"] {
+  --accent: var(--p-acc-amber-tb); --accent-rgb: var(--p-acc-amber-tb-rgb);
+  --accent-strong: var(--p-acc-amber-tbs); --accent-strong-rgb: var(--p-acc-amber-tbs-rgb); --accent-strong-2: var(--p-acc-amber-tbs2);
+  --accent-on: var(--p-near-black);
+}
+[data-theme="true-black"][data-accent="red"],
+[data-theme="true-black"] [data-accent="red"] {
+  --accent: var(--p-acc-red-tb); --accent-rgb: var(--p-acc-red-tb-rgb);
+  --accent-strong: var(--p-acc-red-tbs); --accent-strong-rgb: var(--p-acc-red-tbs-rgb); --accent-strong-2: var(--p-acc-red-tbs2);
+  --accent-on: var(--p-white);
+  --danger: var(--p-danger-shift-dark); --danger-rgb: var(--p-danger-shift-dark-rgb);
+}
+[data-theme="true-black"][data-accent="royal"],
+[data-theme="true-black"] [data-accent="royal"] {
+  --accent: var(--p-acc-royal-tb); --accent-rgb: var(--p-acc-royal-tb-rgb);
+  --accent-strong: var(--p-acc-royal-tbs); --accent-strong-rgb: var(--p-acc-royal-tbs-rgb); --accent-strong-2: var(--p-acc-royal-tbs2);
+  --accent-on: var(--p-white);
+}
+
+/* Escala de Acento para Classic Light (luminosidade reduzida, AA >= 5.5:1 sobre vidro claro) */
+[data-theme="classic-light"],
+[data-theme="classic-light"][data-accent="blue"],
+[data-theme="classic-light"] [data-accent="blue"] {
+  --accent: var(--p-acc-blue-l); --accent-rgb: var(--p-acc-blue-l-rgb);
+  --accent-strong: var(--p-acc-blue-ls); --accent-strong-rgb: var(--p-acc-blue-ls-rgb); --accent-strong-2: var(--p-acc-blue-ls2);
+  --accent-on: var(--p-white);
+}
+[data-theme="classic-light"][data-accent="green"],
+[data-theme="classic-light"] [data-accent="green"] {
+  --accent: var(--p-acc-green-l); --accent-rgb: var(--p-acc-green-l-rgb);
+  --accent-strong: var(--p-acc-green-ls); --accent-strong-rgb: var(--p-acc-green-ls-rgb); --accent-strong-2: var(--p-acc-green-ls2);
+  --accent-on: var(--p-white);
+  --ok: var(--p-ok-shift-light); --ok-rgb: var(--p-ok-shift-light-rgb);
+}
+[data-theme="classic-light"][data-accent="purple"],
+[data-theme="classic-light"] [data-accent="purple"] {
+  --accent: var(--p-acc-purple-l); --accent-rgb: var(--p-acc-purple-l-rgb);
+  --accent-strong: var(--p-acc-purple-ls); --accent-strong-rgb: var(--p-acc-purple-ls-rgb); --accent-strong-2: var(--p-acc-purple-ls2);
+  --accent-on: var(--p-white);
+}
+[data-theme="classic-light"][data-accent="amber"],
+[data-theme="classic-light"] [data-accent="amber"] {
+  --accent: var(--p-acc-amber-l); --accent-rgb: var(--p-acc-amber-l-rgb);
+  --accent-strong: var(--p-acc-amber-ls); --accent-strong-rgb: var(--p-acc-amber-ls-rgb); --accent-strong-2: var(--p-acc-amber-ls2);
+  --accent-on: var(--p-white);
+}
+[data-theme="classic-light"][data-accent="red"],
+[data-theme="classic-light"] [data-accent="red"] {
+  --accent: var(--p-acc-red-l); --accent-rgb: var(--p-acc-red-l-rgb);
+  --accent-strong: var(--p-acc-red-ls); --accent-strong-rgb: var(--p-acc-red-ls-rgb); --accent-strong-2: var(--p-acc-red-ls2);
+  --accent-on: var(--p-white);
+  --danger: var(--p-danger-shift-light); --danger-rgb: var(--p-danger-shift-light-rgb);
+}
+[data-theme="classic-light"][data-accent="royal"],
+[data-theme="classic-light"] [data-accent="royal"] {
+  --accent: var(--p-acc-royal-l); --accent-rgb: var(--p-acc-royal-l-rgb);
+  --accent-strong: var(--p-acc-royal-ls); --accent-strong-rgb: var(--p-acc-royal-ls-rgb); --accent-strong-2: var(--p-acc-royal-ls2);
+  --accent-on: var(--p-white);
+}
+
+/* ==========================================================================
+   CAMADA 3 — TOKENS DE COMPONENTE (100% DERIVADOS DOS SEMÂNTICOS)
+   ========================================================================== */
+:root,
+[data-theme] {
+  --accent-soft: rgba(var(--accent-rgb), 0.16);
+  --accent-soft-hover: rgba(var(--accent-rgb), 0.24);
+  --accent-border: rgba(var(--accent-rgb), 0.42);
+  --accent-glow: 0 0 18px -4px rgba(var(--accent-rgb), 0.50);
+  --focus-ring: 0 0 0 2px rgba(var(--accent-rgb), 0.50), 0 0 14px -2px rgba(var(--accent-strong-rgb), 0.28);
+
+  --ok-soft: rgba(var(--ok-rgb), 0.14);
+  --ok-border: rgba(var(--ok-rgb), 0.36);
+  --warn-soft: rgba(var(--warn-rgb), 0.14);
+  --warn-border: rgba(var(--warn-rgb), 0.36);
+  --danger-soft: rgba(var(--danger-rgb), 0.14);
+  --danger-border: rgba(var(--danger-rgb), 0.36);
+  --info-soft: rgba(var(--info-rgb), 0.14);
+  --info-border: rgba(var(--info-rgb), 0.34);
+
+  /* Botões (4 níveis) */
+  --btn-primary-bg: linear-gradient(var(--primary-grad-angle), var(--accent-strong) 0%, var(--accent-strong-2) 100%);
+  --btn-primary-text: var(--accent-on);
+  --btn-primary-border: rgba(var(--accent-rgb), 0.48);
+  --btn-primary-shadow: inset 0 1px 0 var(--edge-light), var(--primary-shadow-spread);
+
+  --btn-secondary-bg: linear-gradient(180deg, rgba(var(--accent-rgb), 0.22) 0%, rgba(var(--accent-strong-rgb), 0.14) 100%);
+  --btn-secondary-bg-hover: linear-gradient(180deg, rgba(var(--accent-rgb), 0.30) 0%, rgba(var(--accent-strong-rgb), 0.20) 100%);
+  --btn-secondary-text: var(--text-1);
+  --btn-secondary-border: rgba(var(--accent-rgb), 0.38);
+
+  --btn-mint-bg: linear-gradient(180deg, rgba(var(--ok-rgb), 0.20) 0%, rgba(var(--ok-rgb), 0.12) 100%);
+  --btn-mint-bg-hover: linear-gradient(180deg, rgba(var(--ok-rgb), 0.28) 0%, rgba(var(--ok-rgb), 0.18) 100%);
+  --btn-mint-text: var(--ok);
+  --btn-mint-border: var(--ok-border);
+
+  --btn-tertiary-bg: var(--surface-card);
+  --btn-tertiary-bg-hover: var(--surface-well-hover);
+  --btn-tertiary-text: var(--text-2);
+  --btn-tertiary-border: var(--border);
+
+  --btn-danger-bg: var(--danger-soft);
+  --btn-danger-bg-hover: rgba(var(--danger-rgb), 0.24);
+  --btn-danger-text: var(--danger);
+  --btn-danger-border: var(--danger-border);
+
+  /* Campos / Poços Gravados */
+  --input-bg: var(--surface-well);
+  --input-hover-bg: var(--surface-well-hover);
+  --input-border: var(--border);
+  --input-shadow: inset 0 1px 3px var(--edge-dark), inset 0 -1px 0 var(--edge-light);
+  --input-focus-shadow: inset 0 1px 2px var(--edge-dark), inset 0 0 0 1px var(--accent-border), var(--focus-ring);
+  --input-text: var(--text-1);
+  --input-placeholder: var(--text-3);
+
+  /* Lentes / Segmentados / Navegação */
+  --lens-bg: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22) 0%, rgba(var(--accent-strong-rgb), 0.13) 100%);
+  --lens-border: var(--accent-border);
+  --lens-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-low);
+
+  /* Teclas físicas KeyCap */
+  --kbd-bg: var(--surface-card);
+  --kbd-border: var(--border-strong);
+  --kbd-shadow: 0 2px 0 var(--edge-dark), inset 0 1px 0 var(--edge-light);
+  --kbd-text: var(--text-2);
+
+  /* Scrollbar */
+  --scrollbar-thumb: var(--border-strong);
+  --scrollbar-thumb-hover: var(--text-3);
+
+  /* Filtro de vidro composto */
+  --glass-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  --glass-filter-sm: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+
+  /* Ponte para módulos existentes do Prescript (100% derivados dos tokens) */
+  --g-bg: var(--surface-panel);
+  --g-blur: var(--glass-filter);
+  --g-rim: var(--rim-gradient);
+  --g-inner: inset 0 1px 0 var(--edge-light), inset 0 -1px 0 var(--border);
+  --g-shadow: var(--shadow-high);
+  --g-field-bg: var(--input-bg);
+  --g-field-hover-bg: var(--input-hover-bg);
+  --g-field-inner: var(--input-shadow);
+  --acc: var(--accent);
+  --acc2: var(--accent-strong);
+  --sp-accent: var(--accent);
+  --ink-strong: var(--text-1);
+  --ink-label: var(--text-1);
+  --ink-secondary: var(--text-2);
+  --ink-muted: var(--text-3);
+  --ink-placeholder: var(--text-3);
+  --border-rest: var(--border);
+  --border-hover: var(--border-strong);
+  --focus-glow: var(--focus-ring);
+
+  /* Ponte Prontuário */
+  --glass-bg: var(--surface-panel);
+  --glass-rim: var(--rim-gradient);
+  --glass-inner: inset 0 1px 0 var(--edge-light), inset 0 -1px 0 var(--border);
+  --glass-shadow: var(--shadow-high);
+  --pront-accent: var(--accent);
+  --pront-primary-start: var(--accent-strong);
+  --pront-primary-end: var(--accent-strong-2);
+  --pront-danger: var(--danger);
+  --pront-danger-bg: var(--danger-soft);
+  --pront-danger-rim: var(--danger-border);
+  --pront-solid-bg: var(--solid-panel);
+
+  /* Ponte Alto Custo & LME */
+  --lme-bg-overlay: var(--surface-overlay);
+  --lme-surface-card: var(--surface-elevated);
+  --lme-surface-glass: var(--surface-card);
+  --lme-surface-glass-hover: var(--surface-well-hover);
+  --lme-input-bg: var(--input-bg);
+  --lme-input-border: var(--border);
+  --lme-input-border-hover: var(--border-strong);
+  --lme-accent: var(--accent);
+  --lme-accent-strong: var(--accent-strong);
+  --lme-accent-soft: var(--accent-soft);
+  --lme-success: var(--ok);
+  --lme-success-soft: var(--ok-soft);
+  --lme-success-border: var(--ok-border);
+  --lme-danger: var(--danger);
+  --lme-danger-soft: var(--danger-soft);
+  --lme-danger-border: var(--danger-border);
+  --lme-warn: var(--warn);
+  --lme-warn-soft: var(--warn-soft);
+  --lme-text-primary: var(--text-1);
+  --lme-text-secondary: var(--text-2);
+  --lme-text-muted: var(--text-3);
+  --lme-hairline: var(--border);
+}
+
+/* Ajustes específicos de contraste no Classic Light (sem glow, foco em sombra fria) */
+[data-theme="classic-light"] {
+  --accent-soft: rgba(var(--accent-rgb), 0.12);
+  --accent-soft-hover: rgba(var(--accent-rgb), 0.18);
+  --accent-glow: none;
+  --focus-ring: 0 0 0 2px var(--surface-card), 0 0 0 4px var(--accent);
+  --btn-secondary-bg: rgba(var(--accent-rgb), 0.11);
+  --btn-secondary-bg-hover: rgba(var(--accent-rgb), 0.18);
+  --btn-secondary-text: var(--accent);
+  --btn-secondary-border: rgba(var(--accent-rgb), 0.30);
+  --btn-tertiary-bg: var(--surface-card);
+  --btn-tertiary-text: var(--text-1);
+  --lens-bg: rgba(var(--accent-rgb), 0.13);
+  --lens-border: rgba(var(--accent-rgb), 0.32);
+  --lens-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-low);
+}
+
+/* Ajustes específicos de True Black (hairlines nítidos, glow curto só no primário e foco) */
+[data-theme="true-black"] {
+  --input-border: var(--p-tb-border-s);
+  --input-shadow: none;
+  --btn-tertiary-bg: var(--surface-card);
+  --btn-tertiary-border: var(--border);
+  --lens-bg: rgba(var(--accent-rgb), 0.14);
+}
+
+/* ==========================================================================
+   TRANSIÇÃO CROSS-FADE DE 240ms (NUNCA ANIMA backdrop-filter)
+   ========================================================================== */
+html.theme-transitioning,
+html.theme-transitioning body,
+html.theme-transitioning body::before,
+html.theme-transitioning #prescript-nav-sidebar,
+html.theme-transitioning #prescription-pro-sidebar,
+html.theme-transitioning #settings-pro-overlay,
+html.theme-transitioning #settings-pro-overlay .sp-sheet,
+html.theme-transitioning #settings-pro-overlay .sp-dock,
+html.theme-transitioning #settings-pro-overlay .sp-main,
+html.theme-transitioning #settings-pro-overlay .sp-card,
+html.theme-transitioning #agenda-workspace,
+html.theme-transitioning #lme-modal .lme-dialog,
+html.theme-transitioning #pz-hud,
+html.theme-transitioning #pz-page-nav-hud,
+html.theme-transitioning .a4-page,
+html.theme-transitioning button,
+html.theme-transitioning input,
+html.theme-transitioning textarea {
+  transition:
+    background-color 240ms ease,
+    color 240ms ease,
+    border-color 240ms ease,
+    box-shadow 240ms ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transitioning,
+  html.theme-transitioning *,
+  body::before {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   CAMADA 4 — APLICAÇÃO GLOBAL EM TODOS OS COMPONENTES (ZERO COR FIXA)
+   ========================================================================== */
+
+/* 4.1 Cenário de Fundo, Luzes Ambiente e Ruído Sutil */
+html,
+html[data-theme] {
+  background: var(--bg) !important;
+  color: var(--text-1) !important;
+}
+
+html body,
+html body.logged-in,
+html body.theme-modern,
+html body.theme-blue,
+html body.theme-dark,
+html body.theme-light,
+html body.theme-oled {
+  --accent: inherit;
+  --glass-bg: inherit;
+  background: var(--bg) !important;
+  background-image: none !important;
+  color: var(--text-1) !important;
+}
+
+/* Fundo limpo e uniforme por tema (sem manchas de brilho radiais) */
+html body::before {
+  content: "" !important;
+  position: fixed !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+  z-index: -2 !important;
+  background: linear-gradient(160deg, var(--bg-2) 0%, var(--bg) 100%) !important;
+  animation: none !important;
+}
+
+/* Ruído sutil 2-3% (zero em True Black) */
+html body::after {
+  content: "" !important;
+  position: fixed !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+  z-index: -1 !important;
+  background-image: var(--p-noise-svg) !important;
+  background-size: 160px 160px !important;
+  opacity: var(--noise-opacity) !important;
+}
+
+html[data-theme="true-black"] body::before {
+  background: var(--bg) !important;
+  animation: none !important;
+}
+html[data-theme="true-black"] body::after {
+  opacity: 0 !important;
+  display: none !important;
+}
+
+@keyframes themeAmbientDrift {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(1.8%, -1.4%, 0) scale(1.03); }
+  100% { transform: translate3d(-1.4%, 1.2%, 0) scale(1.01); }
+}
+
+/* 4.2 Barra Lateral Dock (#prescript-nav-sidebar) & Popover do Perfil */
+html[data-theme] body #app-interface #prescript-nav-sidebar.glass,
+html[data-theme] body #app-interface #prescript-nav-sidebar {
+  background: var(--surface-dock) !important;
+  background-image: none !important;
+  backdrop-filter: var(--glass-filter) !important;
+  -webkit-backdrop-filter: var(--glass-filter) !important;
+  border-radius: var(--radius-panel) !important;
+  box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-high) !important;
+  color: var(--text-1) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.glass::before,
+html[data-theme] body #app-interface #prescription-pro-sidebar.glass::before {
+  background: var(--rim-gradient) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.glass::after,
+html[data-theme] body #app-interface #prescription-pro-sidebar.glass::after {
+  background: var(--sheen-gradient) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-brand-text,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-name,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-unit-name,
+html[data-theme] body #app-interface #prescript-nav-sidebar #sidebar-current-unit {
+  color: var(--text-1) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-header-divider {
+  background: var(--border) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-logo-tile {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border-strong) !important;
+  color: var(--text-1) !important;
+  box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-low) !important;
+}
+
+/* No Classic Light, a marca branca P fica sobre um tile com o gradiente do acento (contraste >= 5.5:1) */
+html[data-theme="classic-light"] body #app-interface #prescript-nav-sidebar .sidebar-logo-tile {
+  background: var(--btn-primary-bg) !important;
+  border-color: var(--btn-primary-border) !important;
+  box-shadow: var(--btn-primary-shadow) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-unit-label,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-section-label,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-section-title,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-crm,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-search-placeholder {
+  color: var(--text-3) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-unit-btn,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-unit-btn,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-search-box,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-collapse-btn,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-card {
+  background: var(--input-bg) !important;
+  border: 1px solid var(--input-border) !important;
+  box-shadow: var(--input-shadow) !important;
+  color: var(--text-1) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-unit-btn svg,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-search-box svg,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-collapse-btn svg,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-chevron-icon,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-more-btn,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-more-btn svg {
+  color: var(--text-2) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-unit-btn:hover,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-search-box:hover,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-collapse-btn:hover,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-card:hover {
+  background: var(--input-hover-bg) !important;
+  border-color: var(--border-strong) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-search-input {
+  color: var(--text-1) !important;
+}
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-search-input::placeholder {
+  color: var(--text-3) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-kbd,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-search-kbd,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-badge,
+html[data-theme] body #app-interface #prescript-nav-sidebar kbd,
+html[data-theme] body #app-interface #prescription-pro-sidebar kbd {
+  background: var(--kbd-bg) !important;
+  border: 1px solid var(--kbd-border) !important;
+  box-shadow: var(--kbd-shadow) !important;
+  color: var(--kbd-text) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-nav-item.item,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-nav-item.item,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item {
+  color: var(--text-2) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item svg,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item .sidebar-nav-icon {
+  color: var(--icon-muted) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-nav-item.item:hover,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-nav-item.item:hover,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item:hover {
+  background: var(--surface-card) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item:hover svg {
+  color: var(--text-1) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-nav-item.item.active,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-nav-item.item.active,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.active,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.is-active {
+  background: var(--lens-bg) !important;
+  border-color: var(--lens-border) !important;
+  box-shadow: var(--lens-shadow) !important;
+  color: var(--text-1) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-nav-item.item.active::before,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-nav-item.item.active::before,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.active::before,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.active .sidebar-nav-indicator,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-active-indicator,
+html[data-theme] body #app-interface #prescript-nav-sidebar #sidebar-active-indicator {
+  background: var(--accent) !important;
+  box-shadow: var(--accent-glow) !important;
+}
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item:not(.active) .sidebar-nav-indicator {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar.side:not(.is-collapsed):not(.collapsed) .sidebar-nav-item.item.active .sidebar-nav-icon,
+html[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed .sidebar-nav-item.item.active .sidebar-nav-icon,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.active svg,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-nav-item.is-active svg {
+  color: var(--accent) !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-badge,
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-counter-pill {
+  background: var(--accent-strong) !important;
+  border: 1px solid var(--btn-primary-border) !important;
+  color: var(--accent-on) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] body #app-interface #prescript-nav-sidebar .sidebar-profile-avatar {
+  background: var(--btn-primary-bg) !important;
+  color: var(--btn-primary-text) !important;
+}
+
+/* Popover de perfil estilizado de forma unificada em design-theory-refine.css (sem caixas/bordas duplicadas) */
+
+/* 4.3 Painel Central de Prescrição (#prescription-pro-sidebar) */
+html body #app-interface #prescription-pro-sidebar.glass,
+html body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar {
+  background: var(--surface-panel) !important;
+  background-image: none !important;
+  backdrop-filter: var(--glass-filter) !important;
+  -webkit-backdrop-filter: var(--glass-filter) !important;
+  border-radius: var(--radius-panel) !important;
+  box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-high) !important;
+  color: var(--text-1) !important;
+}
+
+html body #app-interface #prescription-pro-sidebar h1,
+html body #app-interface #prescription-pro-sidebar h2,
+html body #app-interface #prescription-pro-sidebar .pro-sidebar-title,
+html body #app-interface #prescription-pro-sidebar #panel-header-title,
+html body #app-interface #prescription-pro-sidebar label,
+html body #app-interface #prescription-pro-sidebar .pro-field-label,
+html body #app-interface #prescription-pro-sidebar .card-items-title {
+  color: var(--text-1) !important;
+}
+
+/* Poços de entrada e caixas de busca */
+html body #app-interface #prescription-pro-sidebar input#patient-name,
+html body #app-interface #prescription-pro-sidebar input#med-search,
+html body #app-interface #prescription-pro-sidebar input#med-obs,
+html body #app-interface #prescription-pro-sidebar select#pack-type,
+html body #app-interface #prescription-pro-sidebar textarea#obs-input,
+html body #app-interface #prescription-pro-sidebar .med-search-wrap,
+html body #app-interface #prescription-pro-sidebar #med-search-field,
+html body #app-interface #prescription-pro-sidebar .pro-segmented-bar,
+html body #app-interface #prescription-pro-sidebar .dose-stepper,
+html body #app-interface #prescription-pro-sidebar .spin-box-pro {
+  background: var(--input-bg) !important;
+  background-color: var(--input-bg) !important;
+  border-color: var(--input-border) !important;
+  box-shadow: var(--input-shadow) !important;
+  color: var(--input-text) !important;
+  border-radius: var(--radius-control) !important;
+}
+
+html body #app-interface #prescription-pro-sidebar input#patient-name:focus,
+html body #app-interface #prescription-pro-sidebar input#med-obs:focus,
+html body #app-interface #prescription-pro-sidebar select#pack-type:focus,
+html body #app-interface #prescription-pro-sidebar textarea#obs-input:focus,
+html body #app-interface #prescription-pro-sidebar #med-search-field:focus-within {
+  border-color: var(--accent-border) !important;
+  box-shadow: var(--input-focus-shadow) !important;
+}
+
+html body #app-interface #prescription-pro-sidebar select#pack-type option {
+  background-color: var(--solid-panel) !important;
+  color: var(--text-1) !important;
+}
+
+/* Botões utilitários e ícones dentro da prescrição */
+html body #app-interface #prescription-pro-sidebar .pro-icon-btn,
+html body #app-interface #prescription-pro-sidebar .spin-btn-circle,
+html body #app-interface #prescription-pro-sidebar #patient-name-clear-btn.patient-clear-btn,
+html body #app-interface #prescription-pro-sidebar .panel-back-btn {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-2) !important;
+  box-shadow: inset 0 1px 0 var(--edge-light) !important;
+}
+
+html body #app-interface #prescription-pro-sidebar .pro-icon-btn:hover,
+html body #app-interface #prescription-pro-sidebar .spin-btn-circle:hover,
+html body #app-interface #prescription-pro-sidebar #patient-name-clear-btn.patient-clear-btn:hover,
+html body #app-interface #prescription-pro-sidebar .panel-back-btn:hover {
+  background: var(--accent-soft) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--text-1) !important;
+}
+
+/* Cores de período do dia nos contadores (Manhã âmbar, Tarde coral, Noite índigo) */
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-standard .pro-col:nth-child(1) .pro-label,
+html[data-theme] body #app-interface #prescription-pro-sidebar .dose-col-morning label,
+html[data-theme] body #app-interface #prescription-pro-sidebar [data-period="morning"] label {
+  color: var(--period-morning) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-standard .pro-col:nth-child(2) .pro-label,
+html[data-theme] body #app-interface #prescription-pro-sidebar .dose-col-afternoon label,
+html[data-theme] body #app-interface #prescription-pro-sidebar [data-period="afternoon"] label {
+  color: var(--period-afternoon) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #panel-standard .pro-col:nth-child(3) .pro-label,
+html[data-theme] body #app-interface #prescription-pro-sidebar .dose-col-night label,
+html[data-theme] body #app-interface #prescription-pro-sidebar [data-period="night"] label {
+  color: var(--period-night) !important;
+}
+
+/* Visores numéricos de dose & contadores */
+html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper {
+  background: var(--input-bg) !important;
+  background-color: var(--input-bg) !important;
+  border-color: var(--input-border) !important;
+  box-shadow: var(--input-shadow) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper.is-dose-active {
+  border-color: var(--accent-border) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper:focus-within {
+  border-color: var(--accent-border) !important;
+  box-shadow: var(--input-focus-shadow) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar input.dose-input-liquid,
+html[data-theme] body #app-interface #prescription-pro-sidebar .dose-val-display,
+html[data-theme] body #app-interface #prescription-pro-sidebar input[type="number"] {
+  background: var(--surface-card) !important;
+  border-color: var(--border) !important;
+  box-shadow: inset 0 1px 2px var(--edge-dark) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar input.dose-input-liquid.is-dose-active,
+html[data-theme] body #app-interface #prescription-pro-sidebar .dose-control-wrapper.is-dose-active input.dose-input-liquid {
+  background: var(--accent-soft) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--text-1) !important;
+  box-shadow: inset 0 1px 2px var(--edge-dark) !important;
+}
+
+/* Controle segmentado Lote / Frações / Data */
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main .pro-segmented {
+  background: var(--input-bg) !important;
+  background-color: var(--input-bg) !important;
+  border-color: var(--input-border) !important;
+  box-shadow: var(--input-shadow) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main .pro-segment-item:not(:first-of-type)::before {
+  background: var(--border) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main .pro-segment-label,
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-seg-btn,
+html[data-theme] body #app-interface #prescription-pro-sidebar .control-toggle {
+  color: var(--text-2) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main .pro-segment-item:hover .pro-segment-label {
+  color: var(--text-1) !important;
+  background: var(--surface-card) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main .pro-segmented .pro-segment-item input:checked + .pro-segment-label,
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-seg-btn.active,
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-seg-btn.is-active,
+html[data-theme] body #app-interface #prescription-pro-sidebar .control-toggle.active {
+  background: var(--lens-bg) !important;
+  border: 1px solid var(--lens-border) !important;
+  box-shadow: var(--lens-shadow) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main .pro-segmented .pro-segment-item:hover input:checked + .pro-segment-label {
+  background: var(--accent-soft-hover) !important;
+  border-color: var(--accent-border) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main .pro-segment-item input:checked + .pro-segment-label .pro-seg-icon {
+  color: var(--accent) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main .pro-seg-dot {
+  background: var(--accent) !important;
+  box-shadow: var(--accent-glow) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-seg-indicator {
+  background: var(--lens-bg) !important;
+  border: 1px solid var(--lens-border) !important;
+  box-shadow: var(--lens-shadow) !important;
+}
+
+/* Chip de histórico do paciente & botão LME */
+html[data-theme] body #app-interface #prescription-pro-sidebar .patient-status-chip,
+html[data-theme] body #app-interface #prescription-pro-sidebar #btn-batch-lme {
+  background: var(--accent-soft) !important;
+  border: 1px solid var(--accent-border) !important;
+  color: var(--accent) !important;
+  box-shadow: inset 0 1px 0 var(--edge-light) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .patient-status-chip.chip-new {
+  background: var(--surface-card) !important;
+  border-color: var(--border) !important;
+  color: var(--text-2) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .patient-status-chip:hover,
+html[data-theme] body #app-interface #prescription-pro-sidebar #btn-batch-lme:hover {
+  background: var(--accent-soft-hover) !important;
+  color: var(--text-1) !important;
+}
+
+/* Botão secundário "Adicionar medicamento" (#add-btn) */
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn,
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn.lote-apple-hero-btn {
+  background: var(--btn-secondary-bg) !important;
+  border: 1px solid var(--btn-secondary-border) !important;
+  color: var(--btn-secondary-text) !important;
+  box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-low) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar button#add-btn:hover {
+  background: var(--btn-secondary-bg-hover) !important;
+}
+
+/* Cartões de itens da receita, cabeçalho & estado vazio */
+html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card-items-header::before {
+  background: var(--border) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card-items-title-group {
+  color: var(--text-1) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card-items-title-group svg {
+  color: var(--accent) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #items-count-badge.card-items-badge,
+html[data-theme] body #app-interface #prescription-pro-sidebar .rx-items-count,
+html[data-theme] body #app-interface #prescription-pro-sidebar .items-count-badge {
+  background: var(--accent-soft) !important;
+  border: 1px solid var(--accent-border) !important;
+  box-shadow: inset 0 1px 0 var(--edge-light) !important;
+  color: var(--accent) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .items-header-icon-btn {
+  background: var(--surface-card) !important;
+  border-color: var(--border) !important;
+  color: var(--text-2) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .items-header-icon-btn:hover:not(:disabled) {
+  background: var(--accent-soft) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .items-header-icon-btn.is-danger:hover:not(:disabled) {
+  background: var(--btn-danger-bg) !important;
+  border-color: var(--btn-danger-border) !important;
+  color: var(--btn-danger-text) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .item-row,
+html[data-theme] body #app-interface #prescription-pro-sidebar .item-row,
+html[data-theme] body #app-interface #prescription-pro-sidebar .med-card,
+html[data-theme] body #app-interface #prescription-pro-sidebar .empty-rx-card,
+html[data-theme] body #app-interface #prescription-pro-sidebar .rx-empty-state {
+  background: var(--surface-card) !important;
+  background-color: var(--surface-card) !important;
+  background-image: none !important;
+  border: 1px solid var(--border) !important;
+  border-top-color: var(--edge-light) !important;
+  box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-low) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .item-row:hover {
+  background: var(--surface-well-hover) !important;
+  background-color: var(--surface-well-hover) !important;
+  border-color: var(--accent-border) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .item-row-med-name {
+  color: var(--text-1) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .item-row-med-poso {
+  background: var(--accent-soft) !important;
+  border: 1px solid var(--accent-border) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .item-row .item-posology,
+html[data-theme] body #app-interface #prescription-pro-sidebar .med-card .med-sub,
+html[data-theme] body #app-interface #prescription-pro-sidebar .rx-empty-sub {
+  color: var(--text-2) !important;
+}
+
+/* Botão primário luminoso "Imprimir e registrar" (#btn-print) */
+html body #app-interface #prescription-pro-sidebar button#btn-print.btn-print-liquid {
+  background: var(--btn-primary-bg) !important;
+  border: 1px solid var(--btn-primary-border) !important;
+  box-shadow: var(--btn-primary-shadow) !important;
+  color: var(--btn-primary-text) !important;
+}
+html body #app-interface #prescription-pro-sidebar button#btn-print.btn-print-liquid *,
+html body #app-interface #prescription-pro-sidebar button#btn-print.btn-print-liquid .btn-print-title,
+html body #app-interface #prescription-pro-sidebar button#btn-print.btn-print-liquid .btn-print-sub {
+  color: var(--btn-primary-text) !important;
+}
+html body #app-interface #prescription-pro-sidebar button#btn-print.btn-print-liquid kbd {
+  background: color-mix(in srgb, var(--btn-primary-text) 16%, transparent) !important;
+  border-color: color-mix(in srgb, var(--btn-primary-text) 30%, transparent) !important;
+  color: var(--btn-primary-text) !important;
+  box-shadow: none !important;
+}
+
+/* Dropdowns de autocomplete (#med-dropdown, #portal-suggestions-box) */
+html body #med-dropdown,
+html body #portal-suggestions-box {
+  background: var(--surface-elevated) !important;
+  backdrop-filter: var(--glass-filter) !important;
+  -webkit-backdrop-filter: var(--glass-filter) !important;
+  border: 1px solid var(--border-strong) !important;
+  box-shadow: var(--shadow-high) !important;
+  color: var(--text-1) !important;
+}
+html body #med-dropdown .search-item,
+html body #portal-suggestions-box .suggestion-item {
+  color: var(--text-1) !important;
+  border-bottom-color: var(--border) !important;
+}
+html body #med-dropdown .search-item:hover,
+html body #portal-suggestions-box .suggestion-item:hover {
+  background: var(--accent-soft) !important;
+}
+
+/* 4.4 Prontuário / Pacientes (#prontuario-panel) */
+html body #prontuario-panel,
+html body #prontuario-panel .pront-card,
+html body #prontuario-panel .history-group-modern,
+html body #prontuario-panel .pront-patient-card {
+  color: var(--text-1) !important;
+}
+html body #prontuario-panel .pront-card,
+html body #prontuario-panel .history-group-modern,
+html body #prontuario-panel .pront-patient-card,
+html body #prontuario-panel .pront-recipe-card {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow-low) !important;
+}
+html body #prontuario-panel input,
+html body #prontuario-panel textarea {
+  background: var(--input-bg) !important;
+  border: 1px solid var(--input-border) !important;
+  color: var(--text-1) !important;
+  box-shadow: var(--input-shadow) !important;
+}
+html body #prontuario-panel .pront-muted,
+html body #prontuario-panel .pront-meta,
+html body #prontuario-panel .pront-date {
+  color: var(--text-2) !important;
+}
+
+/* 4.5 Barra de Zoom e Seletor de Páginas (#pz-hud, #pz-page-nav-hud) */
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud,
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud,
+html[data-theme] body .pz-hud,
+html[data-theme] body #pz-hud,
+html[data-theme] body #pz-page-nav-hud {
+  background: var(--surface-panel) !important;
+  background-image: none !important;
+  backdrop-filter: var(--glass-filter) !important;
+  -webkit-backdrop-filter: var(--glass-filter) !important;
+  border: 1px solid var(--border-strong) !important;
+  box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-mid) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud::before,
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud::before {
+  background: var(--rim-gradient) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud .pz-sep {
+  background: var(--border) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud .pz-btn,
+html[data-theme] body .preview-pane.pz-enabled #pz-hud #nav-controls button.pz-btn,
+html[data-theme] body .pz-hud button,
+html[data-theme] body #pz-hud button,
+html[data-theme] body #pz-page-nav-hud button {
+  color: var(--text-2) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud .pz-btn:hover:not(:disabled),
+html[data-theme] body .preview-pane.pz-enabled #pz-hud #nav-controls button.pz-btn:hover:not(:disabled),
+html[data-theme] body .pz-hud button:hover,
+html[data-theme] body #pz-hud button:hover,
+html[data-theme] body #pz-page-nav-hud button:hover {
+  background: var(--accent-soft) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud #page-indicator,
+html[data-theme] body .preview-pane.pz-enabled #pz-hud #pz-zoom-val.pz-pct-val {
+  color: var(--text-1) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud #pz-zoom-pct.pz-pct {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud .pz-pct-track {
+  background: var(--border) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud .pz-pct-fill {
+  background: var(--accent) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud button#pz-lock-btn.pz-lock {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud.is-locked button#pz-lock-btn.pz-lock,
+html[data-theme] body #pz-hud .pz-lock-btn.is-unlocked,
+html[data-theme] body #pz-hud .pz-btn-active {
+  background: var(--lens-bg) !important;
+  border: 1px solid var(--lens-border) !important;
+  color: var(--accent) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud .pz-page-active-pill,
+html[data-theme] body #pz-page-nav-hud .pz-pn-pill {
+  background: var(--lens-bg) !important;
+  border: 1px solid var(--lens-border) !important;
+  box-shadow: var(--lens-shadow) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud .pz-page-btn {
+  color: var(--text-2) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud .pz-page-btn.is-active {
+  color: var(--text-1) !important;
+}
+html[data-theme] body .preview-pane.pz-enabled #pz-hud #pz-limit-popover {
+  background:
+    radial-gradient(110% 75% at 16% 0%, rgba(124, 200, 255, 0.14) 0%, rgba(124, 200, 255, 0) 58%),
+    linear-gradient(180deg, rgba(13, 21, 42, 0.97) 0%, rgba(9, 15, 32, 0.99) 100%) !important;
+  border: none !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 24px 48px -12px rgba(0, 0, 0, 0.80),
+    0 8px 20px -6px rgba(0, 0, 0, 0.52) !important;
+  color: var(--text-1) !important;
+}
+
+/* 4.6 Agenda (#agenda-workspace, .ag-portal-scope) — 100% Dirigida pelos Tokens Raiz */
+html[data-theme] #agenda-workspace,
+html[data-theme] .ag-portal-scope {
+  --ag-bg-canvas: var(--surface-panel);
+  --ag-bg-header: var(--surface-dock);
+  --ag-bg-sidebar: var(--surface-dock);
+  --ag-bg-surface: var(--surface-card);
+  --ag-bg-surface-2: var(--surface-well);
+  --ag-bg-elevated: var(--surface-elevated);
+  --ag-bg-popover: var(--surface-elevated);
+  --ag-bg-hover: var(--surface-well-hover);
+  --ag-bg-active: var(--accent-soft);
+  --ag-bg-weekend: var(--surface-well);
+  --ag-bg-other-month: var(--surface-well);
+  --ag-bg-today: var(--accent-soft);
+  --ag-bg-selected: var(--accent-soft-hover);
+
+  --ag-grid-line: var(--border);
+  --ag-border-subtle: var(--border);
+  --ag-border-default: var(--border-strong);
+  --ag-border-strong: var(--accent-border);
+
+  --ag-text-primary: var(--text-1);
+  --ag-text-secondary: var(--text-2);
+  --ag-text-muted: var(--text-3);
+  --ag-text-faint: var(--text-3);
+
+  --ag-accent: var(--accent);
+  --ag-accent-solid: var(--accent-strong);
+  --ag-accent-hover: var(--accent-strong-2);
+  --ag-today-bg: var(--accent-strong);
+  --ag-today-fg: var(--accent-on);
+  --ag-danger: var(--danger);
+  --ag-danger-bg: var(--danger-soft);
+  --ag-warning: var(--warn);
+  --ag-warning-bg: var(--warn-soft);
+  --ag-success: var(--ok);
+  --ag-success-bg: var(--ok-soft);
+
+  --ag-shadow-sm: var(--shadow-low);
+  --ag-shadow-md: var(--shadow-mid);
+  --ag-shadow-lg: var(--shadow-high);
+  --ag-focus-ring: var(--focus-ring);
+
+  backdrop-filter: var(--glass-filter) !important;
+  -webkit-backdrop-filter: var(--glass-filter) !important;
+}
+
+/* Chips de evento na Agenda adaptados ao tema (pastel + texto escuro no Light; translúcido + claro nos escuros) */
+html[data-theme="classic-light"] #agenda-workspace .ag-event-block,
+html[data-theme="classic-light"] #agenda-workspace .ag-month-event-chip {
+  background: color-mix(in srgb, var(--ev-color, var(--accent)) var(--ag-chip-mix), var(--surface-card)) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme="classic-light"] #agenda-workspace .ag-event-patient-chip {
+  background: var(--surface-well) !important;
+  color: var(--text-1) !important;
+}
+
+/* 4.7 Alto Custo & LME (#lme-modal) — 100% Semântico em Todos os 5 Temas */
+html[data-theme] body #lme-modal.lme-studio-overlay {
+  background: var(--surface-overlay) !important;
+  backdrop-filter: var(--glass-filter-sm) !important;
+  -webkit-backdrop-filter: var(--glass-filter-sm) !important;
+}
+html[data-theme] body #lme-modal .lme-dialog {
+  background: var(--surface-elevated) !important;
+  backdrop-filter: var(--glass-filter) !important;
+  -webkit-backdrop-filter: var(--glass-filter) !important;
+  box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-high) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #lme-modal .lme-dialog::before {
+  background: var(--rim-gradient) !important;
+}
+html[data-theme] body #lme-modal .lme-dialog::after {
+  background: var(--sheen-gradient) !important;
+}
+html[data-theme] body #lme-modal .lme-header,
+html[data-theme] body #lme-modal .lme-footer {
+  background: var(--surface-dock) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme] body #lme-modal .lme-stepper-bar,
+html[data-theme] body #lme-modal .lme-side-preview {
+  background: var(--surface-panel) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme] body #lme-modal .lme-header-icon,
+html[data-theme] body #lme-modal .lme-med-icon-box {
+  background: var(--accent-soft) !important;
+  border: 1px solid var(--accent-border) !important;
+  color: var(--accent) !important;
+  box-shadow: inset 0 1px 0 var(--edge-light) !important;
+}
+html[data-theme] body #lme-modal .lme-ghost-pill,
+html[data-theme] body #lme-modal .lme-link-btn,
+html[data-theme] body #lme-modal .lme-card-btn,
+html[data-theme] body #lme-modal .lme-quick-chip,
+html[data-theme] body #lme-modal .lme-check-pill,
+html[data-theme] body #lme-modal button.lme-btn-cancel {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-2) !important;
+}
+html[data-theme] body #lme-modal .lme-ghost-pill:hover,
+html[data-theme] body #lme-modal .lme-link-btn:hover,
+html[data-theme] body #lme-modal .lme-card-btn:hover,
+html[data-theme] body #lme-modal .lme-quick-chip:hover,
+html[data-theme] body #lme-modal button.lme-btn-cancel:hover {
+  background: var(--surface-well-hover) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #lme-modal .lme-ghost-pill.is-active,
+html[data-theme] body #lme-modal .lme-linked-chip,
+html[data-theme] body #lme-modal .lme-cid-chip {
+  background: var(--accent-soft) !important;
+  border: 1px solid var(--accent-border) !important;
+  color: var(--accent) !important;
+}
+html[data-theme] body #lme-modal .lme-cid-chip-desc {
+  color: var(--text-1) !important;
+}
+html[data-theme] body #lme-modal .lme-cid-code-pill {
+  background: var(--input-bg) !important;
+  border: 1px solid var(--accent-border) !important;
+  color: var(--accent) !important;
+}
+html[data-theme] body #lme-modal button.lme-close-btn,
+html[data-theme] body #lme-modal .lme-cid-chip-remove,
+html[data-theme] body #lme-modal .lme-input-icon-left,
+html[data-theme] body #lme-modal .lme-accordion-trigger {
+  color: var(--text-2) !important;
+}
+html[data-theme] body #lme-modal button.lme-close-btn:hover,
+html[data-theme] body #lme-modal .lme-accordion-trigger:hover {
+  background: var(--surface-card) !important;
+  border-color: var(--border) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #lme-modal .lme-step-btn {
+  color: var(--text-2) !important;
+}
+html[data-theme] body #lme-modal .lme-step-btn:hover {
+  background: var(--surface-card) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #lme-modal .lme-step-dot,
+html[data-theme] body #lme-modal .lme-sec-num,
+html[data-theme] body #lme-modal .lme-conc-chip,
+html[data-theme] body #lme-modal .lme-months-total {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-2) !important;
+}
+html[data-theme] body #lme-modal .lme-step-btn.is-active {
+  background: var(--lens-bg) !important;
+  border-color: var(--lens-border) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #lme-modal .lme-step-btn.is-active .lme-step-dot {
+  background: var(--accent-soft-hover) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--accent) !important;
+}
+html[data-theme] body #lme-modal .lme-step-btn.is-done {
+  color: var(--text-1) !important;
+}
+html[data-theme] body #lme-modal .lme-step-sep,
+html[data-theme] body #lme-modal .lme-months-block {
+  border-color: var(--border) !important;
+}
+html[data-theme] body #lme-modal .lme-step-sep {
+  background: var(--border) !important;
+}
+html[data-theme] body #lme-modal .lme-renewal-bar {
+  background: var(--accent-soft) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #lme-modal .lme-renewal-info svg {
+  color: var(--accent) !important;
+}
+html[data-theme] body #lme-modal .lme-req {
+  color: var(--danger) !important;
+}
+html[data-theme] body #lme-modal .lme-med-card,
+html[data-theme] body #lme-modal .lme-more-panel,
+html[data-theme] body #lme-modal .lme-empty-meds {
+  background: var(--surface-card) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow-low) !important;
+}
+html[data-theme] body #lme-modal .lme-add-med-panel,
+html[data-theme] body #lme-modal .lme-med-inline-edit {
+  background: var(--surface-well) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme] body #lme-modal .lme-add-med-trigger {
+  background: var(--surface-card) !important;
+  border: 1px dashed var(--border-strong) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #lme-modal .lme-add-med-trigger:hover {
+  background: var(--accent-soft) !important;
+  border-style: solid !important;
+  border-color: var(--accent-border) !important;
+  color: var(--accent) !important;
+}
+html[data-theme] body #lme-modal .lme-cid-listbox,
+html[data-theme] body #lme-modal .lme-med-dropdown-list,
+html[data-theme] body #lme-modal .lme-popover-menu {
+  background: var(--surface-elevated) !important;
+  border: 1px solid var(--border-strong) !important;
+  box-shadow: var(--shadow-high) !important;
+}
+html[data-theme] body #lme-modal .lme-cid-option,
+html[data-theme] body #lme-modal .lme-med-option {
+  color: var(--text-1) !important;
+}
+html[data-theme] body #lme-modal .lme-cid-option:hover,
+html[data-theme] body #lme-modal .lme-cid-option.is-active,
+html[data-theme] body #lme-modal .lme-med-option:hover,
+html[data-theme] body #lme-modal .lme-med-option.is-active {
+  background: var(--accent-soft) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #lme-modal .lme-match-hl {
+  background: var(--accent-soft-hover) !important;
+  color: var(--accent) !important;
+}
+html[data-theme] body #lme-modal .lme-seg-opt.is-selected {
+  background: var(--lens-bg) !important;
+  color: var(--text-1) !important;
+  box-shadow: var(--lens-shadow) !important;
+}
+html[data-theme] body #lme-modal .lme-alert-banner.is-warn {
+  background: var(--warn-soft) !important;
+  border-color: var(--warn-border) !important;
+  color: var(--warn) !important;
+}
+html[data-theme] body #lme-modal .lme-alert-banner.is-ok,
+html[data-theme] body #lme-modal .lme-check-pill.is-ready {
+  background: var(--ok-soft) !important;
+  border-color: var(--ok-border) !important;
+  color: var(--ok) !important;
+}
+html[data-theme] body #lme-modal .lme-check-pill.is-missing {
+  background: var(--danger-soft) !important;
+  border-color: var(--danger-border) !important;
+  color: var(--danger) !important;
+}
+html[data-theme] body #lme-modal button.lme-btn-primary,
+html[data-theme] body #lme-modal .lme-btn-primary {
+  background: var(--btn-primary-bg) !important;
+  color: var(--btn-primary-text) !important;
+  border-color: var(--btn-primary-border) !important;
+  box-shadow: var(--btn-primary-shadow) !important;
+}
+html[data-theme] body #lme-modal button.lme-btn-primary:disabled {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border-strong) !important;
+  color: var(--text-3) !important;
+  box-shadow: none !important;
+}
+html[data-theme] body #lme-modal button.lme-btn-primary:disabled .lme-kbd {
+  background: var(--kbd-bg) !important;
+  border: 1px solid var(--kbd-border) !important;
+  color: var(--text-3) !important;
+}
+html[data-theme] body #lme-modal .lme-missing-tooltip,
+html[data-theme] body #lme-modal .lme-floating-popover {
+  background: var(--surface-elevated) !important;
+  border: 1px solid var(--border-strong) !important;
+  box-shadow: var(--shadow-high) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body #lme-modal .lme-input,
+html[data-theme] body #lme-modal .lme-textarea,
+html[data-theme] body #lme-modal input,
+html[data-theme] body #lme-modal textarea {
+  background: var(--input-bg) !important;
+  border-color: var(--input-border) !important;
+  color: var(--input-text) !important;
+  box-shadow: var(--input-shadow) !important;
+}
+html[data-theme] body #lme-modal .lme-input::placeholder,
+html[data-theme] body #lme-modal .lme-textarea::placeholder {
+  color: var(--input-placeholder) !important;
+}
+html[data-theme] body #lme-modal .lme-input:hover,
+html[data-theme] body #lme-modal .lme-textarea:hover {
+  background: var(--input-hover-bg) !important;
+  border-color: var(--border-strong) !important;
+}
+html[data-theme] body #lme-modal .lme-input:focus,
+html[data-theme] body #lme-modal .lme-textarea:focus {
+  background: var(--input-hover-bg) !important;
+  border-color: var(--accent-border) !important;
+  box-shadow: var(--input-focus-shadow) !important;
+}
+html[data-theme] body #lme-modal .lme-a4-mini {
+  background: var(--p-white) !important;
+  box-shadow: var(--a4-shadow) !important;
+}
+
+/* 4.8 Outros Modais, Relatórios, Popovers, Chat de Suporte & Toasts */
+html body .modal-overlay,
+html body #confirm-modal,
+html body #after-print-modal.ap-modal-overlay,
+html body #pro-profile-modal,
+html body .units-portal-overlay {
+  background: var(--surface-overlay) !important;
+  backdrop-filter: var(--glass-filter-sm) !important;
+  -webkit-backdrop-filter: var(--glass-filter-sm) !important;
+}
+
+html body .modal-content,
+html body #after-print-modal .ap-modal-content,
+html body #pro-profile-modal .pe-modal-shell,
+html body #confirm-modal .confirm-dialog,
+html body #stats-modal .modal-content,
+html body #timeline-modal .modal-content,
+html body #print-hub-modal .ph-dialog,
+html body #chatWindow,
+html body .unit-context-menu {
+  background: var(--surface-elevated) !important;
+  backdrop-filter: var(--glass-filter) !important;
+  -webkit-backdrop-filter: var(--glass-filter) !important;
+  border: 1px solid var(--border-strong) !important;
+  box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-high) !important;
+  color: var(--text-1) !important;
+}
+
+html body .modal-content h2,
+html body .modal-content h3,
+html body #after-print-modal .ap-title,
+html body #chatWindow #chatTitulo {
+  color: var(--text-1) !important;
+}
+html body .modal-content p,
+html body #after-print-modal .ap-text {
+  color: var(--text-2) !important;
+}
+
+html body .btn-cancel,
+html body button[onclick*="close"]:not(.btn-exit-local):not(#btn-exit-local):not(.popover-action-item):not(.ctx-item-glass),
+html body button[onclick*="cancel"]:not(.btn-exit-local):not(#btn-exit-local):not(.popover-action-item):not(.ctx-item-glass) {
+  background: var(--btn-tertiary-bg) !important;
+  color: var(--btn-tertiary-text) !important;
+  border: 1px solid var(--btn-tertiary-border) !important;
+}
+html body .btn-cancel:hover,
+html body button[onclick*="close"]:not(.btn-exit-local):not(#btn-exit-local):not(.popover-action-item):not(.ctx-item-glass):hover,
+html body button[onclick*="cancel"]:not(.btn-exit-local):not(#btn-exit-local):not(.popover-action-item):not(.ctx-item-glass):hover {
+  background: var(--btn-danger-bg) !important;
+  border-color: var(--btn-danger-border) !important;
+  color: var(--btn-danger-text) !important;
+}
+
+/* Toasts globais */
+html[data-theme] body #cyber-toast-container .cyber-toast,
+html[data-theme] body #toast-container .cyber-toast,
+html[data-theme] body .cyber-toast {
+  background: var(--surface-elevated) !important;
+  backdrop-filter: var(--glass-filter-sm) !important;
+  -webkit-backdrop-filter: var(--glass-filter-sm) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-top: 1px solid var(--edge-light) !important;
+  box-shadow: var(--shadow-mid) !important;
+  color: var(--text-1) !important;
+}
+html[data-theme] body .cyber-toast-title {
+  color: var(--text-1) !important;
+}
+html[data-theme] body .cyber-toast-msg {
+  color: var(--text-2) !important;
+}
+html[data-theme] body .cyber-toast.success {
+  --toast-color: var(--ok);
+  --toast-bg-color: var(--ok-soft);
+  --toast-border-color: var(--ok-border);
+}
+html[data-theme] body .cyber-toast.error {
+  --toast-color: var(--danger);
+  --toast-bg-color: var(--danger-soft);
+  --toast-border-color: var(--danger-border);
+}
+html[data-theme] body .cyber-toast.warning {
+  --toast-color: var(--warn);
+  --toast-bg-color: var(--warn-soft);
+  --toast-border-color: var(--warn-border);
+}
+html[data-theme] body .cyber-toast.info {
+  --toast-color: var(--accent);
+  --toast-bg-color: var(--accent-soft);
+  --toast-border-color: var(--accent-border);
+}
+
+/* 4.9 Folha A4 (SEMPRE BRANCA) + Mesa/Sombra/Halo do Tema */
+html[data-theme] body .preview-pane,
+html[data-theme] body.theme-light .preview-pane.pz-enabled,
+html[data-theme] body.theme-blue .preview-pane.pz-enabled,
+html[data-theme] body.theme-dark .preview-pane.pz-enabled,
+html[data-theme] body.theme-oled .preview-pane.pz-enabled,
+html[data-theme] body.theme-modern .preview-pane.pz-enabled,
+html[data-theme] body #app-interface .preview-pane.pz-enabled {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+html[data-theme] body .preview-pane .a4-page,
+html[data-theme] body .preview-pane .lme-bg-page,
+html[data-theme] body .preview-pane .a4-page-pro {
+  background: var(--p-white) !important;
+  color: var(--p-cl-text-1) !important;
+  box-shadow: var(--a4-shadow) !important;
+}
+
+/* Atenuação da folha A4 atrás de Configurações (sem mancha cinza/branca à direita) */
+html body.sp-settings-open #app-interface section.preview-pane,
+html body.sp-settings-open #app-interface #preview-container,
+html body.sp-settings-open #pz-hud,
+html body.sp-settings-open #pz-page-nav-hud {
+  opacity: 0.04 !important;
+  transition: opacity 200ms ease !important;
+}
+
+/* ==========================================================================
+   FALLBACK SÓLIDO (Glassmorphism OFF / True Black painéis grandes / Reduced Transparency / @supports)
+   ========================================================================== */
+html[data-theme="true-black"] body #app-interface #prescript-nav-sidebar.glass,
+html[data-theme="true-black"] body #app-interface #prescription-pro-sidebar.glass,
+html[data-theme="true-black"] body #lme-modal .lme-dialog,
+html[data-theme="true-black"] body #settings-pro-overlay .sp-sheet,
+html[data-theme="true-black"] body #agenda-workspace,
+html body.sp-disable-blur *,
+html body.sp-disable-blur *::before,
+html body.sp-disable-blur *::after,
+html[data-theme] body.sp-disable-blur #app-interface #prescript-nav-sidebar.glass,
+html[data-theme] body.sp-disable-blur #app-interface #prescription-pro-sidebar.glass,
+html[data-theme] body.sp-disable-blur .preview-pane.pz-enabled #pz-hud.pz-hud,
+html[data-theme] body.sp-disable-blur .preview-pane.pz-enabled #pz-page-nav-hud,
+html[data-theme] body.sp-disable-blur #lme-modal.lme-studio-overlay,
+html[data-theme] body.sp-disable-blur #lme-modal .lme-dialog,
+html[data-theme] body.sp-disable-blur #settings-pro-overlay,
+html[data-theme] body.sp-disable-blur #settings-pro-overlay .sp-sheet,
+html[data-theme] body.sp-disable-blur #agenda-workspace,
+html[data-theme] body.sp-disable-blur #sidebar-profile-popover,
+html[data-theme] body.sp-disable-blur #med-dropdown,
+html[data-theme] body.sp-disable-blur .cyber-toast,
+html[data-theme] body.sp-disable-blur .modal-content {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html body.sp-disable-blur {
+  --surface-dock: var(--solid-dock);
+  --surface-panel: var(--solid-panel);
+  --surface-card: var(--solid-card);
+  --surface-well: var(--solid-well);
+  --surface-overlay: var(--solid-overlay);
+  --surface-elevated: var(--solid-panel);
+  --glass-blur: 0px;
+  --glass-blur-sm: 0px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme] {
+    --surface-dock: var(--solid-dock);
+    --surface-panel: var(--solid-panel);
+    --surface-card: var(--solid-card);
+    --surface-well: var(--solid-well);
+    --surface-overlay: var(--solid-overlay);
+    --surface-elevated: var(--solid-panel);
+    --glass-blur: 0px;
+    --glass-blur-sm: 0px;
+  }
+  html[data-theme] *:not(.lg-refract):not(.pz-lg-popover) {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-theme] {
+    --surface-dock: var(--solid-dock);
+    --surface-panel: var(--solid-panel);
+    --surface-card: var(--solid-card);
+    --surface-well: var(--solid-well);
+    --surface-overlay: var(--solid-overlay);
+    --surface-elevated: var(--solid-panel);
+  }
+}
+
+/* Alto Contraste do Sistema (prefers-contrast: more) */
+@media (prefers-contrast: more) {
+  html[data-theme] {
+    --border: var(--border-strong);
+    --edge-light: var(--border-strong);
+    --text-2: var(--text-1);
+    --text-3: var(--text-2);
+  }
+}
+
+/* ==========================================================================
+   IMPRESSÃO (@media print — SEMPRE TEMA CLARO E SEM EFEITOS)
+   ========================================================================== */
+@media print {
+  html,
+  html[data-theme],
+  body {
+    color-scheme: light !important;
+    background: var(--p-white) !important;
+    color: var(--p-near-black) !important;
+  }
+  body::before,
+  body::after {
+    display: none !important;
+  }
+  .a4-page,
+  .lme-bg-page,
+  .a4-page-pro {
+    box-shadow: none !important;
+    border: none !important;
+  }
+}

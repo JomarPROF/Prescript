@@ -1,0 +1,1683 @@
+/* ============================================================================
+   PRESCRIPT — CONFORMIDADE LGPD, BLOQUEIO 2 NÍVEIS, TERMO 1º ACESSO & AVISOS
+   Estética Obsidian Dark + Classic Light · 60 FPS GPU-only · Zero .glass aninhado
+   ============================================================================ */
+
+/* ---- 1. BOTÃO DISCRETO DE BLOQUEIO MANUAL (ALT + L) NA SIDEBAR ---- */
+.lgpd-sidebar-lock-btn {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  min-height: 30px !important;
+  border-radius: 9px !important;
+  border: 1px solid rgba(186, 224, 255, 0.14) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: rgba(207, 234, 255, 0.78) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  margin-right: 4px !important;
+  flex-shrink: 0 !important;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease !important;
+}
+
+.lgpd-sidebar-lock-btn:hover {
+  background: rgba(56, 189, 248, 0.14) !important;
+  border-color: rgba(124, 200, 255, 0.36) !important;
+  color: #ffffff !important;
+}
+
+.lgpd-sidebar-lock-btn:active {
+  transform: scale(0.95) !important;
+}
+
+.lgpd-sidebar-lock-btn:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.65) !important;
+  outline-offset: 2px !important;
+}
+
+html[data-theme="classic-light"] .lgpd-sidebar-lock-btn {
+  background: rgba(15, 23, 42, 0.05) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #334155 !important;
+}
+
+html[data-theme="classic-light"] .lgpd-sidebar-lock-btn:hover {
+  background: rgba(37, 99, 235, 0.10) !important;
+  border-color: rgba(37, 99, 235, 0.30) !important;
+  color: #1d4ed8 !important;
+}
+
+/* ---- 2. BLOQUEIO LGPD GLOBAL EM 2 NÍVEIS (DESFOQUE REAL IMPEDINDO LEITURA + CARD VIDRO) ---- */
+html body.lgpd-global-locked #app-interface,
+html[data-theme] body.lgpd-global-locked #app-interface,
+html[data-theme] body.logged-in.lgpd-global-locked #app-interface {
+  filter: blur(18px) saturate(118%) brightness(0.78) !important;
+  transform: scale(1.02) !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  transition: filter 240ms cubic-bezier(0.16, 1, 0.3, 1), transform 240ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+body.lgpd-global-locked #cyber-toast-container,
+body.lgpd-global-locked #toast-container,
+body.lgpd-terms-open #cyber-toast-container,
+body.lgpd-terms-open #toast-container {
+  filter: blur(12px) !important;
+  opacity: 0.14 !important;
+  pointer-events: none !important;
+}
+
+.lgpd-lock-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483000 !important;
+  pointer-events: none;
+}
+
+.lgpd-lock-overlay.is-open {
+  pointer-events: auto !important;
+}
+
+.lgpd-lock-overlay.hidden {
+  display: none !important;
+}
+
+/* Backdrop irmão translúcido + desfoque óptico (nunca opaco chapado e nunca ancestral do .glass) */
+.lgpd-lock-scrim {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+  background: radial-gradient(circle at 50% 45%, rgba(6, 11, 24, 0.30) 0%, rgba(3, 6, 15, 0.62) 100%) !important;
+  backdrop-filter: blur(12px) saturate(115%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(115%) !important;
+  opacity: 0;
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+  pointer-events: auto !important;
+}
+
+.lgpd-lock-overlay.is-open .lgpd-lock-scrim {
+  opacity: 1 !important;
+}
+
+.lgpd-lock-overlay.is-exiting .lgpd-lock-scrim {
+  opacity: 0 !important;
+  transition: opacity 260ms ease-out !important;
+}
+
+.lgpd-lock-aura {
+  position: absolute !important;
+  inset: 0 !important;
+  opacity: 0;
+  pointer-events: none !important;
+  will-change: opacity;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.lgpd-lock-aura--error {
+  background: radial-gradient(460px circle at 50% 50%, rgba(239, 68, 68, 0.24) 0%, rgba(239, 68, 68, 0.08) 44%, transparent 74%) !important;
+}
+
+.lgpd-lock-aura--success {
+  background: radial-gradient(480px circle at 50% 50%, rgba(16, 185, 129, 0.22) 0%, rgba(56, 189, 248, 0.09) 46%, transparent 74%) !important;
+}
+
+.lgpd-lock-overlay.pin-state--error .lgpd-lock-aura--error {
+  opacity: 1 !important;
+  animation: lgpdAuraPulseError 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+.lgpd-lock-overlay.pin-state--success .lgpd-lock-aura--success {
+  opacity: 1 !important;
+}
+
+@keyframes lgpdAuraPulseError {
+  0% { opacity: 0; }
+  24% { opacity: 1; }
+  100% { opacity: 0.78; }
+}
+
+.lgpd-lock-stage {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 20px !important;
+  pointer-events: none;
+}
+
+.lgpd-lock-overlay.is-open .lgpd-lock-stage {
+  pointer-events: auto !important;
+}
+
+.lgpd-lock-card {
+  position: relative !important;
+  width: min(432px, 94vw) !important;
+  border-radius: 26px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(186, 226, 255, 0.22) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 30px 72px -18px rgba(2, 6, 20, 0.86) !important;
+  color: rgba(255, 255, 255, 0.94) !important;
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.968);
+  transition:
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 200ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease !important;
+  will-change: transform, opacity;
+}
+
+.lgpd-lock-card:not(.lg-ready) {
+  background:
+    radial-gradient(280px circle at 15% 0%, rgba(124, 200, 255, 0.16) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(14, 23, 46, 0.90) 0%, rgba(8, 14, 30, 0.95) 100%) !important;
+}
+
+.lgpd-lock-card.lg-ready {
+  background: transparent !important;
+}
+
+.lgpd-lock-card.lg-ready > .lg-layers > .lg-fill {
+  background:
+    radial-gradient(280px circle at 18% 0%, rgba(56, 189, 248, 0.11) 0%, transparent 62%),
+    rgba(10, 17, 34, 0.76) !important;
+}
+
+.lgpd-lock-card-inner {
+  position: relative !important;
+  z-index: 1 !important;
+  padding: 28px 26px 24px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  gap: 12px !important;
+}
+
+.lgpd-lock-overlay.is-open .lgpd-lock-card {
+  opacity: 1 !important;
+  transform: none !important;
+  will-change: auto;
+}
+
+.lgpd-lock-overlay.is-exiting .lgpd-lock-card {
+  opacity: 0 !important;
+  transform: translate3d(0, 0, 0) scale(1.035) !important;
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.lgpd-lock-overlay.pin-state--error .lgpd-lock-card {
+  border-color: rgba(239, 68, 68, 0.55) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 202, 202, 0.24),
+    0 0 0 1px rgba(239, 68, 68, 0.24),
+    0 0 38px rgba(239, 68, 68, 0.24),
+    0 30px 72px -18px rgba(2, 6, 20, 0.86) !important;
+  animation: lgpdCardRecoil 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) !important;
+}
+
+.lgpd-lock-overlay.pin-state--success .lgpd-lock-card {
+  border-color: rgba(52, 211, 153, 0.52) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(167, 243, 208, 0.30),
+    0 0 0 1px rgba(52, 211, 153, 0.22),
+    0 0 42px rgba(16, 185, 129, 0.26),
+    0 30px 72px -18px rgba(2, 6, 20, 0.86) !important;
+}
+
+@keyframes lgpdCardRecoil {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  16% { transform: translate3d(-3px, 0, 0) scale(1); }
+  34% { transform: translate3d(3px, 0, 0) scale(1); }
+  52% { transform: translate3d(-2px, 0, 0) scale(1); }
+  70% { transform: translate3d(2px, 0, 0) scale(1); }
+  86% { transform: translate3d(-1px, 0, 0) scale(1); }
+}
+
+.lgpd-lock-emblem {
+  position: relative !important;
+  width: 58px !important;
+  height: 58px !important;
+  border-radius: 18px !important;
+  background: radial-gradient(circle at 30% 20%, rgba(124, 200, 255, 0.26), rgba(47, 125, 255, 0.10)) !important;
+  border: 1px solid rgba(124, 200, 255, 0.32) !important;
+  color: #7cc8ff !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 26px -10px rgba(47, 125, 255, 0.55) !important;
+  transition: background 200ms ease, border-color 200ms ease, color 200ms ease, box-shadow 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.lgpd-lock-emblem::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: -4px !important;
+  border-radius: 22px !important;
+  border: 2px solid #34D399 !important;
+  opacity: 0;
+  transform: scale(0.84);
+  pointer-events: none !important;
+}
+
+.lgpd-lock-overlay.pin-state--error .lgpd-lock-emblem {
+  background: radial-gradient(circle at 30% 20%, rgba(248, 113, 113, 0.30), rgba(239, 68, 68, 0.14)) !important;
+  border-color: rgba(248, 113, 113, 0.55) !important;
+  color: #F87171 !important;
+  box-shadow: inset 0 1px 0 rgba(254, 202, 202, 0.28), 0 0 22px rgba(239, 68, 68, 0.36) !important;
+}
+
+.lgpd-lock-overlay.pin-state--success .lgpd-lock-emblem {
+  background: radial-gradient(circle at 30% 20%, rgba(52, 211, 153, 0.30), rgba(16, 185, 129, 0.14)) !important;
+  border-color: rgba(52, 211, 153, 0.58) !important;
+  color: #34D399 !important;
+  box-shadow: inset 0 1px 0 rgba(209, 250, 229, 0.35), 0 0 24px rgba(16, 185, 129, 0.42) !important;
+  transform: scale(1.06) !important;
+}
+
+.lgpd-lock-overlay.pin-state--success .lgpd-lock-emblem::after {
+  animation: lgpdEmblemSuccessRing 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+
+@keyframes lgpdEmblemSuccessRing {
+  0% { opacity: 0.65; transform: scale(0.86); }
+  100% { opacity: 0; transform: scale(1.52); }
+}
+
+.lgpd-lock-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 4px 11px !important;
+  border-radius: 999px !important;
+  background: rgba(56, 189, 248, 0.12) !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
+  color: #bae6fd !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+}
+
+.lgpd-lock-pill.is-level2 {
+  background: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(251, 191, 36, 0.34) !important;
+  color: #fde68a !important;
+}
+
+.lgpd-lock-title {
+  margin: 0 !important;
+  font-size: 18px !important;
+  line-height: 24px !important;
+  font-weight: 600 !important;
+  color: #f8fafc !important;
+}
+
+.lgpd-lock-desc {
+  margin: 0 !important;
+  font-size: 13px !important;
+  line-height: 19px !important;
+  color: rgba(226, 232, 240, 0.76) !important;
+}
+
+.lgpd-lock-prof {
+  width: 100% !important;
+  padding: 10px 12px !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  font-size: 12.5px !important;
+  color: rgba(226, 240, 255, 0.88) !important;
+}
+
+.lgpd-pin-form {
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 0 !important;
+}
+
+.lgpd-pin-slots {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 12px !important;
+  margin: 18px 0 12px !important;
+  will-change: transform;
+}
+
+.lgpd-pin-slot {
+  position: relative !important;
+  width: 58px !important;
+  height: 64px !important;
+  border-radius: 14px !important;
+  background: rgba(5, 9, 20, 0.72) !important;
+  border: 1.5px solid rgba(148, 163, 184, 0.24) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  cursor: text !important;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 180ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.lgpd-pin-slot.is-focused {
+  border-color: #60A5FA !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22) !important;
+  transform: translate3d(0, -1px, 0) !important;
+}
+
+.lgpd-pin-slot.is-filled {
+  border-color: rgba(96, 165, 250, 0.55) !important;
+  background: rgba(37, 99, 235, 0.12) !important;
+}
+
+.lgpd-pin-slot-input,
+.lgpd-pin-slot-input:hover,
+.lgpd-pin-slot-input:focus,
+.lgpd-pin-slot-input:active,
+html[data-theme="classic-light"] .lgpd-pin-slot-input,
+html[data-theme="classic-light"] .lgpd-pin-slot-input:hover,
+html[data-theme="classic-light"] .lgpd-pin-slot-input:focus {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: transparent !important;
+  caret-color: transparent !important;
+  text-shadow: none !important;
+  font-size: 20px !important;
+  text-align: center !important;
+  outline: none !important;
+  user-select: none !important;
+  -webkit-text-security: disc !important;
+  cursor: text !important;
+}
+
+.lgpd-pin-slot-input::selection {
+  background: transparent !important;
+  color: transparent !important;
+}
+
+.lgpd-pin-dot {
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 50% !important;
+  background: #F8FAFC !important;
+  opacity: 0;
+  transform: scale(0.3);
+  pointer-events: none !important;
+  transition:
+    opacity 120ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease !important;
+}
+
+.lgpd-pin-slot.is-filled .lgpd-pin-dot {
+  opacity: 1 !important;
+  transform: scale(1) !important;
+  box-shadow: 0 0 10px rgba(248, 250, 252, 0.34) !important;
+}
+
+.lgpd-pin-slot.is-filled.is-pop .lgpd-pin-dot {
+  animation: lgpdPinDotPop 140ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+@keyframes lgpdPinDotPop {
+  0% { opacity: 0.4; transform: scale(0.3); }
+  70% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* Reação de erro: vibração horizontal amortecida em 420ms + vermelho clínico */
+.lgpd-lock-overlay.pin-state--error .lgpd-pin-slots {
+  animation: lgpdPinSlotsShake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) !important;
+}
+
+.lgpd-lock-overlay.pin-state--error .lgpd-pin-slot {
+  border-color: #EF4444 !important;
+  background: rgba(239, 68, 68, 0.16) !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.22), 0 0 16px rgba(239, 68, 68, 0.22) !important;
+}
+
+.lgpd-lock-overlay.pin-state--error .lgpd-pin-dot {
+  background: #FCA5A5 !important;
+  box-shadow: 0 0 10px rgba(252, 165, 165, 0.45) !important;
+}
+
+@keyframes lgpdPinSlotsShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  14% { transform: translate3d(-10px, 0, 0); }
+  28% { transform: translate3d(10px, 0, 0); }
+  44% { transform: translate3d(-8px, 0, 0); }
+  60% { transform: translate3d(8px, 0, 0); }
+  76% { transform: translate3d(-4px, 0, 0); }
+  90% { transform: translate3d(4px, 0, 0); }
+}
+
+/* Reação positiva: onda sequencial 1 -> 2 -> 3 -> 4 em esmeralda luminoso */
+.lgpd-lock-overlay.pin-state--success .lgpd-pin-slot {
+  border-color: #34D399 !important;
+  background: rgba(16, 185, 129, 0.18) !important;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.28) !important;
+  animation: lgpdPinSlotWave 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+.lgpd-lock-overlay.pin-state--success .lgpd-pin-slot[data-slot-index="0"] { animation-delay: 0ms !important; }
+.lgpd-lock-overlay.pin-state--success .lgpd-pin-slot[data-slot-index="1"] { animation-delay: 35ms !important; }
+.lgpd-lock-overlay.pin-state--success .lgpd-pin-slot[data-slot-index="2"] { animation-delay: 70ms !important; }
+.lgpd-lock-overlay.pin-state--success .lgpd-pin-slot[data-slot-index="3"] { animation-delay: 105ms !important; }
+
+.lgpd-lock-overlay.pin-state--success .lgpd-pin-dot {
+  background: #A7F3D0 !important;
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.65) !important;
+}
+
+@keyframes lgpdPinSlotWave {
+  0% { transform: scale(1); }
+  48% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+
+/* Linha de status fixa abaixo dos 4 quadrados (zero layout jump) */
+.lgpd-pin-status {
+  min-height: 22px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  margin-bottom: 6px !important;
+  font-size: 12.25px !important;
+  line-height: 18px !important;
+  font-weight: 500 !important;
+  color: rgba(148, 163, 184, 0.72) !important;
+  transition: color 160ms ease !important;
+}
+
+.lgpd-pin-status-text {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+}
+
+.lgpd-pin-status.is-validating {
+  color: #BAE6FD !important;
+}
+
+.lgpd-pin-status.is-error {
+  color: #FCA5A5 !important;
+}
+
+.lgpd-pin-status.is-success {
+  color: #6EE7B7 !important;
+}
+
+.lgpd-pin-spinner {
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 50% !important;
+  border: 1.8px solid rgba(186, 230, 253, 0.28) !important;
+  border-top-color: #38BDF8 !important;
+  display: inline-block !important;
+  animation: lgpdPinSpin 680ms linear infinite !important;
+}
+
+@keyframes lgpdPinSpin {
+  to { transform: rotate(360deg); }
+}
+
+.lgpd-pin-error {
+  min-height: 16px !important;
+  font-size: 12px !important;
+  color: #fca5a5 !important;
+  font-weight: 500 !important;
+}
+
+.lgpd-btn-primary {
+  width: 100% !important;
+  height: 44px !important;
+  padding: 0 18px !important;
+  border: none !important;
+  border-radius: 12px !important;
+  background: linear-gradient(180deg, #3b8bff 0%, #2466e5 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 8px 20px -8px rgba(36, 102, 229, 0.72) !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  transition: transform 120ms ease, filter 120ms ease, opacity 140ms ease !important;
+}
+
+.lgpd-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.07) !important;
+  transform: translate3d(0, -1px, 0) !important;
+}
+
+.lgpd-btn-primary:disabled {
+  opacity: 0.44 !important;
+  cursor: not-allowed !important;
+}
+
+.lgpd-btn-secondary {
+  width: 100% !important;
+  height: 40px !important;
+  padding: 0 14px !important;
+  border-radius: 11px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: rgba(226, 232, 240, 0.86) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease !important;
+}
+
+.lgpd-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(186, 224, 255, 0.30) !important;
+  color: #ffffff !important;
+}
+
+.lgpd-btn-secondary.is-danger {
+  border-color: rgba(248, 113, 113, 0.28) !important;
+  color: #fca5a5 !important;
+}
+
+.lgpd-btn-secondary.is-danger:hover {
+  background: rgba(239, 68, 68, 0.14) !important;
+  border-color: rgba(248, 113, 113, 0.50) !important;
+  color: #fee2e2 !important;
+}
+
+/* ---- 3. MODAIS (TERMO 1º ACESSO, POLÍTICA LGPD, CONFIGURAÇÃO DE PIN) ---- */
+.lgpd-modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483100 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 18px !important;
+  background: radial-gradient(circle at 50% 42%, rgba(6, 12, 28, 0.68) 0%, rgba(2, 5, 14, 0.86) 100%) !important;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease !important;
+}
+
+.lgpd-modal-backdrop.is-open {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+.lgpd-modal-backdrop.hidden {
+  display: none !important;
+}
+
+.lgpd-modal-card {
+  width: min(640px, 95vw) !important;
+  max-height: 88vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  border-radius: 24px !important;
+  overflow: hidden !important;
+  background:
+    radial-gradient(380px circle at 8% 0%, rgba(124, 200, 255, 0.14) 0%, transparent 58%),
+    linear-gradient(180deg, rgba(14, 24, 48, 0.96) 0%, rgba(8, 14, 30, 0.98) 100%) !important;
+  border: 1px solid rgba(186, 226, 255, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 32px 84px -20px rgba(2, 6, 22, 0.88) !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+  font-family: var(--font-ui, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif) !important;
+}
+
+.lgpd-pending-card {
+  width: min(460px, 94vw) !important;
+  padding: 28px !important;
+  gap: 14px !important;
+  text-align: center !important;
+  align-items: center !important;
+}
+
+.lgpd-modal-header {
+  padding: 20px 24px 16px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+.lgpd-modal-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 3px 10px !important;
+  border-radius: 999px !important;
+  background: rgba(56, 189, 248, 0.14) !important;
+  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+  color: #bae6fd !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  margin-bottom: 8px !important;
+}
+
+.lgpd-modal-badge.is-warn {
+  background: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(251, 191, 36, 0.34) !important;
+  color: #fde68a !important;
+}
+
+.lgpd-modal-title {
+  margin: 0 !important;
+  font-size: 18px !important;
+  line-height: 24px !important;
+  font-weight: 600 !important;
+  color: #f8fafc !important;
+}
+
+.lgpd-modal-sub {
+  margin: 4px 0 0 !important;
+  font-size: 12.5px !important;
+  line-height: 18px !important;
+  color: rgba(203, 213, 225, 0.72) !important;
+}
+
+.lgpd-modal-close {
+  width: 34px !important;
+  height: 34px !important;
+  border: none !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: rgba(255, 255, 255, 0.75) !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+
+.lgpd-modal-close:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+
+.lgpd-modal-scroll {
+  flex: 1 1 auto !important;
+  overflow-y: auto !important;
+  padding: 18px 24px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  font-size: 13px !important;
+  line-height: 20px !important;
+  color: rgba(226, 232, 240, 0.86) !important;
+}
+
+.lgpd-clause {
+  padding: 12px 14px !important;
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid rgba(186, 224, 255, 0.10) !important;
+}
+
+.lgpd-clause h4 {
+  margin: 0 0 6px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: #e0f2fe !important;
+}
+
+.lgpd-clause p {
+  margin: 0 !important;
+  font-size: 12.5px !important;
+  line-height: 19px !important;
+  color: rgba(226, 232, 240, 0.80) !important;
+}
+
+.lgpd-modal-footer {
+  padding: 16px 24px 20px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+
+.lgpd-accept-check {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 10px !important;
+  cursor: pointer !important;
+  font-size: 12.5px !important;
+  line-height: 18px !important;
+  color: rgba(241, 245, 249, 0.90) !important;
+  user-select: none !important;
+}
+
+.lgpd-accept-check input {
+  margin-top: 2px !important;
+  width: 17px !important;
+  height: 17px !important;
+  accent-color: #3b8bff !important;
+  flex-shrink: 0 !important;
+  cursor: pointer !important;
+}
+
+.lgpd-modal-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 10px !important;
+  width: 100% !important;
+}
+
+.lgpd-modal-actions .lgpd-btn-secondary {
+  width: auto !important;
+  min-width: 140px !important;
+}
+
+.lgpd-modal-actions .lgpd-btn-primary {
+  width: auto !important;
+  flex: 1 1 auto !important;
+}
+
+.lgpd-field-group {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  text-align: left !important;
+}
+
+.lgpd-field-group label {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: rgba(203, 213, 225, 0.82) !important;
+}
+
+.lgpd-text-input {
+  width: 100% !important;
+  height: 40px !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+  background: rgba(5, 10, 24, 0.66) !important;
+  border: 1px solid rgba(186, 224, 255, 0.16) !important;
+  color: #f8fafc !important;
+  font-size: 13px !important;
+  outline: none !important;
+}
+
+.lgpd-text-input:focus {
+  border-color: rgba(124, 200, 255, 0.62) !important;
+}
+
+/* ---- 4. AVISOS REGULATÓRIOS DISCRETOS (NÃO-SaMD + VALIDADE FÍSICA) ---- */
+.lgpd-non-samd-note {
+  margin-top: 6px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 11px !important;
+  line-height: 15px !important;
+  color: rgba(148, 163, 184, 0.86) !important;
+}
+
+.lgpd-non-samd-note svg {
+  flex-shrink: 0 !important;
+  color: rgba(124, 200, 255, 0.78) !important;
+}
+
+.lgpd-print-validity-note {
+  margin-top: 6px !important;
+  text-align: center !important;
+  font-size: 11px !important;
+  line-height: 14px !important;
+  color: rgba(148, 163, 184, 0.78) !important;
+  padding: 0 8px !important;
+}
+
+.lgpd-login-institutional-note {
+  margin-top: 10px !important;
+  padding: 8px 12px !important;
+  border-radius: 10px !important;
+  background: rgba(56, 189, 248, 0.08) !important;
+  border: 1px solid rgba(124, 200, 255, 0.18) !important;
+  color: rgba(203, 213, 225, 0.82) !important;
+  font-size: 11.5px !important;
+  line-height: 16px !important;
+  text-align: center !important;
+}
+
+/* ---- 5. TEMA CLARO (CLASSIC-LIGHT) ---- */
+html[data-theme="classic-light"] .lgpd-lock-scrim {
+  background: radial-gradient(circle at 50% 45%, rgba(226, 232, 240, 0.28) 0%, rgba(148, 163, 184, 0.52) 100%) !important;
+  backdrop-filter: blur(12px) saturate(112%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(112%) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-modal-backdrop {
+  background: radial-gradient(circle at 50% 45%, rgba(226, 232, 240, 0.50) 0%, rgba(148, 163, 184, 0.72) 100%) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-lock-card:not(.lg-ready),
+html[data-theme="classic-light"] .lgpd-modal-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(244, 248, 255, 0.98) 100%) !important;
+  border-color: rgba(37, 99, 235, 0.18) !important;
+  box-shadow: 0 28px 64px -18px rgba(15, 23, 42, 0.24) !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] .lgpd-lock-card.lg-ready {
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 28px 64px -18px rgba(15, 23, 42, 0.22) !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] .lgpd-lock-card.lg-ready > .lg-layers > .lg-fill {
+  background:
+    radial-gradient(280px circle at 18% 0%, rgba(37, 99, 235, 0.06) 0%, transparent 62%),
+    rgba(255, 255, 255, 0.84) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-lock-pill.is-level2 {
+  background: rgba(245, 158, 11, 0.12) !important;
+  border-color: rgba(217, 119, 6, 0.30) !important;
+  color: #B45309 !important;
+}
+
+html[data-theme="classic-light"] .lgpd-pin-slot {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-pin-slot.is-focused {
+  border-color: #2563EB !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-pin-slot.is-filled {
+  border-color: rgba(37, 99, 235, 0.52) !important;
+  background: rgba(37, 99, 235, 0.08) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-pin-dot {
+  background: #0F172A !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="classic-light"] .lgpd-lock-overlay.pin-state--error .lgpd-pin-slot {
+  border-color: #DC2626 !important;
+  background: rgba(239, 68, 68, 0.10) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-lock-overlay.pin-state--error .lgpd-pin-dot {
+  background: #DC2626 !important;
+}
+
+html[data-theme="classic-light"] .lgpd-lock-overlay.pin-state--success .lgpd-pin-slot {
+  border-color: #059669 !important;
+  background: rgba(16, 185, 129, 0.12) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-lock-overlay.pin-state--success .lgpd-pin-dot {
+  background: #059669 !important;
+}
+
+html[data-theme="classic-light"] .lgpd-pin-status {
+  color: #64748B !important;
+}
+
+html[data-theme="classic-light"] .lgpd-pin-status.is-validating {
+  color: #0369A1 !important;
+}
+
+html[data-theme="classic-light"] .lgpd-pin-status.is-error {
+  color: #DC2626 !important;
+}
+
+html[data-theme="classic-light"] .lgpd-pin-status.is-success {
+  color: #059669 !important;
+}
+
+html[data-theme="classic-light"] .lgpd-btn-secondary.is-danger {
+  border-color: rgba(220, 38, 38, 0.28) !important;
+  color: #B91C1C !important;
+  background: rgba(239, 68, 68, 0.05) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-btn-secondary.is-danger:hover {
+  background: rgba(239, 68, 68, 0.11) !important;
+  border-color: rgba(220, 38, 38, 0.45) !important;
+  color: #991B1B !important;
+}
+
+html[data-theme="classic-light"] .lgpd-lock-title,
+html[data-theme="classic-light"] .lgpd-modal-title,
+html[data-theme="classic-light"] .lgpd-clause h4 { color: #0f172a !important; }
+
+html[data-theme="classic-light"] .lgpd-lock-desc,
+html[data-theme="classic-light"] .lgpd-modal-sub,
+html[data-theme="classic-light"] .lgpd-clause p,
+html[data-theme="classic-light"] .lgpd-accept-check { color: #334155 !important; }
+
+html[data-theme="classic-light"] .lgpd-clause,
+html[data-theme="classic-light"] .lgpd-lock-prof {
+  background: rgba(15, 23, 42, 0.035) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+  color: #1e293b !important;
+}
+
+html[data-theme="classic-light"] .lgpd-pin-input,
+html[data-theme="classic-light"] .lgpd-text-input {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] .lgpd-btn-secondary {
+  background: rgba(15, 23, 42, 0.04) !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+  color: #334155 !important;
+}
+
+html[data-theme="classic-light"] .lgpd-modal-header {
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+}
+html[data-theme="classic-light"] .lgpd-modal-footer {
+  border-top-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-non-samd-note,
+html[data-theme="classic-light"] .lgpd-print-validity-note {
+  color: #475569 !important;
+}
+
+/* ---- 6. MODAL DE TERMO DE CIÊNCIA — APPLE LIQUID GLASS PREMIUM ---- */
+html body > .lgpd-terms-scrim,
+.lgpd-terms-scrim {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483090 !important;
+  pointer-events: auto !important;
+  background: radial-gradient(circle at 50% 45%, rgba(6, 11, 24, 0.58) 0%, rgba(3, 6, 15, 0.84) 100%) !important;
+  backdrop-filter: blur(18px) saturate(115%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(115%) !important;
+  opacity: 0;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.lgpd-terms-scrim.is-open {
+  opacity: 1 !important;
+}
+
+.lgpd-terms-stage {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483100 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 20px !important;
+  pointer-events: none;
+}
+
+.lgpd-terms-stage.is-open {
+  pointer-events: auto !important;
+}
+
+/* Container Principal em Apple Liquid Glass Real (.glass) — ZERO background opaco quando .lg-ready */
+.lgpd-terms-card {
+  position: relative !important;
+  width: min(640px, 92vw) !important;
+  max-height: min(88vh, 840px) !important;
+  border-radius: 26px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 32px 80px rgba(0, 0, 0, 0.62) !important;
+  color: rgba(248, 250, 252, 0.94) !important;
+  font-family: var(--font-ui, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif) !important;
+  opacity: 0;
+  transform: translateY(10px) scale(0.965);
+  transition:
+    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  will-change: transform, opacity;
+}
+
+.lgpd-terms-card:not(.lg-ready) {
+  background: rgba(10, 17, 32, 0.78) !important;
+}
+
+.lgpd-terms-card.lg-ready {
+  background: transparent !important;
+}
+
+/* Scrim interno fumê obsidiano na camada .lg-fill (fica acima de .lg-refract e abaixo de .lg-overlay) */
+.lgpd-terms-card.lg-ready > .lg-layers > .lg-fill {
+  background:
+    radial-gradient(ellipse 86% 68% at 50% 0%, rgba(56, 189, 248, 0.08) 0%, transparent 62%),
+    rgba(10, 17, 32, 0.68) !important;
+}
+
+.lgpd-terms-stage.is-open .lgpd-terms-card {
+  opacity: 1 !important;
+  transform: none !important;
+  will-change: auto;
+}
+
+/* Cabeçalho refinado (Pílula normativa + Emblema Escudo/Cadeado + Título centralizado) */
+.lgpd-terms-header {
+  position: relative !important;
+  z-index: 1 !important;
+  padding: 18px 24px 20px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  flex-shrink: 0 !important;
+}
+
+.lgpd-terms-header-top {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  margin-bottom: 14px !important;
+}
+
+.lgpd-terms-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 5px 11px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  color: #CBD5E1 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  letter-spacing: 0.01em !important;
+}
+
+.lgpd-terms-pill-ico {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #38BDF8 !important;
+}
+
+.lgpd-terms-emblem-wrap {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin-bottom: 12px !important;
+}
+
+.lgpd-terms-emblem-wrap::before {
+  content: "" !important;
+  position: absolute !important;
+  width: 84px !important;
+  height: 84px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, rgba(37, 99, 235, 0.06) 46%, transparent 72%) !important;
+  pointer-events: none !important;
+}
+
+.lgpd-terms-emblem {
+  position: relative !important;
+  width: 48px !important;
+  height: 48px !important;
+  border-radius: 14px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: linear-gradient(155deg, rgba(56, 189, 248, 0.16) 0%, rgba(37, 99, 235, 0.14) 100%) !important;
+  border: 1px solid rgba(148, 214, 255, 0.28) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 8px 20px -6px rgba(14, 165, 233, 0.28) !important;
+}
+
+.lgpd-terms-title {
+  margin: 0 !important;
+  font-size: 1.35rem !important;
+  line-height: 1.26 !important;
+  font-weight: 650 !important;
+  letter-spacing: -0.02em !important;
+  color: #F8FAFC !important;
+}
+
+.lgpd-terms-sub {
+  margin: 6px 0 0 !important;
+  font-size: 0.875rem !important;
+  line-height: 1.45 !important;
+  color: #94A3B8 !important;
+}
+
+/* Área rolável das 5 cláusulas + fade suave inferior + scrollbar minimalista */
+.lgpd-terms-scroll-wrap {
+  position: relative !important;
+  z-index: 1 !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.lgpd-terms-scroll {
+  flex: 1 1 auto !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 18px 22px 22px 24px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 11px !important;
+  outline: none !important;
+  scrollbar-width: auto !important;
+  scrollbar-color: auto !important;
+}
+
+@supports (-moz-appearance: none) {
+  .lgpd-terms-scroll {
+    scrollbar-width: thin !important;
+    scrollbar-color: rgba(148, 163, 184, 0.30) transparent !important;
+  }
+}
+
+.lgpd-terms-scroll.has-bottom-fade {
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 28px), transparent 100%) !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 28px), transparent 100%) !important;
+}
+
+.lgpd-terms-scroll::-webkit-scrollbar {
+  width: 5px !important;
+  height: 5px !important;
+}
+
+.lgpd-terms-scroll::-webkit-scrollbar-track {
+  background: transparent !important;
+  margin: 8px 0 !important;
+}
+
+.lgpd-terms-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28) !important;
+  border-radius: 999px !important;
+  transition: background 160ms ease !important;
+}
+
+.lgpd-terms-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.50) !important;
+}
+
+.lgpd-terms-scroll::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.lgpd-terms-clause {
+  display: grid !important;
+  grid-template-columns: 30px 1fr !important;
+  gap: 14px !important;
+  align-items: start !important;
+  padding: 16px 18px !important;
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  transition: border-color 180ms ease, background 180ms ease !important;
+}
+
+.lgpd-terms-clause:hover {
+  border-color: rgba(56, 189, 248, 0.22) !important;
+  background: rgba(255, 255, 255, 0.048) !important;
+}
+
+.lgpd-terms-num {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: rgba(56, 189, 248, 0.12) !important;
+  border: 1px solid rgba(56, 189, 248, 0.24) !important;
+  color: #38BDF8 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1 !important;
+  margin-top: 1px !important;
+}
+
+.lgpd-terms-clause-body {
+  min-width: 0 !important;
+}
+
+.lgpd-terms-clause-body h4 {
+  margin: 0 0 6px !important;
+  font-size: 13.5px !important;
+  line-height: 1.35 !important;
+  font-weight: 600 !important;
+  color: #F1F5F9 !important;
+  letter-spacing: -0.01em !important;
+}
+
+.lgpd-terms-clause-body p {
+  margin: 0 !important;
+  font-size: 12.75px !important;
+  line-height: 1.55 !important;
+  color: #CBD5E1 !important;
+}
+
+.lgpd-terms-clause-body strong {
+  color: #F1F5F9 !important;
+  font-weight: 600 !important;
+}
+
+.lgpd-kbd {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 1px 6px !important;
+  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.25) !important;
+  color: #F1F5F9 !important;
+  font-family: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Consolas, monospace !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  vertical-align: baseline !important;
+}
+
+/* Rodapé fixo, checkbox customizado e botões de ação */
+.lgpd-terms-footer {
+  position: relative !important;
+  z-index: 1 !important;
+  padding: 16px 24px 20px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
+  background: rgba(6, 11, 24, 0.35) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  flex-shrink: 0 !important;
+}
+
+.lgpd-terms-check {
+  position: relative !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 12px !important;
+  cursor: pointer !important;
+  user-select: none !important;
+}
+
+.lgpd-terms-check-input {
+  position: absolute !important;
+  opacity: 0 !important;
+  width: 20px !important;
+  height: 20px !important;
+  margin: 1px 0 0 0 !important;
+  cursor: pointer !important;
+}
+
+.lgpd-terms-check-box {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  margin-top: 1px !important;
+  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1.5px solid rgba(148, 163, 184, 0.45) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #FFFFFF !important;
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease !important;
+}
+
+.lgpd-terms-check-box svg {
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.lgpd-terms-check:hover .lgpd-terms-check-box {
+  border-color: rgba(56, 189, 248, 0.65) !important;
+  background: rgba(56, 189, 248, 0.08) !important;
+}
+
+.lgpd-terms-check-input:checked + .lgpd-terms-check-box {
+  background: linear-gradient(135deg, #2563EB, #0EA5E9) !important;
+  border-color: #38BDF8 !important;
+  box-shadow: 0 2px 10px rgba(14, 165, 233, 0.35) !important;
+}
+
+.lgpd-terms-check-input:checked + .lgpd-terms-check-box svg {
+  opacity: 1 !important;
+  transform: scale(1) !important;
+}
+
+.lgpd-terms-check-input:focus-visible + .lgpd-terms-check-box {
+  outline: 2px solid rgba(56, 189, 248, 0.60) !important;
+  outline-offset: 2px !important;
+}
+
+.lgpd-terms-check-label {
+  font-size: 12.75px !important;
+  line-height: 1.48 !important;
+  color: rgba(241, 245, 249, 0.90) !important;
+}
+
+.lgpd-terms-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+}
+
+.lgpd-terms-btn-logout {
+  height: 44px !important;
+  padding: 0 18px !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: rgba(226, 232, 240, 0.86) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  white-space: nowrap !important;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 120ms ease !important;
+}
+
+.lgpd-terms-btn-logout:hover {
+  background: rgba(239, 68, 68, 0.12) !important;
+  border-color: rgba(248, 113, 113, 0.34) !important;
+  color: #FECACA !important;
+}
+
+.lgpd-terms-btn-logout.is-neutral:hover {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(186, 224, 255, 0.28) !important;
+  color: #FFFFFF !important;
+}
+
+.lgpd-terms-btn-logout:active {
+  transform: scale(0.985) !important;
+}
+
+.lgpd-terms-btn-logout:focus-visible,
+.lgpd-terms-btn-accept:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.65) !important;
+  outline-offset: 2px !important;
+}
+
+.lgpd-terms-btn-accept {
+  flex: 1 1 auto !important;
+  height: 44px !important;
+  padding: 0 20px !important;
+  border-radius: 12px !important;
+  background: linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%) !important;
+  border: 1px solid rgba(125, 211, 252, 0.38) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 8px 24px rgba(14, 165, 233, 0.28) !important;
+  color: #FFFFFF !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  transition: background 220ms ease, border-color 220ms ease, color 220ms ease, box-shadow 220ms ease, transform 120ms ease !important;
+}
+
+.lgpd-terms-btn-accept:hover:not(:disabled) {
+  filter: brightness(1.06) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 10px 28px rgba(14, 165, 233, 0.36) !important;
+}
+
+.lgpd-terms-btn-accept:active:not(:disabled) {
+  transform: scale(0.988) !important;
+}
+
+.lgpd-terms-btn-accept:disabled {
+  background: rgba(37, 99, 235, 0.18) !important;
+  border: 1px solid rgba(96, 165, 250, 0.15) !important;
+  box-shadow: none !important;
+  color: rgba(226, 232, 240, 0.45) !important;
+  cursor: not-allowed !important;
+  filter: none !important;
+}
+
+/* ---- TEMA CLARO (CLASSIC-LIGHT) PARA O MODAL DE TERMOS ---- */
+html[data-theme="classic-light"] .lgpd-terms-scrim {
+  background: radial-gradient(circle at 50% 45%, rgba(241, 245, 249, 0.62) 0%, rgba(203, 213, 225, 0.82) 100%) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-card {
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    0 32px 80px rgba(15, 23, 42, 0.20) !important;
+  color: #0F172A !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-card:not(.lg-ready) {
+  background: rgba(255, 255, 255, 0.88) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-card.lg-ready > .lg-layers > .lg-fill {
+  background:
+    radial-gradient(ellipse 86% 68% at 50% 0%, rgba(37, 99, 235, 0.05) 0%, transparent 62%),
+    rgba(255, 255, 255, 0.78) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-header {
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-pill {
+  background: rgba(15, 23, 42, 0.045) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  color: #334155 !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-pill-ico {
+  color: #2563EB !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-emblem {
+  background: linear-gradient(155deg, rgba(56, 189, 248, 0.14) 0%, rgba(37, 99, 235, 0.12) 100%) !important;
+  border-color: rgba(37, 99, 235, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), 0 8px 18px -6px rgba(37, 99, 235, 0.18) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-title {
+  color: #0F172A !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-sub {
+  color: #475569 !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-clause {
+  background: rgba(15, 23, 42, 0.03) !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-clause:hover {
+  border-color: rgba(37, 99, 235, 0.24) !important;
+  background: rgba(37, 99, 235, 0.035) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-num {
+  background: rgba(37, 99, 235, 0.10) !important;
+  border-color: rgba(37, 99, 235, 0.22) !important;
+  color: #2563EB !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-clause-body h4,
+html[data-theme="classic-light"] .lgpd-terms-clause-body strong {
+  color: #0F172A !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-clause-body p {
+  color: #334155 !important;
+}
+
+html[data-theme="classic-light"] .lgpd-kbd {
+  background: rgba(15, 23, 42, 0.06) !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+  box-shadow: inset 0 -1px 0 rgba(15, 23, 42, 0.12) !important;
+  color: #0F172A !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-footer {
+  border-top-color: rgba(15, 23, 42, 0.08) !important;
+  background: rgba(241, 245, 249, 0.56) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-check-box {
+  background: rgba(255, 255, 255, 0.85) !important;
+  border-color: rgba(100, 116, 139, 0.45) !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-check-label {
+  color: #1E293B !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-btn-logout {
+  background: rgba(15, 23, 42, 0.04) !important;
+  border-color: rgba(15, 23, 42, 0.13) !important;
+  color: #334155 !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-btn-logout:hover {
+  background: rgba(239, 68, 68, 0.09) !important;
+  border-color: rgba(220, 38, 38, 0.32) !important;
+  color: #B91C1C !important;
+}
+
+html[data-theme="classic-light"] .lgpd-terms-btn-accept:disabled {
+  background: rgba(37, 99, 235, 0.12) !important;
+  border-color: rgba(37, 99, 235, 0.14) !important;
+  color: rgba(30, 41, 59, 0.42) !important;
+}
+
+@media (max-width: 560px) {
+  .lgpd-terms-actions {
+    flex-direction: column-reverse !important;
+  }
+  .lgpd-terms-btn-logout,
+  .lgpd-terms-btn-accept {
+    width: 100% !important;
+  }
+}
+
+/* ---- 7. ACESSIBILIDADE & IMPRESSÃO (ZERO POLUIÇÃO NA FOLHA A4) ---- */
+@media (prefers-reduced-transparency: reduce) {
+  .lgpd-terms-scrim {
+    background: #060A15 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  html[data-theme="classic-light"] .lgpd-terms-scrim {
+    background: #F1F5F9 !important;
+  }
+  /* Mantém o fundo do bloqueio translúcido sobre o blur(18px) real de #app-interface (nunca opaco chapado) */
+  .lgpd-lock-scrim {
+    background: radial-gradient(circle at 50% 45%, rgba(6, 11, 24, 0.34) 0%, rgba(3, 6, 15, 0.64) 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  html[data-theme="classic-light"] .lgpd-lock-scrim {
+    background: radial-gradient(circle at 50% 45%, rgba(226, 232, 240, 0.32) 0%, rgba(148, 163, 184, 0.54) 100%) !important;
+  }
+  .lgpd-terms-card,
+  .lgpd-terms-card.lg-ready > .lg-layers > .lg-fill,
+  .lgpd-lock-card,
+  .lgpd-lock-card.lg-ready > .lg-layers > .lg-fill {
+    background: #0D1526 !important;
+  }
+  html[data-theme="classic-light"] .lgpd-terms-card,
+  html[data-theme="classic-light"] .lgpd-terms-card.lg-ready > .lg-layers > .lg-fill,
+  html[data-theme="classic-light"] .lgpd-lock-card,
+  html[data-theme="classic-light"] .lgpd-lock-card.lg-ready > .lg-layers > .lg-fill {
+    background: #FFFFFF !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lgpd-lock-overlay,
+  .lgpd-lock-scrim,
+  .lgpd-lock-aura,
+  .lgpd-lock-card,
+  .lgpd-lock-emblem,
+  .lgpd-lock-emblem::after,
+  .lgpd-pin-slots,
+  .lgpd-pin-slot,
+  .lgpd-pin-dot,
+  .lgpd-pin-spinner,
+  .lgpd-modal-backdrop,
+  .lgpd-terms-scrim,
+  .lgpd-terms-card,
+  .lgpd-terms-check-box svg,
+  body.lgpd-global-locked #app-interface {
+    animation: none !important;
+    transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease, border-color 150ms ease !important;
+    transform: none !important;
+  }
+}
+
+@media print {
+  .lgpd-lock-overlay,
+  .lgpd-modal-backdrop,
+  .lgpd-terms-scrim,
+  .lgpd-terms-stage,
+  .lgpd-non-samd-note,
+  .lgpd-print-validity-note,
+  .lgpd-sidebar-lock-btn {
+    display: none !important;
+    visibility: hidden !important;
+  }
+  body.lgpd-global-locked #app-interface {
+    filter: none !important;
+    transform: none !important;
+  }
+}

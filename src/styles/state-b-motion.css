@@ -1,0 +1,1330 @@
+/* ==========================================================================
+   PRESCRIPT — STATE B MOTION & LIQUID GLASS LENS SYSTEM
+   - Lente óptica Liquid Glass real (SDF + RGB Split) no Card do Perfil e no
+     Seletor de Unidades (mesma linguagem cristalina do card central)
+   - Transição Estado A <-> B 100% GPU (ZERO filter:blur sobre glass, ZERO salto)
+   - Anel óptico deslizante na seleção de perfis + CTA OKLCH Liquid Glass
+   ========================================================================== */
+
+:root {
+  --sb-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --sb-ease-exit: cubic-bezier(0.7, 0, 0.84, 0);
+  --sb-ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --sb-ease-tactile: cubic-bezier(0.34, 1.38, 0.64, 1);
+
+  --sb-navy-deep: #070A14;
+  --sb-navy-surface: #0B1124;
+  --sb-navy-elevated: #111936;
+  --sb-navy-mid: #182348;
+  --sb-blue-sapphire: #2466E5;
+  --sb-blue-vivid: #2F7DFF;
+  --sb-blue-brand: #50A0E8;
+  --sb-blue-sky: #6FB3FF;
+  --sb-cyan-ice: #7CC8FF;
+  --sb-cyan-clinical: #00B8E6;
+  --sb-mist: #AEBBE8;
+  --sb-ice-white: #F4F7FF;
+  --sb-pure-ice: #FBFCFE;
+}
+
+/* ==========================================================================
+   0. TRANSIÇÃO A <-> B: REMOVE filter:blur SOBRE BACKDROP-FILTER (ZERO TRAVAMENTO)
+   ========================================================================== */
+html body #login-screen #prescript-login-card .morph-item-a,
+html body #login-screen #prescript-login-card .morph-item-b {
+  filter: none !important;
+  will-change: transform, opacity !important;
+  transition:
+    opacity 260ms var(--sb-ease-enter),
+    transform 320ms var(--sb-ease-enter) !important;
+}
+
+html body #login-screen #prescript-login-card .morph-item-a.is-exiting,
+html body #login-screen #prescript-login-card .morph-item-b.is-exiting {
+  opacity: 0 !important;
+  transform: translate3d(0, -6px, 0) scale(0.985) !important;
+  filter: none !important;
+  pointer-events: none !important;
+  transition:
+    opacity 120ms var(--sb-ease-exit),
+    transform 130ms var(--sb-ease-exit) !important;
+}
+
+html body #login-screen #prescript-login-card .morph-item-a.is-entering-prep,
+html body #login-screen #prescript-login-card .morph-item-b.is-entering-prep {
+  opacity: 0 !important;
+  transform: translate3d(0, 10px, 0) scale(0.985) !important;
+  filter: none !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+
+html body #login-screen #prescript-login-card .morph-item-a.is-entering-active,
+html body #login-screen #prescript-login-card .morph-item-b.is-entering-active {
+  opacity: 1 !important;
+  transform: translate3d(0, 0, 0) scale(1) !important;
+  filter: none !important;
+  pointer-events: auto !important;
+  transition:
+    opacity 300ms var(--sb-ease-enter),
+    transform 360ms var(--sb-ease-enter) !important;
+}
+
+/* Classe auxiliar para medição síncrona FLIP exata (card + filhos: 0.0px de erro em A->B e B->A!) */
+html body #login-screen #prescript-login-card.sb-measuring-target,
+html body #login-screen #prescript-login-card.sb-measuring-target *,
+html[data-theme] body #login-screen #prescript-login-card.sb-measuring-target,
+html[data-theme] body #login-screen #prescript-login-card.sb-measuring-target * {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Remove transição CSS tardia de max-width/padding no Estado B em repouso (evita crescimento atrasado pós-morph) */
+html body #login-screen #prescript-login-card[data-state="B"]:not([data-morphing="true"]),
+html[data-theme] body #login-screen #prescript-login-card[data-state="B"]:not([data-morphing="true"]) {
+  transition: none !important;
+}
+
+/* Durante morphing ativo: evita backdrop-filter aninhado nos filhos (1 passe de GPU em vez de 3 = 60fps lisos!) */
+html body #login-screen #prescript-login-card[data-morphing="true"] #selected-profile-inner-card,
+html body #login-screen #prescript-login-card[data-morphing="true"] #discrete-unit-selector,
+html.has-sb-profile-lens body #login-screen #prescript-login-card[data-morphing="true"] #selected-profile-inner-card,
+html.has-sb-unit-lens body #login-screen #prescript-login-card[data-morphing="true"] #discrete-unit-selector {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Durante morphing ativo, impede CSS transition paralela de width/max-width disputar com a mola rAF
+   e preserva o filtro óptico SVG contínuo (feGaussianBlur + disp-r/g/b interpolam suavemente cristal ↔ fosco sem corte seco!) */
+html body #login-screen #prescript-login-card[data-morphing="true"],
+html.has-liquid-lens body #login-screen #prescript-login-card[data-morphing="true"],
+html.has-liquid-refraction body #login-screen #prescript-login-card[data-morphing="true"],
+html[data-theme] body #login-screen #prescript-login-card[data-morphing="true"] {
+  width: var(--card-width) !important;
+  max-width: var(--card-width) !important;
+  height: var(--card-height) !important;
+  min-height: var(--card-height) !important;
+  max-height: var(--card-height) !important;
+  overflow: hidden !important;
+  transition: padding 300ms var(--sb-ease-glide), box-shadow 320ms var(--sb-ease-glide) !important;
+}
+
+@supports not (backdrop-filter: url(#liquid-lens-filter)) {
+  html body #login-screen #prescript-login-card[data-morphing="true"],
+  html[data-theme] body #login-screen #prescript-login-card[data-morphing="true"] {
+    -webkit-backdrop-filter: blur(12px) saturate(155%) contrast(1.05) brightness(1.03) !important;
+    backdrop-filter: blur(12px) saturate(155%) contrast(1.05) brightness(1.03) !important;
+  }
+}
+
+/* ==========================================================================
+   1. SELETOR DE UNIDADE — LENTE ÓPTICA LIQUID GLASS (APPLE visionOS)
+   ========================================================================== */
+html body #login-screen #prescript-login-card .discrete-unit-label {
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  color: rgba(174, 187, 232, 0.78) !important;
+  margin-bottom: 6px !important;
+  letter-spacing: 0.01em !important;
+}
+
+html body #login-screen #prescript-login-card #discrete-unit-selector.discrete-unit-selector {
+  position: relative !important;
+  isolation: auto !important;
+  overflow: hidden !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  border-radius: 14px !important;
+  border: none !important;
+  /* Corpo cristalino Liquid Glass 100% na paleta azul Prescript (#0B1124 · #111936 · #182348 · #2F7DFF · #7CC8FF) */
+  background: linear-gradient(
+    140deg,
+    rgba(47, 125, 255, 0.22) 0%,
+    rgba(24, 35, 72, 0.56) 44%,
+    rgba(11, 17, 36, 0.68) 78%,
+    rgba(80, 160, 232, 0.18) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(175%) contrast(1.05) brightness(1.03) !important;
+  backdrop-filter: blur(14px) saturate(175%) contrast(1.05) brightness(1.03) !important;
+  /* Bisel especular azul-gelo / ciano nos 4 lados (zero halo branco-acinzentado) */
+  box-shadow:
+    inset 0 1.5px 1.2px rgba(176, 224, 255, 0.72),
+    inset 0 10px 18px -10px rgba(80, 160, 232, 0.28),
+    inset 0 -1.5px 2px rgba(0, 184, 230, 0.36),
+    inset 2px 0 3.5px rgba(124, 200, 255, 0.24),
+    inset -2px 0 3.5px rgba(47, 125, 255, 0.24),
+    0 10px 26px -8px rgba(4, 10, 28, 0.60),
+    0 0 18px -8px rgba(47, 125, 255, 0.26) !important;
+  --sb-unit-mx: 24%;
+  --sb-unit-my: 20%;
+  transition:
+    transform 220ms var(--sb-ease-glide),
+    box-shadow 240ms ease,
+    background 220ms ease !important;
+}
+
+/* Refração SDF real em Chromium quando o mapa da lente estiver pronto */
+@supports (backdrop-filter: url(#sb-unit-lens-filter)) {
+  html.has-sb-unit-lens body #login-screen #prescript-login-card #discrete-unit-selector.discrete-unit-selector {
+    -webkit-backdrop-filter: url(#sb-unit-lens-filter) saturate(175%) contrast(1.06) brightness(1.03) !important;
+    backdrop-filter: url(#sb-unit-lens-filter) saturate(175%) contrast(1.06) brightness(1.03) !important;
+  }
+}
+
+/* Brilho especular azul-ciano de lente acompanhando o cursor (sem névoa cinza) */
+html body #login-screen #prescript-login-card #discrete-unit-selector.discrete-unit-selector::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  background: radial-gradient(
+    circle 150px at var(--sb-unit-mx, 24%) var(--sb-unit-my, 20%),
+    rgba(124, 200, 255, 0.28) 0%,
+    rgba(47, 125, 255, 0.14) 44%,
+    transparent 74%
+  ) no-repeat !important;
+  opacity: 0.36 !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+  transition: opacity 220ms ease !important;
+}
+
+/* Aro hairline de cristal 1px na paleta Prescript (#7CC8FF · #50A0E8 · #2F7DFF · #00B8E6) */
+html body #login-screen #prescript-login-card #discrete-unit-selector.discrete-unit-selector::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  padding: 1px !important;
+  background: linear-gradient(
+    152deg,
+    rgba(176, 224, 255, 0.70) 0%,
+    rgba(124, 200, 255, 0.36) 36%,
+    rgba(47, 125, 255, 0.24) 68%,
+    rgba(0, 184, 230, 0.48) 100%
+  ) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  -webkit-mask-composite: xor !important;
+  mask: linear-gradient(#fff 0 0) content-box exclude, linear-gradient(#fff 0 0) !important;
+  mask-composite: exclude !important;
+  pointer-events: none !important;
+  z-index: 2 !important;
+}
+
+html body #login-screen #prescript-login-card #discrete-unit-selector .dus-left,
+html body #login-screen #prescript-login-card #discrete-unit-selector .dus-chevron {
+  position: relative !important;
+  z-index: 3 !important;
+}
+
+html body #login-screen #prescript-login-card #discrete-unit-selector .dus-icon,
+html body #login-screen #prescript-login-card #discrete-unit-selector .dus-chevron {
+  color: #7CC8FF !important;
+}
+
+html body #login-screen #prescript-login-card #discrete-unit-selector .dus-name {
+  color: #F4F7FF !important;
+  text-shadow: 0 1px 2px rgba(4, 10, 28, 0.48) !important;
+}
+
+html body #login-screen #prescript-login-card #discrete-unit-selector.discrete-unit-selector:hover {
+  background: linear-gradient(
+    140deg,
+    rgba(47, 125, 255, 0.30) 0%,
+    rgba(24, 42, 88, 0.60) 46%,
+    rgba(14, 24, 54, 0.70) 78%,
+    rgba(0, 184, 230, 0.22) 100%
+  ) !important;
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(204, 236, 255, 0.88),
+    inset 0 12px 20px -10px rgba(124, 200, 255, 0.36),
+    inset 0 -1.5px 2.5px rgba(0, 184, 230, 0.52),
+    inset 2px 0 4px rgba(124, 200, 255, 0.32),
+    inset -2px 0 4px rgba(47, 125, 255, 0.30),
+    0 14px 30px -8px rgba(4, 10, 28, 0.68),
+    0 0 22px -4px rgba(47, 125, 255, 0.38) !important;
+  transform: translate3d(0, -1.5px, 0) !important;
+}
+
+html body #login-screen #prescript-login-card #discrete-unit-selector.discrete-unit-selector:hover::before {
+  opacity: 0.92 !important;
+}
+
+html body #login-screen #prescript-login-card #discrete-unit-selector.discrete-unit-selector:active {
+  transform: scale(0.988) translate3d(0, 0, 0) !important;
+  transition-duration: 85ms !important;
+}
+
+html body #login-screen #prescript-login-card #discrete-unit-selector[aria-expanded="true"] {
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(204, 236, 255, 0.90),
+    inset 0 -1.5px 2.5px rgba(0, 184, 230, 0.58),
+    0 0 0 2.5px rgba(124, 200, 255, 0.28),
+    0 14px 32px -6px rgba(4, 10, 28, 0.68) !important;
+}
+
+html body #login-screen #prescript-login-card #discrete-unit-selector .dus-chevron {
+  transition: transform 240ms var(--sb-ease-glide), color 180ms ease !important;
+}
+
+html body #login-screen #prescript-login-card .unit-popover-glass {
+  top: calc(100% + 6px) !important;
+  border-radius: 15px !important;
+  background: linear-gradient(
+    165deg,
+    rgba(17, 27, 58, 0.94) 0%,
+    rgba(10, 15, 34, 0.97) 100%
+  ) !important;
+  border: 1px solid rgba(124, 200, 255, 0.32) !important;
+  border-top-color: rgba(251, 252, 254, 0.44) !important;
+  box-shadow:
+    0 22px 48px -8px rgba(2, 6, 18, 0.84),
+    0 0 28px -6px rgba(47, 125, 255, 0.26),
+    inset 0 1px 0 rgba(251, 252, 254, 0.22) !important;
+  transform-origin: top center !important;
+  animation: sbPopoverReveal 220ms var(--sb-ease-enter) forwards !important;
+}
+
+html body #login-screen #prescript-login-card .unit-popover-item {
+  border-radius: 9px !important;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    transform 180ms var(--sb-ease-glide) !important;
+}
+
+html body #login-screen #prescript-login-card .unit-popover-item:hover {
+  transform: translate3d(3px, 0, 0) !important;
+}
+
+@keyframes sbPopoverReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -7px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* ==========================================================================
+   2. SELEÇÃO DE PERFIS — ANEL ÓPTICO LIQUID GLASS DESLIZANTE (SHARED ELEMENT)
+   ========================================================================== */
+html body #login-screen #prescript-login-card .profile-section-title {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: rgba(174, 187, 232, 0.86) !important;
+  margin-bottom: 4px !important;
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track.profile-chips-scroller {
+  position: relative !important;
+  padding: 16px 14px 12px 14px !important;
+  gap: 12px !important;
+}
+
+/* Anel Óptico Liquid Glass que desliza continuamente entre perfis */
+html body #login-screen #prescript-login-card #profile-chips-track .sb-profile-lens-ring {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 62px !important;
+  height: 62px !important;
+  margin-left: -31px !important;
+  margin-top: -31px !important;
+  border-radius: 50% !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+  opacity: 0;
+  will-change: transform, opacity;
+  background:
+    radial-gradient(
+      circle at 32% 24%,
+      rgba(244, 247, 255, 0.22) 0%,
+      rgba(124, 200, 255, 0.12) 38%,
+      rgba(47, 125, 255, 0.04) 68%,
+      transparent 100%
+    ) !important;
+  box-shadow:
+    0 0 0 1.5px rgba(124, 200, 255, 0.88),
+    0 0 18px 1px rgba(80, 160, 232, 0.45),
+    0 0 6px rgba(0, 184, 230, 0.48),
+    inset 0 1.5px 2px rgba(251, 252, 254, 0.65),
+    inset 0 -1.5px 3px rgba(0, 184, 230, 0.35) !important;
+  transition: opacity 220ms var(--sb-ease-enter);
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .sb-profile-lens-ring.is-visible {
+  opacity: 1;
+}
+
+/* Reflexo especular de lente no topo esquerdo do anel */
+html body #login-screen #prescript-login-card #profile-chips-track .sb-profile-lens-ring::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: -1.5px !important;
+  border-radius: 50% !important;
+  padding: 2px !important;
+  background: linear-gradient(
+    140deg,
+    rgba(251, 252, 254, 0.96) 0%,
+    rgba(124, 200, 255, 0.82) 32%,
+    rgba(47, 125, 255, 0.38) 64%,
+    rgba(0, 184, 230, 0.78) 100%
+  ) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  -webkit-mask-composite: xor !important;
+  mask: linear-gradient(#fff 0 0) content-box exclude, linear-gradient(#fff 0 0) !important;
+  mask-composite: exclude !important;
+  pointer-events: none !important;
+}
+
+/* Halo suave atmosférico atrás do perfil ativo */
+html body #login-screen #prescript-login-card #profile-chips-track .sb-profile-lens-ring::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: -6px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(
+    circle,
+    rgba(80, 160, 232, 0.24) 0%,
+    rgba(0, 184, 230, 0.08) 52%,
+    transparent 74%
+  ) !important;
+  pointer-events: none !important;
+  z-index: -1 !important;
+}
+
+/* Itens de perfil (chips) */
+html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item {
+  position: relative !important;
+  z-index: 2 !important;
+  gap: 8px !important;
+  opacity: 0.72 !important;
+  transform: translate3d(0, 0, 0) !important;
+  transition:
+    transform 240ms var(--sb-ease-glide),
+    opacity 220ms ease !important;
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item:hover:not(.is-selected) {
+  opacity: 0.96 !important;
+  transform: translate3d(0, -3px, 0) !important;
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item:active {
+  transform: translate3d(0, 0, 0) scale(0.94) !important;
+  transition-duration: 85ms !important;
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item.is-selected {
+  opacity: 1 !important;
+  transform: translate3d(0, 0, 0) !important;
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item.is-selected:active {
+  transform: translate3d(0, 0, 0) scale(0.95) !important;
+}
+
+/* Círculo do avatar no chip */
+html body #login-screen #prescript-login-card #profile-chips-track .chip-avatar-circle {
+  position: relative !important;
+  border: 1px solid rgba(244, 247, 255, 0.24) !important;
+  box-shadow:
+    0 6px 16px -4px rgba(4, 8, 22, 0.56),
+    inset 0 1px 1px rgba(251, 252, 254, 0.34),
+    inset 0 -2px 4px rgba(7, 10, 20, 0.28) !important;
+  transition:
+    transform 280ms var(--sb-ease-tactile),
+    box-shadow 240ms ease,
+    border-color 220ms ease !important;
+}
+
+/* Brilho diagonal especular interno no avatar (varre ao selecionar) */
+html body #login-screen #prescript-login-card #profile-chips-track .chip-avatar-circle::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: -40% !important;
+  background: linear-gradient(
+    115deg,
+    transparent 34%,
+    rgba(251, 252, 254, 0.44) 50%,
+    transparent 66%
+  ) !important;
+  transform: translate3d(-110%, 0, 0) rotate(8deg) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item.is-just-selected .chip-avatar-circle::after {
+  animation: sbAvatarSheen 480ms var(--sb-ease-enter) forwards !important;
+}
+
+@keyframes sbAvatarSheen {
+  0% {
+    opacity: 0;
+    transform: translate3d(-105%, 0, 0) rotate(8deg);
+  }
+  20% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(115%, 0, 0) rotate(8deg);
+  }
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item:hover:not(.is-selected):not(.chip-add-item) .chip-avatar-circle {
+  transform: scale(1.06) !important;
+  border-color: rgba(124, 200, 255, 0.58) !important;
+  box-shadow:
+    0 10px 22px -6px rgba(4, 8, 22, 0.65),
+    0 0 0 2px rgba(124, 200, 255, 0.24),
+    0 0 14px -2px rgba(80, 160, 232, 0.34),
+    inset 0 1px 1.5px rgba(251, 252, 254, 0.48) !important;
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item.is-selected .chip-avatar-circle {
+  transform: scale(1.03) !important;
+  border-color: rgba(244, 247, 255, 0.46) !important;
+  box-shadow:
+    0 0 0 2.5px rgba(7, 10, 20, 0.90),
+    0 8px 20px -4px rgba(11, 26, 68, 0.68),
+    inset 0 1.5px 1.5px rgba(251, 252, 254, 0.52),
+    inset 0 -2px 4px rgba(7, 10, 20, 0.30) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body #login-screen #prescript-login-card #profile-chips-track .sb-profile-lens-ring {
+    transition: none !important;
+  }
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item:focus-visible .chip-avatar-circle {
+  box-shadow:
+    0 0 0 2.5px #070A14,
+    0 0 0 4.5px #7CC8FF,
+    0 0 16px rgba(124, 200, 255, 0.55) !important;
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .chip-first-name {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: rgba(174, 187, 232, 0.74) !important;
+  transition: color 200ms ease, transform 220ms var(--sb-ease-glide), text-shadow 200ms ease !important;
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item:hover .chip-first-name {
+  color: rgba(244, 247, 255, 0.94) !important;
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item.is-selected .chip-first-name {
+  font-weight: 600 !important;
+  color: #FBFCFE !important;
+  text-shadow: 0 0 12px rgba(124, 200, 255, 0.38) !important;
+}
+
+/* Botão "+ Adicionar" em Liquid Glass Azul Safira */
+html body #login-screen #prescript-login-card #profile-chips-track .chip-add-circle {
+  background: linear-gradient(
+    145deg,
+    rgba(47, 125, 255, 0.18) 0%,
+    rgba(24, 35, 72, 0.56) 54%,
+    rgba(11, 17, 36, 0.68) 100%
+  ) !important;
+  border: 1px solid rgba(124, 200, 255, 0.34) !important;
+  color: #7CC8FF !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(176, 224, 255, 0.45),
+    inset 0 -1px 2px rgba(0, 184, 230, 0.24),
+    0 6px 14px -4px rgba(4, 10, 28, 0.52) !important;
+  transition:
+    transform 240ms var(--sb-ease-glide),
+    border-color 200ms ease,
+    background 200ms ease,
+    color 200ms ease,
+    box-shadow 220ms ease !important;
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .chip-add-circle svg {
+  transition: transform 280ms var(--sb-ease-tactile) !important;
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item.chip-add-item:hover .chip-add-circle {
+  transform: scale(1.06) !important;
+  border-color: rgba(124, 200, 255, 0.68) !important;
+  background: linear-gradient(
+    145deg,
+    rgba(124, 200, 255, 0.26) 0%,
+    rgba(24, 42, 86, 0.40) 100%
+  ) !important;
+  color: #FBFCFE !important;
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(251, 252, 254, 0.62),
+    0 8px 20px -4px rgba(4, 8, 22, 0.58),
+    0 0 18px -2px rgba(80, 160, 232, 0.38) !important;
+}
+
+html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item.chip-add-item:hover .chip-add-circle svg {
+  transform: rotate(90deg) !important;
+}
+
+/* ==========================================================================
+   3. CARD DO PERFIL SELECIONADO — LENTE ÓPTICA LIQUID GLASS AZUL PRESCRIPT (SDF + BEZEL)
+   ========================================================================== */
+html body #login-screen #prescript-login-card #selected-profile-inner-card.selected-profile-inner-card {
+  position: relative !important;
+  isolation: auto !important;
+  border-radius: 20px !important;
+  padding: 16px 18px 14px 18px !important;
+  margin-bottom: 16px !important;
+  border: none !important;
+  /* Vidro safira cristalino 100% na paleta Prescript (sem lavagem branca/cinza!) */
+  background: linear-gradient(
+    144deg,
+    rgba(47, 125, 255, 0.20) 0%,
+    rgba(24, 38, 78, 0.56) 38%,
+    rgba(13, 21, 48, 0.68) 74%,
+    rgba(36, 102, 229, 0.22) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(175%) contrast(1.05) brightness(1.03) !important;
+  backdrop-filter: blur(14px) saturate(175%) contrast(1.05) brightness(1.03) !important;
+  /* Bisel óptico em azul-gelo (#7CC8FF), safira (#2F7DFF) e ciano (#00B8E6) */
+  box-shadow:
+    inset 0 1.5px 1.4px rgba(176, 224, 255, 0.72),
+    inset 0 16px 28px -14px rgba(80, 160, 232, 0.26),
+    inset 0 -1.5px 2.5px rgba(0, 184, 230, 0.36),
+    inset 2.5px 0 4.5px rgba(124, 200, 255, 0.24),
+    inset -2.5px 0 4.5px rgba(47, 125, 255, 0.24),
+    0 18px 42px -12px rgba(4, 10, 28, 0.66),
+    0 0 28px -10px rgba(36, 102, 229, 0.28) !important;
+  cursor: pointer !important;
+  transition:
+    box-shadow 260ms ease,
+    background 240ms ease,
+    transform 240ms var(--sb-ease-glide) !important;
+  --sb-card-mx: 28%;
+  --sb-card-my: 16%;
+}
+
+/* Lente SDF com refração real + micro-dispersão RGB em Chromium */
+@supports (backdrop-filter: url(#sb-profile-lens-filter)) {
+  html.has-sb-profile-lens body #login-screen #prescript-login-card #selected-profile-inner-card.selected-profile-inner-card {
+    -webkit-backdrop-filter: url(#sb-profile-lens-filter) saturate(175%) contrast(1.06) brightness(1.03) !important;
+    backdrop-filter: url(#sb-profile-lens-filter) saturate(175%) contrast(1.06) brightness(1.03) !important;
+  }
+}
+
+/* Reflexo especular safira-ciano de lente (reativo ao cursor, sem véu branco/acinzentado) */
+html body #login-screen #prescript-login-card #selected-profile-inner-card.selected-profile-inner-card::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  background:
+    radial-gradient(
+      220px circle at var(--sb-card-mx, 28%) var(--sb-card-my, 16%),
+      rgba(124, 200, 255, 0.24) 0%,
+      rgba(47, 125, 255, 0.12) 44%,
+      transparent 72%
+    ) no-repeat,
+    linear-gradient(
+      148deg,
+      rgba(124, 200, 255, 0.11) 0%,
+      transparent 38%,
+      rgba(0, 184, 230, 0.08) 100%
+    ) !important;
+  opacity: 0.52 !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+  transition: opacity 260ms ease !important;
+}
+
+/* Aro hairline de 1px na paleta azul Prescript */
+html body #login-screen #prescript-login-card #selected-profile-inner-card.selected-profile-inner-card::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  padding: 1px !important;
+  background: linear-gradient(
+    155deg,
+    rgba(176, 224, 255, 0.72) 0%,
+    rgba(124, 200, 255, 0.36) 35%,
+    rgba(47, 125, 255, 0.24) 68%,
+    rgba(0, 184, 230, 0.48) 100%
+  ) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  -webkit-mask-composite: xor !important;
+  mask: linear-gradient(#fff 0 0) content-box exclude, linear-gradient(#fff 0 0) !important;
+  mask-composite: exclude !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+}
+
+html body #login-screen #prescript-login-card #selected-profile-inner-card.selected-profile-inner-card:hover {
+  background: linear-gradient(
+    144deg,
+    rgba(47, 125, 255, 0.28) 0%,
+    rgba(28, 46, 94, 0.60) 40%,
+    rgba(15, 25, 58, 0.70) 74%,
+    rgba(0, 184, 230, 0.24) 100%
+  ) !important;
+  box-shadow:
+    inset 0 1.5px 1.8px rgba(204, 236, 255, 0.88),
+    inset 0 18px 30px -14px rgba(124, 200, 255, 0.34),
+    inset 0 -1.5px 2.8px rgba(0, 184, 230, 0.50),
+    inset 2.5px 0 5px rgba(124, 200, 255, 0.32),
+    inset -2.5px 0 5px rgba(47, 125, 255, 0.30),
+    0 22px 48px -12px rgba(4, 10, 28, 0.72),
+    0 0 30px -6px rgba(47, 125, 255, 0.36) !important;
+}
+
+html body #login-screen #prescript-login-card #selected-profile-inner-card.selected-profile-inner-card:hover::before {
+  opacity: 0.96 !important;
+}
+
+/* Botão (...) dentro do card na paleta azul safira */
+html body #login-screen #prescript-login-card #selected-profile-inner-card #btn-profile-more.btn-card-more {
+  background: linear-gradient(145deg, rgba(47, 125, 255, 0.18), rgba(17, 29, 68, 0.58)) !important;
+  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+  color: #AEBBE8 !important;
+  box-shadow: inset 0 1px 0 rgba(176, 224, 255, 0.36) !important;
+}
+html body #login-screen #prescript-login-card #selected-profile-inner-card #btn-profile-more.btn-card-more:hover {
+  background: linear-gradient(145deg, rgba(80, 160, 232, 0.30), rgba(36, 102, 229, 0.42)) !important;
+  border-color: rgba(124, 200, 255, 0.56) !important;
+  color: #FBFCFE !important;
+}
+
+/* Mantém divisores e tipografia cristalinos na paleta azul sobre a lente */
+html body #login-screen #prescript-login-card #selected-profile-inner-card .card-doctor-name {
+  color: #FBFCFE !important;
+  text-shadow: 0 1px 6px rgba(4, 10, 28, 0.50) !important;
+}
+
+html body #login-screen #prescript-login-card #selected-profile-inner-card .card-reg-grid {
+  border-top: 1px solid rgba(124, 200, 255, 0.18) !important;
+}
+
+html body #login-screen #prescript-login-card #selected-profile-inner-card .reg-col-crm {
+  border-right: 1px solid rgba(124, 200, 255, 0.18) !important;
+}
+
+html body #login-screen #prescript-login-card #selected-profile-inner-card .reg-val {
+  color: #FBFCFE !important;
+  text-shadow: 0 1px 3px rgba(4, 10, 28, 0.45) !important;
+}
+
+/* Contêiner de conteúdo acima da camada de lente */
+html body #login-screen #prescript-login-card #card-profile-content.card-profile-content {
+  position: relative !important;
+  z-index: 2 !important;
+  transition: transform 95ms var(--sb-ease-exit), opacity 90ms ease !important;
+  filter: none !important;
+}
+
+html body #login-screen #prescript-login-card #card-profile-content.switching-out {
+  opacity: 0 !important;
+  transform: translate3d(calc(var(--sb-dir, 1) * -14px), 0, 0) scale(0.985) !important;
+  filter: none !important;
+}
+
+/* Coreografia em 3 camadas (overlapping action + follow-through) na entrada do perfil */
+html body #login-screen #prescript-login-card #card-profile-content.sb-entering .card-large-avatar {
+  animation: sbHeroAvatarIn 300ms var(--sb-ease-enter) both !important;
+}
+
+html body #login-screen #prescript-login-card #card-profile-content.sb-entering .card-doctor-name {
+  animation: sbLayerSlideIn 280ms var(--sb-ease-enter) 32ms both !important;
+}
+
+html body #login-screen #prescript-login-card #card-profile-content.sb-entering .card-role-line {
+  animation: sbLayerSlideIn 280ms var(--sb-ease-enter) 58ms both !important;
+}
+
+html body #login-screen #prescript-login-card #card-profile-content.sb-entering .card-reg-grid {
+  animation: sbGridSlideIn 300ms var(--sb-ease-enter) 82ms both !important;
+}
+
+@keyframes sbHeroAvatarIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(calc(var(--sb-dir, 1) * 16px), 0, 0) scale(0.88);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(calc(var(--sb-dir, 1) * -1px), 0, 0) scale(1.025);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sbLayerSlideIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(calc(var(--sb-dir, 1) * 14px), 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sbGridSlideIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(calc(var(--sb-dir, 1) * 9px), 3px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Avatar Hero de 64px com moldura óptica e reflexo especular diagonal */
+html body #login-screen #prescript-login-card .card-large-avatar {
+  position: relative !important;
+  border: 1.5px solid rgba(244, 247, 255, 0.42) !important;
+  box-shadow:
+    0 0 0 3px rgba(11, 17, 36, 0.56),
+    0 0 0 4.5px rgba(124, 200, 255, 0.30),
+    0 12px 26px -6px rgba(4, 8, 22, 0.62),
+    inset 0 1.5px 2px rgba(251, 252, 254, 0.52),
+    inset 0 -3px 6px rgba(7, 10, 20, 0.28) !important;
+  margin-bottom: 8px !important;
+}
+
+html body #login-screen #prescript-login-card .card-large-avatar::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: -40% !important;
+  background: linear-gradient(
+    118deg,
+    transparent 35%,
+    rgba(251, 252, 254, 0.42) 50%,
+    transparent 65%
+  ) !important;
+  transform: translate3d(-115%, 0, 0) rotate(10deg) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html body #login-screen #prescript-login-card #card-profile-content.sb-entering .card-large-avatar::after {
+  animation: sbAvatarSheen 560ms var(--sb-ease-enter) 70ms forwards !important;
+}
+
+/* Micro-feedback dos botões Copiar e Olho (CRM / CNS) */
+html body #login-screen #prescript-login-card button.reg-action-btn {
+  border-radius: 8px !important;
+  transition:
+    transform 180ms var(--sb-ease-tactile),
+    color 160ms ease,
+    background 160ms ease,
+    border-color 160ms ease,
+    box-shadow 180ms ease !important;
+}
+
+html body #login-screen #prescript-login-card button.reg-action-btn:hover {
+  color: #7CC8FF !important;
+  background: rgba(124, 200, 255, 0.18) !important;
+  border-color: rgba(124, 200, 255, 0.34) !important;
+  transform: scale(1.08) !important;
+}
+
+html body #login-screen #prescript-login-card button.reg-action-btn:active {
+  transform: scale(0.90) !important;
+  transition-duration: 75ms !important;
+}
+
+html body #login-screen #prescript-login-card button.reg-action-btn.is-copied {
+  color: #7CC8FF !important;
+  background: rgba(0, 184, 230, 0.22) !important;
+  border-color: rgba(124, 200, 255, 0.56) !important;
+  box-shadow: 0 0 12px rgba(0, 184, 230, 0.36) !important;
+  animation: sbCopyPop 280ms var(--sb-ease-tactile) !important;
+}
+
+html body #login-screen #prescript-login-card button.reg-action-btn.is-copied .sb-check-path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: sbDrawCheck 240ms var(--sb-ease-enter) 40ms forwards;
+}
+
+@keyframes sbCopyPop {
+  0% { transform: scale(0.86); }
+  55% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes sbDrawCheck {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Micro-transição ao revelar / ocultar CNS */
+html body #login-screen #prescript-login-card #cns-val-text.sb-cns-flip {
+  animation: sbCnsReveal 190ms var(--sb-ease-enter) forwards !important;
+}
+
+@keyframes sbCnsReveal {
+  0% {
+    opacity: 0.22;
+    transform: translate3d(0, 4px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Toast de cópia refinado em Liquid Glass (canto superior esquerdo livre, espelhando ...) */
+html body #login-screen #prescript-login-card #card-copy-toast.card-copy-toast {
+  top: 13px !important;
+  bottom: auto !important;
+  left: 14px !important;
+  transform: none !important;
+  background: linear-gradient(135deg, rgba(17, 25, 54, 0.92) 0%, rgba(11, 17, 36, 0.95) 100%) !important;
+  color: #7CC8FF !important;
+  border: 1px solid rgba(124, 200, 255, 0.45) !important;
+  padding: 5px 11px !important;
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  box-shadow:
+    0 10px 24px rgba(4, 8, 22, 0.65),
+    0 0 16px rgba(0, 184, 230, 0.24) !important;
+  animation: sbToastIn 220ms var(--sb-ease-enter) forwards !important;
+}
+
+@keyframes sbToastIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(-6px, 0, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Popover de opções (...) sem animação de filter:blur sobre backdrop-filter */
+html body #login-screen #prescript-login-card #card-more-popover.card-more-menu-popover {
+  animation: sbMoreMenuReveal 200ms var(--sb-ease-enter) forwards !important;
+}
+
+@keyframes sbMoreMenuReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translate3d(0, -6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+/* ==========================================================================
+   4. BOTÃO PRINCIPAL DE LOGIN (#btn-enter-profile) — EXECUTIVE LIQUID GLASS
+   ========================================================================== */
+html body #login-screen #prescript-login-card #btn-enter-profile.btn-main-enter-profile {
+  position: relative !important;
+  isolation: isolate !important;
+  overflow: hidden !important;
+  width: 100% !important;
+  height: 50px !important;
+  min-height: 50px !important;
+  padding: 0 20px !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(124, 200, 255, 0.34) !important;
+  border-top-color: rgba(244, 247, 255, 0.48) !important;
+  border-bottom-color: rgba(0, 184, 230, 0.32) !important;
+  background:
+    radial-gradient(110% 130% at 50% -18%, rgba(124, 200, 255, 0.28) 0%, transparent 56%),
+    linear-gradient(155deg, #215CD4 0%, #2466E5 52%, #2F7DFF 100%) !important;
+  background:
+    radial-gradient(110% 130% at 50% -18%, rgba(124, 200, 255, 0.30) 0%, transparent 56%),
+    linear-gradient(155deg in oklch, #215CD4 0%, #2466E5 52%, #3988ED 100%) !important;
+  color: #FBFCFE !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  gap: 10px !important;
+  box-shadow:
+    0 12px 28px -8px rgba(36, 102, 229, 0.56),
+    0 4px 12px -4px rgba(7, 10, 20, 0.52),
+    inset 0 1px 0.5px rgba(251, 252, 254, 0.46),
+    inset 0 -1.5px 3px rgba(7, 10, 20, 0.24) !important;
+  text-shadow: 0 1px 2px rgba(7, 10, 20, 0.32) !important;
+  filter: none !important;
+  --cta-mx: 50%;
+  --cta-my: 50%;
+  transition:
+    transform 240ms var(--sb-ease-glide),
+    box-shadow 260ms ease,
+    border-color 220ms ease !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile.btn-main-enter-profile::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  padding: 1px !important;
+  background: linear-gradient(
+    140deg,
+    rgba(251, 252, 254, 0.62) 0%,
+    rgba(124, 200, 255, 0.34) 36%,
+    rgba(47, 125, 255, 0.14) 68%,
+    rgba(0, 184, 230, 0.42) 100%
+  ) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  -webkit-mask-composite: xor !important;
+  mask: linear-gradient(#fff 0 0) content-box exclude, linear-gradient(#fff 0 0) !important;
+  mask-composite: exclude !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+  opacity: 0.85 !important;
+  transition: opacity 220ms ease !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile.btn-main-enter-profile::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  background: radial-gradient(
+    170px circle at var(--cta-mx, 50%) var(--cta-my, 50%),
+    rgba(251, 252, 254, 0.28) 0%,
+    rgba(124, 200, 255, 0.14) 42%,
+    transparent 74%
+  ) no-repeat !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+  transition: opacity 240ms ease !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile .sb-cta-sheen {
+  position: absolute !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+  z-index: 2 !important;
+  overflow: hidden !important;
+  border-radius: inherit !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile .sb-cta-sheen::before {
+  content: "" !important;
+  position: absolute !important;
+  top: -30% !important;
+  bottom: -30% !important;
+  left: -45% !important;
+  width: 42% !important;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(251, 252, 254, 0.08) 30%,
+    rgba(251, 252, 254, 0.32) 50%,
+    rgba(124, 200, 255, 0.10) 70%,
+    transparent 100%
+  ) !important;
+  transform: translate3d(0, 0, 0) skewX(-18deg) !important;
+  opacity: 0 !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile:hover .sb-cta-sheen::before,
+html body #login-screen #prescript-login-card #btn-enter-profile.is-profile-synced .sb-cta-sheen::before {
+  animation: sbCtaSheenSweep 580ms var(--sb-ease-enter) forwards !important;
+}
+
+@keyframes sbCtaSheenSweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(-10%, 0, 0) skewX(-18deg);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(380%, 0, 0) skewX(-18deg);
+  }
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile.btn-main-enter-profile:hover {
+  transform: translate3d(0, -2px, 0) !important;
+  background:
+    radial-gradient(110% 130% at 50% -18%, rgba(124, 200, 255, 0.42) 0%, transparent 58%),
+    linear-gradient(150deg, #2466E5 0%, #2F7DFF 48%, #50A0E8 100%) !important;
+  background:
+    radial-gradient(110% 130% at 50% -18%, rgba(124, 200, 255, 0.44) 0%, transparent 58%),
+    linear-gradient(150deg in oklch, #2466E5 0%, #2F7DFF 48%, #50A0E8 100%) !important;
+  border-color: rgba(124, 200, 255, 0.58) !important;
+  border-top-color: rgba(251, 252, 254, 0.68) !important;
+  box-shadow:
+    0 18px 36px -8px rgba(36, 102, 229, 0.66),
+    0 0 26px -4px rgba(0, 184, 230, 0.34),
+    0 4px 12px -2px rgba(7, 10, 20, 0.50),
+    inset 0 1px 1px rgba(251, 252, 254, 0.60),
+    inset 0 -1.5px 3px rgba(7, 10, 20, 0.24) !important;
+  filter: none !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile.btn-main-enter-profile:hover::before,
+html body #login-screen #prescript-login-card #btn-enter-profile.btn-main-enter-profile:hover::after {
+  opacity: 1 !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile.btn-main-enter-profile:active {
+  transform: scale(0.974) translate3d(0, 0.5px, 0) !important;
+  box-shadow:
+    0 6px 16px -4px rgba(36, 102, 229, 0.48),
+    0 2px 6px -2px rgba(7, 10, 20, 0.55),
+    inset 0 1px 0 rgba(251, 252, 254, 0.35) !important;
+  transition-duration: 85ms !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile.btn-main-enter-profile:focus-visible {
+  outline: 2px solid #7CC8FF !important;
+  outline-offset: 3px !important;
+  box-shadow:
+    0 0 0 5px rgba(80, 160, 232, 0.22),
+    0 14px 30px -6px rgba(36, 102, 229, 0.60) !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile.btn-main-enter-profile.is-profile-synced {
+  border-color: rgba(124, 200, 255, 0.62) !important;
+  box-shadow:
+    0 14px 32px -6px rgba(47, 125, 255, 0.62),
+    0 0 22px -4px rgba(0, 184, 230, 0.32),
+    inset 0 1px 1px rgba(251, 252, 254, 0.58) !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile .sb-cta-label-wrap {
+  position: relative !important;
+  z-index: 4 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.32em !important;
+  pointer-events: none !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile .sb-cta-name-slot {
+  display: inline-block !important;
+  will-change: transform, opacity;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile .sb-cta-name-slot.is-morphing {
+  animation: sbCtaNameMorph 240ms var(--sb-ease-enter) forwards !important;
+}
+
+@keyframes sbCtaNameMorph {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--sb-dir, 1) * 7px), 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile .sb-cta-icon-slot {
+  position: relative !important;
+  z-index: 4 !important;
+  width: 18px !important;
+  height: 18px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  pointer-events: none !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile .btn-arrow-icon {
+  width: 16px !important;
+  height: 16px !important;
+  transition: transform 260ms var(--sb-ease-glide), opacity 180ms ease !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile:hover .btn-arrow-icon {
+  transform: translate3d(4.5px, 0, 0) !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile.is-profile-synced .btn-arrow-icon {
+  animation: sbArrowReadyNudge 340ms var(--sb-ease-enter) !important;
+}
+
+@keyframes sbArrowReadyNudge {
+  0% { transform: translate3d(0, 0, 0); }
+  42% { transform: translate3d(4px, 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile .sb-cta-spinner {
+  position: absolute !important;
+  inset: 1px !important;
+  border-radius: 50% !important;
+  border: 2px solid rgba(251, 252, 254, 0.28) !important;
+  border-top-color: #FBFCFE !important;
+  opacity: 0 !important;
+  transform: scale(0.6) !important;
+  pointer-events: none !important;
+  transition: opacity 180ms ease, transform 200ms var(--sb-ease-enter) !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile.is-launching {
+  transform: scale(1.01) translate3d(0, -1px, 0) !important;
+  border-color: rgba(124, 200, 255, 0.78) !important;
+  box-shadow:
+    0 0 0 3px rgba(124, 200, 255, 0.24),
+    0 16px 38px -6px rgba(47, 125, 255, 0.72),
+    0 0 30px rgba(0, 184, 230, 0.44),
+    inset 0 1px 1.5px rgba(251, 252, 254, 0.72) !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile.is-launching .btn-arrow-icon {
+  transform: translate3d(12px, 0, 0) !important;
+  opacity: 0 !important;
+  transition-duration: 180ms !important;
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile.is-launching .sb-cta-spinner {
+  opacity: 1 !important;
+  transform: scale(1) !important;
+  animation: sbSpinnerRotate 620ms linear infinite !important;
+}
+
+@keyframes sbSpinnerRotate {
+  to { transform: rotate(360deg); }
+}
+
+html body #login-screen #prescript-login-card #btn-enter-profile .sb-cta-ripple {
+  position: absolute !important;
+  width: 24px !important;
+  height: 24px !important;
+  margin-left: -12px !important;
+  margin-top: -12px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(
+    circle,
+    rgba(251, 252, 254, 0.56) 0%,
+    rgba(124, 200, 255, 0.34) 45%,
+    transparent 74%
+  ) !important;
+  pointer-events: none !important;
+  z-index: 2 !important;
+  transform: scale(0);
+  opacity: 0.9;
+  animation: sbCtaRippleExpand 480ms var(--sb-ease-enter) forwards !important;
+}
+
+@keyframes sbCtaRippleExpand {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(16);
+    opacity: 0;
+  }
+}
+
+/* ==========================================================================
+   5. BOTÃO SECUNDÁRIO ("Sair da conta local")
+   ========================================================================== */
+html body #login-screen #prescript-login-card #btn-exit-local.btn-exit-ghost {
+  border-radius: 10px !important;
+  padding: 7px 14px !important;
+  color: rgba(174, 187, 232, 0.80) !important;
+  transition:
+    background 200ms ease,
+    color 180ms ease,
+    border-color 200ms ease,
+    transform 180ms var(--sb-ease-glide) !important;
+}
+
+html body #login-screen #prescript-login-card #btn-exit-local.btn-exit-ghost:hover {
+  background: rgba(174, 187, 232, 0.10) !important;
+  border-color: rgba(174, 187, 232, 0.18) !important;
+  color: #F4F7FF !important;
+}
+
+html body #login-screen #prescript-login-card #btn-exit-local.btn-exit-ghost:active {
+  transform: scale(0.97) !important;
+}
+
+html body #login-screen #prescript-login-card #btn-exit-local .exit-ghost-icon {
+  transition: transform 220ms var(--sb-ease-glide), color 180ms ease !important;
+}
+
+html body #login-screen #prescript-login-card #btn-exit-local:hover .exit-ghost-icon {
+  transform: translate3d(-3px, 0, 0) !important;
+}
+
+/* ==========================================================================
+   6. ACESSIBILIDADE & RESPONSIVIDADE
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item,
+  html body #login-screen #prescript-login-card #profile-chips-track .chip-avatar-circle,
+  html body #login-screen #prescript-login-card #profile-chips-track .chip-avatar-circle::after,
+  html body #login-screen #prescript-login-card #profile-chips-track .chip-add-circle svg,
+  html body #login-screen #prescript-login-card #selected-profile-inner-card,
+  html body #login-screen #prescript-login-card #card-profile-content,
+  html body #login-screen #prescript-login-card #card-profile-content *,
+  html body #login-screen #prescript-login-card #btn-enter-profile,
+  html body #login-screen #prescript-login-card #btn-enter-profile *,
+  html body #login-screen #prescript-login-card #btn-enter-profile::after,
+  html body #login-screen #prescript-login-card .unit-popover-glass,
+  html body #login-screen #prescript-login-card #card-more-popover {
+    animation: none !important;
+    transition: opacity 120ms ease, background 120ms ease, border-color 120ms ease !important;
+  }
+
+  html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item:hover,
+  html body #login-screen #prescript-login-card #btn-enter-profile:hover {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html body #login-screen #prescript-login-card #selected-profile-inner-card.selected-profile-inner-card {
+    background: rgba(14, 22, 46, 0.90) !important;
+  }
+  html body #login-screen #prescript-login-card #discrete-unit-selector.discrete-unit-selector {
+    background: rgba(14, 22, 46, 0.88) !important;
+  }
+}
+
+@media (max-width: 420px) {
+  html body #login-screen #prescript-login-card #profile-chips-track.profile-chips-scroller {
+    gap: 8px !important;
+    padding: 14px 6px 10px 6px !important;
+  }
+  html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item {
+    width: 56px !important;
+    min-width: 56px !important;
+    flex: 0 0 56px !important;
+  }
+  html body #login-screen #prescript-login-card #profile-chips-track .chip-avatar-circle {
+    width: 48px !important;
+    height: 48px !important;
+    min-width: 48px !important;
+    min-height: 48px !important;
+  }
+  html body #login-screen #prescript-login-card #profile-chips-track .sb-profile-lens-ring {
+    width: 58px !important;
+    height: 58px !important;
+    margin-left: -29px !important;
+    margin-top: -29px !important;
+  }
+  html body #login-screen #prescript-login-card #profile-chips-track .chip-first-name {
+    max-width: 56px !important;
+    font-size: 11.5px !important;
+  }
+}

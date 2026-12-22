@@ -1,0 +1,764 @@
+/* ============================================================================
+   PRESCRIPT CLOUD — LOADING & LOGOUT ULTRA-MINIMALISTA (SEM CARD / SEM RUÍDO)
+   Apenas 3 elementos flutuando sobre vidro fosco escuro:
+   1) Logotipo P flutuante com aro fino (1.5px)
+   2) Uma linha única de título (sentence case)
+   3) Barra fina de progresso (2px · 144px)
+   ============================================================================ */
+
+html body #loading-screen,
+html body #logout-glass-screen {
+  background: rgba(5, 9, 18, 0.88) !important;
+  backdrop-filter: blur(24px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(135%) !important;
+}
+
+/* Remove qualquer pseudo-elemento legado de spinner/grade */
+html body #loading-screen::before,
+html body #loading-screen::after,
+html body #logout-glass-screen::before,
+html body #logout-glass-screen::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* Container totalmente sem caixa, sem borda e sem sombra */
+html body #loading-screen .logout-vault-card,
+html body #logout-glass-screen .logout-vault-card {
+  position: relative !important;
+  width: auto !important;
+  min-width: 220px !important;
+  max-width: calc(100vw - 32px) !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 0 !important;
+  animation: dsSimpleFadeIn 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+
+@keyframes dsSimpleFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Oculta todos os ornamentos e textos redundantes (IDs preservados no DOM para o JS) */
+html body #loading-screen .ds-load-prism-glint,
+html body #logout-glass-screen .ds-load-prism-glint,
+html body #loading-screen .logout-specular-edge,
+html body #logout-glass-screen .logout-specular-edge,
+html body #loading-screen .logout-ambient-glow,
+html body #logout-glass-screen .logout-ambient-glow,
+html body #loading-screen .logout-security-pill,
+html body #logout-glass-screen .logout-security-pill,
+html body #loading-screen .logout-lock-badge,
+html body #logout-glass-screen .logout-lock-badge,
+html body #loading-screen .logout-tile-shimmer,
+html body #logout-glass-screen .logout-tile-shimmer,
+html body #loading-screen .ds-load-eyebrow,
+html body #logout-glass-screen .ds-load-eyebrow,
+html body #loading-screen .logout-subtitle,
+html body #logout-glass-screen .logout-subtitle,
+html body #loading-screen .logout-meter-meta,
+html body #logout-glass-screen .logout-meter-meta,
+html body #loading-screen .logout-meter-light,
+html body #logout-glass-screen .logout-meter-light,
+html body #loading-screen .logout-security-footer,
+html body #logout-glass-screen .logout-security-footer,
+html body #loading-screen .logout-orbit-halo-wide,
+html body #logout-glass-screen .logout-orbit-halo-wide,
+html body #loading-screen .logout-orbit-halo-mid,
+html body #logout-glass-screen .logout-orbit-halo-mid,
+html body #loading-screen .logout-orbit-tip-glow,
+html body #logout-glass-screen .logout-orbit-tip-glow {
+  display: none !important;
+}
+
+/* 1. Logotipo P flutuante limpo com aro fino minimalista */
+html body #loading-screen .logout-hero-container,
+html body #logout-glass-screen .logout-hero-container {
+  position: relative !important;
+  width: 72px !important;
+  height: 72px !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+html body #loading-screen .logout-orbital-ring,
+html body #logout-glass-screen .logout-orbital-ring,
+html body #loading-screen .logout-orbital-ring svg,
+html body #logout-glass-screen .logout-orbital-ring svg {
+  width: 72px !important;
+  height: 72px !important;
+}
+
+html body #loading-screen .logout-orbit-bg,
+html body #logout-glass-screen .logout-orbit-bg {
+  stroke: rgba(255, 255, 255, 0.08) !important;
+  stroke-width: 1.8 !important;
+}
+
+html body #loading-screen .logout-orbit-beam,
+html body #logout-glass-screen .logout-orbit-beam {
+  stroke: #7cc8ff !important;
+  stroke-width: 2.2 !important;
+  opacity: 0.9 !important;
+}
+
+html body #loading-screen .logout-orbit-beam-svg,
+html body #logout-glass-screen .logout-orbit-beam-svg {
+  animation-duration: 1.35s !important;
+}
+
+/* Remove o quadrado/caixa ao redor do P — apenas o símbolo puro flutuando */
+html body #loading-screen .logout-emblem-tile,
+html body #logout-glass-screen .logout-emblem-tile {
+  width: auto !important;
+  height: auto !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+html body #loading-screen .logout-emblem-img,
+html body #logout-glass-screen .logout-emblem-img {
+  width: 22px !important;
+  height: 28px !important;
+  filter: none !important;
+  opacity: 0.94 !important;
+}
+
+/* 2. Uma única linha de título discreta */
+html body #loading-screen .logout-content-block,
+html body #logout-glass-screen .logout-content-block {
+  margin-top: 20px !important;
+  text-align: center !important;
+}
+
+html body #loading-screen .logout-title,
+html body #logout-glass-screen .logout-title {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 14px !important;
+  line-height: 1.3 !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.01em !important;
+  text-transform: none !important;
+  color: rgba(244, 246, 250, 0.86) !important;
+  text-shadow: none !important;
+  margin: 0 !important;
+}
+
+/* 3. Barra fina minimalista de 2px (144px de largura) */
+html body #loading-screen .logout-meter-container,
+html body #logout-glass-screen .logout-meter-container {
+  margin-top: 16px !important;
+  width: 144px !important;
+  max-width: 144px !important;
+  padding: 0 !important;
+  border: none !important;
+}
+
+html body #loading-screen .logout-meter-track,
+html body #logout-glass-screen .logout-meter-track {
+  width: 100% !important;
+  height: 2px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.10) !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+
+html body #loading-screen .logout-meter-fill,
+html body #logout-glass-screen .logout-meter-fill {
+  height: 100% !important;
+  border-radius: 999px !important;
+  background: #7cc8ff !important;
+  box-shadow: none !important;
+  transition: width 320ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body #loading-screen .logout-orbit-beam-svg,
+  html body #logout-glass-screen .logout-orbit-beam-svg,
+  html body #loading-screen .logout-vault-card,
+  html body #logout-glass-screen .logout-vault-card {
+    animation: none !important;
+  }
+}
+
+@media print {
+  #loading-screen,
+  #logout-glass-screen {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}
+
+/* ============================================================================
+   PRESCRIPT — LOADING CINEMATOGRÁFICO PÓS-AUTENTICAÇÃO (Seções 03 a 15)
+   Paleta: #070A14 · #0B1124 · #0A0F22 · #111936 · #182348 · #2466E5 ·
+           #2F7DFF · #50A0E8 · #6FB3FF · #7CC8FF · #F4F7FF · #FBFCFE
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   SEÇÃO 03 — DISSOLUÇÃO CONTÍNUA LOGIN → LOADING (180–250ms sobrepostos)
+   ---------------------------------------------------------------------------- */
+html.rx-login-receding #login-screen #prescript-login-card {
+  opacity: 0 !important;
+  transform: scale(0.975) translate3d(0, 0, 0) !important;
+  filter: none !important;
+  pointer-events: none !important;
+  transition:
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+html.rx-login-receding #login-screen .portal-ambient-topbar {
+  opacity: 0 !important;
+  transform: translate3d(0, -6px, 0) !important;
+  transition:
+    opacity 160ms cubic-bezier(0.4, 0, 1, 1),
+    transform 180ms cubic-bezier(0.4, 0, 1, 1) !important;
+}
+
+/* Elementos médicos 3D perdem contraste e nitidez enquanto a luz central sustenta continuidade */
+html.rx-login-receding #prescript-parallax-stage .layer-fundo,
+html.rx-login-receding #prescript-parallax-stage .layer-meio,
+html.rx-login-receding #prescript-parallax-stage .layer-frente {
+  opacity: 0.24 !important;
+  filter: brightness(0.68) contrast(0.84) blur(2.5px) !important;
+  transition:
+    opacity 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 230ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   SEÇÕES 06, 07, 08, 09 — PALCO DO LOADING, 3 CAMADAS DE LUZ E LOGOTIPO
+   ---------------------------------------------------------------------------- */
+html body #loading-screen {
+  --rx-fade-in: 220ms;
+  --rx-p-delay: 110ms;
+  --rx-p-dur: 240ms;
+  --rx-x-delay: 180ms;
+  --rx-x-dur: 210ms;
+  --rx-flash: 200ms;
+  --rx-exit: 430ms;
+  overflow: hidden;
+  isolation: isolate;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+  filter: none !important;
+  transition: none !important;
+}
+
+/* Camada 1 — Iluminação Ambiental (azul-marinho profundo OKLCH + vinheta discreta) */
+#loading-screen .rx-landscape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 64% 56% at 50% 48% in oklch, oklch(0.23 0.062 254 / 0.88) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 52% at 22% 18% in oklch, oklch(0.20 0.052 258 / 0.56) 0%, transparent 64%),
+    radial-gradient(ellipse 60% 54% at 80% 88% in oklch, oklch(0.21 0.058 250 / 0.52) 0%, transparent 62%),
+    linear-gradient(155deg in oklch, #0B1124 0%, #0A0F22 46%, #070A14 100%);
+  will-change: opacity;
+}
+
+#loading-screen .rx-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 80% 78% at 50% 48%,
+    transparent 44%,
+    rgba(7, 10, 20, 0.34) 78%,
+    rgba(7, 10, 20, 0.68) 100%
+  );
+}
+
+html body #loading-screen.rx-quick {
+  --rx-fade-in: 140ms;
+  --rx-p-delay: 40ms;
+  --rx-p-dur: 170ms;
+  --rx-x-delay: 90ms;
+  --rx-x-dur: 150ms;
+  --rx-flash: 110ms;
+}
+
+html body #loading-screen.rx-return {
+  --rx-fade-in: 170ms;
+  --rx-p-delay: 65ms;
+  --rx-p-dur: 195ms;
+  --rx-x-delay: 125ms;
+  --rx-x-dur: 175ms;
+  --rx-flash: 150ms;
+}
+
+html body #loading-screen.is-closing {
+  opacity: 1 !important;
+  filter: none !important;
+  transform: none !important;
+  pointer-events: none !important;
+}
+
+/* Cenário topográfico 3D com área de respiro central ampliada (~+15%) */
+#loading-screen .rx-topography {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.84;
+  -webkit-mask-image: radial-gradient(
+    ellipse 56vmin 50vmin at 50% 50%,
+    transparent 18%,
+    rgba(0, 0, 0, 0.14) 42%,
+    rgba(0, 0, 0, 0.78) 76%,
+    #000 95%
+  );
+  mask-image: radial-gradient(
+    ellipse 56vmin 50vmin at 50% 50%,
+    transparent 18%,
+    rgba(0, 0, 0, 0.14) 42%,
+    rgba(0, 0, 0, 0.78) 76%,
+    #000 95%
+  );
+  will-change: opacity, transform;
+}
+
+#loading-screen .rx-topography::before,
+#loading-screen .rx-topography canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#loading-screen .rx-topography::before {
+  content: "";
+  opacity: 0.68;
+  background: center / cover no-repeat url("../../assets/splash/topography-1440.webp?v=5");
+}
+
+@media (orientation: portrait) {
+  #loading-screen .rx-topography::before {
+    background-image: url("../../assets/splash/topography-576.webp?v=5");
+  }
+}
+
+#loading-screen .rx-topography.is-live::before {
+  opacity: 0;
+}
+
+/* Palco central do símbolo Px */
+#loading-screen .rx-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(140px, 28vmin, 268px);
+  max-width: 56vmin;
+  isolation: isolate;
+  will-change: transform, opacity;
+}
+
+/* Camada 2 — Iluminação Central (halo radial safira suave atrás do logotipo) */
+#loading-screen .rx-stage::before {
+  content: "";
+  position: absolute;
+  inset: -66%;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 50% in oklch,
+    oklch(0.68 0.115 240 / 0.20) 0%,
+    oklch(0.54 0.135 256 / 0.085) 36%,
+    transparent 68%
+  );
+  z-index: -1;
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#loading-screen .rx-signature {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 10px 22px rgba(7, 10, 20, 0.44));
+  will-change: transform, opacity;
+}
+
+#loading-screen .rx-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#loading-screen :is(.rx-aura, .rx-light, .rx-glint, .rx-dust) {
+  opacity: 0;
+}
+
+#loading-screen .rx-dust {
+  display: none !important;
+}
+
+#loading-screen .rx-trace {
+  stroke-dashoffset: 0;
+}
+
+/* ----------------------------------------------------------------------------
+   ANIMAÇÕES COM MOVIMENTO HABILITADO
+   ---------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* 0–220ms: cenário emerge gradualmente sobre a dissolução do login */
+  #loading-screen.is-open .rx-landscape {
+    animation: rxLandscapeIn var(--rx-fade-in) cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* 80–300ms: topografia emerge da escuridão sem cortes secos */
+  #loading-screen.is-open .rx-topography {
+    animation: rxTopoIn 260ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
+  }
+
+  #loading-screen .rx-topography::before {
+    transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: rxTerrainAdvance 8s ease-in-out infinite alternate;
+  }
+
+  #loading-screen .rx-topography.is-live::before {
+    animation-play-state: paused;
+  }
+
+  #loading-screen .rx-topography.is-live canvas {
+    animation: rxTerrainReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Seção 07 — Materialização de precisão do P (0%->100%, scale 0.94->1, blur 4px->0; ZERO rotação/bounce) */
+  #loading-screen.is-open .rx-letter {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rxLetterPIn var(--rx-p-dur) cubic-bezier(0.16, 1, 0.3, 1) var(--rx-p-delay) both;
+  }
+
+  /* Silhueta azul escurecida da caneta acompanha suavemente a materialização do P */
+  #loading-screen.is-open .rx-pen-base {
+    animation: rxPenBaseIn var(--rx-p-dur) cubic-bezier(0.22, 1, 0.36, 1) var(--rx-p-delay) both;
+  }
+
+  /* Seção 07 — Letra X entra 68ms após o P com deslocamento vertical de 4px (ZERO rotação/elasticidade) */
+  #loading-screen.is-open .rx-cross {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rxLetterXIn var(--rx-x-dur) cubic-bezier(0.22, 1, 0.36, 1) var(--rx-x-delay) both;
+  }
+
+  /* Camada 2 — Halo central progressivo durante materialização */
+  #loading-screen.is-open .rx-aura {
+    transform-origin: center;
+    animation: rxAuraRise 460ms cubic-bezier(0.16, 1, 0.3, 1) 90ms both;
+  }
+
+  /* Camada 3 — Iluminação dinâmica sincronizada ao traço da caneta (sem neon estourado) */
+  #loading-screen .rx-trace {
+    stroke-dashoffset: var(--rx-left, 1);
+  }
+
+  #loading-screen.rx-writing .rx-light {
+    opacity: 1;
+    transition: opacity 75ms ease-out;
+  }
+
+  #loading-screen .rx-tip {
+    filter:
+      drop-shadow(0 0 6px rgba(251, 252, 254, 0.92))
+      drop-shadow(0 0 15px rgba(124, 200, 255, 0.72))
+      drop-shadow(0 0 26px rgba(80, 160, 232, 0.34));
+  }
+
+  #loading-screen .rx-tail {
+    opacity: 0.62;
+    stroke-dashoffset: calc(var(--rx-left, 1) - 0.935);
+    filter: blur(7px);
+  }
+
+  /* Seção 09 — Confirmação visual serena na ponta da caneta (800–1000ms) */
+  #loading-screen.rx-sealed .rx-glint {
+    transform-origin: 942px 158px;
+    animation: rxSealGlint var(--rx-flash) cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  #loading-screen.rx-sealed .rx-stage::before {
+    animation: rxCentralConfirm 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* Quando o carregamento real demora mais, mantém marca estável com respiração ambiental quase imperceptível */
+  #loading-screen.rx-waiting .rx-stage::before {
+    animation: rxAmbientHold 2.4s ease-in-out infinite alternate;
+  }
+
+  /* Seção 10 — Saída: cenário e halo se dissipam enquanto o logotipo percorre a curva Bézier até a barra lateral */
+  #loading-screen.is-closing .rx-landscape {
+    animation: rxLandscapeOut var(--rx-exit) cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+
+  #loading-screen.is-closing .rx-topography {
+    animation: rxTopoOut var(--rx-exit) cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+
+  #loading-screen.is-closing .rx-stage::before,
+  #loading-screen.is-closing .rx-aura {
+    opacity: 0 !important;
+    transition: opacity 150ms cubic-bezier(0.4, 0, 1, 1) !important;
+  }
+
+  /* Fallback elegante quando a barra lateral está recolhida/indisponível */
+  #loading-screen.is-closing:not(.rx-dock) .rx-stage {
+    animation: rxCompactExit var(--rx-exit) cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Durante o dock em curva Bézier, script.js conduz translate3d + scale com precisão geométrica */
+  #loading-screen.is-closing.rx-dock .rx-stage,
+  #loading-screen.is-closing.rx-dock .rx-signature {
+    animation: none !important;
+  }
+
+  /* Logo da barra lateral aguarda invisível até o handoff atômico nos últimos 12% do encaixe */
+  #sidebar-logo-tile .sidebar-logo-img.rx-arriving {
+    opacity: var(--rx-arrive-op, 0) !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* Modo quick: materialização concisa e limpa */
+  #loading-screen.rx-quick .rx-letter,
+  #loading-screen.rx-quick .rx-cross {
+    animation-duration: 150ms;
+  }
+}
+
+@keyframes rxLandscapeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes rxLandscapeOut {
+  0%   { opacity: 1; }
+  22%  { opacity: 0.92; }
+  100% { opacity: 0; }
+}
+
+@keyframes rxTopoIn {
+  from { opacity: 0; transform: scale(1.018); }
+  to   { opacity: 0.84; transform: scale(1); }
+}
+
+@keyframes rxTopoOut {
+  0%   { opacity: 0.84; transform: scale(1); }
+  70%  { opacity: 0; transform: scale(1.028); }
+  100% { opacity: 0; transform: scale(1.028); }
+}
+
+@keyframes rxTerrainAdvance {
+  from { transform: scale(1) translate3d(0, 0, 0); }
+  to   { transform: scale(1.045) translate3d(0, 1%, 0); }
+}
+
+@keyframes rxTerrainReveal {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes rxLetterPIn {
+  0%   { opacity: 0; transform: scale(0.94); filter: blur(4px); }
+  100% { opacity: 1; transform: scale(1);    filter: blur(0px); }
+}
+
+@keyframes rxPenBaseIn {
+  0%   { opacity: 0; }
+  100% { opacity: 0.16; }
+}
+
+@keyframes rxLetterXIn {
+  0%   { opacity: 0; transform: translate3d(0, 4px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes rxAuraRise {
+  0%   { opacity: 0; transform: scale(0.76); }
+  100% { opacity: 0.56; transform: scale(1); }
+}
+
+@keyframes rxSealGlint {
+  0%   { opacity: 0; transform: scale(0.32); }
+  32%  { opacity: 0.92; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.18, 0.72); }
+}
+
+@keyframes rxCentralConfirm {
+  0%   { opacity: 0.85; transform: scale(1); }
+  45%  { opacity: 1;    transform: scale(1.14); }
+  100% { opacity: 0.82; transform: scale(1.06); }
+}
+
+@keyframes rxAmbientHold {
+  from { opacity: 0.74; transform: scale(1.02); }
+  to   { opacity: 0.92; transform: scale(1.07); }
+}
+
+@keyframes rxCompactExit {
+  0%   { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.95); }
+}
+
+/* ----------------------------------------------------------------------------
+   SEÇÃO 11 — REVELAÇÃO HIERÁRQUICA DA INTERFACE PRINCIPAL (TEMPORÁRIA)
+   Ordem:
+     1. Fundo azul-marinho (#app-interface)
+     2. Estrutura da barra lateral (#prescript-nav-sidebar)
+     3. Encaixe do logotipo (#sidebar-logo-tile)
+     4. Título Prescript e informações da barra lateral
+     5. Painel de preenchimento da prescrição (#prescription-pro-sidebar)
+     6. Pré-visualização da folha branca (.preview-pane / #preview-container)
+        -> branco pleno APENAS APÓS o encaixe do logotipo!
+     7. Elementos secundários (#sidebar-footer-profile, #floating-actions-container)
+   ---------------------------------------------------------------------------- */
+/* Enquanto #app-interface está em preparação sob o loading, neutraliza .app-fade-in legado
+   para garantir medição 0.0px do #sidebar-logo-tile sem saltos de transform */
+html body #app-interface.rx-app-standby,
+html body #app-interface.rx-app-reveal {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Estado inicial antes do encaixe: estrutura posicionada (0px drift), conteúdos aguardando hierarquia */
+  html body #app-interface.rx-app-standby #prescript-nav-sidebar,
+  html body #app-interface.rx-app-standby #prescription-pro-sidebar,
+  html body #app-interface.rx-app-standby .preview-pane,
+  html body #app-interface.rx-app-standby #preview-container,
+  html body #app-interface.rx-app-standby #pz-hud,
+  html body #app-interface.rx-app-standby #floating-actions-container {
+    opacity: 0 !important;
+  }
+
+  /* 2. Estrutura da barra lateral (delay 30ms) */
+  html body #app-interface.rx-app-reveal #prescript-nav-sidebar {
+    animation: rxPanelIn 320ms cubic-bezier(0.22, 1, 0.36, 1) 30ms both !important;
+  }
+
+  /* 4. Título Prescript e blocos da barra lateral (revelados APÓS a chegada do logo no tile em ~430ms) */
+  html body #app-interface.rx-app-reveal #sidebar-brand-text {
+    animation: rxSoftSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 390ms both !important;
+  }
+  html body #app-interface.rx-app-reveal #sidebar-unit-wrapper {
+    animation: rxSoftSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 355ms both !important;
+  }
+  html body #app-interface.rx-app-reveal #sidebar-search-wrapper {
+    animation: rxSoftSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 395ms both !important;
+  }
+  html body #app-interface.rx-app-reveal #sidebar-nav-list {
+    animation: rxSoftSlideIn 280ms cubic-bezier(0.16, 1, 0.3, 1) 425ms both !important;
+  }
+
+  /* 5. Painel de preenchimento da prescrição (delay 250ms) */
+  html body #app-interface.rx-app-reveal #prescription-pro-sidebar {
+    animation: rxFormIn 340ms cubic-bezier(0.16, 1, 0.3, 1) 250ms both !important;
+  }
+
+  /* 6. Pré-visualização da folha branca: permanece oculta durante todo o voo e atinge luminosidade plena APÓS o encaixe (~430ms) */
+  html body #app-interface.rx-app-reveal .preview-pane {
+    animation: rxPreviewStageIn 320ms cubic-bezier(0.22, 1, 0.36, 1) 370ms both !important;
+  }
+  html body #app-interface.rx-app-reveal #preview-container {
+    animation: rxSheetExpose 340ms cubic-bezier(0.16, 1, 0.3, 1) 425ms both !important;
+  }
+
+  /* 7. Elementos secundários (rodapé do perfil, ações flutuantes e barra inferior do preview) */
+  html body #app-interface.rx-app-reveal #sidebar-footer-profile {
+    animation: rxSoftSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 440ms both !important;
+  }
+  html body #app-interface.rx-app-reveal #floating-actions-container,
+  html body #app-interface.rx-app-reveal #pz-hud,
+  html body #app-interface.rx-app-reveal .preview-zoom-bar {
+    animation: rxSoftSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 465ms both !important;
+  }
+}
+
+@keyframes rxPanelIn {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes rxSoftSlideIn {
+  0%   { opacity: 0; transform: translate3d(0, 6px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes rxFormIn {
+  0%   { opacity: 0; transform: translate3d(0, 9px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes rxPreviewStageIn {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* Não altera transform em #preview-container para preservar 100% a geometria de zoom/pan */
+@keyframes rxSheetExpose {
+  0%   { opacity: 0; filter: brightness(0.70) contrast(0.94); }
+  45%  { opacity: 0.68; filter: brightness(0.84) contrast(0.97); }
+  100% { opacity: 1; filter: brightness(1) contrast(1); }
+}
+
+/* ----------------------------------------------------------------------------
+   SEÇÃO 15 — MOVIMENTO REDUZIDO (prefers-reduced-motion: reduce)
+   Transição simples por opacidade, sem trajetória espacial, pulsação ou relevo móvel
+   ---------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html body #loading-screen,
+  #loading-screen .rx-landscape,
+  #loading-screen .rx-topography,
+  #loading-screen .rx-stage,
+  #loading-screen .rx-letter,
+  #loading-screen .rx-cross,
+  #loading-screen .rx-pen-base,
+  #loading-screen .rx-aura,
+  #loading-screen .rx-glint {
+    animation: none !important;
+    filter: none !important;
+  }
+  #loading-screen .rx-trace {
+    stroke-dashoffset: 0 !important;
+  }
+  #loading-screen.is-open {
+    transition: opacity 200ms ease !important;
+  }
+  #loading-screen.is-closing {
+    opacity: 0 !important;
+    transition: opacity 210ms ease !important;
+  }
+  html.rx-login-receding #login-screen #prescript-login-card,
+  html.rx-login-receding #prescript-parallax-stage .parallax-layer {
+    transition: opacity 150ms ease !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}

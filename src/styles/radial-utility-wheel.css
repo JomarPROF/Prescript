@@ -1,0 +1,407 @@
+/* ==========================================================================
+   RODA DE UTILITÁRIOS — LIQUID GLASS RADIAL MENU (radial-utility-wheel.css)
+   Acionamento: segurar botão direito do mouse → mover até a ação → soltar.
+   Design minimalista em glassmorphism / Liquid Glass, 100% GPU-accelerated.
+   ========================================================================== */
+
+#prescript-radial-wheel {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483000 !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 160ms cubic-bezier(0.7, 0, 0.84, 0), visibility 0ms linear 160ms;
+}
+
+#prescript-radial-wheel.is-open {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0ms linear 0ms;
+}
+
+/* Sutil escurecimento periférico quase imperceptível para foco óptico sem poluir */
+#prescript-radial-wheel .rw-backdrop {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at var(--rw-x, 50%) var(--rw-y, 50%), rgba(6, 11, 24, 0.08) 0%, rgba(4, 8, 18, 0.24) 42%, rgba(3, 6, 14, 0.34) 100%);
+  opacity: 0;
+  transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#prescript-radial-wheel.is-open .rw-backdrop {
+  opacity: 1;
+}
+
+/* Container central posicionado no ponto do clique */
+#prescript-radial-wheel .rw-anchor {
+  position: fixed;
+  left: var(--rw-x, 50%);
+  top: var(--rw-y, 50%);
+  width: 244px;
+  height: 244px;
+  margin-left: -122px;
+  margin-top: -122px;
+  transform: scale(0.84) translateZ(0);
+  opacity: 0;
+  will-change: transform, opacity;
+  transition:
+    transform 210ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 170ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#prescript-radial-wheel.is-open .rw-anchor {
+  transform: scale(1) translateZ(0);
+  opacity: 1;
+}
+
+#prescript-radial-wheel.is-confirming .rw-anchor {
+  transform: scale(1.055) translateZ(0);
+  opacity: 0;
+  transition:
+    transform 160ms cubic-bezier(0.7, 0, 0.84, 0),
+    opacity 150ms cubic-bezier(0.7, 0, 0.84, 0);
+}
+
+#prescript-radial-wheel.is-cancelling .rw-anchor {
+  transform: scale(0.90) translateZ(0);
+  opacity: 0;
+  transition:
+    transform 140ms cubic-bezier(0.7, 0, 0.84, 0),
+    opacity 130ms cubic-bezier(0.7, 0, 0.84, 0);
+}
+
+/* Anel principal Liquid Glass (lente fosca minimalista) */
+#prescript-radial-wheel .rw-ring-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background:
+    radial-gradient(120% 100% at 22% 14%, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.02) 48%, transparent 72%),
+    linear-gradient(160deg, rgba(16, 28, 56, 0.78) 0%, rgba(8, 15, 32, 0.84) 100%);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 24px 64px -14px rgba(0, 0, 0, 0.78),
+    0 4px 16px -4px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(124, 200, 255, 0.10);
+  overflow: hidden;
+}
+
+/* Camada SVG de setores e divisórias ultra-finas */
+#prescript-radial-wheel .rw-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+#prescript-radial-wheel .rw-divider {
+  stroke: rgba(255, 255, 255, 0.065);
+  stroke-width: 1;
+}
+
+#prescript-radial-wheel .rw-wedge-bg {
+  fill: transparent;
+  transition: fill 130ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#prescript-radial-wheel .rw-wedge-bg.is-active {
+  fill: rgba(124, 200, 255, 0.15);
+}
+
+#prescript-radial-wheel .rw-wedge-bg.is-active.is-danger {
+  fill: rgba(244, 63, 94, 0.17);
+}
+
+#prescript-radial-wheel .rw-wedge-rim {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke 130ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#prescript-radial-wheel .rw-wedge-rim.is-active {
+  stroke: rgba(124, 200, 255, 0.88);
+}
+
+#prescript-radial-wheel .rw-wedge-rim.is-active.is-danger {
+  stroke: rgba(251, 113, 133, 0.90);
+}
+
+/* Itens radiais (6 setores) */
+#prescript-radial-wheel .rw-items-layer {
+  position: absolute;
+  inset: 0;
+}
+
+#prescript-radial-wheel .rw-item {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 68px;
+  margin-left: -34px;
+  margin-top: -22px;
+  height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: rgba(226, 232, 240, 0.72);
+  transform: translate3d(var(--ix, 0px), var(--iy, 0px), 0) scale(0.86);
+  opacity: 0;
+  transition:
+    transform 190ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 120ms ease;
+  transition-delay: var(--rw-stagger, 0ms);
+}
+
+#prescript-radial-wheel.is-open .rw-item {
+  transform: translate3d(var(--ix, 0px), var(--iy, 0px), 0) scale(1);
+  opacity: 1;
+}
+
+#prescript-radial-wheel.is-open .rw-item.is-active {
+  transition-delay: 0ms;
+  transform: translate3d(var(--ix, 0px), var(--iy, 0px), 0) scale(1.09);
+  color: #ffffff;
+}
+
+#prescript-radial-wheel.is-open .rw-item.is-active .rw-item-icon {
+  color: #7cc8ff;
+  filter: drop-shadow(0 0 8px rgba(124, 200, 255, 0.45));
+}
+
+#prescript-radial-wheel.is-open .rw-item.is-danger.is-active {
+  color: #ffe4e6;
+}
+
+#prescript-radial-wheel.is-open .rw-item.is-danger.is-active .rw-item-icon {
+  color: #fb7185;
+  filter: drop-shadow(0 0 8px rgba(251, 113, 133, 0.45));
+}
+
+#prescript-radial-wheel.is-open .rw-item.is-disabled {
+  opacity: 0.36;
+}
+
+#prescript-radial-wheel .rw-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: rgba(203, 213, 225, 0.85);
+  transition: color 120ms ease, filter 120ms ease;
+}
+
+#prescript-radial-wheel .rw-item-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-align: center;
+}
+
+#prescript-radial-wheel .rw-item.is-active .rw-item-label {
+  font-weight: 600;
+}
+
+/* Lente central (hub de cancelamento + feedback da ação selecionada) */
+#prescript-radial-wheel .rw-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 78px;
+  height: 78px;
+  margin-left: -39px;
+  margin-top: -39px;
+  border-radius: 999px;
+  background:
+    radial-gradient(100% 100% at 30% 20%, rgba(255, 255, 255, 0.14) 0%, rgba(12, 22, 44, 0.90) 75%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    0 8px 24px -6px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px;
+  text-align: center;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+#prescript-radial-wheel .rw-hub.has-selection {
+  border-color: rgba(124, 200, 255, 0.42);
+  box-shadow:
+    0 8px 24px -6px rgba(0, 0, 0, 0.72),
+    0 0 18px -6px rgba(124, 200, 255, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+#prescript-radial-wheel .rw-hub.has-selection.is-danger {
+  border-color: rgba(251, 113, 133, 0.48);
+  box-shadow:
+    0 8px 24px -6px rgba(0, 0, 0, 0.72),
+    0 0 18px -6px rgba(244, 63, 94, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Indicador direcional fino na borda do hub apontando para o cursor */
+#prescript-radial-wheel .rw-pointer-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  opacity: 0;
+  transform: rotate(var(--rw-angle, 0deg));
+  transition: opacity 120ms ease;
+}
+
+#prescript-radial-wheel .rw-hub.has-selection .rw-pointer-ring {
+  opacity: 1;
+}
+
+#prescript-radial-wheel .rw-pointer-dot {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 999px;
+  background: #7cc8ff;
+  box-shadow: 0 0 10px rgba(124, 200, 255, 0.95);
+}
+
+#prescript-radial-wheel .rw-hub.is-danger .rw-pointer-dot {
+  background: #fb7185;
+  box-shadow: 0 0 10px rgba(251, 113, 133, 0.95);
+}
+
+#prescript-radial-wheel .rw-hub-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #50a0e8;
+  box-shadow: 0 0 8px rgba(80, 160, 232, 0.75);
+  margin-bottom: 2px;
+}
+
+#prescript-radial-wheel .rw-hub.has-selection .rw-hub-dot {
+  display: none;
+}
+
+#prescript-radial-wheel .rw-hub-title {
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(244, 247, 255, 0.94);
+  line-height: 1.15;
+  max-width: 68px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#prescript-radial-wheel .rw-hub:not(.has-selection) .rw-hub-title {
+  font-weight: 500;
+  color: rgba(203, 213, 225, 0.62);
+  font-size: 10px;
+}
+
+#prescript-radial-wheel .rw-hub-sub {
+  font-size: 9px;
+  font-weight: 500;
+  color: rgba(148, 163, 184, 0.75);
+  line-height: 1.1;
+}
+
+/* ---------- Tema Claro (classic-light) ---------- */
+html[data-theme="classic-light"] #prescript-radial-wheel .rw-ring-glass {
+  background:
+    radial-gradient(120% 100% at 22% 14%, rgba(255, 255, 255, 0.92) 0%, rgba(241, 245, 249, 0.82) 100%);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow:
+    0 24px 60px -16px rgba(15, 23, 42, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+html[data-theme="classic-light"] #prescript-radial-wheel .rw-divider {
+  stroke: rgba(15, 23, 42, 0.08);
+}
+
+html[data-theme="classic-light"] #prescript-radial-wheel .rw-item {
+  color: rgba(30, 41, 59, 0.78);
+}
+
+html[data-theme="classic-light"] #prescript-radial-wheel .rw-item-icon {
+  color: rgba(51, 65, 85, 0.86);
+}
+
+html[data-theme="classic-light"] #prescript-radial-wheel.is-open .rw-item.is-active {
+  color: #0f172a;
+}
+
+html[data-theme="classic-light"] #prescript-radial-wheel.is-open .rw-item.is-active .rw-item-icon {
+  color: #2563eb;
+  filter: none;
+}
+
+html[data-theme="classic-light"] #prescript-radial-wheel.is-open .rw-item.is-danger.is-active,
+html[data-theme="classic-light"] #prescript-radial-wheel.is-open .rw-item.is-danger.is-active .rw-item-icon {
+  color: #e11d48;
+  filter: none;
+}
+
+html[data-theme="classic-light"] #prescript-radial-wheel .rw-wedge-bg.is-active {
+  fill: rgba(37, 99, 235, 0.12);
+}
+
+html[data-theme="classic-light"] #prescript-radial-wheel .rw-wedge-rim.is-active {
+  stroke: rgba(37, 99, 235, 0.78);
+}
+
+html[data-theme="classic-light"] #prescript-radial-wheel .rw-hub {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.18);
+}
+
+html[data-theme="classic-light"] #prescript-radial-wheel .rw-hub-title {
+  color: #0f172a;
+}
+
+html[data-theme="classic-light"] #prescript-radial-wheel .rw-hub:not(.has-selection) .rw-hub-title {
+  color: rgba(71, 85, 105, 0.72);
+}
+
+/* ---------- Reduced Motion & Print ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #prescript-radial-wheel,
+  #prescript-radial-wheel .rw-backdrop,
+  #prescript-radial-wheel .rw-anchor,
+  #prescript-radial-wheel .rw-item,
+  #prescript-radial-wheel .rw-wedge-bg,
+  #prescript-radial-wheel .rw-wedge-rim {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+@media print {
+  #prescript-radial-wheel,
+  #prescript-rw-toast {
+    display: none !important;
+  }
+}

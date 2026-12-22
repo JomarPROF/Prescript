@@ -1,0 +1,32 @@
+# Pastas excluidas do deploy publico na Vercel
+_quarentena_revisao/
+.agents/
+.restore_points/
+.git/
+docs/
+scripts/
+scratch/
+tests/
+chrome_temp_profile/
+backup_sistema_estavel/
+
+# Servidor local de desenvolvimento, regras internas, docs e backups/temporarios
+server.js
+firestore.rules
+README.md
+*.md
+*.bak
+*.old
+*.log
+.env
+.env.local
+.env.*.local
+.env.example
+env.local.js
+*.pem
+*.key
+*.p12
+*.pfx
+serviceAccountKey*.json
+*-firebase-adminsdk-*.json
+.gitignore

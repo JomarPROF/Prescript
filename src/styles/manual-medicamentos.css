@@ -1,0 +1,966 @@
+/* ============================================================================
+   PRESCRIPT — MANUAL DE MEDICAMENTOS (LIQUID GLASS · PALETA 100% AZUL #7cc8ff)
+   Reutiliza tokens existentes (--g-*, --s-*, --r-*, --t-*, --e0..3, --hairline)
+   Página fixa sem rolagem externa (somente as 3 áreas internas rolam)
+   ============================================================================ */
+
+/* 1. INTEGRAÇÃO COM O WORKSPACE (OCULTA PRESCRIÇÃO/AGENDA NO MODO MANUAL) */
+html[data-theme] body.manual-mode-active #app-interface #prescription-pro-sidebar,
+html[data-theme] body.manual-mode-active #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar,
+html[data-theme] body.manual-mode-active #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar.glass,
+html body.manual-mode-active #app-interface #prescription-pro-sidebar,
+html[data-theme] body.manual-mode-active #app-interface .preview-pane,
+html body.manual-mode-active #app-interface .preview-pane,
+html[data-theme] body.manual-mode-active #app-interface #scheduling-sidebar,
+html[data-theme] body.manual-mode-active #app-interface #agenda-workspace {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Tamanho padrão seguro para TODOS os ícones SVG dentro do Manual */
+#manual-workspace svg {
+  width: 16px !important;
+  height: 16px !important;
+  flex-shrink: 0 !important;
+}
+#manual-workspace .mn-title-icon svg { width: 18px !important; height: 18px !important; }
+#manual-workspace .mn-example-banner svg { width: 15px !important; height: 15px !important; }
+#manual-workspace .mn-safety-item-title svg { width: 14px !important; height: 14px !important; }
+#manual-workspace .mn-sev svg { width: 12px !important; height: 12px !important; }
+#manual-workspace .mn-search-clear svg { width: 12px !important; height: 12px !important; }
+
+html body:not(.manual-mode-active) #app-interface #manual-workspace {
+  display: none !important;
+}
+
+/* Container principal: posicionado ao lado da barra lateral (296px expandida / 96px recolhida), NUNCA rola externamente */
+html body.manual-mode-active #app-interface #manual-workspace.manual-workspace {
+  position: fixed !important;
+  top: 12px !important;
+  bottom: 12px !important;
+  right: 12px !important;
+  left: 296px !important;
+  height: calc(100vh - 24px) !important;
+  max-height: calc(100vh - 24px) !important;
+  margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  border-radius: var(--r-5, 26px) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%),
+    rgba(12, 20, 44, 0.72) !important;
+  backdrop-filter: blur(26px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(160%) !important;
+  border: 1px solid var(--hairline, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), var(--e3, 0 28px 70px -18px rgba(3, 8, 28, 0.78)) !important;
+  overflow: hidden !important;
+  font-family: var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
+  color: var(--ink-92, rgba(255, 255, 255, 0.92)) !important;
+  z-index: 70 !important;
+  box-sizing: border-box !important;
+  transition: left 200ms cubic-bezier(0.2, 0, 0, 1) !important;
+}
+
+html body.manual-mode-active #app-interface #prescript-nav-sidebar.is-collapsed ~ #manual-workspace.manual-workspace,
+html body.manual-mode-active #app-interface #prescript-nav-sidebar.collapsed ~ #manual-workspace.manual-workspace,
+html body.manual-mode-active.sidebar-collapsed #app-interface #manual-workspace.manual-workspace {
+  left: 96px !important;
+}
+
+@media (max-width: 900px) {
+  html body.manual-mode-active #app-interface #manual-workspace.manual-workspace {
+    left: 12px !important;
+  }
+}
+
+/* 2. CABEÇALHO EM VIDRO (64px) */
+#manual-workspace .mn-header {
+  height: 64px !important;
+  min-height: 64px !important;
+  flex-shrink: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 14px !important;
+  padding: 0 20px !important;
+  border-bottom: 1px solid var(--hairline, rgba(255, 255, 255, 0.08)) !important;
+  background: rgba(255, 255, 255, 0.02) !important;
+}
+
+#manual-workspace .mn-title-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  flex-shrink: 0 !important;
+}
+
+#manual-workspace .mn-title-icon {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: var(--r-2, 12px) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: rgba(124, 200, 255, 0.14) !important;
+  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+  color: var(--acc-cyan, #7cc8ff) !important;
+}
+
+#manual-workspace .mn-title {
+  margin: 0 !important;
+  font: var(--t-title, 600 18px/24px 'Inter', sans-serif) !important;
+  color: var(--ink-92, rgba(255, 255, 255, 0.92)) !important;
+  letter-spacing: -0.015em !important;
+  white-space: nowrap !important;
+}
+
+/* Campo grande de busca (atalho "/") */
+#manual-workspace .mn-search-wrap {
+  flex: 1 1 320px !important;
+  max-width: 560px !important;
+  height: 40px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 0 10px 0 12px !important;
+  border-radius: var(--r-2, 12px) !important;
+  background: var(--glass-2, rgba(255, 255, 255, 0.045)) !important;
+  border: 1px solid var(--field-border, rgba(255, 255, 255, 0.09)) !important;
+  box-shadow: var(--e0, inset 0 1px 2px rgba(0, 0, 0, 0.30)) !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease !important;
+}
+#manual-workspace .mn-search-wrap:focus-within {
+  border-color: var(--field-border-focus, rgba(255, 255, 255, 0.22)) !important;
+  box-shadow: var(--e0), var(--focus-ring-blue, 0 0 0 2px rgba(124, 200, 255, 0.55)) !important;
+}
+#manual-workspace .mn-search-wrap svg {
+  width: 16px !important;
+  height: 16px !important;
+  color: var(--ink-55, rgba(255, 255, 255, 0.55)) !important;
+  flex-shrink: 0 !important;
+}
+#manual-workspace #manual-search-input {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  text-align: left !important;
+  font: var(--t-value, 500 14px/20px 'Inter', sans-serif) !important;
+  color: var(--ink-92, rgba(255, 255, 255, 0.92)) !important;
+}
+#manual-workspace #manual-search-input::placeholder {
+  color: var(--ink-45, rgba(255, 255, 255, 0.45)) !important;
+  font-weight: 400 !important;
+}
+#manual-workspace .mn-search-clear {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 999px !important;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: var(--ink-65) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+}
+#manual-workspace .mn-search-clear.hidden { display: none !important; }
+#manual-workspace .mn-kbd {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 20px !important;
+  padding: 0 6px !important;
+  border-radius: 6px !important;
+  background: var(--glass-3, rgba(255, 255, 255, 0.06)) !important;
+  border: 1px solid var(--hairline, rgba(255, 255, 255, 0.08)) !important;
+  font: 500 11px/16px var(--font-ui) !important;
+  font-variant-numeric: tabular-nums !important;
+  color: var(--ink-65) !important;
+}
+
+#manual-workspace .mn-header-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-left: auto !important;
+  flex-shrink: 0 !important;
+}
+
+#manual-workspace .mn-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 34px !important;
+  padding: 0 11px !important;
+  border-radius: var(--r-2, 12px) !important;
+  background: var(--glass-2, rgba(255, 255, 255, 0.045)) !important;
+  border: 1px solid var(--field-border, rgba(255, 255, 255, 0.09)) !important;
+  color: var(--ink-92) !important;
+  font: 500 12px/16px var(--font-ui) !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease !important;
+}
+#manual-workspace .mn-btn:hover {
+  background: rgba(124, 200, 255, 0.12) !important;
+  border-color: rgba(124, 200, 255, 0.30) !important;
+}
+#manual-workspace .mn-btn.is-active {
+  background: rgba(124, 200, 255, 0.16) !important;
+  border-color: rgba(124, 200, 255, 0.38) !important;
+  color: var(--acc-cyan, #7cc8ff) !important;
+}
+#manual-workspace .mn-btn svg {
+  width: 14px !important;
+  height: 14px !important;
+  flex-shrink: 0 !important;
+}
+
+#manual-workspace .mn-version-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 30px !important;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  background: rgba(124, 200, 255, 0.10) !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
+  color: var(--acc-cyan, #7cc8ff) !important;
+  font: 500 11px/16px var(--font-ui) !important;
+  font-variant-numeric: tabular-nums !important;
+  white-space: nowrap !important;
+}
+#manual-workspace .mn-version-pill.is-example {
+  background: rgba(201, 118, 138, 0.14) !important;
+  border-color: rgba(201, 118, 138, 0.38) !important;
+  color: #e4a3b2 !important;
+}
+
+/* Menu dropdown do cabeçalho */
+#manual-workspace .mn-menu-wrap { position: relative !important; }
+#manual-workspace .mn-menu-popover {
+  position: absolute !important;
+  top: calc(100% + 8px) !important;
+  right: 0 !important;
+  min-width: 224px !important;
+  padding: 6px !important;
+  border-radius: var(--r-3, 16px) !important;
+  background: rgba(11, 18, 40, 0.94) !important;
+  backdrop-filter: blur(22px) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
+  box-shadow: 0 18px 42px rgba(2, 6, 22, 0.78) !important;
+  display: none !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  z-index: 90 !important;
+}
+#manual-workspace .mn-menu-popover.is-open { display: flex !important; }
+#manual-workspace .mn-menu-item {
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  width: 100% !important;
+  padding: 8px 10px !important;
+  border: none !important;
+  border-radius: var(--r-1, 8px) !important;
+  background: transparent !important;
+  color: var(--ink-92) !important;
+  font: 500 12px/16px var(--font-ui) !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+#manual-workspace .mn-menu-item:hover {
+  background: rgba(124, 200, 255, 0.14) !important;
+}
+#manual-workspace .mn-menu-item svg { width: 15px !important; height: 15px !important; color: var(--acc-cyan) !important; }
+
+/* Faixa fixa de EXEMPLO FICTÍCIO (Regra 0.5) */
+#manual-workspace .mn-example-banner {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding: 8px 20px !important;
+  background: rgba(201, 118, 138, 0.14) !important;
+  border-bottom: 1px solid rgba(201, 118, 138, 0.34) !important;
+  color: #f1bcc8 !important;
+  font: 600 11px/16px var(--font-ui) !important;
+  flex-shrink: 0 !important;
+}
+#manual-workspace .mn-example-banner.hidden { display: none !important; }
+#manual-workspace .mn-example-banner-left {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+/* Abas responsivas (visíveis apenas em telas < 1180px) */
+#manual-workspace .mn-mobile-tabs {
+  display: none !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 6px !important;
+  padding: 8px 16px !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  flex-shrink: 0 !important;
+}
+#manual-workspace .mn-mobile-tab {
+  height: 32px !important;
+  border-radius: var(--r-1, 8px) !important;
+  border: 1px solid var(--hairline) !important;
+  background: var(--glass-1) !important;
+  color: var(--ink-65) !important;
+  font: 500 12px/16px var(--font-ui) !important;
+  cursor: pointer !important;
+}
+#manual-workspace .mn-mobile-tab.is-active {
+  background: rgba(124, 200, 255, 0.16) !important;
+  border-color: rgba(124, 200, 255, 0.34) !important;
+  color: #ffffff !important;
+}
+
+/* 3. GRID 3 COLUNAS (ESQUERDA 284px–320px · CENTRO 1fr · DIREITA 276px–300px) */
+#manual-workspace .mn-body {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  display: grid !important;
+  grid-template-columns: clamp(268px, 24%, 320px) minmax(0, 1fr) clamp(264px, 23%, 300px) !important;
+  overflow: hidden !important;
+}
+
+/* COLUNA ESQUERDA: RESULTADOS + FILTROS */
+#manual-workspace .mn-col-left {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  border-right: 1px solid var(--hairline) !important;
+  background: rgba(255, 255, 255, 0.015) !important;
+  overflow: hidden !important;
+}
+
+#manual-workspace .mn-filters-panel {
+  padding: 12px 14px !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+}
+#manual-workspace .mn-filters-panel.hidden { display: none !important; }
+#manual-workspace .mn-filter-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+#manual-workspace .mn-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 26px !important;
+  padding: 0 9px !important;
+  border-radius: var(--r-1, 8px) !important;
+  background: var(--glass-2) !important;
+  border: 1px solid var(--hairline) !important;
+  color: var(--ink-65) !important;
+  font: 500 11px/16px var(--font-ui) !important;
+  cursor: pointer !important;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease !important;
+}
+#manual-workspace .mn-chip:hover {
+  background: var(--glass-3) !important;
+  color: var(--ink-92) !important;
+}
+#manual-workspace .mn-chip.is-active {
+  background: rgba(124, 200, 255, 0.16) !important;
+  border-color: rgba(124, 200, 255, 0.36) !important;
+  color: var(--acc-cyan, #7cc8ff) !important;
+}
+#manual-workspace .mn-filter-select {
+  height: 30px !important;
+  padding: 0 8px !important;
+  border-radius: var(--r-1, 8px) !important;
+  background: var(--glass-2) !important;
+  border: 1px solid var(--field-border) !important;
+  color: var(--ink-92) !important;
+  font: 500 11px/16px var(--font-ui) !important;
+  width: 100% !important;
+}
+#manual-workspace .mn-filter-select option {
+  background: #0b1226 !important;
+  color: #f8fafc !important;
+}
+
+#manual-workspace .mn-results-scroll {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+
+#manual-workspace .mn-group-label {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 0 4px 6px 4px !important;
+  font: 600 11px/16px var(--font-ui) !important;
+  color: var(--ink-55) !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+}
+
+#manual-workspace .mn-result-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+
+#manual-workspace .mn-result-card {
+  width: 100% !important;
+  text-align: left !important;
+  padding: 10px 12px !important;
+  border-radius: var(--r-2, 12px) !important;
+  background: var(--glass-1, rgba(255, 255, 255, 0.035)) !important;
+  border: 1px solid var(--hairline) !important;
+  color: var(--ink-92) !important;
+  cursor: pointer !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  transition: background 140ms ease, border-color 140ms ease !important;
+}
+#manual-workspace .mn-result-card:hover {
+  background: var(--glass-3, rgba(255, 255, 255, 0.06)) !important;
+  border-color: rgba(124, 200, 255, 0.22) !important;
+}
+#manual-workspace .mn-result-card.is-selected,
+#manual-workspace .mn-result-card.is-kb-focus {
+  background: linear-gradient(180deg, rgba(124, 200, 255, 0.16) 0%, rgba(47, 125, 255, 0.08) 100%) !important;
+  border-color: rgba(124, 200, 255, 0.36) !important;
+}
+#manual-workspace .mn-result-top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+#manual-workspace .mn-result-name {
+  font: 600 14px/20px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+}
+#manual-workspace .mn-result-name mark {
+  background: rgba(124, 200, 255, 0.28) !important;
+  color: #ffffff !important;
+  border-radius: 3px !important;
+  padding: 0 2px !important;
+}
+#manual-workspace .mn-result-sub {
+  font: 400 11px/16px var(--font-ui) !important;
+  color: var(--ink-55) !important;
+}
+#manual-workspace .mn-result-badges {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 4px !important;
+  margin-top: 2px !important;
+}
+
+/* Badges de status (paleta azul + vinho só para MPP/alerta) */
+#manual-workspace .mn-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  height: 20px !important;
+  padding: 0 7px !important;
+  border-radius: 6px !important;
+  font: 500 11px/16px var(--font-ui) !important;
+  background: rgba(124, 200, 255, 0.12) !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
+  color: var(--acc-cyan, #7cc8ff) !important;
+  white-space: nowrap !important;
+}
+#manual-workspace .mn-badge.is-neutral {
+  background: var(--glass-3) !important;
+  border-color: var(--hairline) !important;
+  color: var(--ink-65) !important;
+}
+#manual-workspace .mn-badge.is-danger {
+  background: rgba(201, 118, 138, 0.14) !important;
+  border-color: rgba(201, 118, 138, 0.36) !important;
+  color: #e4a3b2 !important;
+}
+
+/* COLUNA CENTRAL: MONOGRAFIA + ÍNDICE FIXO (SCROLL-SPY) */
+#manual-workspace .mn-col-center {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+
+#manual-workspace .mn-mono-header {
+  padding: 16px 24px 12px 24px !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  flex-shrink: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+
+#manual-workspace .mn-mono-title-row {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+#manual-workspace .mn-mono-dcb {
+  margin: 0 !important;
+  font: 600 18px/24px var(--font-ui) !important;
+  color: #ffffff !important;
+}
+#manual-workspace .mn-mono-meta {
+  font: 400 12px/16px var(--font-ui) !important;
+  color: var(--ink-55) !important;
+  margin-top: 2px !important;
+}
+#manual-workspace .mn-star-btn {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: var(--r-1, 8px) !important;
+  border: 1px solid var(--hairline) !important;
+  background: var(--glass-2) !important;
+  color: var(--ink-65) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+}
+#manual-workspace .mn-star-btn.is-fav {
+  background: rgba(124, 200, 255, 0.16) !important;
+  border-color: rgba(124, 200, 255, 0.38) !important;
+  color: var(--acc-cyan, #7cc8ff) !important;
+}
+
+/* Índice fixo de seções com Scroll-Spy */
+#manual-workspace .mn-toc-bar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  overflow-x: auto !important;
+  scrollbar-width: none !important;
+  padding-bottom: 2px !important;
+}
+#manual-workspace .mn-toc-bar::-webkit-scrollbar { display: none !important; }
+#manual-workspace .mn-toc-link {
+  padding: 5px 9px !important;
+  border-radius: var(--r-1, 8px) !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--ink-55) !important;
+  font: 500 11px/16px var(--font-ui) !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+}
+#manual-workspace .mn-toc-link:hover {
+  color: var(--ink-92) !important;
+  background: var(--glass-2) !important;
+}
+#manual-workspace .mn-toc-link.is-active {
+  background: rgba(124, 200, 255, 0.14) !important;
+  border-color: rgba(124, 200, 255, 0.30) !important;
+  color: var(--acc-cyan, #7cc8ff) !important;
+}
+
+/* Área rolável da Monografia */
+#manual-workspace .mn-mono-scroll {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 18px 24px 24px 24px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+  scroll-behavior: smooth !important;
+}
+
+#manual-workspace .mn-section {
+  padding: 16px !important;
+  border-radius: var(--r-3, 16px) !important;
+  background: var(--glass-1, rgba(255, 255, 255, 0.035)) !important;
+  border: 1px solid var(--hairline) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+
+#manual-workspace .mn-sec-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+#manual-workspace .mn-sec-title {
+  margin: 0 !important;
+  font: 600 14px/20px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+#manual-workspace .mn-sec-num {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 6px !important;
+  background: rgba(124, 200, 255, 0.12) !important;
+  color: var(--acc-cyan) !important;
+  font: 600 11px/16px var(--font-ui) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+#manual-workspace .mn-sec-example-tag {
+  padding: 4px 8px !important;
+  border-radius: 6px !important;
+  background: rgba(201, 118, 138, 0.12) !important;
+  border: 1px solid rgba(201, 118, 138, 0.30) !important;
+  color: #e4a3b2 !important;
+  font: 600 11px/16px var(--font-ui) !important;
+}
+
+#manual-workspace .mn-sec-text {
+  margin: 0 !important;
+  font: 400 14px/20px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+}
+
+#manual-workspace .mn-missing-box {
+  padding: 10px 12px !important;
+  border-radius: var(--r-2, 12px) !important;
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px dashed rgba(255, 255, 255, 0.14) !important;
+  font: 400 12px/18px var(--font-ui) !important;
+  color: var(--ink-55) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  flex-wrap: wrap !important;
+}
+#manual-workspace .mn-link {
+  color: var(--acc-cyan, #7cc8ff) !important;
+  text-decoration: none !important;
+  font-weight: 500 !important;
+}
+#manual-workspace .mn-link:hover { text-decoration: underline !important; }
+
+#manual-workspace .mn-sec-foot {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  flex-wrap: wrap !important;
+  padding-top: 8px !important;
+  border-top: 1px solid var(--hairline) !important;
+  font: 400 11px/16px var(--font-ui) !important;
+  color: var(--ink-55) !important;
+}
+#manual-workspace .mn-report-link {
+  border: none !important;
+  background: transparent !important;
+  color: var(--ink-55) !important;
+  font: 500 11px/16px var(--font-ui) !important;
+  cursor: pointer !important;
+  padding: 2px 6px !important;
+  border-radius: 6px !important;
+}
+#manual-workspace .mn-report-link:hover {
+  color: var(--acc-cyan) !important;
+  background: var(--glass-2) !important;
+}
+
+/* Tabelas de leitura: cabeçalho fixo, linhas 44px, números tabulares */
+#manual-workspace .mn-table-wrap {
+  width: 100% !important;
+  overflow-x: auto !important;
+  border-radius: var(--r-2, 12px) !important;
+  border: 1px solid var(--hairline) !important;
+  background: rgba(8, 14, 32, 0.42) !important;
+}
+#manual-workspace .mn-table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  font: 400 12px/16px var(--font-ui) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+#manual-workspace .mn-table thead th {
+  position: sticky !important;
+  top: 0 !important;
+  background: rgba(14, 24, 52, 0.92) !important;
+  color: var(--ink-65) !important;
+  font: 600 11px/16px var(--font-ui) !important;
+  text-align: left !important;
+  padding: 10px 12px !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  white-space: nowrap !important;
+}
+#manual-workspace .mn-table tbody tr {
+  min-height: 44px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+}
+#manual-workspace .mn-table tbody tr:last-child { border-bottom: none !important; }
+#manual-workspace .mn-table tbody td {
+  padding: 11px 12px !important;
+  color: var(--ink-92) !important;
+  vertical-align: middle !important;
+}
+
+/* Gravidade das Interações (ícone + texto + padrão de borda, NUNCA só cor!) */
+#manual-workspace .mn-sev {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 24px !important;
+  padding: 0 8px !important;
+  border-radius: 6px !important;
+  font: 600 11px/16px var(--font-ui) !important;
+  white-space: nowrap !important;
+}
+#manual-workspace .mn-sev svg { width: 12px !important; height: 12px !important; flex-shrink: 0 !important; }
+#manual-workspace .mn-sev.is-contraindicada {
+  background: repeating-linear-gradient(-45deg, rgba(201, 118, 138, 0.18), rgba(201, 118, 138, 0.18) 5px, rgba(201, 118, 138, 0.08) 5px, rgba(201, 118, 138, 0.08) 10px) !important;
+  border: 1.5px solid rgba(201, 118, 138, 0.56) !important;
+  color: #f1bcc8 !important;
+}
+#manual-workspace .mn-sev.is-grave {
+  background: rgba(201, 118, 138, 0.14) !important;
+  border: 1px solid rgba(201, 118, 138, 0.42) !important;
+  color: #e4a3b2 !important;
+}
+#manual-workspace .mn-sev.is-moderada {
+  background: rgba(124, 200, 255, 0.14) !important;
+  border: 1px dashed rgba(124, 200, 255, 0.42) !important;
+  color: var(--acc-cyan, #7cc8ff) !important;
+}
+#manual-workspace .mn-sev.is-leve {
+  background: rgba(124, 200, 255, 0.06) !important;
+  border: 1px dotted rgba(124, 200, 255, 0.30) !important;
+  color: var(--ink-65) !important;
+}
+
+/* Verificador de Dose Diária */
+#manual-workspace .mn-dose-calc {
+  padding: 12px !important;
+  border-radius: var(--r-2, 12px) !important;
+  background: rgba(124, 200, 255, 0.05) !important;
+  border: 1px solid rgba(124, 200, 255, 0.18) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+#manual-workspace .mn-dose-calc-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+#manual-workspace .mn-input {
+  height: 36px !important;
+  padding: 0 10px !important;
+  border-radius: var(--r-1, 8px) !important;
+  background: var(--glass-2) !important;
+  border: 1px solid var(--field-border) !important;
+  color: var(--ink-92) !important;
+  font: 500 12px/16px var(--font-ui) !important;
+  font-variant-numeric: tabular-nums !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+#manual-workspace .mn-dose-result {
+  padding: 8px 10px !important;
+  border-radius: var(--r-1, 8px) !important;
+  background: var(--glass-2) !important;
+  border: 1px solid var(--hairline) !important;
+  font: 500 12px/18px var(--font-ui) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+#manual-workspace .mn-dose-result.is-exceeded {
+  background: rgba(201, 118, 138, 0.14) !important;
+  border-color: rgba(201, 118, 138, 0.42) !important;
+  color: #f1bcc8 !important;
+}
+
+/* COLUNA DIREITA: CARTÃO DE SEGURANÇA (300px FIXA) */
+#manual-workspace .mn-col-right {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  border-left: 1px solid var(--hairline) !important;
+  background: rgba(255, 255, 255, 0.015) !important;
+  overflow: hidden !important;
+}
+#manual-workspace .mn-safety-head {
+  padding: 14px 16px !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  font: 600 14px/20px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+}
+#manual-workspace .mn-safety-head svg { width: 16px !important; height: 16px !important; color: var(--acc-cyan) !important; }
+#manual-workspace .mn-safety-scroll {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 12px 14px 16px 14px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+#manual-workspace .mn-safety-item {
+  padding: 11px 12px !important;
+  border-radius: var(--r-2, 12px) !important;
+  background: var(--glass-1) !important;
+  border: 1px solid var(--hairline) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+}
+#manual-workspace .mn-safety-item.is-alert {
+  background: rgba(201, 118, 138, 0.10) !important;
+  border-color: rgba(201, 118, 138, 0.34) !important;
+}
+#manual-workspace .mn-safety-item-title {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font: 600 12px/16px var(--font-ui) !important;
+  color: var(--ink-92) !important;
+}
+#manual-workspace .mn-safety-item.is-alert .mn-safety-item-title { color: #f1bcc8 !important; }
+#manual-workspace .mn-safety-item-text {
+  font: 400 12px/17px var(--font-ui) !important;
+  color: var(--ink-65) !important;
+}
+#manual-workspace .mn-safety-item-src {
+  font: 400 11px/15px var(--font-ui) !important;
+  color: var(--ink-45) !important;
+}
+
+/* Rodapé persistente de aviso clínico */
+#manual-workspace .mn-footer {
+  height: 36px !important;
+  min-height: 36px !important;
+  flex-shrink: 0 !important;
+  padding: 0 20px !important;
+  border-top: 1px solid var(--hairline) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  font: 400 11px/16px var(--font-ui) !important;
+  color: var(--ink-55) !important;
+  background: rgba(255, 255, 255, 0.015) !important;
+}
+
+/* Modais internos do Manual (Comparar, Reportar Erro, Importar Base, Lista da Unidade) */
+#manual-workspace .mn-modal-backdrop {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 120 !important;
+  background: rgba(4, 8, 22, 0.78) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  display: none !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 20px !important;
+}
+#manual-workspace .mn-modal-backdrop.is-open { display: flex !important; }
+#manual-workspace .mn-modal-card {
+  width: min(760px, 100%) !important;
+  max-height: 85vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  border-radius: var(--r-4, 20px) !important;
+  background: rgba(14, 22, 46, 0.96) !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78) !important;
+  overflow: hidden !important;
+}
+#manual-workspace .mn-modal-head {
+  padding: 14px 18px !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  font: 600 15px/20px var(--font-ui) !important;
+}
+#manual-workspace .mn-modal-body {
+  padding: 16px 18px !important;
+  overflow-y: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+#manual-workspace .mn-compare-grid {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 12px !important;
+}
+
+/* Responsividade (< 1180px: 3 colunas viram abas) */
+@media (max-width: 1180px) {
+  #manual-workspace .mn-mobile-tabs { display: grid !important; }
+  #manual-workspace .mn-body { grid-template-columns: 1fr !important; }
+  #manual-workspace .mn-col-left,
+  #manual-workspace .mn-col-center,
+  #manual-workspace .mn-col-right { display: none !important; border: none !important; }
+  #manual-workspace[data-mobile-tab="results"] .mn-col-left { display: flex !important; }
+  #manual-workspace[data-mobile-tab="monograph"] .mn-col-center { display: flex !important; }
+  #manual-workspace[data-mobile-tab="safety"] .mn-col-right { display: flex !important; }
+}
+
+/* Impressão limpa SOMENTE da ficha do Manual (nunca afeta a impressão da receita A4) */
+@media print {
+  body.manual-printing-monograph #prescript-nav-sidebar,
+  body.manual-printing-monograph #manual-workspace .mn-header,
+  body.manual-printing-monograph #manual-workspace .mn-col-left,
+  body.manual-printing-monograph #manual-workspace .mn-toc-bar,
+  body.manual-printing-monograph #manual-workspace .mn-mobile-tabs,
+  body.manual-printing-monograph #manual-workspace .mn-report-link,
+  body.manual-printing-monograph #manual-workspace .mn-dose-calc,
+  body.manual-printing-monograph #manual-workspace .mn-star-btn {
+    display: none !important;
+  }
+  body.manual-printing-monograph #manual-workspace,
+  body.manual-printing-monograph #manual-workspace .mn-body,
+  body.manual-printing-monograph #manual-workspace .mn-col-center,
+  body.manual-printing-monograph #manual-workspace .mn-mono-scroll {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  body.manual-printing-monograph #manual-workspace * {
+    color: #000000 !important;
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+  }
+}

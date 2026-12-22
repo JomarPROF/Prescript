@@ -1,0 +1,180 @@
+/* O filtro permanece fixo. A opacidade do véu faz a transição para a tela do app. */
+#success-anim-overlay {
+    --print-veil: rgba(6, 14, 28, .45);
+    --print-paper: #F6F9FA;
+    --print-halo: rgba(0, 180, 224, .13);
+    --print-shadow: rgba(1, 14, 33, .62);
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    outline: none;
+    overflow: hidden;
+    background: transparent;
+    color: var(--print-paper);
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+}
+#success-anim-overlay[open] {
+    display: grid;
+    place-items: center;
+}
+#success-anim-overlay::backdrop { background: transparent; }
+:is([data-theme="classic-light"], .theme-light) #success-anim-overlay {
+    --print-veil: rgba(255, 255, 255, .74);
+    --print-paper: #0B2A4A;
+    --print-halo: rgba(255, 255, 255, .8);
+    --print-shadow: rgba(255, 255, 255, .86);
+}
+#success-anim-overlay .print-veil {
+    position: absolute;
+    inset: 0;
+    background: var(--print-veil);
+    /* Evita sobrepor o aviso ao texto nítido da receita nos temas sem vidro. */
+    -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+    backdrop-filter: blur(14px) saturate(140%) !important;
+}
+/* O atalho acompanha a opacidade do véu, independente do giro do selo. */
+#success-anim-overlay .print-skip {
+    position: absolute;
+    right: max(clamp(6px, 1.5vw, 24px), env(safe-area-inset-right));
+    bottom: max(clamp(4px, 1.5vh, 18px), env(safe-area-inset-bottom));
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--print-paper);
+    opacity: .78;
+    font: 500 13px/1 "Segoe UI", system-ui, sans-serif;
+    cursor: pointer;
+}
+#success-anim-overlay .print-skip kbd {
+    border: 1px solid color-mix(in srgb, currentColor 34%, transparent);
+    background: color-mix(in srgb, currentColor 6%, transparent);
+    color: inherit;
+    border-radius: 5px;
+    padding: 0 6px;
+    font: 600 11px/19px "Segoe UI", system-ui, sans-serif;
+}
+#success-anim-overlay .print-skip:is(:hover, :focus-visible) { opacity: 1; }
+#success-anim-overlay .print-skip:focus-visible { outline: 2px solid currentColor; }
+@media (max-height: 350px) {
+    #success-anim-overlay .print-skip { top: max(2px, env(safe-area-inset-top)); bottom: auto; }
+}
+#success-anim-overlay .print-seal {
+    position: relative;
+    width: clamp(152px, 25vmin, 252px);
+    max-width: 48vw;
+    isolation: isolate;
+}
+#success-anim-overlay .ps-halo {
+    position: absolute;
+    z-index: -1;
+    inset: -65%;
+    background: radial-gradient(closest-side, var(--print-halo), transparent);
+}
+#success-anim-overlay .ps-optics { position: relative; transform-origin: 50% 50%; }
+#success-anim-overlay .print-seal svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+#success-anim-overlay #print-confirmed-label {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 50%;
+    width: min(92vw, 520px);
+    margin: 0;
+    padding: 0;
+    translate: -50% 0;
+    font: 600 clamp(1rem, 2.45vmin, 1.5rem)/1.25 Inter, "Segoe UI", system-ui, sans-serif;
+    color: var(--print-paper);
+    text-align: center;
+    letter-spacing: -.02em;
+    text-shadow: 0 2px 16px var(--print-shadow);
+}
+#success-anim-overlay.is-static svg > g:not(.ps-signature),
+#success-anim-overlay.is-static .ps-turn,
+#success-anim-overlay.is-static .ps-shine,
+#success-anim-overlay.is-static .ps-halo {
+    display: none;
+}
+#success-anim-overlay .ps-stream { fill: none; stroke-linecap: round; }
+#success-anim-overlay .ps-halo { pointer-events: none; }
+#success-anim-overlay .print-seal { will-change: transform, opacity; }
+#success-anim-overlay .print-veil { will-change: opacity; }
+/* O gradiente claro mantém o contorno legível mesmo sobre superfícies brancas. */
+:is([data-theme="classic-light"], .theme-light) #success-anim-overlay #ps-velvet stop:nth-child(1) { stop-color: #00598D; }
+:is([data-theme="classic-light"], .theme-light) #success-anim-overlay #ps-velvet stop:nth-child(2) { stop-color: #006CA3; }
+:is([data-theme="classic-light"], .theme-light) #success-anim-overlay #ps-velvet stop:nth-child(3) { stop-color: #007A9F; }
+:is([data-theme="classic-light"], .theme-light) #success-anim-overlay #ps-velvet stop:nth-child(4) { stop-color: #00669D; }
+:is([data-theme="classic-light"], .theme-light) #success-anim-overlay .ps-shine { opacity: .16; }
+:is([data-theme="classic-light"], .theme-light) #success-anim-overlay [data-logo]:not([data-logo="p"]) { fill: #006FA8; }
+#success-anim-overlay.is-quick :is(.ps-stream,.ps-drops,.ps-ripple,.ps-impact,.ps-flare) { display: none; }
+#success-anim-overlay .print-skip:active { opacity: 1; background: color-mix(in srgb, currentColor 9%, transparent); }
+#success-anim-overlay .print-skip:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse) and (hover: none) {
+    #success-anim-overlay .print-skip kbd { display: none; }
+}
+#after-print-modal .ap-save-error {
+    margin: 0 0 16px;
+    font-size: 15px;
+    line-height: 1.5;
+    color: inherit;
+}
+html body #after-print-modal[data-save-failed] :is(.ap-icon-check-badge, .ap-text) { display: none !important; }
+html body #after-print-modal[data-save-failed] .ap-btn-main svg { color: inherit !important; }
+html body #after-print-modal[data-save-failed] .ap-modal-content { max-height: 92dvh; overflow: auto; }
+#after-print-modal .ap-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+@media (max-height: 400px) {
+    #success-anim-overlay .print-seal { width: min(36vh, 44vw); }
+    #success-anim-overlay #print-confirmed-label { top: 97%; }
+}
+
+/* Controles temporários, ativos somente com ?testPrint=1. */
+#test-print-success {
+    position: fixed;
+    z-index: 2147483646;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 7px 14px 7px 7px;
+    border-radius: 16px;
+    color: #e4f1ff;
+    background: #0b1a31;
+    border: 1px solid #a7dbff42;
+    box-shadow: 0 6px 25px #03162b26;
+    font: 500 13px/1.3 "Segoe UI", system-ui, sans-serif;
+}
+#test-print-success button {
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 10px;
+    background: #00b4e0;
+    color: #041d30;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+}
+#test-print-success label { display: flex; align-items: center; gap: 6px; color: inherit; cursor: pointer; }
+#test-print-success input { margin: 0; width: 16px; height: 16px; accent-color: #00b4e0; }
+#test-print-success button:hover { background: #58daff; }
+@media (max-width: 380px) {
+    #test-print-success { gap: 8px; right: 8px; font-size: 12px; }
+}
+@media print {
+    #success-anim-overlay[open], #test-print-success { display: none !important; }
+}
