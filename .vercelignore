@@ -3,10 +3,10 @@ _quarentena_revisao/
 .agents/
 .restore_points/
 .git/
-docs/
-scripts/
-scratch/
-tests/
+/docs/
+/scripts/
+/scratch/
+/tests/
 chrome_temp_profile/
 backup_sistema_estavel/
 
