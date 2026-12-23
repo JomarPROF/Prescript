@@ -102,7 +102,7 @@ Acesse **Vercel → Projeto Prescript → Settings → Environment Variables** e
 
 | Variável | Visibilidade | Obrigatória | Descrição |
 |---|---|---|---|
-| `FIREBASE_API_KEY` | Servidor (`/api/firebase-config` e validação de ID Token em `/api/ai-gemini`) | Sim | Browser API Key restrita por HTTP Referrer |
+| `FIREBASE_API_KEY` | Configuração Web em `/api/firebase-config` | Sim | Browser API Key restrita por HTTP Referrer. O chat verifica o ID Token com o Firebase Admin SDK e `FIREBASE_PROJECT_ID`. |
 | `FIREBASE_AUTH_DOMAIN` | Servidor (`/api/firebase-config`) | Sim | Ex.: `prescript-232ed.firebaseapp.com` |
 | `FIREBASE_PROJECT_ID` | Servidor (`/api/firebase-config`) | Sim | Ex.: `prescript-232ed` |
 | `FIREBASE_STORAGE_BUCKET` | Servidor (`/api/firebase-config`) | Sim | Ex.: `prescript-232ed.firebasestorage.app` |

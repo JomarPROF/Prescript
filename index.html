@@ -468,7 +468,7 @@
     <link rel="stylesheet" href="src/styles/prescript-intro.css?v=20261214_cinematic_v3">
     <link rel="stylesheet" href="src/styles/styles.css?v=rail_261219a">
     <link rel="stylesheet" href="src/styles/enterprise.css?v=20261214_cinematic_load_v3">
-    <link rel="stylesheet" href="src/styles/liquid-glass.css?v=20261216_notify_v1">
+    <link rel="stylesheet" href="src/styles/liquid-glass.css?v=20261223_chat">
     <link rel="stylesheet" href="src/styles/preview-zoom.css?v=20261215_lme_inline_v1">
     <link rel="stylesheet" href="src/styles/settings-pro.css?v=20261122_themes_v1">
     <link rel="stylesheet" href="src/styles/prontuario-panel.css?v=20261220_lgpd_silh2">
@@ -4071,7 +4071,7 @@
             </div>
         </div>
 
-        <div class="chat-body" id="chatBody">
+        <div class="chat-body" id="chatBody" role="log" aria-label="Conversa com o suporte" aria-live="polite" aria-relevant="additions">
             <div class="chat-welcome-card" id="chatWelcomeCard">
                 <div class="welcome-header">
                     <div class="welcome-icon">
@@ -4083,11 +4083,11 @@
                     </div>
                     <h4 class="welcome-title">Como posso ajudar?</h4>
                 </div>
-                <p class="welcome-desc">Sou o assistente inteligente do sistema Prescript CAPS. Posso ajudar você com:</p>
+                <p class="welcome-desc">Posso explicar como usar o Prescript. Para dúvidas clínicas, procure o profissional responsável.</p>
                 <ul class="welcome-topics">
                     <li>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7cc8ff" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-                        <span>Gerar e estruturar receitas médicas</span>
+                        <span>Preencher e revisar uma receita</span>
                     </li>
                     <li>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7cc8ff" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path></svg>
@@ -4111,16 +4111,17 @@
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"></rect></svg>
                         Atalhos do teclado
                     </button>
-                    <button type="button" class="chat-chip" onclick="window.enviarSugestao('Como prescrever medicações de uso contínuo?')">
+                    <button type="button" class="chat-chip" onclick="window.enviarSugestao('Onde marcar Uso contínuo na receita?')">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v8M8 12h8"></path></svg>
-                        Como prescrever
+                        Uso contínuo
                     </button>
                 </div>
             </div>
         </div>
 
+        <p id="chatPrivacy">Suporte técnico com IA. Não inclua dados de pacientes.</p>
         <div class="chat-footer">
-            <input type="text" id="userInput" class="chat-input" placeholder="Digite sua dúvida aqui..." autocomplete="off">
+            <input type="text" id="userInput" class="chat-input" aria-label="Pergunta sobre o Prescript" aria-describedby="chatPrivacy" maxlength="2000" placeholder="Como usar o Prescript?" autocomplete="off">
             <button class="btn-enviar" id="btnEnviarChat" onclick="enviarMensagem()" title="Enviar mensagem" aria-label="Enviar mensagem">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -4155,7 +4156,7 @@
     <script defer src="src/scripts/liquid-glass-engine.js?v=motion_20261219_2"></script>
     <script defer src="src/scripts/settings-pro.js?v=rx_effects_20261219"></script>
     <script defer src="src/scripts/prescript-parallax-bg.js?v=20261214_cinematic_v1"></script>
-    <script defer src="src/scripts/suporte-chat.js?v=20261117_v1"></script>
+    <script defer src="src/scripts/suporte-chat.js?v=20261223_auth2"></script>
     <script defer src="src/scripts/rx-swipe-item.js?v=rx_effects_20261219"></script>
     <script defer src="src/scripts/prontuario-panel.js?v=20261220_lgpd_silh1"></script>
     <script defer src="src/scripts/agenda-core.js?v=20261121_v3"></script>
@@ -4220,98 +4221,6 @@
                 }
             }, { passive: false, capture: true });
         });
-
-        // Assistente IA protegido via proxy serverless (/api/ai-gemini) com Firebase ID Token (ZERO chaves no front-end)
-        window.toggleChat = function (e) {
-            if (e) { e.stopPropagation(); e.preventDefault(); }
-            const chatWindow = document.getElementById('chatWindow');
-            if (chatWindow) {
-                chatWindow.classList.toggle('ativo');
-            }
-        }
-
-        window.closeChat = function (e) {
-            if (e) { e.stopPropagation(); e.preventDefault(); }
-            const chatWindow = document.getElementById('chatWindow');
-            if (chatWindow) {
-                chatWindow.classList.remove('ativo');
-            }
-        }
-
-        function verificarEnter(event) { if (event.key === "Enter") enviarMensagem(); }
-
-        window.enviarMensagem = async function () {
-            const inputField = document.getElementById('userInput');
-            const textoUsuario = inputField ? inputField.value.trim() : '';
-            if (textoUsuario === "") return;
-
-            adicionarBalaoNaTela(textoUsuario, 'user-msg');
-            inputField.value = "";
-            const idDigitando = "digitando-" + Date.now();
-
-            adicionarBalaoNaTela("<div class='typing-indicator'><span></span><span></span><span></span></div>", 'bot-msg', idDigitando);
-
-            try {
-                const bridge = window.__prescriptFirestoreBridge;
-                const idToken = (bridge && typeof bridge.getIdToken === 'function')
-                    ? await bridge.getIdToken().catch(() => null)
-                    : null;
-
-                if (!idToken) {
-                    removerBalao(idDigitando);
-                    adicionarBalaoNaTela("Faça login com sua conta Google institucional para utilizar o assistente de IA.", 'bot-msg');
-                    return;
-                }
-
-                const respostaDaAPI = await fetch('/api/ai-gemini', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${idToken}`
-                    },
-                    cache: 'no-store',
-                    credentials: 'same-origin',
-                    body: JSON.stringify({ message: textoUsuario.slice(0, 2000) })
-                });
-                const dados = await respostaDaAPI.json().catch(() => null);
-                removerBalao(idDigitando);
-                if (respostaDaAPI.ok && dados && typeof dados.text === 'string' && dados.text.trim()) {
-                    adicionarBalaoNaTela(dados.text, 'bot-msg');
-                } else {
-                    const errMsg = (dados && typeof dados.error === 'string') ? dados.error : "Não foi possível obter resposta no momento. Tente novamente.";
-                    adicionarBalaoNaTela(errMsg, 'bot-msg');
-                }
-            } catch (erro) {
-                removerBalao(idDigitando);
-                adicionarBalaoNaTela("Erro de conexão com o suporte inteligente.", 'bot-msg');
-            }
-        }
-
-        function adicionarBalaoNaTela(texto, classeEstilo, idOpcional = null) {
-            const chatBody = document.getElementById('chatBody');
-            if (!chatBody) return;
-            const div = document.createElement('div');
-            div.className = `mensagem ${classeEstilo}`;
-            if (idOpcional && idOpcional.startsWith('digitando-')) {
-                const ind = document.createElement('div');
-                ind.className = 'typing-indicator';
-                ind.appendChild(document.createElement('span'));
-                ind.appendChild(document.createElement('span'));
-                ind.appendChild(document.createElement('span'));
-                div.appendChild(ind);
-            } else if (classeEstilo === 'user-msg') {
-                div.textContent = texto;
-            } else if (window.PrescriptSanitize && typeof window.PrescriptSanitize.escapeWithBreaks === 'function') {
-                div.innerHTML = window.PrescriptSanitize.escapeWithBreaks(texto);
-            } else {
-                div.textContent = texto;
-            }
-            if (idOpcional) div.id = idOpcional;
-            chatBody.appendChild(div);
-            setTimeout(() => { chatBody.scrollTop = chatBody.scrollHeight; }, 50);
-        }
-
-        function removerBalao(id) { const balao = document.getElementById(id); if (balao) balao.remove(); }
 
         document.addEventListener('click', function (event) {
             const chatWindow = document.getElementById('chatWindow');

@@ -6083,6 +6083,38 @@ body.chat-window-dragging {
   color: #bae6fd;
 }
 
+#chatPrivacy {
+  flex: none;
+  margin: 0;
+  padding: 5px 12px 9px;
+  font: 500 12px/1.4 system-ui, sans-serif;
+  text-align: center;
+  color: #d1e6ff;
+  background: rgba(5, 9, 18, .65);
+}
+
+#chatWindow :is(.chat-chip, .btn-enviar):disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+#chatBody .mensagem {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#chatBody .bot-msg > p {
+  margin: 0;
+}
+
+#chatBody .bot-msg > p + p {
+  margin-top: 6px;
+}
+
+#chatBody ol.chat-list { list-style: decimal outside; }
+#chatBody ul.chat-list { list-style: disc outside; }
+#chatBody .chat-list > li { display: list-item; }
+
 .mensagem .chat-list {
   margin: 6px 0 6px 18px;
   padding: 0;

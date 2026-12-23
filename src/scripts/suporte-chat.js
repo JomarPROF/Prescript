@@ -531,6 +531,7 @@
     function openChat(triggerEl = null, options = {}) {
         if (!chatWindow) return;
 
+        if (owner && owner !== window.__prescriptFirestoreBridge?.getCurrentUid()) resetConversation();
         lastTriggerElement = triggerEl || document.querySelector('#nav-item-help') || document.querySelector('.pro-btn-ai');
         isOpen = true;
         isMinimized = false;
@@ -774,63 +775,9 @@
         const chatBody = document.getElementById('chatBody');
         if (!chatBody) return;
 
-        // Limpa o corpo e restaura as boas-vindas
-        chatBody.innerHTML = `
-            <div class="chat-welcome-card" id="chatWelcomeCard">
-                <div class="welcome-header">
-                    <div class="welcome-icon">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <path d="M12 16v-4"></path>
-                            <path d="M12 8h.01"></path>
-                        </svg>
-                    </div>
-                    <h4 class="welcome-title">Como posso ajudar?</h4>
-                </div>
-                <p class="welcome-desc">Sou o assistente inteligente do sistema Prescript CAPS. Posso ajudar você com:</p>
-                <ul class="welcome-topics">
-                    <li>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7cc8ff" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-                        <span>Gerar e estruturar receitas médicas</span>
-                    </li>
-                    <li>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7cc8ff" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path></svg>
-                        <span>Usar o lote para injetáveis ou comprimidos (SOS)</span>
-                    </li>
-                    <li>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7cc8ff" stroke-width="2.2"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h8M6 16h12"></path></svg>
-                        <span>Atalhos rápidos do teclado (Ctrl+P, Alt+R, Ctrl+K)</span>
-                    </li>
-                </ul>
-                <div class="chat-suggestion-chips" aria-label="Sugestões de perguntas">
-                    <button type="button" class="chat-chip" onclick="window.enviarSugestao('Como gerar uma receita no Prescript?')">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path></svg>
-                        Gerar uma receita
-                    </button>
-                    <button type="button" class="chat-chip" onclick="window.enviarSugestao('Como usar o modo de lote para injetáveis ou SOS?')">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect></svg>
-                        Usar o lote (SOS)
-                    </button>
-                    <button type="button" class="chat-chip" onclick="window.enviarSugestao('Quais são os principais atalhos de teclado do app?')">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"></rect></svg>
-                        Atalhos do teclado
-                    </button>
-                    <button type="button" class="chat-chip" onclick="window.enviarSugestao('Como prescrever medicações de uso contínuo?')">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v8M8 12h8"></path></svg>
-                        Como prescrever
-                    </button>
-                </div>
-            </div>
-        `;
-
-        if (userInput) {
-            userInput.value = '';
-            userInput.focus();
-        }
-
-        if (chatAriaLive) {
-            chatAriaLive.textContent = "Nova conversa iniciada.";
-        }
+        resetConversation();
+        userInput?.focus();
+        if (chatAriaLive) chatAriaLive.textContent = "Nova conversa iniciada.";
     }
 
     // 2. Copiar conversa
@@ -844,7 +791,7 @@
         if (!chatBody) return;
 
         let transcript = '=== CONVERSA SUPORTE INTELIGENTE PRESCRIPT ===\n\n';
-        const rows = chatBody.querySelectorAll('.chat-msg-row, .mensagem');
+        const rows = chatBody.querySelectorAll('.chat-msg-row:not(.chat-feedback)');
 
         rows.forEach(row => {
             const isUser = row.classList.contains('user-row') || row.classList.contains('user-msg');
@@ -878,7 +825,7 @@
 
     // ENVIO DE CHIP DE SUGESTÃO
     function enviarSugestao(texto) {
-        if (!texto) return;
+        if (!texto || pending) return;
         if (userInput) {
             userInput.value = texto;
             if (typeof window.enviarMensagem === 'function') {
@@ -887,89 +834,28 @@
         }
     }
 
-    // FORMATADOR DE MARKDOWN SEGURO PARA BOLHA DA IA
+    // Somente texto escapado e elementos de formatação definidos aqui.
     function formatMarkdown(text) {
-        if (!text) return '';
-        // 1. Sanitiza HTML rigorosamente via PrescriptSanitize para prevenir XSS
-        let escaped = (window.PrescriptSanitize && typeof window.PrescriptSanitize.escapeHtml === 'function')
-            ? window.PrescriptSanitize.escapeHtml(text)
-            : String(text)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;')
-                .replace(/`/g, '&#96;');
-
-        // 2. Remove emojis coloridos desnecessários
-        escaped = escaped.replace(/👋/g, '');
-
-        // 3. Código em linha `codigo` (suporta backtick escapado &#96;)
-        escaped = escaped.replace(/&#96;([^&]+?)&#96;/g, '<code class="chat-inline-code">$1</code>');
-
-        // 4. Negrito **texto** ou __texto__
-        escaped = escaped.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-        escaped = escaped.replace(/__([^_]+)__/g, '<strong>$1</strong>');
-
-        // 5. Itálico *texto* ou _texto_
-        escaped = escaped.replace(/(^|[^*])\*([^*]+)\*([^*]|$)/g, '$1<em>$2</em>$3');
-
-        // 6. Links [texto](url) com validação estrita de protocolo (apenas https:/http:)
-        escaped = escaped.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, rawHref) => {
-            const safe = (window.PrescriptSanitize && typeof window.PrescriptSanitize.safeUrl === 'function')
-                ? window.PrescriptSanitize.safeUrl(rawHref)
-                : '';
-            if (!safe) return label;
-            return `<a href="${safe}" target="_blank" rel="noopener noreferrer" class="chat-link">${label}</a>`;
-        });
-
-        // 7. Listas de marcadores
-        const lines = escaped.split('\n');
-        let inList = false;
-        let listType = '';
-        const formattedLines = [];
-
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i].trim();
-            const bulletMatch = line.match(/^[-*•]\s+(.*)/);
-            const numMatch = line.match(/^\d+\.\s+(.*)/);
-
-            if (bulletMatch) {
-                if (!inList || listType !== 'ul') {
-                    if (inList) formattedLines.push(`</${listType}>`);
-                    formattedLines.push('<ul class="chat-list">');
-                    inList = true;
-                    listType = 'ul';
-                }
-                formattedLines.push(`<li>${bulletMatch[1]}</li>`);
-            } else if (numMatch) {
-                if (!inList || listType !== 'ol') {
-                    if (inList) formattedLines.push(`</${listType}>`);
-                    formattedLines.push('<ol class="chat-list">');
-                    inList = true;
-                    listType = 'ol';
-                }
-                formattedLines.push(`<li>${numMatch[1]}</li>`);
-            } else {
-                if (inList) {
-                    formattedLines.push(`</${listType}>`);
-                    inList = false;
-                    listType = '';
-                }
-                formattedLines.push(lines[i]);
+        const inline = line => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, '<strong>$1$2</strong>')
+            .replace(/\x60([^\x60]+)\x60/g, '<code class="chat-inline-code">$1</code>');
+        const blocks = [];
+        let list = '';
+        for (const raw of String(text || '').split(/\r?\n/)) {
+            const line = raw.trim();
+            const item = line.match(/^(?:(\d{1,3})[.)]|[-*•])\s+(.+)$/);
+            const type = item ? (item[1] ? 'ol' : 'ul') : '';
+            if (type !== list) {
+                if (list) blocks.push('</' + list + '>');
+                list = type;
+                if (list) blocks.push('<' + list + ' class="chat-list"' +
+                    (item[1] ? ' start="' + Number(item[1]) + '"' : '') + '>');
             }
+            if (item) blocks.push('<li>' + inline(item[2]) + '</li>');
+            else if (line) blocks.push('<p>' + inline(line.replace(/^#{1,6}\s+/, '')) + '</p>');
         }
-        if (inList) {
-            formattedLines.push(`</${listType}>`);
-        }
-
-        let result = formattedLines.join('\n');
-        result = result.replace(/\n\n+/g, '<br><br>');
-        result = result.replace(/\n/g, '<br>');
-        result = result.replace(/<br><(ul|ol)/g, '<$1');
-        result = result.replace(/<\/(ul|ol)><br>/g, '</$1>');
-
-        return result;
+        if (list) blocks.push('</' + list + '>');
+        return blocks.join('');
     }
 
     // ATUALIZAÇÃO DA FUNÇÃO ADICIONARBALAONATELA (Avatar 24px + Bolhas Redesenhadas)
@@ -999,7 +885,8 @@
             div.className = 'mensagem bot-msg';
 
             if (idOpcional && idOpcional.startsWith('digitando-')) {
-                div.innerHTML = texto; // Typing indicator seguro
+                div.textContent = 'Digitando...';
+                row.classList.add('chat-feedback');
             } else {
                 div.innerHTML = formatMarkdown(texto);
             }
@@ -1014,6 +901,111 @@
             chatBody.scrollTop = chatBody.scrollHeight;
             chatBody.classList.remove('is-scrolling');
         }, 60);
+        return row;
+    }
+
+    // Contexto efêmero, limitado aos últimos dois pares completos da mesma sessão.
+    let history = [];
+    let owner = null;
+    let pending = null;
+
+    function setBusy(busy) {
+        chatWindow.querySelectorAll('#btnEnviarChat, .chat-chip').forEach(button => {
+            button.disabled = busy;
+        });
+    }
+
+    function resetConversation() {
+        pending?.abort();
+        pending = null;
+        owner = null;
+        history = [];
+        setBusy(false);
+        document.querySelectorAll('#chatBody .chat-msg-row').forEach(row => row.remove());
+        if (userInput) userInput.value = '';
+    }
+
+    function feedback(text) {
+        customAdicionarBalaoNaTela(text, 'bot-msg').classList.add('chat-feedback');
+    }
+
+    const errors = {
+        400: 'Inicie uma nova conversa e reformule a pergunta.',
+        401: 'Entre novamente com sua conta Google para usar o suporte.',
+        403: 'Abra o Prescript pelo endereço oficial e entre com sua conta Google.',
+        413: 'A pergunta é muito longa. Resuma o texto em até 2.000 caracteres.',
+        422: 'Remova os dados de identificação e envie apenas a dúvida sobre o sistema.',
+        429: 'Muitas solicitações. Aguarde um minuto antes de tentar novamente.',
+        502: 'A IA não conseguiu responder agora. Tente novamente em instantes.',
+        503: 'O suporte está temporariamente indisponível. Tente novamente em instantes.',
+        504: 'A resposta demorou demais. Tente enviar a pergunta novamente.'
+    };
+
+    async function enviarMensagem() {
+        const message = userInput?.value.trim();
+        if (!message || pending) return;
+        const bridge = window.__prescriptFirestoreBridge;
+        const uid = bridge?.getCurrentUid();
+        if (owner && owner !== uid) {
+            resetConversation();
+            return feedback('A sessão mudou. Digite sua pergunta novamente.');
+        }
+        if (!navigator.onLine) return feedback('Sem conexão. Reconecte-se e tente novamente.');
+        if (!uid) return feedback(errors[401]);
+        if (message.length > 2000) return feedback(errors[413]);
+        if (/\b(?:\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{15})\b|\S+@\S+\.\S+|\b(?:paciente|cpf|cns|prontuário)\s*:\s*\S/iu.test(message)) {
+            return feedback(errors[422]);
+        }
+        owner = uid;
+        const request = new AbortController();
+        pending = request;
+        setBusy(true);
+        userInput.value = '';
+        customAdicionarBalaoNaTela(message, 'user-msg');
+        const typing = customAdicionarBalaoNaTela('', 'bot-msg', 'digitando-chat');
+        const timeout = setTimeout(() => request.abort(), 32000);
+        const body = JSON.stringify({ message, history });
+        const send = async refresh => {
+            const token = await bridge.getIdToken(refresh);
+            request.signal.throwIfAborted();
+            if (!token || uid !== bridge.getCurrentUid()) return { status: 401 };
+            return fetch('/api/ai-gemini', {
+                method: 'POST', cache: 'no-store', credentials: 'same-origin',
+                redirect: 'error', signal: request.signal,
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                body
+            });
+        };
+        let answered = false;
+        try {
+            let response = await send(false);
+            if (response.status === 401) response = await send(true);
+            const result = response.ok ? await response.json() : null;
+            if (pending !== request) return;
+            if (uid !== bridge.getCurrentUid()) return resetConversation();
+            if (typeof result?.text !== 'string' || !result.text.trim()) {
+                return feedback(errors[response.status] || errors[502]);
+            }
+            const reply = result.text.trim();
+            const pair = [{ role: 'user', text: message }, { role: 'model', text: reply }];
+            history = reply.length <= 2000 ? [...history.slice(-2), ...pair] : [];
+            while (history.length && new Blob([JSON.stringify(history)]).size > 9000) history.splice(0, 2);
+            customAdicionarBalaoNaTela(reply, 'bot-msg');
+            answered = true;
+        } catch (err) {
+            if (pending !== request) return;
+            if (request.signal.aborted) feedback(errors[504]);
+            else if (err.code?.startsWith('auth/') && err.code !== 'auth/network-request-failed') feedback(errors[401]);
+            else feedback('Falha de conexão com o suporte. Confira a rede e tente novamente.');
+        } finally {
+            clearTimeout(timeout);
+            typing.remove();
+            if (pending === request) {
+                pending = null;
+                setBusy(false);
+                if (!answered && !userInput.value && uid === bridge.getCurrentUid()) userInput.value = message;
+            }
+        }
     }
 
     // MONITORAMENTO DE STATUS DE CONEXÃO
@@ -1088,7 +1080,7 @@
         // Adiciona atalhos de envio (Enter envia, Shift+Enter quebra linha)
         if (userInput) {
             userInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+                if (e.key === 'Enter' && !e.isComposing && !e.shiftKey && !e.repeat) {
                     e.preventDefault();
                     if (typeof window.enviarMensagem === 'function') {
                         window.enviarMensagem();
@@ -1127,8 +1119,12 @@
         currentY = pos.y;
         applyTransform(currentX, currentY, false, 1);
 
-        // Substitui adicionarBalaoNaTela pelo formatador avançado
-        window.adicionarBalaoNaTela = customAdicionarBalaoNaTela;
+        window.enviarMensagem = enviarMensagem;
+        new MutationObserver(() => {
+            if (!document.body.classList.contains('logged-in') && (owner || pending || userInput?.value)) {
+                resetConversation();
+            }
+        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
         // Funções globais de integração
         window.toggleChat = toggleChat;
