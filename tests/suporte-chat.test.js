@@ -58,6 +58,9 @@ test('suporte serverless', async t => {
     assert.ok(!options.body.includes('test.token.mock'));
     const sent = JSON.parse(options.body);
     assert.match(sent.systemInstruction.parts[0].text, /LGPD/);
+    const notice = fs.readFileSync('index.html', 'utf8').match(/<p id="chatPrivacy">([^<]+)<\/p>/)[1];
+    assert.match(notice, /neste chat/);
+    assert.ok(sent.systemInstruction.parts[0].text.includes(notice));
     assert.deepEqual(sent.contents.map(turn => turn.role), ['user', 'model', 'user']);
     assert.equal(sent.contents[2].parts[0].text, message);
     assert.equal(verify.mock.callCount(), 8);
