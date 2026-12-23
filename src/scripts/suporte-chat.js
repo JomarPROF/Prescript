@@ -963,7 +963,17 @@
         userInput.value = '';
         customAdicionarBalaoNaTela(message, 'user-msg');
         const typing = customAdicionarBalaoNaTela('', 'bot-msg', 'digitando-chat');
-        const timeout = setTimeout(() => request.abort(), 32000);
+        // A obtenção do token no SDK também pode ficar pendente sem rede.
+        const timeout = setTimeout(() => {
+            if (pending !== request) return;
+            request.abort();
+            pending = null;
+            typing.remove();
+            setBusy(false);
+            if (uid !== bridge.getCurrentUid()) return resetConversation();
+            if (!userInput.value) userInput.value = message;
+            feedback(errors[504]);
+        }, 32000);
         const body = JSON.stringify({ message, history });
         const send = async refresh => {
             const token = await bridge.getIdToken(refresh);
@@ -979,7 +989,7 @@
         let answered = false;
         try {
             let response = await send(false);
-            if (response.status === 401) response = await send(true);
+            if (response.status === 401 && pending === request) response = await send(true);
             const result = response.ok ? await response.json() : null;
             if (pending !== request) return;
             if (uid !== bridge.getCurrentUid()) return resetConversation();
@@ -994,8 +1004,7 @@
             answered = true;
         } catch (err) {
             if (pending !== request) return;
-            if (request.signal.aborted) feedback(errors[504]);
-            else if (err.code?.startsWith('auth/') && err.code !== 'auth/network-request-failed') feedback(errors[401]);
+            if (err.code?.startsWith('auth/') && err.code !== 'auth/network-request-failed') feedback(errors[401]);
             else feedback('Falha de conexão com o suporte. Confira a rede e tente novamente.');
         } finally {
             clearTimeout(timeout);
