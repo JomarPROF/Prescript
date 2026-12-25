@@ -688,19 +688,17 @@ body.theme-light .ps-skel-preview-toolbar {
 /* ============================================================================
    ACESSIBILIDADE & IMPRESSÃO
    ============================================================================ */
-@media (prefers-reduced-motion: reduce) {
-  .ps-bone::after {
-    animation: none !important;
-    transform: none !important;
-    background: none !important;
-  }
-  .ps-bone {
-    animation: psReducedPulse 1.8s ease-in-out infinite;
-  }
-  @keyframes psReducedPulse {
-    0%, 100% { opacity: 0.55; }
-    50% { opacity: 0.92; }
-  }
+html[data-motion="reduced"] .ps-bone::after {
+  animation: none !important;
+  transform: none !important;
+  background: none !important;
+}
+html[data-motion="reduced"] .ps-bone {
+  animation: psReducedPulse 1.8s ease-in-out infinite;
+}
+@keyframes psReducedPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.92; }
 }
 
 @media print {

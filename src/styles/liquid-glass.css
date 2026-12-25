@@ -7567,12 +7567,12 @@ html[data-reduced-transparency="true"] .pz-hud {
   background: #0e1a33 !important;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 120ms !important;
-  }
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] ::before,
+html[data-motion="reduced"] ::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 120ms !important;
 }
 
 
@@ -7669,6 +7669,32 @@ html[data-sidebar="collapsed"] #prescription-pro-sidebar {
 #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) ~ #prescription-pro-sidebar,
 body:not(.sidebar-collapsed) #prescription-pro-sidebar {
   left: 296px !important;
+}
+
+/* Responsividade ergonômica para notebooks compactos (ex.: 1366x768 @ 125% = 1093px ou 1280x720) */
+@media screen and (min-width: 901px) and (max-width: 1320px) {
+  html[data-theme] body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar,
+  html body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar,
+  #prescription-pro-sidebar.sidebar.pro-sidebar {
+    --pro-compact-w: clamp(360px, 36vw, 460px);
+    width: var(--pro-compact-w) !important;
+    min-width: var(--pro-compact-w) !important;
+    max-width: var(--pro-compact-w) !important;
+  }
+
+  html[data-theme] body:not(.sidebar-collapsed) #app-interface .preview-pane,
+  .prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) ~ .preview-pane,
+  body:not(.sidebar-collapsed) .preview-pane {
+    margin-left: calc(296px + clamp(360px, 36vw, 460px) + 14px) !important;
+  }
+
+  html[data-theme] body.sidebar-collapsed #app-interface .preview-pane,
+  .prescript-nav-sidebar.is-collapsed ~ .preview-pane,
+  .prescript-nav-sidebar.collapsed ~ .preview-pane,
+  body.sidebar-collapsed .preview-pane,
+  html[data-sidebar="collapsed"] .preview-pane {
+    margin-left: calc(96px + clamp(360px, 36vw, 460px) + 14px) !important;
+  }
 }
 
 #prescription-pro-sidebar .pro-sidebar-header {

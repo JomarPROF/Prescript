@@ -189,13 +189,11 @@ html body #logout-glass-screen .logout-meter-fill {
   transition: width 320ms cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html body #loading-screen .logout-orbit-beam-svg,
-  html body #logout-glass-screen .logout-orbit-beam-svg,
-  html body #loading-screen .logout-vault-card,
-  html body #logout-glass-screen .logout-vault-card {
-    animation: none !important;
-  }
+html[data-motion="reduced"] body #loading-screen .logout-orbit-beam-svg,
+html[data-motion="reduced"] body #logout-glass-screen .logout-orbit-beam-svg,
+html[data-motion="reduced"] body #loading-screen .logout-vault-card,
+html[data-motion="reduced"] body #logout-glass-screen .logout-vault-card {
+  animation: none !important;
 }
 
 @media print {
@@ -425,7 +423,7 @@ html body #loading-screen.is-closing {
 /* ----------------------------------------------------------------------------
    ANIMAÇÕES COM MOVIMENTO HABILITADO
    ---------------------------------------------------------------------------- */
-@media (prefers-reduced-motion: no-preference) {
+html:not([data-motion="reduced"]) {
   /* 0–220ms: cenário emerge gradualmente sobre a dissolução do login */
   #loading-screen.is-open .rx-landscape {
     animation: rxLandscapeIn var(--rx-fade-in) cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -647,56 +645,56 @@ html body #app-interface.rx-app-reveal {
   transform: none !important;
 }
 
-@media (prefers-reduced-motion: no-preference) {
+html:not([data-motion="reduced"]) {
   /* Estado inicial antes do encaixe: estrutura posicionada (0px drift), conteúdos aguardando hierarquia */
-  html body #app-interface.rx-app-standby #prescript-nav-sidebar,
-  html body #app-interface.rx-app-standby #prescription-pro-sidebar,
-  html body #app-interface.rx-app-standby .preview-pane,
-  html body #app-interface.rx-app-standby #preview-container,
-  html body #app-interface.rx-app-standby #pz-hud,
-  html body #app-interface.rx-app-standby #floating-actions-container {
+  body #app-interface.rx-app-standby #prescript-nav-sidebar,
+  body #app-interface.rx-app-standby #prescription-pro-sidebar,
+  body #app-interface.rx-app-standby .preview-pane,
+  body #app-interface.rx-app-standby #preview-container,
+  body #app-interface.rx-app-standby #pz-hud,
+  body #app-interface.rx-app-standby #floating-actions-container {
     opacity: 0 !important;
   }
 
   /* 2. Estrutura da barra lateral (delay 30ms) */
-  html body #app-interface.rx-app-reveal #prescript-nav-sidebar {
+  body #app-interface.rx-app-reveal #prescript-nav-sidebar {
     animation: rxPanelIn 320ms cubic-bezier(0.22, 1, 0.36, 1) 30ms both !important;
   }
 
   /* 4. Título Prescript e blocos da barra lateral (revelados APÓS a chegada do logo no tile em ~430ms) */
-  html body #app-interface.rx-app-reveal #sidebar-brand-text {
+  body #app-interface.rx-app-reveal #sidebar-brand-text {
     animation: rxSoftSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 390ms both !important;
   }
-  html body #app-interface.rx-app-reveal #sidebar-unit-wrapper {
+  body #app-interface.rx-app-reveal #sidebar-unit-wrapper {
     animation: rxSoftSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 355ms both !important;
   }
-  html body #app-interface.rx-app-reveal #sidebar-search-wrapper {
+  body #app-interface.rx-app-reveal #sidebar-search-wrapper {
     animation: rxSoftSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 395ms both !important;
   }
-  html body #app-interface.rx-app-reveal #sidebar-nav-list {
+  body #app-interface.rx-app-reveal #sidebar-nav-list {
     animation: rxSoftSlideIn 280ms cubic-bezier(0.16, 1, 0.3, 1) 425ms both !important;
   }
 
   /* 5. Painel de preenchimento da prescrição (delay 250ms) */
-  html body #app-interface.rx-app-reveal #prescription-pro-sidebar {
+  body #app-interface.rx-app-reveal #prescription-pro-sidebar {
     animation: rxFormIn 340ms cubic-bezier(0.16, 1, 0.3, 1) 250ms both !important;
   }
 
   /* 6. Pré-visualização da folha branca: permanece oculta durante todo o voo e atinge luminosidade plena APÓS o encaixe (~430ms) */
-  html body #app-interface.rx-app-reveal .preview-pane {
+  body #app-interface.rx-app-reveal .preview-pane {
     animation: rxPreviewStageIn 320ms cubic-bezier(0.22, 1, 0.36, 1) 370ms both !important;
   }
-  html body #app-interface.rx-app-reveal #preview-container {
+  body #app-interface.rx-app-reveal #preview-container {
     animation: rxSheetExpose 340ms cubic-bezier(0.16, 1, 0.3, 1) 425ms both !important;
   }
 
   /* 7. Elementos secundários (rodapé do perfil, ações flutuantes e barra inferior do preview) */
-  html body #app-interface.rx-app-reveal #sidebar-footer-profile {
+  body #app-interface.rx-app-reveal #sidebar-footer-profile {
     animation: rxSoftSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 440ms both !important;
   }
-  html body #app-interface.rx-app-reveal #floating-actions-container,
-  html body #app-interface.rx-app-reveal #pz-hud,
-  html body #app-interface.rx-app-reveal .preview-zoom-bar {
+  body #app-interface.rx-app-reveal #floating-actions-container,
+  body #app-interface.rx-app-reveal #pz-hud,
+  body #app-interface.rx-app-reveal .preview-zoom-bar {
     animation: rxSoftSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 465ms both !important;
   }
 }
@@ -729,11 +727,11 @@ html body #app-interface.rx-app-reveal {
 }
 
 /* ----------------------------------------------------------------------------
-   SEÇÃO 15 — MOVIMENTO REDUZIDO (prefers-reduced-motion: reduce)
+   SEÇÃO 15 — MOVIMENTO REDUZIDO (html[data-motion="reduced"])
    Transição simples por opacidade, sem trajetória espacial, pulsação ou relevo móvel
    ---------------------------------------------------------------------------- */
-@media (prefers-reduced-motion: reduce) {
-  html body #loading-screen,
+html[data-motion="reduced"] {
+  body #loading-screen,
   #loading-screen .rx-landscape,
   #loading-screen .rx-topography,
   #loading-screen .rx-stage,
@@ -755,8 +753,8 @@ html body #app-interface.rx-app-reveal {
     opacity: 0 !important;
     transition: opacity 210ms ease !important;
   }
-  html.rx-login-receding #login-screen #prescript-login-card,
-  html.rx-login-receding #prescript-parallax-stage .parallax-layer {
+  &.rx-login-receding #login-screen #prescript-login-card,
+  &.rx-login-receding #prescript-parallax-stage .parallax-layer {
     transition: opacity 150ms ease !important;
     transform: none !important;
     filter: none !important;

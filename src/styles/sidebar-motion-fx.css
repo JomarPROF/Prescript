@@ -266,7 +266,7 @@ body.manual-mode-active #vsg-preview-toolbar {
   @media (max-height:760px) {
     #app-interface #prescript-nav-sidebar:is(.is-collapsed,.collapsed) #sidebar-nav-list {row-gap:2px!important;margin-top:8px!important}
   }
-  @media (prefers-reduced-motion:reduce) {
+  html[data-motion="reduced"] {
     #app-interface #prescript-nav-sidebar ~ :is(#prescription-pro-sidebar,.preview-pane),
     #app-interface #prescript-nav-sidebar, #app-interface #prescript-nav-sidebar :is(#sidebar-nav-list, #sidebar-nav-list *, #prescript-sidebar-header *, #sidebar-unit-btn, .sidebar-search-box, #sidebar-profile-card, #sidebar-profile-avatar),
     #app-interface #prescript-nav-sidebar #sidebar-collapse-btn svg,
@@ -341,15 +341,13 @@ html body #lme-inline-panel,
   transform: scale(0.985) !important;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  #prescription-pro-sidebar .pront-quick-use-btn:active,
-  #prescription-pro-sidebar .pront-ghost-btn:active,
-  #prescription-pro-sidebar .pront-patient-row:active,
-  #prescription-pro-sidebar .lme-ghost-pill:active,
-  #prescription-pro-sidebar .lme-guide-pill:active,
-  #prescription-pro-sidebar .pro-segment-label:active {
-    transform: none !important;
-  }
+html[data-motion="reduced"] #prescription-pro-sidebar .pront-quick-use-btn:active,
+html[data-motion="reduced"] #prescription-pro-sidebar .pront-ghost-btn:active,
+html[data-motion="reduced"] #prescription-pro-sidebar .pront-patient-row:active,
+html[data-motion="reduced"] #prescription-pro-sidebar .lme-ghost-pill:active,
+html[data-motion="reduced"] #prescription-pro-sidebar .lme-guide-pill:active,
+html[data-motion="reduced"] #prescription-pro-sidebar .pro-segment-label:active {
+  transform: none !important;
 }
 
 /* Crossfade espacial do painel direito ao alternar entre Pacientes e Prescrição/Internamento */
@@ -2304,12 +2302,12 @@ html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar #
   color: #ffffff !important;
 }
 
-/* G. Acessibilidade: respeita prefers-reduced-motion */
-@media (prefers-reduced-motion: reduce) {
-  html[data-theme] body #app-interface #prescript-nav-sidebar #sidebar-active-indicator,
-  html[data-theme] body #app-interface #prescript-nav-sidebar #sidebar-hover-ghost,
-  html[data-theme] body #app-interface #prescript-nav-sidebar #sidebar-nav-list .sidebar-nav-item,
-  html[data-theme] body #app-interface #prescript-nav-sidebar #sidebar-nav-list .sidebar-nav-item .sidebar-nav-icon,
+/* G. Acessibilidade: respeita html[data-motion="reduced"] */
+html[data-motion="reduced"] {
+  &[data-theme] body #app-interface #prescript-nav-sidebar #sidebar-active-indicator,
+  &[data-theme] body #app-interface #prescript-nav-sidebar #sidebar-hover-ghost,
+  &[data-theme] body #app-interface #prescript-nav-sidebar #sidebar-nav-list .sidebar-nav-item,
+  &[data-theme] body #app-interface #prescript-nav-sidebar #sidebar-nav-list .sidebar-nav-item .sidebar-nav-icon,
   #ps-stage-sheen,
   .sb-click-ripple,
   .panel-view-pane.ps-pane-reveal,
@@ -2323,8 +2321,8 @@ html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar #
   .pro-pack-obs-row.ps-standard-pack-enter,
   #add-btn.ps-btn-morph::after,
   body.agenda-mode-active #agenda-workspace,
-  html body.rt-mode-active #app-interface #rt-workspace.rt-workspace,
-  html body.manual-mode-active #app-interface #manual-workspace.manual-workspace,
+  body.rt-mode-active #app-interface #rt-workspace.rt-workspace,
+  body.manual-mode-active #app-interface #manual-workspace.manual-workspace,
   #btn-copy-prescription,
   #btn-copy-preview,
   #btn-copy-prescription *,
@@ -2543,11 +2541,9 @@ html[data-theme="classic-light"] .rx-copy-badge {
   box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.16);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .copied .rx-copy-check-path {
-    stroke-dashoffset: 0 !important;
-  }
-  .copied .rx-copy-ring {
-    opacity: 0 !important;
-  }
+html[data-motion="reduced"] .copied .rx-copy-check-path {
+  stroke-dashoffset: 0 !important;
+}
+html[data-motion="reduced"] .copied .rx-copy-ring {
+  opacity: 0 !important;
 }

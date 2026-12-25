@@ -156,15 +156,18 @@ V * ============================================================================
 
     init() {
       const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-      this.isReducedMotion = motionQuery.matches;
-      motionQuery.addEventListener('change', (e) => {
-        this.isReducedMotion = e.matches;
+      const readReduced = () => (window.PrescriptMotion ? window.PrescriptMotion.isReduced() : motionQuery.matches);
+      this.isReducedMotion = readReduced();
+      const handleMotionUpdate = () => {
+        this.isReducedMotion = readReduced();
         if (this.isReducedMotion) {
           this.sleep();
         } else {
           this.wakeUp();
         }
-      });
+      };
+      motionQuery.addEventListener('change', handleMotionUpdate);
+      window.PrescriptMotion?.onChange?.(handleMotionUpdate);
 
       if (this.isReducedMotion) return;
 
@@ -1086,11 +1089,14 @@ V * ============================================================================
       this.applyLayerConfig();
 
       const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-      this.isReducedMotion = motionQuery.matches;
-      motionQuery.addEventListener('change', (e) => {
-        this.isReducedMotion = e.matches;
+      const readReduced = () => (window.PrescriptMotion ? window.PrescriptMotion.isReduced() : motionQuery.matches);
+      this.isReducedMotion = readReduced();
+      const handleMotionUpdate = () => {
+        this.isReducedMotion = readReduced();
         if (this.isReducedMotion) this.resetTransforms();
-      });
+      };
+      motionQuery.addEventListener('change', handleMotionUpdate);
+      window.PrescriptMotion?.onChange?.(handleMotionUpdate);
 
       window.addEventListener('mousemove', (e) => {
         if (this.isReducedMotion) return;

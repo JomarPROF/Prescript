@@ -351,7 +351,13 @@ function presentSession(quick, mount, notify) {
     }
     if (screen.classList.contains('is-open')) return;
 
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const reduced = {
+        get matches() {
+            return window.PrescriptMotion
+                ? window.PrescriptMotion.isReduced()
+                : matchMedia('(prefers-reduced-motion: reduce)').matches;
+        }
+    };
     const title = document.getElementById('loading-title');
     const wasInert = workspace?.inert;
     const isReturn = !quick && !!window.__prescriptLoadingSeen;
@@ -5862,14 +5868,29 @@ injectLoginStyles() {
                         }
                     }
 
-                    let medText = nameSpan ? nameSpan.innerHTML : "";
-                    let usageText = usageSpan ? usageSpan.innerHTML : "";
-                    let posoText = posoSpan.innerHTML || "";
+                    const extractCleanMed = (el) => {
+                        if (!el) return '';
+                        const clone = el.cloneNode(true);
+                        clone.querySelectorAll('.rx-ou-badge').forEach(b => b.remove());
+                        return visibleText(clone.innerHTML)
+                            .replace(/&nbsp;/gi, ' ')
+                            .replace(/\u00A0/g, ' ')
+                            .replace(/^\s*\d+\.\s*/, '')
+                            .replace(/\s+/g, ' ')
+                            .trim();
+                    };
+                    const extractCleanText = (el) => {
+                        if (!el) return '';
+                        return visibleText(el.innerHTML)
+                            .replace(/&nbsp;/gi, ' ')
+                            .replace(/\u00A0/g, ' ')
+                            .replace(/\s+/g, ' ')
+                            .trim();
+                    };
 
-                    medText = medText.replace(/^\s*\d+\.\s*(?:&nbsp;\s*)*/i, '').trim();
-                    medText = medText.replace(/(<span[^>]*>OU<\/span>\s*)\d+\.\s*(?:&nbsp;\s*)*/i, '$1').trim();
-                    usageText = usageText.trim();
-                    posoText = posoText.trim();
+                    const medText = extractCleanMed(nameSpan);
+                    const usageText = extractCleanText(usageSpan);
+                    const posoText = extractCleanText(posoSpan);
 
                     itemsFromDOM.push({ med: medText, usage: usageText, poso: posoText });
                 });
@@ -24017,7 +24038,7 @@ setTimeout(() => {
     // 📏 AUTO-AJUSTE REAL (MEDIDO): mede o quadrante numa "caixa de areia" invisível com o
     // tamanho EXATO de impressão (105mm x 148,5mm) e encontra, por busca binária, a maior
     // escala em que TODAS as medicações cabem sem serem cortadas pela data/assinatura.
-    const RX_MIN_SCALE = 0.6;
+    const RX_MIN_SCALE = 0.72;
 
     // Simula a tipografia que o enterprise.css aplica SOMENTE na impressão (@media print):
     // fonte Inter (mais larga que Arial) + line-height 1.5. Sem isso a tela "cabia" e o papel cortava.
@@ -24040,16 +24061,27 @@ setTimeout(() => {
             const inner = quad.querySelector('.rx-fit-inner');
             if (cm && inner && cm.clientHeight > 0) {
                 const SAFE = 6; // folga para diferenças de renderização entre tela e impressora
-                // Compara a altura NATURAL do conteúdo com o espaço disponível do quadro
-                const fits = (s) => { cm.style.setProperty('--rx-s', String(s)); return inner.offsetHeight <= cm.clientHeight - SAFE; };
-                if (!fits(1)) {
-                    if (!fits(RX_MIN_SCALE)) {
+                const avail = cm.clientHeight - SAFE;
+                if (avail <= 0) return 1;
+                const measureAt = (s) => {
+                    cm.style.setProperty('--rx-s', String(s));
+                    // Força recálculo síncrono de layout para evitar leitura desatualizada em máquinas lentas/DPIs variados
+                    return inner.getBoundingClientRect().height || inner.offsetHeight;
+                };
+                const h1 = measureAt(1);
+                if (h1 > avail) {
+                    const hMin = measureAt(RX_MIN_SCALE);
+                    // Proteção contra falha de invalidação de calc(var(--rx-s)) no sandbox offscreen:
+                    // se o conteúdo não encolheu ao testar RX_MIN_SCALE, estima proporcionalmente em vez de colapsar para o piso
+                    if (hMin >= h1 - 2) {
+                        result = Math.max(RX_MIN_SCALE, Math.min(1, Math.floor((avail / h1) * 1000) / 1000));
+                    } else if (hMin > avail) {
                         result = RX_MIN_SCALE;
                     } else {
                         let lo = RX_MIN_SCALE, hi = 1;
                         for (let i = 0; i < 10; i++) {
                             const mid = (lo + hi) / 2;
-                            if (fits(mid)) lo = mid; else hi = mid;
+                            if (measureAt(mid) <= avail) lo = mid; else hi = mid;
                         }
                         result = Math.floor(lo * 1000) / 1000;
                     }
@@ -24063,7 +24095,8 @@ setTimeout(() => {
         const sb = document.createElement('div');
         sb.setAttribute('aria-hidden', 'true');
         if (simulatePrint) sb.className = 'rx-print-sim';
-        sb.style.cssText = 'position:fixed;left:-30000px;top:0;width:105mm;height:148.5mm;visibility:hidden;overflow:hidden;pointer-events:none;z-index:-1;background:#fff;color:#000;display:block;';
+        // Usa opacity:0 em vez de visibility:hidden para garantir recálculo confiável de calc(var(--rx-s)) no Blink/Edge
+        sb.style.cssText = 'position:fixed;left:-9999px;top:0;width:105mm;height:148.5mm;opacity:0;overflow:hidden;pointer-events:none;z-index:-1;background:#fff;color:#000;display:block;contain:layout style;';
         sb.innerHTML = quadHtml.replace(/__RXS__/g, '1');
         document.body.appendChild(sb);
         try { return rxFitContent(sb); }
@@ -24085,6 +24118,7 @@ setTimeout(() => {
             const html = q.outerHTML.replace(/--rx-s:\s*[\d.]+/g, '--rx-s:__RXS__');
             // Na mídia de impressão a área externa de medição fica oculta. Use a própria via visível.
             const s = window.matchMedia('print').matches && q.offsetHeight ? rxFitContent(q) : rxMeasureScale(html);
+            if (!(s >= RX_MIN_SCALE && s <= 1)) return;
             page.setAttribute('data-rx-scale', String(s));
             page.querySelectorAll('.content-mini').forEach(cm => cm.style.setProperty('--rx-s', String(s)));
         });
@@ -24205,7 +24239,7 @@ setTimeout(() => {
 
         let runningDisplayNum = baseDisplayNum;
         const listHtml = itemsSlice.map((it, idx) => {
-            const safeUsage = (it.usage || "").replace(/ /g, '&nbsp;');
+            const cleanUsage = String(it.usage || "").replace(/&nbsp;/gi, ' ').replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim();
             const nameLen = it.med.length;
             let fMedDynamic = fMedBase;
             if (nameLen > 22) fMedDynamic = fMedBase * 0.90;
@@ -24245,7 +24279,7 @@ setTimeout(() => {
                             </span>
                             <div style="flex: 1 1 auto !important; border-bottom: 2px dotted #000 !important; margin: 0 6px 3px 6px !important; min-width: 10px !important;"></div>
                             <span style="font-size: ${S(fMedBase)} !important; flex: 0 0 auto !important; font-weight: bold !important; white-space: nowrap !important; text-align: right !important;">
-                                ${esc(it.usage || "").replace(/ /g, '&nbsp;')}
+                                ${esc(cleanUsage)}
                             </span>
                         </div>
                         <span class="poso-text" style="font-size: ${S(fPoso)} !important; display:block; margin-top: ${S(3)}; margin-bottom: 0 !important; line-height:${lHeight};">${esc(posoToRender)}</span>
@@ -24277,16 +24311,16 @@ setTimeout(() => {
             ? `<img src="${escRx(safeLogoFarm)}" data-unit-logo="farm" class="logo-img" style="max-height:${logoSize}px; object-fit:contain;" onerror="this.style.opacity=0;">`
             : `<img src="" data-unit-logo="farm" class="logo-img" style="max-height:${logoSize}px; object-fit:contain; opacity:0; visibility:hidden;">`;
         
-        const headerHtml = `<div class="header-mini" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:${space}px;">${leftLogoHtml}<div class="header-text-center" style="text-align:center; flex:1; font-size:${headFont}px; line-height:1.0; color:#000; font-weight:normal;">${safeTitle}${safeSub}${safeAddr}</div>${rightLogoHtml}</div>`;
+        const headerHtml = `<div class="header-mini" style="display:flex; justify-content:space-between; align-items:center; height:auto !important; min-height:56px; margin-bottom:${space}px;">${leftLogoHtml}<div class="header-text-center" style="text-align:center; flex:1; font-size:${headFont}px; line-height:1.0; color:#000; font-weight:normal;">${safeTitle}${safeSub}${safeAddr}</div>${rightLogoHtml}</div>`;
         
         const patientHtml = `<div class="patient-block" style="font-size:${patFont}px; margin-bottom:${space}px; line-height:1.2;">Sr.(a): <b>${safeName}</b><br>End:<br><span class="r-symbol" style="display:inline-block; margin-top:0px; margin-bottom:0px; padding-bottom:0px; font-weight:bold; font-size:${patFont+2}px;">R/</span></div>`;
         const obsBlock = safeObsHtml ? `<div class="obs-block" style="font-size:${S(fPoso)} !important; margin-top:${S(mBot)} !important;"><b>Obs:</b> ${safeObsHtml}</div>` : '';
         
-        // 🚀 MÁGICA AQUI: A data subiu! Margin-top menor (10px) e margin-bottom maior (30px) afastando do carimbo 🚀
-        const dateHtml1 = `<div class="date-right ${quadDateClass}" style="text-align:right; font-size:${patFont}px; margin-top:10px; margin-bottom: 5px;">${escRx(dataFormatada)}</div>`;
-        const dateHtmlOthers = `<div class="date-right ${quadDateClass}" style="text-align:right; font-size:${patFont}px; margin-top:10px; margin-bottom: 5px;">${escRx(textoDataOutras)}</div>`;
+        // Espaçamento vertical equilibrado: libera +85px para até 5 medicações sem encolher a fonte
+        const dateHtml1 = `<div class="date-right ${quadDateClass}" style="text-align:right; font-size:${patFont}px; margin-top:8px; margin-bottom: 4px;">${escRx(dataFormatada)}</div>`;
+        const dateHtmlOthers = `<div class="date-right ${quadDateClass}" style="text-align:right; font-size:${patFont}px; margin-top:8px; margin-bottom: 4px;">${escRx(textoDataOutras)}</div>`;
 
-        const footerHtml = `<div class="footer-mini" style="position:relative; margin-top:10px; margin-bottom:25px; text-align:center; font-size:${patFont}px;">${signatureHtml}<div class="sig-line-mini" style="width:60%; border-top:1px solid #000; margin:0 auto 3px auto;"></div>Assinatura e carimbo</div>`;
+        const footerHtml = `<div class="footer-mini" style="position:relative; padding-top:22px !important; margin-top:6px; margin-bottom:10px; text-align:center; font-size:${patFont}px;">${signatureHtml}<div class="sig-line-mini" style="width:60%; border-top:1px solid #000; margin:0 auto 3px auto;"></div>Assinatura e carimbo</div>`;
 
         const content1 = `${patientHtml}<div class="content-mini" style="--rx-s:__RXS__; flex:1; min-height:0; overflow:hidden; padding-top:0px; margin-top:0px;"><div class="rx-fit-inner" style="display:flow-root;">${listHtml}${obsBlock}</div></div>${dateHtml1}${footerHtml}`;
         const contentOthers = `${patientHtml}<div class="content-mini" style="--rx-s:__RXS__; flex:1; min-height:0; overflow:hidden; padding-top:0px; margin-top:0px;"><div class="rx-fit-inner" style="display:flow-root;">${listHtml}${obsBlock}</div></div>${dateHtmlOthers}${footerHtml}`;

@@ -831,7 +831,9 @@ function mountTopography(container, canvas) {
     gl.bindTexture(gl.TEXTURE_2D, texture);
   };
 
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const reduce = window.PrescriptMotion
+    ? window.PrescriptMotion.isReduced()
+    : (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
   const matrix = new Float32Array(16);
   const pulseData = new Float32Array(MAX_PULSES * 4);
   const glitchData = new Float32Array(12);
@@ -1574,6 +1576,7 @@ const screen = document.getElementById('loading-screen');
 const host = screen?.querySelector('.rx-topography');
 if (!host) return;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const isMotionReduced = () => (window.PrescriptMotion ? window.PrescriptMotion.isReduced() : reduced.matches);
 let canvas, dispose, attempted = false;
 
 function onContextLost(event) {
@@ -1591,13 +1594,16 @@ function stop() {
 }
 
 function sync() {
-  if (reduced.matches || screen.classList.contains('hidden') || !screen.classList.contains('is-open')) {
+  if (isMotionReduced() || screen.classList.contains('hidden') || !screen.classList.contains('is-open')) {
     attempted = false;
     stop();
     return;
   }
   if (attempted || screen.matches('.is-closing, .rx-quick')) return;
-  if (navigator.hardwareConcurrency <= 4 || navigator.deviceMemory < 4 || navigator.connection?.saveData) return;
+  // Permite notebooks 2–4 núcleos / 4GB rodarem no modo leve 'balanced' (bloqueia apenas hardware extremo <2 núcleos / <2GB / saveData)
+  if ((navigator.hardwareConcurrency && navigator.hardwareConcurrency < 2) ||
+      (navigator.deviceMemory && navigator.deviceMemory < 2) ||
+      navigator.connection?.saveData) return;
   attempted = true;
   canvas = document.createElement('canvas');
   host.appendChild(canvas);

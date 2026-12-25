@@ -32,6 +32,7 @@
     };
 
     function isReducedMotion() {
+        if (window.PrescriptMotion) return window.PrescriptMotion.isReduced();
         return Boolean(
             window.matchMedia &&
             window.matchMedia('(prefers-reduced-motion: reduce)').matches

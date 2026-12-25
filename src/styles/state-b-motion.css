@@ -495,10 +495,8 @@ html body #login-screen #prescript-login-card #profile-chips-track .profile-chip
     inset 0 -2px 4px rgba(7, 10, 20, 0.30) !important;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html body #login-screen #prescript-login-card #profile-chips-track .sb-profile-lens-ring {
-    transition: none !important;
-  }
+html[data-motion="reduced"] body #login-screen #prescript-login-card #profile-chips-track .sb-profile-lens-ring {
+  transition: none !important;
 }
 
 html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item:focus-visible .chip-avatar-circle {
@@ -1269,27 +1267,25 @@ html body #login-screen #prescript-login-card #btn-exit-local:hover .exit-ghost-
 /* ==========================================================================
    6. ACESSIBILIDADE & RESPONSIVIDADE
    ========================================================================== */
-@media (prefers-reduced-motion: reduce) {
-  html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item,
-  html body #login-screen #prescript-login-card #profile-chips-track .chip-avatar-circle,
-  html body #login-screen #prescript-login-card #profile-chips-track .chip-avatar-circle::after,
-  html body #login-screen #prescript-login-card #profile-chips-track .chip-add-circle svg,
-  html body #login-screen #prescript-login-card #selected-profile-inner-card,
-  html body #login-screen #prescript-login-card #card-profile-content,
-  html body #login-screen #prescript-login-card #card-profile-content *,
-  html body #login-screen #prescript-login-card #btn-enter-profile,
-  html body #login-screen #prescript-login-card #btn-enter-profile *,
-  html body #login-screen #prescript-login-card #btn-enter-profile::after,
-  html body #login-screen #prescript-login-card .unit-popover-glass,
-  html body #login-screen #prescript-login-card #card-more-popover {
-    animation: none !important;
-    transition: opacity 120ms ease, background 120ms ease, border-color 120ms ease !important;
-  }
+html[data-motion="reduced"] body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item,
+html[data-motion="reduced"] body #login-screen #prescript-login-card #profile-chips-track .chip-avatar-circle,
+html[data-motion="reduced"] body #login-screen #prescript-login-card #profile-chips-track .chip-avatar-circle::after,
+html[data-motion="reduced"] body #login-screen #prescript-login-card #profile-chips-track .chip-add-circle svg,
+html[data-motion="reduced"] body #login-screen #prescript-login-card #selected-profile-inner-card,
+html[data-motion="reduced"] body #login-screen #prescript-login-card #card-profile-content,
+html[data-motion="reduced"] body #login-screen #prescript-login-card #card-profile-content *,
+html[data-motion="reduced"] body #login-screen #prescript-login-card #btn-enter-profile,
+html[data-motion="reduced"] body #login-screen #prescript-login-card #btn-enter-profile *,
+html[data-motion="reduced"] body #login-screen #prescript-login-card #btn-enter-profile::after,
+html[data-motion="reduced"] body #login-screen #prescript-login-card .unit-popover-glass,
+html[data-motion="reduced"] body #login-screen #prescript-login-card #card-more-popover {
+  animation: none !important;
+  transition: opacity 120ms ease, background 120ms ease, border-color 120ms ease !important;
+}
 
-  html body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item:hover,
-  html body #login-screen #prescript-login-card #btn-enter-profile:hover {
-    transform: none !important;
-  }
+html[data-motion="reduced"] body #login-screen #prescript-login-card #profile-chips-track .profile-chip-item:hover,
+html[data-motion="reduced"] body #login-screen #prescript-login-card #btn-enter-profile:hover {
+  transform: none !important;
 }
 
 @media (prefers-reduced-transparency: reduce) {

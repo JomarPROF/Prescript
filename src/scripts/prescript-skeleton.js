@@ -17,7 +17,9 @@
   const WORKSPACE_STAGGER_MS = 95;
 
   const prefersReducedMotion = () =>
-    !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    window.PrescriptMotion
+      ? window.PrescriptMotion.isReduced()
+      : !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   const activeControllers = new WeakMap();
 

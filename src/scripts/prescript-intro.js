@@ -489,7 +489,7 @@
             { ratio: 1.5 },
             { ratio: 1.75 }
         ];
-        let level = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ? 1 : 2;
+        let level = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ? 0 : 2;
         let width = 1, height = 1, cx = 0, cy = 0, size = 160, ratio = 1, dustCount = 18;
         let last = 0, slow = 0;
 
@@ -1587,7 +1587,12 @@
         delete root.dataset.slowWait;
         delete root.dataset.magicSwap;
 
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const osReducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const isReducedNow = () => (window.PrescriptMotion ? window.PrescriptMotion.isReduced() : osReducedQuery.matches);
+        const reduced = {
+            get matches() { return isReducedNow(); },
+            addEventListener(name, handler, opts) { osReducedQuery.addEventListener(name, handler, opts); }
+        };
         const mode = resolvePresentationMode(options, reduced.matches);
         const compact = mode !== 'full';
 
@@ -1825,8 +1830,9 @@
         listen(window, 'resize', handleViewportChange, { passive: true });
         listen(window, 'orientationchange', handleViewportChange, { passive: true });
 
-        // Alteração dinâmica de prefers-reduced-motion
+        // Alteração dinâmica de prefers-reduced-motion (somente quando modo 'auto' segue o SO)
         listen(reduced, 'change', () => {
+            if (window.PrescriptMotion && window.PrescriptMotion.getMode() !== 'auto') return;
             if (currentState === STATES.ANTICIPATING || currentState === STATES.TRANSITIONING) {
                 finalize(true);
             } else {
@@ -1926,11 +1932,11 @@
                     if (!compact) scheduleParallaxDone();
                 }
 
-                // Aguarda decodificação das camadas PNG da logo + DOMContentLoaded (teto rápido de 420ms)
+                // Aguarda decodificação das camadas PNG da logo + DOMContentLoaded (teto de 750ms para notebooks mais lentos)
                 // antes de soltar a caneta, evitando congelamento no 1º frame do P enquanto o fundo já anima!
                 if (!penReady) {
                     const waitElapsed = now - gateStart;
-                    if ((assetsDecoded && domLoaded) || waitElapsed >= 420) {
+                    if ((assetsDecoded && domLoaded) || waitElapsed >= 750) {
                         penReady = true;
                         ensureInkStrokes();
                         prepareLoginTitle();
@@ -1944,7 +1950,8 @@
                 } else {
                     const rawDt = Math.max(0, now - lastFrameTime);
                     lastFrameTime = now;
-                    elapsed += Math.min(rawDt, 42);
+                    // Teto de 140ms protege contra troca de aba sem arrastar a abertura em câmera lenta em GPUs de 15–24fps
+                    elapsed += Math.min(rawDt, 140);
                 }
 
                 drawing?.draw?.(elapsed);

@@ -658,19 +658,17 @@ html[data-theme="light"] body .preview-pane.pz-enabled #pz-page-nav-hud.pz-lg-na
 /* ----------------------------------------------------------------------------
    8. ACESSIBILIDADE (REDUCE MOTION / REDUCE TRANSPARENCY) & IMPRESSÃO
    ---------------------------------------------------------------------------- */
-@media (prefers-reduced-motion: reduce) {
-  .pz-page-nav-anchor,
-  #pz-page-nav-hud.pz-lg-nav,
-  #pz-page-nav-hud.pz-lg-nav .pz-lg-arrow,
-  #pz-page-nav-hud.pz-lg-nav .pz-lg-track,
-  #pz-page-nav-hud.pz-lg-nav .pz-lg-tab,
-  #pz-page-nav-hud.pz-lg-nav .pz-lg-label,
-  #pz-page-nav-hud.pz-lg-nav .pz-lg-pill,
-  .preview-pane.pz-enabled #preview-container > .pz-sheet-entering-next,
-  .preview-pane.pz-enabled #preview-container > .pz-sheet-entering-prev {
-    animation: none !important;
-    transition: none !important;
-  }
+html[data-motion="reduced"] .pz-page-nav-anchor,
+html[data-motion="reduced"] #pz-page-nav-hud.pz-lg-nav,
+html[data-motion="reduced"] #pz-page-nav-hud.pz-lg-nav .pz-lg-arrow,
+html[data-motion="reduced"] #pz-page-nav-hud.pz-lg-nav .pz-lg-track,
+html[data-motion="reduced"] #pz-page-nav-hud.pz-lg-nav .pz-lg-tab,
+html[data-motion="reduced"] #pz-page-nav-hud.pz-lg-nav .pz-lg-label,
+html[data-motion="reduced"] #pz-page-nav-hud.pz-lg-nav .pz-lg-pill,
+html[data-motion="reduced"] .preview-pane.pz-enabled #preview-container > .pz-sheet-entering-next,
+html[data-motion="reduced"] .preview-pane.pz-enabled #preview-container > .pz-sheet-entering-prev {
+  animation: none !important;
+  transition: none !important;
 }
 
 @media (prefers-reduced-transparency: reduce) {

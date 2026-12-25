@@ -4,7 +4,13 @@
   const toggle = document.getElementById('ps-tools-toggle');
   const tools = document.getElementById('ps-tools');
   const rows = [...tools.querySelectorAll('button')];
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = {
+    get matches() {
+      return window.PrescriptMotion
+        ? window.PrescriptMotion.isReduced()
+        : matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+  };
   const compact = () => rail.matches('.collapsed,.is-collapsed');
   const key = 'prescript_sidebar_tools_open';
   const ease = 'cubic-bezier(.22,1,.36,1)';

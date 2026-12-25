@@ -313,23 +313,21 @@ html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #la
 }
 
 /* Dolly-Out cinematográfico progressivo em 4 profundidades (0–2500ms, scale independente de transform) */
-@media (prefers-reduced-motion: no-preference) {
-    html[data-screen="login"][data-parallax-intro="active"] #prescript-parallax-stage #layer-wallpaper {
-        transform-origin: 50% 50%;
-        animation: psDollyFar 2500ms var(--ps-ease-camera) both;
-    }
-    html[data-screen="login"][data-parallax-intro="active"] #prescript-parallax-stage #layer-fundo {
-        transform-origin: 50% 50%;
-        animation: psDollyBg 2500ms var(--ps-ease-camera) both;
-    }
-    html[data-screen="login"][data-parallax-intro="active"] #prescript-parallax-stage #layer-meio {
-        transform-origin: 50% 50%;
-        animation: psDollyMid 2500ms var(--ps-ease-camera) both;
-    }
-    html[data-screen="login"][data-parallax-intro="active"] #prescript-parallax-stage #layer-frente {
-        transform-origin: 50% 50%;
-        animation: psDollyFg 2500ms var(--ps-ease-camera) both;
-    }
+html:not([data-motion="reduced"])[data-screen="login"][data-parallax-intro="active"] #prescript-parallax-stage #layer-wallpaper {
+    transform-origin: 50% 50%;
+    animation: psDollyFar 2500ms var(--ps-ease-camera) both;
+}
+html:not([data-motion="reduced"])[data-screen="login"][data-parallax-intro="active"] #prescript-parallax-stage #layer-fundo {
+    transform-origin: 50% 50%;
+    animation: psDollyBg 2500ms var(--ps-ease-camera) both;
+}
+html:not([data-motion="reduced"])[data-screen="login"][data-parallax-intro="active"] #prescript-parallax-stage #layer-meio {
+    transform-origin: 50% 50%;
+    animation: psDollyMid 2500ms var(--ps-ease-camera) both;
+}
+html:not([data-motion="reduced"])[data-screen="login"][data-parallax-intro="active"] #prescript-parallax-stage #layer-frente {
+    transform-origin: 50% 50%;
+    animation: psDollyFg 2500ms var(--ps-ease-camera) both;
 }
 
 @keyframes psDollyFar { from { scale: 1.012; } to { scale: 1; } }
@@ -741,39 +739,39 @@ html[data-splash-open="true"] #login-screen > .liquid-grain-overlay {
     display: none !important;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    html[data-boot="loading"]:not([data-parallax-intro]) #prescript-parallax-stage .parallax-item .item-body,
-    html[data-boot="loading"]:not([data-parallax-intro]) #prescript-parallax-stage .layer-bokeh .bokeh-img,
-    html[data-boot="loading"]:not([data-parallax-intro]) #prescript-parallax-stage #layer-chess-mesh .chess-mesh-plane,
-    html[data-boot="loading"]:not([data-parallax-intro]) #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens {
+html:not([data-motion="reduced"]) {
+    &[data-boot="loading"]:not([data-parallax-intro]) #prescript-parallax-stage .parallax-item .item-body,
+    &[data-boot="loading"]:not([data-parallax-intro]) #prescript-parallax-stage .layer-bokeh .bokeh-img,
+    &[data-boot="loading"]:not([data-parallax-intro]) #prescript-parallax-stage #layer-chess-mesh .chess-mesh-plane,
+    &[data-boot="loading"]:not([data-parallax-intro]) #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens {
         opacity: 0;
     }
 
-    html[data-parallax-intro="active"] #prescript-parallax-stage #layer-chess-mesh .chess-mesh-plane {
+    &[data-parallax-intro="active"] #prescript-parallax-stage #layer-chess-mesh .chess-mesh-plane {
         animation: psMeshReveal 520ms var(--ps-ease-out) 20ms both;
         will-change: scale, opacity;
     }
-    html[data-parallax-intro="active"] #prescript-parallax-stage .layer-bokeh .bokeh-img {
+    &[data-parallax-intro="active"] #prescript-parallax-stage .layer-bokeh .bokeh-img {
         animation: psBokehWake 680ms var(--ps-ease-out) 90ms both;
         will-change: scale, opacity;
     }
-    html[data-parallax-intro="active"] #prescript-parallax-stage .parallax-item .item-body {
+    &[data-parallax-intro="active"] #prescript-parallax-stage .parallax-item .item-body {
         animation:
             psParallaxGlide var(--ps-dur, 720ms) var(--ps-ease-out) var(--ps-delay, 0ms) both,
             psParallaxFade 440ms var(--ps-ease-out) var(--ps-delay, 0ms) both;
         will-change: translate, scale, opacity;
     }
-    html[data-parallax-intro="active"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--tl {
+    &[data-parallax-intro="active"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--tl {
         animation: psLensDriftA 19.3s ease-in-out -4.1s infinite alternate, psParallaxFade 640ms var(--ps-ease-out) 560ms both;
     }
-    html[data-parallax-intro="active"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--mr {
+    &[data-parallax-intro="active"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--mr {
         animation: psLensDriftB 22.7s ease-in-out -9.5s infinite alternate, psParallaxFade 640ms var(--ps-ease-out) 620ms both;
     }
-    html[data-parallax-intro="active"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--bl {
+    &[data-parallax-intro="active"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--bl {
         animation: psLensDriftC 16.9s ease-in-out -6.2s infinite alternate, psParallaxFade 640ms var(--ps-ease-out) 680ms both;
     }
 
-    html[data-parallax-intro="done"] #prescript-parallax-stage :is(.parallax-item .item-body, .layer-bokeh .bokeh-img, #layer-chess-mesh .chess-mesh-plane) {
+    &[data-parallax-intro="done"] #prescript-parallax-stage :is(.parallax-item .item-body, .layer-bokeh .bokeh-img, #layer-chess-mesh .chess-mesh-plane) {
         will-change: auto;
     }
 
@@ -796,16 +794,16 @@ html[data-splash-open="true"] #login-screen > .liquid-grain-overlay {
     #layer-frente .parallax-item[data-obj="fg-cap"]  { --ps-dx: -42px; --ps-dy: 28px; --ps-delay: 460ms; }
     #layer-frente .parallax-item[data-obj="fg-ring"] { --ps-dx: 42px;  --ps-dy: 26px; --ps-delay: 520ms; }
 
-    html[data-parallax-intro="skip-settle"] #prescript-parallax-stage :is(.parallax-item .item-body, .layer-bokeh .bokeh-img, #layer-chess-mesh .chess-mesh-plane) {
+    &[data-parallax-intro="skip-settle"] #prescript-parallax-stage :is(.parallax-item .item-body, .layer-bokeh .bokeh-img, #layer-chess-mesh .chess-mesh-plane) {
         animation: psParallaxFade 220ms var(--ps-ease-out) 0ms both;
     }
-    html[data-parallax-intro="skip-settle"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--tl {
+    &[data-parallax-intro="skip-settle"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--tl {
         animation: psLensDriftA 19.3s ease-in-out -4.1s infinite alternate, psParallaxFade 220ms var(--ps-ease-out) 0ms both;
     }
-    html[data-parallax-intro="skip-settle"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--mr {
+    &[data-parallax-intro="skip-settle"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--mr {
         animation: psLensDriftB 22.7s ease-in-out -9.5s infinite alternate, psParallaxFade 220ms var(--ps-ease-out) 0ms both;
     }
-    html[data-parallax-intro="skip-settle"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--bl {
+    &[data-parallax-intro="skip-settle"] #prescript-parallax-stage #layer-liquid-lenses .ps-ambient-lens--bl {
         animation: psLensDriftC 16.9s ease-in-out -6.2s infinite alternate, psParallaxFade 220ms var(--ps-ease-out) 0ms both;
     }
 }
@@ -1753,12 +1751,13 @@ html[data-magic-move="done"] #login-screen #prescript-login-card {
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* Respeita movimento reduzido controlado via PrescriptMotion (Configurações -> Aparência) */
+html[data-motion="reduced"] {
     #prescript-parallax-stage :is(.parallax-item, .wallpaper-img, .ps-ambient-lens, .item-sheen::before) {
         animation: none !important;
         animation-play-state: paused !important;
     }
-    html[data-screen="login"] #prescript-parallax-stage :is(#layer-wallpaper, #layer-fundo, #layer-meio, #layer-frente, #layer-liquid-lenses, #layer-bokeh) {
+    &[data-screen="login"] #prescript-parallax-stage :is(#layer-wallpaper, #layer-fundo, #layer-meio, #layer-frente, #layer-liquid-lenses, #layer-bokeh) {
         scale: 1 !important;
         opacity: 1 !important;
         animation: none !important;

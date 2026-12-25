@@ -40,6 +40,51 @@
                 root.setAttribute('data-accent', accent);
                 root.style.colorScheme = resolved === 'classic-light' ? 'light' : 'dark';
                 root.style.backgroundColor = bgMap[resolved] || '#070a14';
+
+                // Preferência central de animações ('full' padrão | 'auto' segue o SO | 'reduced')
+                // Evita que "Ajustar para melhor desempenho" / Economia de bateria do Windows
+                // desligue silenciosamente a Splash Screen e as transições do Prescript.
+                var motionPref = localStorage.getItem('prescript_motion_mode') || 'full';
+                if (['full', 'auto', 'reduced'].indexOf(motionPref) === -1) motionPref = 'full';
+                var osReduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+                var resolveMotion = function(pref, osRed) {
+                    if (pref === 'reduced') return 'reduced';
+                    if (pref === 'auto') return osRed ? 'reduced' : 'full';
+                    return 'full';
+                };
+                var resolvedMotion = resolveMotion(motionPref, osReduced);
+                root.setAttribute('data-motion', resolvedMotion);
+                root.setAttribute('data-motion-mode', motionPref);
+                var motionListeners = [];
+                window.PrescriptMotion = {
+                    getMode: function() { return motionPref; },
+                    isReduced: function() { return root.getAttribute('data-motion') === 'reduced'; },
+                    setMode: function(nextMode) {
+                        var valid = ['full', 'auto', 'reduced'].indexOf(nextMode) !== -1 ? nextMode : 'full';
+                        motionPref = valid;
+                        try { localStorage.setItem('prescript_motion_mode', valid); } catch (e) {}
+                        var sysRed = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+                        var res = resolveMotion(valid, sysRed);
+                        root.setAttribute('data-motion', res);
+                        root.setAttribute('data-motion-mode', valid);
+                        motionListeners.forEach(function(fn) { try { fn(res === 'reduced', valid); } catch (e) {} });
+                        return res;
+                    },
+                    onChange: function(fn) {
+                        if (typeof fn === 'function') motionListeners.push(fn);
+                    }
+                };
+                if (window.matchMedia) {
+                    var mqMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+                    var onSysMotionChange = function(ev) {
+                        if (motionPref !== 'auto') return;
+                        var res = ev.matches ? 'reduced' : 'full';
+                        root.setAttribute('data-motion', res);
+                        motionListeners.forEach(function(fn) { try { fn(res === 'reduced', motionPref); } catch (e) {} });
+                    };
+                    if (mqMotion.addEventListener) mqMotion.addEventListener('change', onSysMotionChange);
+                    else if (mqMotion.addListener) mqMotion.addListener(onSysMotionChange);
+                }
             } catch (e) {}
         })();
     </script>

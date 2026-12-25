@@ -163,7 +163,10 @@
     }
 
     function motionMode() {
-        if (!canSign || matchMedia('(prefers-reduced-motion: reduce)').matches) return 'static';
+        const isRed = window.PrescriptMotion
+            ? window.PrescriptMotion.isReduced()
+            : matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!canSign || isRed) return 'static';
         try { return localStorage.getItem('prescript_print_motion') || 'full'; }
         catch { return 'full'; }
     }

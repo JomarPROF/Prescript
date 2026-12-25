@@ -673,6 +673,7 @@
                 theme: val('sp-cfg-theme'),
                 accent: accentVal,
                 fontScale: segVal('sp-seg-font-scale'),
+                motionMode: segVal('sp-seg-motion-mode'),
                 blur: val('sp-cfg-blur'),
                 sounds: val('sp-cfg-sounds')
             },
@@ -794,6 +795,7 @@
         const theme = themeState ? themeState.mode : 'modern-executive';
         const accentId = themeState ? themeState.accent : 'blue';
         const fontScale = localStorage.getItem('cerebrum_preview_font_scale') || '100';
+        const motionModeVal = window.PrescriptMotion ? window.PrescriptMotion.getMode() : (localStorage.getItem('prescript_motion_mode') || 'full');
         const blurActive = themeState ? themeState.blurEnabled : (localStorage.getItem('cerebrum_blur_disabled') !== 'true');
         const soundActive = localStorage.getItem('cerebrum_sound_enabled') === 'true';
 
@@ -1099,6 +1101,20 @@
                                                     { value: '110', label: '110%' },
                                                     { value: '120', label: '120%' }
                                                 ], fontScale, { mono: true, ariaLabel: 'Escala da fonte da receita' })}
+                                            </div>
+                                        </div>
+
+                                        <div class="sp-row">
+                                            <div class="sp-row-info">
+                                                <div class="sp-row-label">Animações e transições</div>
+                                                <div class="sp-row-desc">Controla a Splash Screen, transições de abas e efeitos fluidos (útil em notebooks com economia de energia).</div>
+                                            </div>
+                                            <div class="sp-row-control">
+                                                ${renderSegmented('sp-seg-motion-mode', [
+                                                    { value: 'full', label: 'Ativadas' },
+                                                    { value: 'auto', label: 'Sistema' },
+                                                    { value: 'reduced', label: 'Reduzidas' }
+                                                ], motionModeVal, { ariaLabel: 'Animações e transições' })}
                                             </div>
                                         </div>
 
@@ -2408,6 +2424,13 @@
             markDirty();
         });
 
+        setupSegmentedControl(overlay, '#sp-seg-motion-mode', (val) => {
+            if (window.PrescriptMotion) window.PrescriptMotion.setMode(val);
+            else try { localStorage.setItem('prescript_motion_mode', val); } catch (e) {}
+            playProSound('click');
+            markDirty();
+        });
+
         if (blurToggle) {
             blurToggle.addEventListener('change', (e) => {
                 applyBlurEffect(e.target.checked);
@@ -3334,6 +3357,8 @@
             overlay.querySelector('#sp-palette-dots .sp-swatch[data-accent-option="blue"]')?.click();
             setSegmentedValue(overlay, '#sp-seg-font-scale', '100');
             applyPreviewScale('100');
+            setSegmentedValue(overlay, '#sp-seg-motion-mode', 'full');
+            if (window.PrescriptMotion) window.PrescriptMotion.setMode('full');
             setSwitchValue(overlay, 'sp-cfg-blur', true);
             setSwitchValue(overlay, 'sp-cfg-sounds', false);
         } else if (tabId === 'tab-lote') {
@@ -3384,6 +3409,10 @@
             overlay.querySelector(`#sp-palette-dots .sp-swatch[data-accent-option="${snap.accent}"]`)?.click();
             setSegmentedValue(overlay, '#sp-seg-font-scale', snap.fontScale);
             applyPreviewScale(snap.fontScale);
+            if (snap.motionMode) {
+                setSegmentedValue(overlay, '#sp-seg-motion-mode', snap.motionMode);
+                if (window.PrescriptMotion) window.PrescriptMotion.setMode(snap.motionMode);
+            }
             setSwitchValue(overlay, 'sp-cfg-blur', snap.blur);
             setSwitchValue(overlay, 'sp-cfg-sounds', snap.sounds);
         } else if (tabId === 'tab-lote') {
@@ -3607,6 +3636,12 @@
 
         const activeScaleBtn = document.querySelector('#sp-seg-font-scale .sp-segment-btn.is-active');
         if (activeScaleBtn) applyPreviewScale(activeScaleBtn.dataset.val);
+
+        const activeMotionBtn = document.querySelector('#sp-seg-motion-mode .sp-seg-btn.is-active');
+        if (activeMotionBtn && activeMotionBtn.dataset.val) {
+            if (window.PrescriptMotion) window.PrescriptMotion.setMode(activeMotionBtn.dataset.val);
+            else try { localStorage.setItem('prescript_motion_mode', activeMotionBtn.dataset.val); } catch (e) {}
+        }
 
         const blurCheckbox = document.getElementById('sp-cfg-blur');
         if (blurCheckbox) applyBlurEffect(blurCheckbox.checked);

@@ -24,8 +24,8 @@
             const isChromium = /Chrome|Chromium|Edg|OPR|Brave/i.test(ua) && !/Firefox|FxiOS/i.test(ua);
             const hasBackdrop = typeof CSS !== 'undefined' &&
                 (CSS.supports('backdrop-filter', 'blur(2px)') || CSS.supports('-webkit-backdrop-filter', 'blur(2px)'));
-            const lowEnd = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) ||
-                (navigator.deviceMemory && navigator.deviceMemory <= 2);
+            const lowEnd = (navigator.hardwareConcurrency && navigator.hardwareConcurrency < 2) ||
+                (navigator.deviceMemory && navigator.deviceMemory < 2);
             return Boolean(isChromium && hasBackdrop && !lowEnd);
         } catch (e) {
             return false;
@@ -52,6 +52,7 @@
     let lastPointerY = 0;
 
     function isReducedMotion() {
+        if (window.PrescriptMotion) return window.PrescriptMotion.isReduced();
         return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
 

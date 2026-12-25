@@ -11,7 +11,9 @@
   'use strict';
 
   const reducedMotion = () =>
-    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.PrescriptMotion
+      ? window.PrescriptMotion.isReduced()
+      : !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   let lastActiveEl = null;
 

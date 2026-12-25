@@ -179,3 +179,56 @@ test('Bug #28: App.handleSave canônico não é sobrescrito por patches legados 
   assert.match(src, /App\.handleSave\._isCanonicalSave\)\)\s*return;/);
   assert.ok(!src.includes('}, 5500);'), 'Não deve haver override tardio de 5.5s em handleSave/renderPrescriptionPage');
 });
+
+test('Regressão: usage na folha A4 nunca exibe "Uso&nbsp;contínuo" mesmo após syncDOMToItems', () => {
+  const src = readSrc('src/scripts/script.js');
+  const i = src.indexOf('const rxBuildPrescriptionPages = function');
+  const j = src.indexOf('// 💎 ESTÉTICA CLEAN DO LME (6 MESES)', i);
+  let html = '';
+  const ctx = vm.createContext({
+    Date, Math, Set, Map, Number, String, Array, Object,
+    window: { PrescriptSanitize: { escapeHtml: (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), safeUrl: (u) => u } },
+    localStorage: { getItem: () => null },
+    rxMeasureScale: () => 1,
+    RX_MIN_SCALE: 0.6,
+    App: {}
+  });
+  const renderPage = vm.runInContext(src.slice(i, j) + '\nmasterPrescription', ctx);
+  const items = [
+    { med: 'HALOPERIDOL DECANOATO 50 MG/ML', usage: 'Uso&nbsp;contínuo', poso: 'Uso: Administrar por via intramuscular 01 ampola a cada 30 dias.' },
+    { med: 'CARBONATO DE LÍTIO 300 MG', usage: 'Uso contínuo', poso: 'Uso: Tomar por via oral 02 comprimidos à noite.' }
+  ];
+  renderPage.call({
+    items,
+    config: { title: 'CAPS III' },
+    DOM: { patientInput: { value: 'PACIENTE QA' }, outputContainer: { insertAdjacentHTML: (_, h) => { html += h; } } },
+    currentPage: 0
+  }, 0, 1, true);
+  assert.ok(!html.includes('&nbsp;'), 'Não deve injetar entidade &nbsp; no campo usage');
+  assert.ok(!html.includes('&amp;nbsp;'), 'Não deve escapar &nbsp; literalmente na folha');
+  assert.ok(html.includes('Uso contínuo'), 'Deve exibir Uso contínuo limpo');
+});
+
+test('Regressão: auto-ajuste da receita protege contra reflow estagnado e mantém piso legível', () => {
+  const src = readSrc('src/scripts/script.js');
+  assert.match(src, /const RX_MIN_SCALE\s*=\s*0\.72;/);
+  assert.match(src, /hMin >= h1 - 2/, 'Deve proteger contra falha de reflow de calc(var(--rx-s)) no sandbox');
+  assert.match(src, /opacity:0;overflow:hidden/, 'Sandbox de medição deve usar opacity:0 em vez de visibility:hidden');
+  assert.match(src, /height:auto !important; min-height:56px;/, 'Header da receita não deve desperdiçar altura fixa de 2.5cm');
+  assert.match(src, /padding-top:22px !important; margin-top:6px; margin-bottom:10px;/, 'Footer da receita deve liberar espaço vertical para 4–5 itens em escala 100%');
+});
+
+test('Regressão: Splash Screen e animações funcionam em notebooks fracos e com controle PrescriptMotion', () => {
+  const html = readSrc('index.html');
+  const introJs = readSrc('src/scripts/prescript-intro.js');
+  const introCss = readSrc('src/styles/prescript-intro.css');
+  const topoJs = readSrc('src/scripts/loading-topography.js');
+  const lgCss = readSrc('src/styles/liquid-glass.css');
+
+  assert.match(html, /window\.PrescriptMotion\s*=\s*\{/);
+  assert.match(introJs, /Math\.min\(rawDt,\s*140\)/, 'Splash não deve travar em câmera lenta em GPUs de 15-24fps');
+  assert.match(introJs, /window\.PrescriptMotion\s*\?\s*window\.PrescriptMotion\.isReduced\(\)/);
+  assert.ok(!introCss.includes('@media (prefers-reduced-motion: reduce)'), 'Splash CSS deve obedecer html[data-motion="reduced"]');
+  assert.match(topoJs, /hardwareConcurrency < 2/, 'Topografia WebGL deve rodar em modo balanced em notebooks de 2-4 núcleos');
+  assert.ok(lgCss.includes('html[data-motion="reduced"] *'), 'Wildcard global de reduced-motion deve ser restrito a html[data-motion="reduced"]');
+});
