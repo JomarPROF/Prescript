@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex, nofollow, noarchive">
     <title>Prescript — Prontuário & Prescrição Inteligente</title>
     <script src="src/scripts/security-sanitize.js?v=20261222_sec1"></script>
-    <link rel="preload" as="script" href="src/scripts/prescript-intro.js?v=20261214_cinematic_v2" fetchpriority="high">
+    <link rel="preload" as="script" href="src/scripts/prescript-intro.js?v=20261225_weakpc1" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/prescript-logo-mark.png" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/layer-p.png" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/layer-pen.png" fetchpriority="high">
@@ -111,6 +111,63 @@
                     if (mqMotion.addEventListener) mqMotion.addEventListener('change', onSysMotionChange);
                     else if (mqMotion.addListener) mqMotion.addListener(onSysMotionChange);
                 }
+
+                // Perfil adaptativo de desempenho gráfico ('auto' padrão | 'high' | 'turbo')
+                // Mantém 100% do design, Liquid Glass e animações, ajustando apenas o custo interno de GPU em PCs fracos
+                var gpuPref = localStorage.getItem('prescript_gpu_mode') || 'auto';
+                if (['auto', 'high', 'turbo'].indexOf(gpuPref) === -1) gpuPref = 'auto';
+                var isSoftGpu = false;
+                var gpuRendererStr = '';
+                try {
+                    var probeCanvas = document.createElement('canvas');
+                    var probeGl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
+                    if (probeGl) {
+                        var dbg = probeGl.getExtension('WEBGL_debug_renderer_info');
+                        gpuRendererStr = dbg ? String(probeGl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : String(probeGl.getParameter(probeGl.RENDERER) || '');
+                        if (/swiftshader|microsoft basic render|llvmpipe|software|warp/i.test(gpuRendererStr)) {
+                            isSoftGpu = true;
+                        }
+                        var loseExt = probeGl.getExtension('WEBGL_lose_context');
+                        if (loseExt) loseExt.loseContext();
+                    } else {
+                        isSoftGpu = true;
+                    }
+                } catch (e) {}
+                var hwCores = navigator.hardwareConcurrency || 6;
+                var hwMem = navigator.deviceMemory || 8;
+                var autoLow = isSoftGpu || hwCores <= 4 || hwMem <= 4;
+                var resolveGpuTier = function(pref) {
+                    if (pref === 'turbo') return 'low';
+                    if (pref === 'high') return 'high';
+                    return autoLow ? 'low' : 'high';
+                };
+                var resolvedGpu = resolveGpuTier(gpuPref);
+                root.setAttribute('data-gpu-tier', resolvedGpu);
+                root.setAttribute('data-gpu-mode', gpuPref);
+                if (isSoftGpu) root.setAttribute('data-gpu-software', 'true');
+                var gpuListeners = [];
+                window.PrescriptGraphics = {
+                    getMode: function() { return gpuPref; },
+                    getTier: function() { return resolvedGpu; },
+                    isLowTier: function() { return resolvedGpu === 'low'; },
+                    isSoftwareGpu: function() { return isSoftGpu && gpuPref !== 'high'; },
+                    getRenderer: function() { return gpuRendererStr; },
+                    setMode: function(nextMode) {
+                        var valid = ['auto', 'high', 'turbo'].indexOf(nextMode) !== -1 ? nextMode : 'auto';
+                        gpuPref = valid;
+                        try { localStorage.setItem('prescript_gpu_mode', valid); } catch (e) {}
+                        resolvedGpu = resolveGpuTier(valid);
+                        root.setAttribute('data-gpu-tier', resolvedGpu);
+                        root.setAttribute('data-gpu-mode', valid);
+                        if (isSoftGpu && valid !== 'high') root.setAttribute('data-gpu-software', 'true');
+                        else root.removeAttribute('data-gpu-software');
+                        gpuListeners.forEach(function(fn) { try { fn(resolvedGpu, valid); } catch (e) {} });
+                        return resolvedGpu;
+                    },
+                    onChange: function(fn) {
+                        if (typeof fn === 'function') gpuListeners.push(fn);
+                    }
+                };
             } catch (e) {}
         })();
     </script>
@@ -164,7 +221,7 @@
 
                 const imagesToDecode = [
                     'assets/parallax/fundo-wallpaper.webp?v=20261225_webp1',
-                    'assets/parallax/01-capsula-grande.webp',
+                    'assets/parallax/01-capsula-grande.webp?v=20261225_bake1',
                     'assets/parallax/06-frasco.webp?v=20261225_webp1'
                 ];
                 const scenarioReady = Promise.all(
@@ -307,7 +364,7 @@
 
     <!-- PRELOAD PRIORITÁRIO DE RECURSOS CRÍTICOS -->
     <link rel="preload" as="image" href="assets/parallax/fundo-wallpaper.webp?v=20261225_webp1" fetchpriority="high">
-    <link rel="preload" as="image" href="assets/parallax/01-capsula-grande.webp" fetchpriority="high">
+    <link rel="preload" as="image" href="assets/parallax/01-capsula-grande.webp?v=20261225_bake1" fetchpriority="high">
     <link rel="preload" as="image" href="assets/parallax/06-frasco.webp?v=20261225_webp1" fetchpriority="high">
 
     <!-- CSS CRÍTICO DE BOOT (INLINE) -->
@@ -536,7 +593,7 @@
         }
     </style>
     <link rel="icon" href="assets/img/favicon-64.png?v=20261225_perf2" type="image/png">
-    <link rel="stylesheet" href="src/styles/prescript-intro.css?v=20261225_perf2">
+    <link rel="stylesheet" href="src/styles/prescript-intro.css?v=20261225_weakpc1">
     <link rel="stylesheet" href="src/styles/styles.css?v=20261225_perf2">
     <link rel="stylesheet" href="src/styles/enterprise.css?v=20261214_cinematic_load_v3">
     <link rel="stylesheet" href="src/styles/liquid-glass.css?v=20261225_perf2">
@@ -555,8 +612,8 @@
     <link rel="stylesheet" href="src/styles/med-autocomplete.css?v=20261220_hdr_fix1">
     <link rel="stylesheet" href="src/styles/admin-security.css?v=20261123_v2">
     <link rel="stylesheet" href="src/styles/residencia-terapeutica.css?v=20261201_no_reset">
-    <link rel="stylesheet" href="src/styles/liquid-lens.css?v=20261204_switch_lens_v1">
-    <link rel="stylesheet" href="src/styles/workspace-liquid-lens.css?v=20261204_sb_hover_v1">
+    <link rel="stylesheet" href="src/styles/liquid-lens.css?v=20261225_weakpc1">
+    <link rel="stylesheet" href="src/styles/workspace-liquid-lens.css?v=20261225_weakpc1">
     <link rel="stylesheet" href="src/styles/rx-reorder.css?v=20261225_perf2">
     <link rel="stylesheet" href="src/styles/visual-schedule-guide.css?v=20261219_previa1">
     <link rel="stylesheet" href="src/styles/internamento-pro.css?v=20261214_crisp_v1">
@@ -571,7 +628,7 @@
     <link rel="stylesheet" href="src/styles/print-hub-pro.css?v=20261217_ph_pro_v2">
    <link rel="preload" as="image" href="assets/splash/topography-576.webp?v=5" media="(orientation: portrait)" fetchpriority="low">
     <link rel="stylesheet" href="src/styles/loading-design-system.css?v=20261214_cinematic_load_v3">
-    <script defer src="src/scripts/loading-topography.js?v=20261214_cinematic_load_v3"></script>
+    <script defer src="src/scripts/loading-topography.js?v=20261225_weakpc1"></script>
     <link rel="stylesheet" href="src/styles/prescript-console.css?v=20261220_1">
     <link rel="stylesheet" href="src/styles/prescript-skeleton.css?v=20261221_shimmer_v3">
     <link rel="stylesheet" href="src/styles/lgpd-compliance.css?v=20261222_pin4b">
@@ -2002,9 +2059,9 @@
                     <span class="item-react" aria-hidden="true"></span>
                 </div>
             </div>
-            <div class="parallax-item" data-obj="drop" data-blur="3.2px" style="--cx: 67.8%; --cy: 82.6%; --cw: 6.2vw; --rot: 12deg; --blur: 3.2px; --flut: 7px; --dur: 17.7s;">
+            <div class="parallax-item" data-obj="drop" data-blur="0px" style="--cx: 67.8%; --cy: 82.6%; --cw: 6.2vw; --rot: 12deg; --blur: 0px; --flut: 7px; --dur: 17.7s;">
                 <div class="item-body">
-                    <img src="assets/parallax/09-gota.webp" alt="" class="item-img" decoding="async">
+                    <img src="assets/parallax/09-gota.webp?v=20261225_bake1" alt="" class="item-img" decoding="async">
                 </div>
             </div>
             <div class="parallax-item" data-obj="pill" data-blur="2.2px" style="--cx: 37.8%; --cy: 19.4%; --cw: 6.5vw; --rot: -6deg; --blur: 2.2px; --flut: 6px; --dur: 19.3s;">
@@ -2048,16 +2105,16 @@
             </div>
         </div>
 
-        <!-- Camada 3: Frente (Primeiro Plano Desfocado Cinematográfico — cantos externos) -->
+        <!-- Camada 3: Frente (Primeiro Plano Desfocado Cinematográfico — desfoque pré-assado no WebP para 60fps em PC fraco) -->
         <div class="parallax-layer layer-frente" id="layer-frente">
-            <div class="parallax-item" data-obj="fg-cap" data-blur="9px" style="--cx: 4%; --cy: 93%; --cw: 30vw; --rot: 0deg; --blur: 9px; --flut: 12px; --dur: 13.7s;">
+            <div class="parallax-item" data-obj="fg-cap" data-blur="0px" style="--cx: 4%; --cy: 93%; --cw: 30vw; --rot: 0deg; --blur: 0px; --flut: 12px; --dur: 13.7s;">
                 <div class="item-body">
-                    <img src="assets/parallax/01-capsula-grande.webp" alt="" class="item-img" decoding="async">
+                    <img src="assets/parallax/01-capsula-grande.webp?v=20261225_bake1" alt="" class="item-img" decoding="async">
                 </div>
             </div>
-            <div class="parallax-item" data-obj="fg-ring" data-blur="10px" style="--cx: 98%; --cy: 95%; --cw: 18vw; --rot: 0deg; --blur: 10px; --flut: 11px; --dur: 16.3s;">
+            <div class="parallax-item" data-obj="fg-ring" data-blur="0px" style="--cx: 98%; --cy: 95%; --cw: 18vw; --rot: 0deg; --blur: 0px; --flut: 11px; --dur: 16.3s;">
                 <div class="item-body">
-                    <img src="assets/parallax/07-anel-gelo.webp" alt="" class="item-img" decoding="async">
+                    <img src="assets/parallax/07-anel-gelo.webp?v=20261225_bake1" alt="" class="item-img" decoding="async">
                 </div>
             </div>
         </div>
@@ -2084,7 +2141,7 @@
         <div class="layer-vignette"></div>
     </div>
     <!-- Inicia a Splash Screen imediatamente após #boot e #prescript-parallax-stage (zero espera por DOMContentLoaded) -->
-    <script src="src/scripts/prescript-intro.js?v=20261214_cinematic_v2"></script>
+    <script src="src/scripts/prescript-intro.js?v=20261225_weakpc1"></script>
 
     <section id="login-screen" inert style="opacity: 0;">
         <!-- Granulado SVG Analógico ~4% -->
@@ -2134,6 +2191,13 @@
                     <feBlend in="R" in2="G" mode="screen" result="RG" />
                     <feBlend in="RG" in2="B" mode="screen" result="refracted" />
                     <feGaussianBlur id="liquid-lens-morph-blur" in="refracted" stdDeviation="0" edgeMode="duplicate" />
+                </filter>
+
+                <!-- FILTRO LITE (2 PRIMITIVAS): MESMA REFRAÇÃO CURVA LIQUID GLASS COM 5x MENOS CUSTO EM GPU FRACA -->
+                <filter id="liquid-lens-filter-lite" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+                    <feImage id="liquid-lens-map-img-lite" x="0%" y="0%" result="mapLite" width="100%" height="100%" preserveAspectRatio="none" />
+                    <feDisplacementMap id="disp-lite" in="SourceGraphic" in2="mapLite" scale="42" xChannelSelector="R" yChannelSelector="G" result="refractedLite" />
+                    <feGaussianBlur id="liquid-lens-morph-blur-lite" in="refractedLite" stdDeviation="0" edgeMode="duplicate" />
                 </filter>
 
                 <!-- FILTRO DE LENTE ESFÉRICA LIQUID GLASS PARA O TOGGLE "MANTER-ME CONECTADO" (iOS 26) -->
@@ -2272,8 +2336,8 @@
 
             <div id="transicao-live-region" class="sr-only" aria-live="polite"></div>
         </div>
-        <script defer src="src/scripts/liquid-lens.js?v=20261225_perf2"></script>
-        <script defer src="src/scripts/prescript-cursor-fx.js?v=20261129_v4"></script>
+        <script defer src="src/scripts/liquid-lens.js?v=20261225_weakpc1"></script>
+        <script defer src="src/scripts/prescript-cursor-fx.js?v=20261225_weakpc1"></script>
 
             <div id="app-profiles-section" class="hidden" style="width: 100%; margin-top: 10px;">
                 <p
@@ -4229,8 +4293,8 @@
     <script defer src="src/scripts/lote-pro.js?v=20261216_cm_fix_v1"></script>
     <script defer src="src/scripts/theme-engine.js?v=20261122_lg_v2"></script>
     <script defer src="src/scripts/liquid-glass-engine.js?v=20261225_perf2"></script>
-    <script defer src="src/scripts/settings-pro.js?v=20261225_perf2"></script>
-    <script defer src="src/scripts/prescript-parallax-bg.js?v=20261225_perf2"></script>
+    <script defer src="src/scripts/settings-pro.js?v=20261225_weakpc1"></script>
+    <script defer src="src/scripts/prescript-parallax-bg.js?v=20261225_weakpc1"></script>
     <script defer src="src/scripts/suporte-chat.js?v=20261223_auth2"></script>
     <script defer src="src/scripts/rx-swipe-item.js?v=rx_effects_20261219"></script>
     <script defer src="src/scripts/prontuario-panel.js?v=20261225_perf2"></script>
@@ -4244,7 +4308,7 @@
     <script defer src="src/scripts/med-autocomplete.js?v=20261219_menu1"></script>
     <script defer src="src/scripts/residencia-terapeutica.js?v=20261220_rt_fix1"></script>
     <script defer src="src/scripts/prescript-skeleton.js?v=20261221_shimmer_v2"></script>
-    <script defer src="src/scripts/workspace-liquid-lens.js?v=20261130_perf_v1"></script>
+    <script defer src="src/scripts/workspace-liquid-lens.js?v=20261225_weakpc1"></script>
     <script defer src="src/scripts/rx-reorder.js?v=20261203_rx_item_v2"></script>
     <script defer src="src/scripts/visual-plan.js?v=20261219_intervalo1"></script>
     <script defer src="src/scripts/visual-library.js?v=20261218_visual1"></script>

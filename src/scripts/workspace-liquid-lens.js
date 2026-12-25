@@ -88,8 +88,9 @@
   }
 
   function buildSDFMap(w, h, radius, bezel) {
-    // 0.5x internal resolution keeps SDF gradients silky-smooth while cutting texture & raster cost 4x
-    const scale = Math.max(w, h) > 300 ? 0.5 : 1;
+    // 0.35x em GPU fraca / 0.5x padrão mantém o bisel curvo idêntico cortando custo de textura e raster
+    const lowTier = !!(window.PrescriptGraphics && window.PrescriptGraphics.isLowTier());
+    const scale = Math.max(w, h) > 300 ? (lowTier ? 0.35 : 0.5) : 1;
     const cw = Math.max(24, Math.round(w * scale));
     const ch = Math.max(24, Math.round(h * scale));
     const cr = Math.min(Math.round(radius * scale), Math.floor(Math.min(cw, ch) / 2));

@@ -690,6 +690,7 @@
                 fontScale: segVal('sp-seg-font-scale'),
                 uiScale: segVal('sp-seg-ui-scale'),
                 motionMode: segVal('sp-seg-motion-mode'),
+                gpuMode: segVal('sp-seg-gpu-mode'),
                 blur: val('sp-cfg-blur'),
                 sounds: val('sp-cfg-sounds')
             },
@@ -813,6 +814,7 @@
         const fontScale = localStorage.getItem('cerebrum_preview_font_scale') || '100';
         const uiScaleVal = window.PrescriptUIScale ? window.PrescriptUIScale.getMode() : (localStorage.getItem('prescript_ui_scale') || 'compact');
         const motionModeVal = window.PrescriptMotion ? window.PrescriptMotion.getMode() : (localStorage.getItem('prescript_motion_mode') || 'full');
+        const gpuModeVal = window.PrescriptGraphics ? window.PrescriptGraphics.getMode() : (localStorage.getItem('prescript_gpu_mode') || 'auto');
         const blurActive = themeState ? themeState.blurEnabled : (localStorage.getItem('cerebrum_blur_disabled') !== 'true');
         const soundActive = localStorage.getItem('cerebrum_sound_enabled') === 'true';
 
@@ -1145,6 +1147,20 @@
                                                     { value: 'auto', label: 'Sistema' },
                                                     { value: 'reduced', label: 'Reduzidas' }
                                                 ], motionModeVal, { ariaLabel: 'Animações e transições' })}
+                                            </div>
+                                        </div>
+
+                                        <div class="sp-row">
+                                            <div class="sp-row-info">
+                                                <div class="sp-row-label">Desempenho gráfico (GPU)</div>
+                                                <div class="sp-row-desc">Preserva o design Liquid Glass e todas as animações reduzindo passes pesados de GPU em PCs mais fracos.</div>
+                                            </div>
+                                            <div class="sp-row-control">
+                                                ${renderSegmented('sp-seg-gpu-mode', [
+                                                    { value: 'auto', label: 'Automático' },
+                                                    { value: 'high', label: 'Máxima' },
+                                                    { value: 'turbo', label: 'PC Fraco' }
+                                                ], gpuModeVal, { ariaLabel: 'Desempenho gráfico' })}
                                             </div>
                                         </div>
 
@@ -2468,6 +2484,13 @@
             markDirty();
         });
 
+        setupSegmentedControl(overlay, '#sp-seg-gpu-mode', (val) => {
+            if (window.PrescriptGraphics) window.PrescriptGraphics.setMode(val);
+            else try { localStorage.setItem('prescript_gpu_mode', val); } catch (e) {}
+            playProSound('click');
+            markDirty();
+        });
+
         if (blurToggle) {
             blurToggle.addEventListener('change', (e) => {
                 applyBlurEffect(e.target.checked);
@@ -3398,6 +3421,8 @@
             if (window.PrescriptUIScale) window.PrescriptUIScale.setMode('compact');
             setSegmentedValue(overlay, '#sp-seg-motion-mode', 'full');
             if (window.PrescriptMotion) window.PrescriptMotion.setMode('full');
+            setSegmentedValue(overlay, '#sp-seg-gpu-mode', 'auto');
+            if (window.PrescriptGraphics) window.PrescriptGraphics.setMode('auto');
             setSwitchValue(overlay, 'sp-cfg-blur', true);
             setSwitchValue(overlay, 'sp-cfg-sounds', false);
         } else if (tabId === 'tab-lote') {
@@ -3455,6 +3480,10 @@
             if (snap.motionMode) {
                 setSegmentedValue(overlay, '#sp-seg-motion-mode', snap.motionMode);
                 if (window.PrescriptMotion) window.PrescriptMotion.setMode(snap.motionMode);
+            }
+            if (snap.gpuMode) {
+                setSegmentedValue(overlay, '#sp-seg-gpu-mode', snap.gpuMode);
+                if (window.PrescriptGraphics) window.PrescriptGraphics.setMode(snap.gpuMode);
             }
             setSwitchValue(overlay, 'sp-cfg-blur', snap.blur);
             setSwitchValue(overlay, 'sp-cfg-sounds', snap.sounds);
@@ -3690,6 +3719,12 @@
         if (activeMotionBtn && activeMotionBtn.dataset.val) {
             if (window.PrescriptMotion) window.PrescriptMotion.setMode(activeMotionBtn.dataset.val);
             else try { localStorage.setItem('prescript_motion_mode', activeMotionBtn.dataset.val); } catch (e) {}
+        }
+
+        const activeGpuBtn = document.querySelector('#sp-seg-gpu-mode .sp-seg-btn.is-active');
+        if (activeGpuBtn && activeGpuBtn.dataset.val) {
+            if (window.PrescriptGraphics) window.PrescriptGraphics.setMode(activeGpuBtn.dataset.val);
+            else try { localStorage.setItem('prescript_gpu_mode', activeGpuBtn.dataset.val); } catch (e) {}
         }
 
         const blurCheckbox = document.getElementById('sp-cfg-blur');

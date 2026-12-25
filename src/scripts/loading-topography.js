@@ -701,7 +701,9 @@ const viewProjection = ({ eye, f, r, u }, aspect, out) => {
 };
 
 function mountTopography(container, canvas) {
-  const balanced = (navigator.hardwareConcurrency || 6) < 8 || (navigator.deviceMemory || 8) <= 4;
+  const lowTier = !!(window.PrescriptGraphics && window.PrescriptGraphics.isLowTier());
+  const balanced = lowTier || (navigator.hardwareConcurrency || 6) < 8 || (navigator.deviceMemory || 8) <= 4;
+  const maxCellsBudget = lowTier ? 48000 : (balanced ? 95000 : MAX_CELLS);
   const settings = {
     color: '#4690E6', lineCount: 13.5, lineWidth: 0.84, majorLines: true,
     elevation: 0.78, foreground: 0.24, scale: 1.04, detail: 0.07, tilt: 26,
@@ -711,7 +713,7 @@ function mountTopography(container, canvas) {
     mouseRadius: 0.85, mouseStrength: 0.18, trail: 0.18, parallax: 0.16,
     markers: -1, glitch: 0, lightMode: false,
     intro: true,
-    dpr: Math.min(window.devicePixelRatio || 1, balanced ? 1 : 1.5)
+    dpr: Math.min(window.devicePixelRatio || 1, lowTier ? 0.85 : (balanced ? 1 : 1.5))
   };
   const ratio = Math.min(settings.dpr || window.devicePixelRatio || 1, 2);
   const gl = canvas?.getContext('webgl2', {
@@ -998,7 +1000,7 @@ function mountTopography(container, canvas) {
     const k0 = Math.floor((box.minX + fracX) / cell) - 2;
     const m0 = Math.floor((box.minZ + fracZ) / cell) - 2;
     const columns = clamp(Math.ceil((box.maxX + fracX) / cell) + 2 - k0, 1, 4000);
-    const rows = clamp(Math.ceil((box.maxZ + fracZ) / cell) + 2 - m0, 1, Math.floor((MAX_CELLS * 1.5) / columns));
+    const rows = clamp(Math.ceil((box.maxZ + fracZ) / cell) + 2 - m0, 1, Math.floor((maxCellsBudget * 1.5) / columns));
     return { cell, camX, camZ, fracX, fracZ, k0, m0, columns, rows };
   };
 
@@ -1021,7 +1023,7 @@ function mountTopography(container, canvas) {
       const focal = (view.height * view.ratio * 0.5) / lens(view.width / view.height);
       let cell = clamp((14 * Math.max(box.near, 0.5)) / focal, 0.02, 0.4);
       const cells = ((box.maxX - box.minX) * (box.maxZ - box.minZ)) / (cell * cell);
-      if (cells > MAX_CELLS) cell *= Math.sqrt(cells / MAX_CELLS);
+      if (cells > maxCellsBudget) cell *= Math.sqrt(cells / maxCellsBudget);
       view.cell = cell;
     }
 
@@ -1600,8 +1602,10 @@ function sync() {
     return;
   }
   if (attempted || screen.matches('.is-closing, .rx-quick')) return;
-  // Permite notebooks 2–4 núcleos / 4GB rodarem no modo leve 'balanced' (bloqueia apenas hardware extremo <2 núcleos / <2GB / saveData)
-  if ((navigator.hardwareConcurrency && navigator.hardwareConcurrency < 2) ||
+  // Em renderização puramente por software (SwiftShader/Microsoft Basic Render), usa o fundo topográfico CSS 60fps
+  // para evitar congelar a transição de login por 2–3 segundos
+  if ((window.PrescriptGraphics && window.PrescriptGraphics.isSoftwareGpu()) ||
+      (navigator.hardwareConcurrency && navigator.hardwareConcurrency < 2) ||
       (navigator.deviceMemory && navigator.deviceMemory < 2) ||
       navigator.connection?.saveData) return;
   attempted = true;

@@ -328,6 +328,24 @@ html[data-theme] body #login-screen #prescript-login-card {
   /* Lente óptica cristalina pura (SDF + RGB Split 76/56/36, sem blur interno) */
   -webkit-backdrop-filter: blur(10px) saturate(155%) !important;
   backdrop-filter: url(#liquid-lens-filter) saturate(152%) contrast(1.05) brightness(1.03) !important;
+}
+
+/* GPU Fraca / Turbo: mesma refração curva Liquid Glass com filtro de 2 primitivas (5x mais leve!) */
+html[data-gpu-tier="low"] body #login-screen #prescript-login-card,
+html[data-gpu-tier="low"][data-theme] body #login-screen #prescript-login-card {
+  backdrop-filter: url(#liquid-lens-filter-lite) saturate(148%) contrast(1.04) brightness(1.03) !important;
+}
+
+/* GPU puramente em software (SwiftShader / Microsoft Basic Render): blur leve para manter 60fps */
+html[data-gpu-software="true"] body #login-screen #prescript-login-card,
+html[data-gpu-software="true"][data-theme] body #login-screen #prescript-login-card {
+  backdrop-filter: blur(12px) saturate(145%) !important;
+}
+
+html body #login-screen #prescript-login-card,
+html.has-liquid-refraction body #login-screen #prescript-login-card,
+html.has-liquid-lens body #login-screen #prescript-login-card,
+html[data-theme] body #login-screen #prescript-login-card {
 
   /* Transparência cristalina equilibrada + véu acetinado contínuo (--lg-frost-mix: 0 -> 1 -> 0 no morph A <-> B) */
   background:

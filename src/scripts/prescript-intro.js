@@ -489,7 +489,8 @@
             { ratio: 1.5 },
             { ratio: 1.75 }
         ];
-        let level = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ? 0 : 2;
+        const lowTier = !!(window.PrescriptGraphics && window.PrescriptGraphics.isLowTier());
+        let level = (lowTier || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) ? 0 : 2;
         let width = 1, height = 1, cx = 0, cy = 0, size = 160, ratio = 1, dustCount = 18;
         let last = 0, slow = 0;
 
@@ -1932,11 +1933,14 @@
                     if (!compact) scheduleParallaxDone();
                 }
 
-                // Aguarda decodificação das camadas PNG da logo + DOMContentLoaded (teto de 750ms para notebooks mais lentos)
-                // antes de soltar a caneta, evitando congelamento no 1º frame do P enquanto o fundo já anima!
+                // Aguarda decodificação das camadas PNG da logo + DOMContentLoaded + 2 frames estabilizados
+                // antes de soltar a caneta, impedindo que o pico inicial de JS em PCs fracos "pule" a animação!
                 if (!penReady) {
                     const waitElapsed = now - gateStart;
-                    if ((assetsDecoded && domLoaded) || waitElapsed >= 750) {
+                    if (assetsDecoded && domLoaded) {
+                        quietFrames++;
+                    }
+                    if ((assetsDecoded && domLoaded && quietFrames >= 2) || waitElapsed >= 950) {
                         penReady = true;
                         ensureInkStrokes();
                         prepareLoginTitle();

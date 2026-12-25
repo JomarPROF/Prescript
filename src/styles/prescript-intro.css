@@ -443,6 +443,29 @@ html:not([data-splash-open="true"]) #prescript-parallax-stage .parallax-item .it
     transition: opacity 420ms var(--ps-ease-out);
 }
 
+/* Prioridade exclusiva de GPU para a Splash Screen: pausa deriva/flutuação do fundo enquanto a Splash desenha */
+html[data-splash-open="true"] #prescript-parallax-stage .wallpaper-img,
+html[data-splash-open="true"] #prescript-parallax-stage .parallax-item,
+html[data-splash-open="true"] #prescript-parallax-stage .item-sheen {
+    animation-play-state: paused !important;
+}
+
+/* Modo Adaptativo de GPU Fraca / Turbo: mantém 100% do design e animações removendo apenas shaders redundantes */
+html[data-gpu-tier="low"] #prescript-parallax-stage .parallax-item {
+    filter: none !important;
+}
+html[data-gpu-tier="low"] #prescript-parallax-stage .parallax-item .item-img {
+    filter: brightness(1.14) contrast(1.08) saturate(1.10) !important;
+}
+html[data-gpu-tier="low"] #prescript-parallax-stage .layer-grain,
+html[data-gpu-tier="low"] .ps-splash-grain {
+    mix-blend-mode: normal !important;
+    opacity: 0.04 !important;
+}
+html[data-gpu-tier="low"] .ps-splash-ambient-bloom {
+    filter: none !important;
+}
+
 /* --- Flutuação orgânica multi-direcional não-sincronizada (Seção 10) --- */
 @keyframes psFloatOrganicA {
     0%   { transform: translate3d(calc(var(--flut-x, 3px) * -1), calc(var(--flut, 8px) * -1), 0) rotate(-1.35deg); }

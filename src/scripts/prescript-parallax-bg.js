@@ -1055,6 +1055,7 @@ V * ============================================================================
       // Desloca o parallax do cenário em 10px na mesma direção
       const pxOffset = (direction * 10) / (window.innerWidth || 1920);
       this.current.x += pxOffset;
+      this.wakeUp();
     }
 
     triggerEntryDollyEffect(duration = 1100, maxScale = 1.12) {
@@ -1063,6 +1064,7 @@ V * ============================================================================
       this.entryDollyDuration = duration;
       this.entryDollyMaxScale = maxScale;
       this.isEntryDolly = true;
+      this.wakeUp();
     }
 
     triggerTransitionEffect(direction = 1, clickX = null, clickY = null) {
@@ -1082,11 +1084,14 @@ V * ============================================================================
       this.transitionStartTime = performance.now();
       this.transitionDirection = direction;
       this.isTransitioning = true;
+      this.wakeUp();
     }
 
     init() {
       this.initFloatingItems();
       this.applyLayerConfig();
+      this.loginCardEl = document.getElementById('prescript-login-card');
+      this.pendingCardTilt = false;
 
       const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
       const readReduced = () => (window.PrescriptMotion ? window.PrescriptMotion.isReduced() : motionQuery.matches);
@@ -1101,25 +1106,24 @@ V * ============================================================================
       window.addEventListener('mousemove', (e) => {
         if (this.isReducedMotion) return;
         if (document.documentElement.getAttribute('data-screen') === 'app' || (document.body && document.body.classList.contains('logged-in'))) return;
-        this.target.x = (e.clientX / window.innerWidth) * 2 - 1;
-        this.target.y = (e.clientY / window.innerHeight) * 2 - 1;
-
-        const pctX = (e.clientX / window.innerWidth) * 100;
-        const pctY = (e.clientY / window.innerHeight) * 100;
-        document.documentElement.style.setProperty('--mx', `${pctX.toFixed(1)}%`);
-        document.documentElement.style.setProperty('--my', `${pctY.toFixed(1)}%`);
-
-        const tiltX = (this.target.y * -CONFIG_PARALLAX.CARD_TILT_MAX_DEG).toFixed(2);
-        const tiltY = (this.target.x * CONFIG_PARALLAX.CARD_TILT_MAX_DEG).toFixed(2);
-        document.documentElement.style.setProperty('--card-tilt-x', `${tiltX}deg`);
-        document.documentElement.style.setProperty('--card-tilt-y', `${tiltY}deg`);
+        if (document.documentElement.dataset.splashOpen === 'true') return;
+        const w = window.innerWidth || 1;
+        const h = window.innerHeight || 1;
+        this.target.x = (e.clientX / w) * 2 - 1;
+        this.target.y = (e.clientY / h) * 2 - 1;
+        this.pendingCardTilt = true;
+        this.wakeUp();
       }, { passive: true });
 
       window.addEventListener('mouseleave', () => {
         this.target.x = 0;
         this.target.y = 0;
-        document.documentElement.style.setProperty('--card-tilt-x', '0deg');
-        document.documentElement.style.setProperty('--card-tilt-y', '0deg');
+        this.pendingCardTilt = true;
+        if (this.loginCardEl) {
+          this.loginCardEl.style.setProperty('--card-tilt-x', '0deg');
+          this.loginCardEl.style.setProperty('--card-tilt-y', '0deg');
+        }
+        this.wakeUp();
       });
 
       if (window.DeviceOrientationEvent) {
@@ -1128,15 +1132,19 @@ V * ============================================================================
           if (e.gamma !== null && e.beta !== null) {
             this.target.x = Math.max(-1, Math.min(1, e.gamma / 28));
             this.target.y = Math.max(-1, Math.min(1, (e.beta - 45) / 28));
+            this.wakeUp();
           }
         }, { passive: true });
       }
 
       document.addEventListener('visibilitychange', () => {
         this.isPaused = document.hidden;
+        if (!this.isPaused) this.wakeUp();
       });
 
-      this.loop();
+      if (document.documentElement.dataset.splashOpen !== 'true') {
+        this.loop();
+      }
     }
 
     applyLayerConfig() {
@@ -1471,6 +1479,28 @@ V * ============================================================================
       }
       if (this.bokeh) {
         this.bokeh.style.transform = `translate3d(${(cx * CONFIG_PARALLAX.SHIFT_BOKEH).toFixed(2)}px, ${(cy * CONFIG_PARALLAX.SHIFT_BOKEH).toFixed(2)}px, 0)`;
+      }
+
+      // Escreve tilt somente no card (nunca em document.documentElement, evitando RecalcStyle em 5.000 nós!)
+      if (this.pendingCardTilt) {
+        this.pendingCardTilt = false;
+        const card = this.loginCardEl || (this.loginCardEl = document.getElementById('prescript-login-card'));
+        if (card) {
+          const tiltX = (cy * -CONFIG_PARALLAX.CARD_TILT_MAX_DEG).toFixed(2);
+          const tiltY = (cx * CONFIG_PARALLAX.CARD_TILT_MAX_DEG).toFixed(2);
+          card.style.setProperty('--card-tilt-x', `${tiltX}deg`);
+          card.style.setProperty('--card-tilt-y', `${tiltY}deg`);
+        }
+      }
+
+      // Auto-hibernação: encerra o loop 60fps quando o cursor assenta e não há transição
+      const dx = Math.abs(this.target.x - this.current.x);
+      const dy = Math.abs(this.target.y - this.current.y);
+      if (!this.isTransitioning && !this.isEntryDolly && dx < 0.0006 && dy < 0.0006) {
+        if (this.rafId) {
+          cancelAnimationFrame(this.rafId);
+          this.rafId = null;
+        }
       }
     }
   }

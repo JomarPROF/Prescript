@@ -33,9 +33,10 @@
         frostAmount = Math.max(0, Math.min(1, Number(amount) || 0));
         const std = frostAmount * MAX_FROST_BLUR;
         const blurNode = document.getElementById('liquid-lens-morph-blur');
-        if (blurNode) {
-            blurNode.setAttribute('stdDeviation', std < 0.04 ? '0' : std.toFixed(2));
-        }
+        const blurLite = document.getElementById('liquid-lens-morph-blur-lite');
+        const stdStr = std < 0.04 ? '0' : std.toFixed(2);
+        if (blurNode) blurNode.setAttribute('stdDeviation', stdStr);
+        if (blurLite) blurLite.setAttribute('stdDeviation', stdStr);
 
         // Suaviza progressivamente a refração de borda durante o fosco e restaura cristalina ao assentar
         const crystalFactor = 1 - frostAmount * 0.74;
@@ -44,9 +45,11 @@
         const dispR = document.getElementById('disp-r');
         const dispG = document.getElementById('disp-g');
         const dispB = document.getElementById('disp-b');
+        const dispLite = document.getElementById('disp-lite');
         if (dispR) dispR.setAttribute('scale', (refNow + chrNow).toFixed(2));
         if (dispG) dispG.setAttribute('scale', refNow.toFixed(2));
         if (dispB) dispB.setAttribute('scale', Math.max(0, refNow - chrNow).toFixed(2));
+        if (dispLite) dispLite.setAttribute('scale', refNow.toFixed(2));
 
         const card = document.getElementById(CARD_ID);
         if (card) {
@@ -89,7 +92,8 @@
     }
 
     function buildLensDisplacementMap(w, h, radius, bezel) {
-        const scale = Math.max(w, h) > 300 ? 0.5 : 1;
+        const lowTier = !!(window.PrescriptGraphics && window.PrescriptGraphics.isLowTier());
+        const scale = Math.max(w, h) > 300 ? (lowTier ? 0.35 : 0.5) : 1;
         const cw = Math.max(24, Math.round(w * scale));
         const ch = Math.max(24, Math.round(h * scale));
         const cr = Math.min(Math.round(radius * scale), Math.floor(Math.min(cw, ch) / 2));
@@ -197,18 +201,21 @@
         const dispR = document.getElementById('disp-r');
         const dispG = document.getElementById('disp-g');
         const dispB = document.getElementById('disp-b');
+        const dispLite = document.getElementById('disp-lite');
         const crystalFactor = 1 - frostAmount * 0.72;
         const refNow = currentRefraction * crystalFactor;
         const chrNow = currentChromatic * (1 - frostAmount * 0.85);
         if (dispR) dispR.setAttribute('scale', (refNow + chrNow).toFixed(2));
         if (dispG) dispG.setAttribute('scale', refNow.toFixed(2));
         if (dispB) dispB.setAttribute('scale', Math.max(0, refNow - chrNow).toFixed(2));
+        if (dispLite) dispLite.setAttribute('scale', refNow.toFixed(2));
 
         const key = `${w}x${h}@${r}:${bezel}:${currentRefraction}:${currentChromatic}`;
         if (key === lastKey) return;
 
         const lensMap = document.getElementById(FE_IMAGE_ID);
-        if (!lensMap) return;
+        const lensMapLite = document.getElementById('liquid-lens-map-img-lite');
+        if (!lensMap && !lensMapLite) return;
 
         // Durante morphing contínuo (A ↔ B), NÃO muta <feImage> (evita re-upload de textura Skia por frame!)
         // A textura SDF nítida é regenerada uma única vez ao assentar (prescript-lens-settle)
@@ -221,9 +228,16 @@
 
         lastKey = key;
         // Mantém width/height em 100% (preserveAspectRatio="none") para acompanhar o resize sem recorte nem salto
-        lensMap.setAttribute('width', '100%');
-        lensMap.setAttribute('height', '100%');
-        lensMap.setAttribute('href', dataUrl);
+        if (lensMap) {
+            lensMap.setAttribute('width', '100%');
+            lensMap.setAttribute('height', '100%');
+            lensMap.setAttribute('href', dataUrl);
+        }
+        if (lensMapLite) {
+            lensMapLite.setAttribute('width', '100%');
+            lensMapLite.setAttribute('height', '100%');
+            lensMapLite.setAttribute('href', dataUrl);
+        }
 
         card.setAttribute('data-lens-ready', 'true');
         document.documentElement.classList.add('has-liquid-lens');

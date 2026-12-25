@@ -42,15 +42,37 @@
 
         let width = 0;
         let height = 0;
-        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+        let dpr = 1;
+        let cachedOriginX = 0.5;
+        let cachedOriginY = 0.5;
+        const meshPlane = document.querySelector('#layer-chess-mesh .chess-mesh-plane');
+
+        const syncMeshOrigin = () => {
+            const plane = meshPlane && meshPlane.isConnected
+                ? meshPlane
+                : document.querySelector('#layer-chess-mesh .chess-mesh-plane');
+            if (!plane) return;
+            const canvasRect = canvas.getBoundingClientRect();
+            const planeRect = plane.getBoundingClientRect();
+            if (canvasRect.width > 0 && canvasRect.height > 0 && planeRect.width > 0) {
+                const scaleX = canvasRect.width / (width || canvasRect.width);
+                const scaleY = canvasRect.height / (height || canvasRect.height);
+                const relLeft = (planeRect.left - canvasRect.left) / scaleX;
+                const relTop = (planeRect.top - canvasRect.top) / scaleY;
+                cachedOriginX = (((relLeft + 0.5) % GRID_STEP) + GRID_STEP) % GRID_STEP;
+                cachedOriginY = (((relTop + 0.5) % GRID_STEP) + GRID_STEP) % GRID_STEP;
+            }
+        };
 
         const resize = () => {
             width = window.innerWidth || 1440;
             height = window.innerHeight || 900;
-            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const lowTier = !!(window.PrescriptGraphics && window.PrescriptGraphics.isLowTier());
+            dpr = Math.min(window.devicePixelRatio || 1, lowTier ? 1 : 2);
             canvas.width = Math.round(width * dpr);
             canvas.height = Math.round(height * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            syncMeshOrigin();
         };
         resize();
         window.addEventListener('resize', resize, { passive: true });
@@ -154,32 +176,12 @@
             lastRawY = null;
         }, { passive: true });
 
-        const meshPlane = document.querySelector('#layer-chess-mesh .chess-mesh-plane');
-
         function drawAwakenedMeshNodes(cx, cy, intensity) {
             if (intensity <= 0.02) return;
 
-            // Sincroniza em tempo real com a posição real da .chess-mesh-plane
-            // (inclui inset -32px, parallax --mesh-tx/--mesh-ty em transição e eventual dolly scale)
-            let originX = 0.5;
-            let originY = 0.5;
-            const plane = meshPlane && meshPlane.isConnected
-                ? meshPlane
-                : document.querySelector('#layer-chess-mesh .chess-mesh-plane');
-
-            if (plane) {
-                const canvasRect = canvas.getBoundingClientRect();
-                const planeRect = plane.getBoundingClientRect();
-                if (canvasRect.width > 0 && canvasRect.height > 0 && planeRect.width > 0) {
-                    const scaleX = canvasRect.width / (width || canvasRect.width);
-                    const scaleY = canvasRect.height / (height || canvasRect.height);
-                    const relLeft = (planeRect.left - canvasRect.left) / scaleX;
-                    const relTop = (planeRect.top - canvasRect.top) / scaleY;
-                    // As linhas de 1px do CSS (background-position: 0 0) ocupam [48k, 48k+1], centro em 48k + 0.5
-                    originX = (((relLeft + 0.5) % GRID_STEP) + GRID_STEP) % GRID_STEP;
-                    originY = (((relTop + 0.5) % GRID_STEP) + GRID_STEP) % GRID_STEP;
-                }
-            }
+            // Usa origem cacheada no resize (elimina 2 getBoundingClientRect() síncronos por frame a 60fps!)
+            const originX = cachedOriginX;
+            const originY = cachedOriginY;
 
             const startX = Math.floor((cx - NODE_RADIUS - originX) / GRID_STEP) * GRID_STEP + originX;
             const endX = cx + NODE_RADIUS;
