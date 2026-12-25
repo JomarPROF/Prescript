@@ -46,23 +46,8 @@
   const LEGACY_KEY = 'prescript_rt_regimens_v1';
   const LAST_RES_KEY = 'prescript_rt_last_resident_v2';
 
-  const DEFAULT_RESIDENTS = [
-    { id: 'rt01_jose_rodrigues', casa: 'RT 01', nome: 'José Rodrigues dos Santos' },
-    { id: 'rt01_gildesio_vieira', casa: 'RT 01', nome: 'Gildesio Vieira de Santana' },
-    { id: 'rt01_carlos_alberto', casa: 'RT 01', nome: 'Carlos Alberto Ramos dos Santos' },
-    { id: 'rt01_luiz_pereira', casa: 'RT 01', nome: 'Luiz Pereira Dos Santos' },
-    { id: 'rt01_jose_andre', casa: 'RT 01', nome: 'José André do Rosário' },
-    { id: 'rt01_pedro_moises', casa: 'RT 01', nome: 'Pedro Moisés Guerra da Silva' },
-    { id: 'rt01_carlos_antonio', casa: 'RT 01', nome: 'Carlos Antônio Ponho de Assis' },
-    { id: 'rt02_rosemeire_cerqueira', casa: 'RT 02', nome: 'Rosemeire Cerqueira da Silva' },
-    { id: 'rt02_maria_do_carmo', casa: 'RT 02', nome: 'Maria do Carmo dos Santos' },
-    { id: 'rt02_martinha_da_cruz', casa: 'RT 02', nome: 'Martinha da Cruz' },
-    { id: 'rt02_eunice_lino', casa: 'RT 02', nome: 'Eunice Lino de Souza' },
-    { id: 'rt02_maria_lucia', casa: 'RT 02', nome: 'Maria Lúcia de Souza Rios' },
-    { id: 'rt02_claudemira_alves', casa: 'RT 02', nome: 'Claudemira Alves dos Santos' },
-    { id: 'rt02_maria_ramiro', casa: 'RT 02', nome: 'Maria Ramiro da Silva' },
-    { id: 'rt02_maria_damasceno', casa: 'RT 02', nome: 'Maria Damasceno Oliveira' }
-  ];
+  // Bug #20 (LGPD): Lista inicial vazia — moradores devem vir do Firestore da unidade ou cadastro autorizado (nunca nomes pessoais hardcoded no bundle público).
+  const DEFAULT_RESIDENTS = [];
 
   const EMBALAGENS = [
     'Uso contínuo', 'Caixa(s)', 'Frasco(s)', 'Frasco(s)-Ampola(s)', 'Ampola(s)',
@@ -179,35 +164,49 @@
   }
 
   function buildPosologyText(rawMed, poso, obs) {
-    const m = poso?.manha || 0;
-    const t = poso?.tarde || 0;
-    const n = poso?.noite || 0;
+    const m = parseFloat(poso?.manha || 0) || 0;
+    const t = parseFloat(poso?.tarde || 0) || 0;
+    const n = parseFloat(poso?.noite || 0) || 0;
     const sn = Boolean(poso?.seNecessario);
     const custom = poso?.textoLivre ? String(poso.textoLivre).trim() : '';
+    const obsClean = obs ? String(obs).trim() : '';
+    const appendObs = (txt) => {
+      if (!obsClean) return /[.!]$/.test(txt) ? txt : `${txt}.`;
+      const base = txt.replace(/\.$/, '');
+      if (base.toUpperCase().includes(obsClean.toUpperCase())) return `${base}.`;
+      return `${base} — ${obsClean}.`;
+    };
 
+    // Bug #08: texto livre SEMPRE preserva a observação separada
     if (custom) {
       const base = /^uso:\s*/i.test(custom) ? custom : `Uso: ${custom}`;
-      return /[.!]$/.test(base) ? base : `${base}.`;
+      return appendObs(base);
     }
+
+    // Bug #08: SOS sem quantidade explícita NUNCA fabrica "01 comprimido" (especialmente para gotas, solução ou injetável)
     if (sn && !m && !t && !n) {
-      const base = 'Uso: Tomar por via oral 01 comprimido se necessário';
-      return obs ? `${base} — ${obs}.` : `${base}.`;
+      const medUp = String(rawMed || '').toUpperCase();
+      const isInject = /\b(INJET[AÁ]VEL|AMPOLA|AMP|DECANOATO|DEPOT|IM|IV|EV|SC|SUBCUT[AÂ]NEA|INTRAVENOSA|INTRAMUSCULAR)\b/i.test(medUp);
+      const base = isInject
+        ? 'Uso: Administrar conforme dose e via prescritas, se necessário (pendente definição de dose)'
+        : 'Uso: Utilizar conforme dose prescrita, se necessário (pendente definição de dose)';
+      return appendObs(base);
     }
+
     if (global.App && typeof App.calcPoso === 'function') {
       const medUp = String(rawMed || '').toUpperCase();
       const type = typeof App.getMedType === 'function' ? App.getMedType(medUp) : 'PILL';
       let txt = App.calcPoso(m, t, n, medUp, type);
-      if (sn && !/necess/i.test(txt)) txt = txt.replace(/\.$/, '') + ' se necessário.';
-      if (obs && obs.trim()) txt = txt.replace(/\.$/, '') + ` — ${obs.trim()}.`;
-      return txt;
+      if (sn && !/necess/i.test(txt)) txt = txt.replace(/\.$/, '') + ', se necessário.';
+      return appendObs(txt);
     }
     const parts = [];
     if (m > 0) parts.push(`${fmtDosePill(m)} pela manhã`);
     if (t > 0) parts.push(`${fmtDosePill(t)} pela tarde`);
     if (n > 0) parts.push(`${fmtDosePill(n)} à noite`);
-    let txt = parts.length ? `Uso: Tomar por via oral ${parts.join(' e ')}.` : 'Uso: Conforme orientação médica.';
-    if (obs && obs.trim()) txt = txt.replace(/\.$/, '') + ` — ${obs.trim()}.`;
-    return txt;
+    let txt = parts.length ? `Uso: Utilizar ${parts.join(' e ')}` : 'Uso: Conforme orientação médica';
+    if (sn && !/necess/i.test(txt)) txt += ', se necessário';
+    return appendObs(txt);
   }
 
   function highlightMatch(text, query) {
@@ -565,16 +564,21 @@
     /* ---------------- Conversão para pipeline oficial A4 da Prescrição ---------------- */
     toAppItem(it) {
       const rawMed = (it.medicamentoId || `${it.nome} ${it.concentracao}`).trim().toUpperCase();
-      const posoText = it.textoPosologia || buildPosologyText(rawMed, it.posologia, it.observacao);
-      const isFree = Boolean(it.posologia?.textoLivre || (it.posologia?.seNecessario && !it.posologia?.manha && !it.posologia?.tarde && !it.posologia?.noite));
+      let posoText = it.textoPosologia || buildPosologyText(rawMed, it.posologia, it.observacao);
+      const obsClean = String(it.observacao || '').trim();
+      if (obsClean && !posoText.toUpperCase().includes(obsClean.toUpperCase())) {
+        posoText = posoText.replace(/\.$/, '') + ` — ${obsClean}.`;
+      }
+      const isSos = Boolean(it.posologia?.seNecessario);
+      const isFree = Boolean(it.posologia?.textoLivre || (isSos && !it.posologia?.manha && !it.posologia?.tarde && !it.posologia?.noite));
       const type = (global.App && typeof App.getMedType === 'function') ? App.getMedType(rawMed) : 'PILL';
       return {
         med: rawMed,
         poso: posoText,
         usage: it.embalagem || 'Uso contínuo',
         data: isFree
-          ? { type: 'CUSTOM_POSO', isCustomPoso: true, customPoso: posoText.replace(/^Uso:\s*/i, ''), m: 0, t: 0, n: 0 }
-          : { type, m: it.posologia?.manha || 0, t: it.posologia?.tarde || 0, n: it.posologia?.noite || 0 }
+          ? { type: 'CUSTOM_POSO', isCustomPoso: true, customPoso: posoText.replace(/^Uso:\s*/i, ''), sos: isSos, m: 0, t: 0, n: 0 }
+          : { type, sos: isSos, m: it.posologia?.manha || 0, t: it.posologia?.tarde || 0, n: it.posologia?.noite || 0 }
       };
     },
 
@@ -1403,6 +1407,17 @@
         seNecessario: Boolean(this.inlineDraft.seNecessario),
         textoLivre: (this.inlineDraft.textoLivre || '').trim()
       };
+      // Bug #08: exige dose explícita ou texto livre ao selecionar SOS (não permite salvar item ambíguo)
+      const hasQty = (pos.manha > 0) || (pos.tarde > 0) || (pos.noite > 0);
+      if (!hasQty && !pos.textoLivre) {
+        if (global.App && typeof App.showNotification === 'function') {
+          App.showNotification('⚠️ Informe a dose explícita (ou a instrução completa em texto livre) antes de salvar no plano.', 'warning');
+        }
+        this.inlineDraft.showSteppers = true;
+        this.renderRightPlan();
+        return;
+      }
+
       const obs = (this.inlineDraft.observacao || '').trim();
       const nowIso = new Date().toISOString();
       const author = this.currentAuthor();

@@ -187,16 +187,53 @@
     return t.content.textContent.replace(/\s+/g,' ').trim();
   }
   function guideItem(x) {
-    const {m,t,n,type,isCustomPoso,customPoso,q4,freq}=x.data||{};
+    const {m,t,n,type,isCustomPoso,customPoso,q4,freq,sos,condition,ouGroupId,ouGroupStart,ouGroupMiddle,ouGroupEnd}=x.data||{};
     return {
       med:plain(x.med),text:plain(x.poso??x.data?.customPoso),usage:plain(x.usage),
-      inject:type==='INJECT',sos:type==='SOS',
-      data:{m,t,n,type,isCustomPoso:!!(isCustomPoso||customPoso),q4:!!q4,freq:!!freq}
+      inject:type==='INJECT',sos:type==='SOS'||!!sos||!!condition,
+      ouGroupId:ouGroupId||null, ouGroupStart:!!ouGroupStart, ouGroupMiddle:!!ouGroupMiddle, ouGroupEnd:!!ouGroupEnd,
+      data:{m,t,n,type,isCustomPoso:!!(isCustomPoso||customPoso),q4:!!q4,freq:!!freq,sos:!!(sos||condition)}
     };
+  }
+  function mergeOuGuideItems(rawItems) {
+    const merged = [];
+    for (let i = 0; i < rawItems.length; ) {
+      const it = rawItems[i];
+      if (it.ouGroupId || it.ouGroupStart) {
+        const group = [it];
+        let j = i + 1;
+        while (j < rawItems.length && (
+          (it.ouGroupId && rawItems[j].ouGroupId === it.ouGroupId) ||
+          (!it.ouGroupId && rawItems[j].ouGroupMiddle)
+        )) {
+          group.push(rawItems[j]);
+          const isEnd = rawItems[j].ouGroupEnd;
+          j++;
+          if (!it.ouGroupId && isEnd) break;
+        }
+        if (group.length > 1) {
+          const uniqueTexts = [...new Set(group.map(g => g.text).filter(Boolean))];
+          merged.push({
+            med: group.map(g => g.med).join(' OU '),
+            text: uniqueTexts.length === 1 ? uniqueTexts[0] : group.map(g => `${g.med}: ${g.text}`).join(' OU '),
+            usage: group[0].usage,
+            inject: group.some(g => g.inject),
+            sos: group.some(g => g.sos),
+            data: { type: 'OU_GROUP', isCustomPoso: true, sos: group.some(g => g.sos) }
+          });
+          i = j;
+          continue;
+        }
+      }
+      merged.push(it);
+      i++;
+    }
+    return merged;
   }
   function snapshot() {
     const app=getApp(), patient=byId('patient-name')?.value.trim()||'';
-    const items=(app?.items||[]).filter(x=>x && x.usage!=='CONDUTA' && x.data?.type!=='CONDUTA').map(guideItem);
+    const rawItems=(app?.items||[]).filter(x=>x && x.usage!=='CONDUTA' && x.data?.type!=='CONDUTA').map(guideItem);
+    const items=mergeOuGuideItems(rawItems);
     const unit=plain(app?.UnitsDB?.getActiveUnit?.()?.name)||plain(app?.config?.title);
     const doctor=plain(app?.config?.docname);
     const obs=plain(app?.DOM?.obsInput?.value || byId('obs-input')?.value);

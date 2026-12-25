@@ -541,9 +541,14 @@
             pane.classList.toggle('pz-locked', locked);
             hud.classList.toggle('is-locked', locked);
             if (lockBtn) {
-                lockBtn.title = locked
+                var lockTitle = locked
                     ? 'Edição travada — impede arrastar ou mover a folha A4. Clique para destravar.'
-                    : 'Edição destravada — arraste a folha A4 livremente. Clique para travar.';
+                    : 'Edição livre — arraste a folha A4 livremente. Clique para travar.';
+                var lockAria = locked
+                    ? 'Edição travada — clique para destravar a movimentação da folha A4'
+                    : 'Edição livre — clique para travar a movimentação da folha A4';
+                lockBtn.title = lockTitle;
+                lockBtn.setAttribute('aria-label', lockAria);
                 var lbl = lockBtn.querySelector('.pz-lock-label');
                 if (lbl) lbl.textContent = locked ? 'Edição travada' : 'Edição livre';
                 lockBtn.setAttribute('aria-pressed', locked ? 'true' : 'false');

@@ -380,10 +380,18 @@
   }, 250);
   const persistCloud = debounce(() => syncNow(), 2200);
 
+  // Rastreia eventos arquivados/desfeitos localmente enquanto o snapshot remoto correspondente não confirma a remoção (Bug #18)
+  const pendingLocalArchives = new Set();
+
   function applyRemoteEvents(remoteEvents) {
-    state.events = Array.isArray(remoteEvents)
+    const incoming = Array.isArray(remoteEvents)
       ? remoteEvents.filter((e) => e && e.arquivado !== true && !e.excluidoEm)
       : [];
+    const incomingIds = new Set(incoming.map((e) => e.id));
+    for (const archivedId of Array.from(pendingLocalArchives)) {
+      if (!incomingIds.has(archivedId)) pendingLocalArchives.delete(archivedId);
+    }
+    state.events = incoming.filter((e) => !pendingLocalArchives.has(e.id));
     memo.clear();
     state.rev++;
     state.sync.pending = false;
@@ -478,22 +486,49 @@
     if (undoStack.length > 50) undoStack.shift();
     redoStack.length = 0;
   }
+  function dispatchSnapToCloud(snap, reason) {
+    const sync = window.PrescriptRealtimeSync;
+    const cloudActive = Boolean(sync && typeof sync.isCloudActive === 'function' && sync.isCloudActive());
+    snap.forEach((s) => {
+      if (!s || !s.id) return;
+      if (s.__novo || s.excluidoEm) {
+        pendingLocalArchives.add(s.id);
+        if (cloudActive && typeof sync.archiveAgendaEvent === 'function') {
+          sync.archiveAgendaEvent(s.id, reason || 'Alteração desfeita na agenda');
+        }
+      } else {
+        pendingLocalArchives.delete(s.id);
+        const current = getEvent(s.id, true);
+        if (cloudActive && current && typeof sync.saveAgendaEvent === 'function') {
+          sync.saveAgendaEvent(current, false);
+        }
+      }
+    });
+  }
   function undo() {
+    if (window.PrescriptRealtimeSync?.isCloudActive?.() && !window.PrescriptRealtimeSync.assertOnlineForWrite().ok) {
+      return null;
+    }
     const u = undoStack.pop();
     if (!u) return null;
     const ids = u.ids || u.snap.map((s) => s.id);
     redoStack.push({ label: u.label, ids, snap: captureSnap(ids) });
     applySnap(u.snap);
     memo.clear(); commit();
+    dispatchSnapToCloud(u.snap, 'Desfazer na agenda');
     return u.label;
   }
   function redo() {
+    if (window.PrescriptRealtimeSync?.isCloudActive?.() && !window.PrescriptRealtimeSync.assertOnlineForWrite().ok) {
+      return null;
+    }
     const r = redoStack.pop();
     if (!r) return null;
     const ids = r.ids || r.snap.map((s) => s.id);
     undoStack.push({ label: r.label, ids, snap: captureSnap(ids) });
     applySnap(r.snap);
     memo.clear(); commit();
+    dispatchSnapToCloud(r.snap, 'Refazer na agenda');
     return 'Ação refeita';
   }
   const canUndo = () => undoStack.length > 0;
@@ -549,6 +584,7 @@
       return null;
     }
     const ev = data.id && data._f ? data : novoEvento(data);
+    pendingLocalArchives.delete(ev.id);
     if (!(opts && opts.noUndo)) pushUndo('Criação desfeita', [ev.id]);
     state.events.push(ev);
     memo.clear(); commit();
@@ -745,12 +781,14 @@
     const maxN = r.quantidade ? parseInt(r.quantidade, 10) : Infinity;
     const exc = new Set(r.excecoes || []);
     const ocs = r.ocorrencias || {};
+    const seenOrigKeys = new Set();
     let count = 0, guard = 0;
     const consider = (cand) => {
       if (until && cand > until) return false;
       if (count >= maxN) return false;
       count++;
       const key = ymd(cand);
+      seenOrigKeys.add(key);
       if (!exc.has(key)) {
         const patch = ocs[key];
         let st = cand, en = new Date(cand.getTime() + dur);
@@ -791,6 +829,21 @@
         if (!consider(cand)) break;
       }
     }
+    // Bug #17: inclui ocorrências realocadas cuja data original ficou fora da janela de expansão
+    for (const [origKey, patch] of Object.entries(ocs)) {
+      if (seenOrigKeys.has(origKey) || exc.has(origKey)) continue;
+      if (!patch || !patch.inicio) continue;
+      const st = parseIso(patch.inicio);
+      if (!st) continue;
+      let en = parseIso(patch.fim) || new Date(st.getTime() + dur);
+      if (patch.diaInteiro || (patch.diaInteiro == null && ev.diaInteiro)) en = endOfDay(en);
+      if (overlaps(st, en)) {
+        const origBase = parseYmd(origKey) || st;
+        const candOrig = new Date(origBase.getFullYear(), origBase.getMonth(), origBase.getDate(), h, mi, 0, 0);
+        out.push(mkOcc(ev, candOrig, st, en, patch));
+      }
+    }
+    out.sort((a, b) => a.start - b.start);
     return out;
   }
   /* Todas as ocorrências visíveis no intervalo, já filtradas por permissão */
@@ -1136,19 +1189,59 @@
     return L.join('\r\n');
   }
   function importICS(text) {
-    const lines = String(text).replace(/\r\n[ \t]/g, '').split(/\r?\n/);
-    const evs = []; let cur = null;
-    const pd = (v) => { const m = /(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/.exec(v); return m ? { d: new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)), allDay: !m[4] } : null; };
+    const lines = String(text).replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
+    const evs = []; let cur = null; let inAlarm = false;
+    // Bug #16: respeita sufixo UTC ("Z"), distingue VEVENT de VALARM, importa EXDATE e TRIGGER
+    const pd = (v) => {
+      const clean = String(v || '').trim();
+      const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/i.exec(clean);
+      if (!m) return null;
+      const allDay = !m[4];
+      const d = (!allDay && m[7])
+        ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)))
+        : new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+      return { d, allDay };
+    };
+    const parseTriggerMin = (val) => {
+      const m = /^-?P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i.exec(String(val || '').trim());
+      if (!m) return null;
+      const total = (+(m[1] || 0) * 1440) + (+(m[2] || 0) * 60) + (+(m[3] || 0));
+      return total >= 0 ? total : null;
+    };
     const un = (s) => s.replace(/\\n/g, '\n').replace(/\\([,;\\])/g, '$1');
     lines.forEach((ln) => {
-      if (ln === 'BEGIN:VEVENT') cur = {};
-      else if (ln === 'END:VEVENT' && cur) { if (cur.s) evs.push(cur); cur = null; }
+      if (ln === 'BEGIN:VEVENT') { cur = { exdates: [], alarms: [] }; inAlarm = false; }
+      else if (ln === 'END:VEVENT' && cur) { if (cur.s) evs.push(cur); cur = null; inAlarm = false; }
+      else if (cur && ln === 'BEGIN:VALARM') { inAlarm = true; }
+      else if (cur && ln === 'END:VALARM') { inAlarm = false; }
       else if (cur) {
         const i = ln.indexOf(':'); if (i < 0) return;
-        const k = ln.slice(0, i).split(';')[0], v = ln.slice(i + 1);
-        if (k === 'DTSTART') cur.s = pd(v); else if (k === 'DTEND') cur.e = pd(v); else if (k === 'SUMMARY') cur.t = un(v);
-        else if (k === 'LOCATION') cur.l = un(v); else if (k === 'DESCRIPTION') cur.n = un(v).slice(0, 500);
+        const k = ln.slice(0, i).split(';')[0].toUpperCase();
+        const v = ln.slice(i + 1);
+        if (inAlarm) {
+          if (k === 'TRIGGER') {
+            const mins = parseTriggerMin(v);
+            if (mins !== null && !cur.alarms.some((a) => a.minutosAntes === mins)) {
+              cur.alarms.push({ minutosAntes: mins });
+            }
+          }
+          return;
+        }
+        if (k === 'DTSTART') cur.s = pd(v);
+        else if (k === 'DTEND') cur.e = pd(v);
+        else if (k === 'SUMMARY') cur.t = un(v);
+        else if (k === 'LOCATION') cur.l = un(v);
+        else if (k === 'DESCRIPTION') cur.n = un(v).slice(0, 500);
         else if (k === 'RRULE') cur.r = v;
+        else if (k === 'EXDATE') {
+          v.split(',').forEach((part) => {
+            const ex = pd(part);
+            if (ex) {
+              const exKey = ymd(ex.d);
+              if (!cur.exdates.includes(exKey)) cur.exdates.push(exKey);
+            }
+          });
+        }
       }
     });
     return evs.map((x) => {
@@ -1156,10 +1249,10 @@
       if (x.r) {
         const p = Object.fromEntries(x.r.split(';').map((kv) => kv.split('=')));
         const freq = { DAILY: 'diaria', WEEKLY: 'semanal', MONTHLY: 'mensal' }[p.FREQ];
-        if (freq) rec = { freq, intervalo: +(p.INTERVAL || 1), diasSemana: p.BYDAY ? p.BYDAY.split(',').map((d) => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].indexOf(d.slice(-2))).filter((n) => n >= 0) : [], ate: p.UNTIL ? `${p.UNTIL.slice(0, 4)}-${p.UNTIL.slice(4, 6)}-${p.UNTIL.slice(6, 8)}` : null, quantidade: p.COUNT ? +p.COUNT : null, excecoes: [], ocorrencias: {} };
+        if (freq) rec = { freq, intervalo: +(p.INTERVAL || 1), diasSemana: p.BYDAY ? p.BYDAY.split(',').map((d) => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].indexOf(d.slice(-2))).filter((n) => n >= 0) : [], ate: p.UNTIL ? `${p.UNTIL.slice(0, 4)}-${p.UNTIL.slice(4, 6)}-${p.UNTIL.slice(6, 8)}` : null, quantidade: p.COUNT ? +p.COUNT : null, excecoes: x.exdates.slice(), ocorrencias: {} };
       }
       const fim = x.e ? (x.s.allDay ? addDays(x.e.d, -1) : x.e.d) : addMin(x.s.d, 30);
-      return novoEvento({ titulo: x.t || 'Evento importado', tipo: 'consulta', inicio: toIso(x.s.d), fim: toIso(fim), diaInteiro: x.s.allDay, local: x.l || '', notas: x.n || '', recorrencia: rec, lembretes: [] });
+      return novoEvento({ titulo: x.t || 'Evento importado', tipo: 'consulta', inicio: toIso(x.s.d), fim: toIso(fim), diaInteiro: x.s.allDay, local: x.l || '', notas: x.n || '', recorrencia: rec, lembretes: x.alarms });
     });
   }
 

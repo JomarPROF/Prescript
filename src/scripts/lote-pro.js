@@ -196,23 +196,37 @@
         return matrix[al][bl];
     }
 
+    // Normaliza qualquer entrada de catálogo (string ou objeto {name/nome}) — Bug #23
+    function normalizeCatalogMedName(entry) {
+        if (typeof entry === 'string') return entry.trim().toUpperCase();
+        if (entry && typeof entry === 'object') {
+            const raw = entry.name || entry.nome || entry.med || entry.label || '';
+            return typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+        }
+        return '';
+    }
+
     // Lista unificada com todos os medicamentos cadastrados
     function getAllCatalogMeds() {
         const medsSet = new Set();
+        const pushEntry = (m) => {
+            const clean = normalizeCatalogMedName(m);
+            if (clean) medsSet.add(clean);
+        };
         const lib = (typeof MED_LIBRARY !== 'undefined' ? MED_LIBRARY : (window.MED_LIBRARY || null));
         if (lib) {
             for (let cat in lib) {
                 if (Array.isArray(lib[cat])) {
-                    lib[cat].forEach(m => medsSet.add(m.trim().toUpperCase()));
+                    lib[cat].forEach(pushEntry);
                 }
             }
         }
         const alto = (typeof ALTO_CUSTO_MEDS !== 'undefined' ? ALTO_CUSTO_MEDS : (window.ALTO_CUSTO_MEDS || null));
         if (alto && Array.isArray(alto)) {
-            alto.forEach(m => medsSet.add(m.trim().toUpperCase()));
+            alto.forEach(pushEntry);
         }
         if (window.App && window.App.config && Array.isArray(window.App.config.customMeds)) {
-            window.App.config.customMeds.forEach(m => medsSet.add(m.trim().toUpperCase()));
+            window.App.config.customMeds.forEach(pushEntry);
         }
         return Array.from(medsSet);
     }
@@ -343,42 +357,42 @@
             return "01 00 01";
         }
 
-        // 1.5 Quádruplas numéricas (6/6h): 1-1-1-1, 01-01-01-01, 1/2-1/2-1/2-1/2
-        const quadMatch = p.match(/^((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*[\-\/xX\.\s]\s*((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*[\-\/xX\.\s]\s*((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*[\-\/xX\.\s]\s*((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[.,]\d+)?)$/);
+        // 1.5 Quádruplas numéricas (6/6h): 1-1-1-1, 01-01-01-01, 1/2-1/2-1/2-1/2 (sem "." como separador)
+        const padSlot = (v) => {
+            if (v.includes('/') || v.includes('E') || v.includes('.') || v.includes(',')) return v;
+            const n = parseInt(v, 10);
+            return (!isNaN(n) && n < 10) ? `0${n}` : v;
+        };
+        const quadMatch = p.match(/^((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(?:[-xX]|\s+)\s*((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(?:[-xX]|\s+)\s*((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(?:[-xX]|\s+)\s*((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)$/);
         if (quadMatch) {
-            const pad = (v) => {
-                if (v.includes('/') || v.includes('E') || v.includes('.') || v.includes(',')) return v;
-                const n = parseInt(v, 10);
-                return (!isNaN(n) && n < 10) ? `0${n}` : v;
-            };
-            return `${pad(quadMatch[1])}-${pad(quadMatch[2])}-${pad(quadMatch[3])}-${pad(quadMatch[4])}`;
+            return `${padSlot(quadMatch[1])}-${padSlot(quadMatch[2])}-${padSlot(quadMatch[3])}-${padSlot(quadMatch[4])}`;
         }
 
-        // 2. Tríades numéricas: 1-0-1, 1 - 0 - 1, 1/0/1, 1x0x1, 1.0.1
-        const triadMatch = p.match(/^((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*[\-\/xX\.]\s*((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*[\-\/xX\.]\s*((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[.,]\d+)?)$/);
+        // 2. Tríades numéricas: 1-0-1, 1x0x1, 0.25-0-0, 1,5-0-0 (ou inteiros 1/0/1) — NUNCA usar "." como separador
+        const triadMatch = p.match(/^((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*[-xX]\s*((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*[-xX]\s*((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)$/)
+            || p.match(/^(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)$/);
         if (triadMatch) {
-            const pad = (v) => {
-                if (v.includes('/') || v.includes('E') || v.includes('.')) return v;
-                const n = parseInt(v);
-                return (!isNaN(n) && n < 10) ? `0${n}` : v;
-            };
-            return `${pad(triadMatch[1])} ${pad(triadMatch[2])} ${pad(triadMatch[3])}`;
+            return `${padSlot(triadMatch[1])}-${padSlot(triadMatch[2])}-${padSlot(triadMatch[3])}`;
         }
 
-        // 3. Duplas comuns: 1-0 (manhã/noite ou manhã/tarde) -> 1-0-0 ou 1-0-1 dependendo do contexto
-        const duoMatch = p.match(/^(\d+(?:[.,]\d+)?)\s*[\-\/xX\.]\s*(\d+(?:[.,]\d+)?)$/);
+        // 3. Duplas comuns: 1-1 -> manhã e noite (sem "." como separador)
+        const duoMatch = p.match(/^(\d+)\s*[-xX]\s*(\d+)$/);
         if (duoMatch) {
-            // Se for ex: 1-1, assume manhã e noite
-            return `0${parseInt(duoMatch[1])} 00 0${parseInt(duoMatch[2])}`;
+            return `${padSlot(duoMatch[1])}-00-${padSlot(duoMatch[2])}`;
         }
 
-        // 4. Intervalo horário: DE 12/12H, DE 8 EM 8 HORAS, A CADA 12 HORAS
-        const intMatch = p.match(/^(?:TOMAR\s*)?(\d+(?:[.,]\d+)?)\s*(CP|COMP|GTS|GOTAS|ML|AMP)?\s*(?:A CADA|DE)\s*(\d+)(?:\/(\d+)|\s*EM\s*(\d+))?\s*H(?:ORAS)?$/i);
+        // 4. Intervalo horário: só normaliza se ambos os termos forem idênticos e suportados (4, 6, 8, 12, 24)
+        const intMatch = p.match(/^(?:TOMAR\s*)?((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(CP|COMP|GTS|GOTAS|ML|AMP)?\s*(?:A\s+CADA|DE)?\s*(\d+)(?:\s*\/\s*(\d+)|\s+EM\s+(\d+))?\s*H(?:ORAS?)?$/i);
         if (intMatch) {
-            const dose = intMatch[1];
-            const unit = intMatch[2] || "CP";
-            const hrs = intMatch[3];
-            return `${dose} ${unit} A CADA ${hrs}/${hrs}H`;
+            const h1 = parseInt(intMatch[3], 10);
+            const h2Raw = intMatch[4] || intMatch[5];
+            const h2 = h2Raw != null ? parseInt(h2Raw, 10) : h1;
+            if (h1 === h2 && [4, 6, 8, 12, 24].includes(h1)) {
+                const dose = intMatch[1];
+                const unit = intMatch[2] || "CP";
+                return `${dose} ${unit} A CADA ${h1}/${h1}H`;
+            }
+            return p; // Preserva inválido para ser rejeitado na validação
         }
 
         return p;
@@ -419,9 +433,9 @@
 
         let text = normalizeUnitsSpacing(line).toUpperCase();
 
-        // 3. Extrai observação médica no final se houver (ex: SE DOR, SOS, SE AGITAÇÃO)
+        // 3. Extrai observação/condição médica no final se houver (ex: SE DOR, SOS, S/N, SE NECESSÁRIO)
         let obs = '';
-        const obsRegex = /\s+(SE\s+DOR|SE\s+FEBRE|SE\s+AGITA[CÇ][AÃ]O|SE\s+INSONIA|SE\s+INS[OÔ]NIA|SE\s+NECESS[AÁ]RIO|SOS|SE\s+N[AÁ]USEA)\s*$/i;
+        const obsRegex = /\s+(SE\s+DOR|SE\s+FEBRE|SE\s+AGITA[CÇ][AÃ]O|SE\s+INS[OÔ]NIA|SE\s+NECESS[AÁ]RIO|S\s*\/\s*N|S\.?O\.?S\.?|PRN|SE\s+N[AÁ]USEA|SE\s+ANSIEDADE|SE\s+CRISE|SE\s+APM|SE\s+PRECISAR)\s*$/i;
         const obsMatch = text.match(obsRegex);
         if (obsMatch) {
             obs = ' ' + obsMatch[1];
@@ -3343,8 +3357,8 @@
                         }
                     }
 
-                    // Linha de uso livre (ex: medicação : texto de posologia)
-                    if (text.includes(':') || text.includes('—') || /USO:/i.test(text)) {
+                    // Linha de uso livre explícito (com ":" ou "USO:")
+                    if (text.includes(':') || /USO:/i.test(text)) {
                         return { valid: true, type: 'CUSTOM', normalizedText: normInfo ? normInfo.normalized : text };
                     }
 

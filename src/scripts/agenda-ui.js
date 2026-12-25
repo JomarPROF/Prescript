@@ -3562,8 +3562,20 @@
         participantes: overlay.querySelector('#ag-ed-participants').value.trim()
       };
 
-      if (isEdit) handleRecurrenceUpdate(occ, patch);
-      else { addEvent(patch); clearDraft(); }
+      if (isEdit) {
+        const updated = handleRecurrenceUpdate(occ, patch);
+        if (updated === null) {
+          showToast('Não foi possível salvar a alteração (verifique sua conexão). Rascunho mantido.');
+          return;
+        }
+      } else {
+        const created = addEvent(patch);
+        if (!created) {
+          showToast('Sem conexão com a nuvem — evento não salvo. Rascunho preservado.');
+          return;
+        }
+        clearDraft();
+      }
       clearSelection();
 
       if (createAnother) {

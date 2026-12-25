@@ -349,6 +349,15 @@
                     if (search) search.focus();
                     return;
                 }
+                if (typeof App.findIncompletePrescriptionItem === 'function') {
+                    const incomplete = App.findIncompletePrescriptionItem();
+                    if (incomplete) {
+                        if (typeof App.showNotification === 'function') {
+                            App.showNotification(`⚠️ O item ${incomplete.index + 1} (${incomplete.item.med || 'medicação'}) está sem posologia. Complete antes de imprimir.`, 'error');
+                        }
+                        return;
+                    }
+                }
                 return origPrint();
             };
             App.__dtRefinedPrint = true;

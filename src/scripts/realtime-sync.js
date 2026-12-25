@@ -303,33 +303,63 @@
     if (!App || !isCloudActive()) return;
 
     const nextDb = {};
+    const nextDbById = {};
+    const idToDbKey = new Map();
+    const activePatients = Array.from(mem.patientsById.values()).filter((p) => p && p.status !== 'arquivado');
+
+    // Conta homônimos para nunca fundir pacientes com mesmo nome e IDs/prontuários diferentes (Bug #07)
+    const nameCounts = new Map();
+    for (const p of activePatients) {
+      const nKey = String(p.nome || '').trim().toUpperCase();
+      if (!nKey) continue;
+      nameCounts.set(nKey, (nameCounts.get(nKey) || 0) + 1);
+    }
+
     // 1. Garante todos os pacientes ativos da unidade e sincroniza fixados em memória
     const pinnedKeys = new Set();
-    for (const [, p] of mem.patientsById.entries()) {
-      if (!p || p.status === 'arquivado') continue;
-      const key = String(p.nome || '').trim().toUpperCase();
-      if (!key) continue;
+    for (const p of activePatients) {
+      const baseName = String(p.nome || '').trim().toUpperCase();
+      if (!baseName) continue;
+      const isHomonym = (nameCounts.get(baseName) || 0) > 1;
+      const disambig = p.prontuario
+        ? `PRONT. ${String(p.prontuario).trim().toUpperCase()}`
+        : String(p.id || '').trim();
+      const key = isHomonym && disambig ? `${baseName} [${disambig}]` : baseName;
+      if (p.id) idToDbKey.set(p.id, key);
       if (!nextDb[key]) nextDb[key] = [];
+      if (p.id && !nextDbById[p.id]) nextDbById[p.id] = nextDb[key];
       if (p.fixado === true) pinnedKeys.add(key);
     }
     if (global.ProntuarioPanel && global.ProntuarioPanel.pinnedSet) {
       global.ProntuarioPanel.pinnedSet = pinnedKeys;
     }
 
-    // 2. Popula prescrições e evoluções ativas (ordenadas da mais recente para a mais antiga)
+    // 2. Popula prescrições e evoluções ativas (ordenadas da mais recente para a mais antiga), respeitando pacienteId
     const allPresc = Array.from(mem.prescriptionsById.values())
       .filter((r) => r && r.status !== 'arquivado')
       .sort((a, b) => tsToMillis(b.criadoEm) - tsToMillis(a.criadoEm));
 
     for (const r of allPresc) {
       const pName = String(r.pacienteNome || '').trim().toUpperCase();
-      if (!pName) continue;
-      if (!nextDb[pName]) nextDb[pName] = [];
-      nextDb[pName].push({
+      if (!pName && !r.pacienteId) continue;
+      let dbKey = (r.pacienteId && idToDbKey.get(r.pacienteId)) || '';
+      if (!dbKey) {
+        const isHomonym = pName && (nameCounts.get(pName) || 0) > 1;
+        dbKey = (isHomonym && r.pacienteId) ? `${pName} [${r.pacienteId}]` : (pName || String(r.pacienteId));
+        if (r.pacienteId) idToDbKey.set(r.pacienteId, dbKey);
+      }
+      if (!nextDb[dbKey]) nextDb[dbKey] = [];
+      if (r.pacienteId && !nextDbById[r.pacienteId]) nextDbById[r.pacienteId] = nextDb[dbKey];
+      const patientMeta = r.pacienteId ? mem.patientsById.get(r.pacienteId) : null;
+      nextDb[dbKey].push({
         id: r.id,
         pacienteId: r.pacienteId,
+        pacienteNome: pName || (patientMeta?.nome || ''),
+        prontuario: patientMeta?.prontuario || r.prontuario || '',
         d: r.dataFormatada || tsToBrDate(r.criadoEm),
         items: Array.isArray(r.itens) ? r.itens : [],
+        exams: Array.isArray(r.exames) ? r.exames : (Array.isArray(r.exams) ? r.exams : []),
+        examJustification: r.justificativaExames || r.examJustification || '',
         obs: r.obs || '',
         text: r.text || undefined,
         tipo: r.tipo || 'receita',
@@ -343,6 +373,7 @@
     }
 
     App.db = nextDb;
+    App.dbByPatientId = nextDbById;
 
     // Atualiza painéis visíveis sem recarregar a página
     try {
@@ -716,6 +747,40 @@
   /* ========================================================================
      6. ESCRITAS PARCIAIS SEGURAS (updateDoc + serverTimestamp + Soft Delete)
      ======================================================================== */
+  function resolvePersistentPatientId(patientPayload, nomeClean, P) {
+    if (patientPayload.id && String(patientPayload.id).trim()) {
+      return String(patientPayload.id).trim();
+    }
+    const prontClean = String(patientPayload.prontuario || '').trim();
+    const cnsDigits = String(patientPayload.cns || '').replace(/\D/g, '');
+    const nomeNorm = P.normalizeTextKey(nomeClean);
+    const activePatients = Array.from(mem.patientsById.values()).filter((p) => p && p.status !== 'arquivado');
+
+    // 1. Se há prontuário explícito, tenta casar paciente existente com mesmo prontuário; senão gera chave distinta por prontuário (nunca funde homônimos — Bug #07)
+    if (prontClean) {
+      const prontNorm = prontClean.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+      const exactPront = activePatients.find((p) =>
+        p.prontuario && String(p.prontuario).trim().toLowerCase() === prontClean.toLowerCase()
+      );
+      if (exactPront && exactPront.id) return exactPront.id;
+      return `${P.normalizePatientId(nomeClean)}__pront_${prontNorm || P.generateId('p')}`;
+    }
+
+    // 2. Se há CNS explícito, casa por CNS ou cria chave distinta por CNS
+    if (cnsDigits.length >= 11) {
+      const exactCns = activePatients.find((p) => String(p.cns || '').replace(/\D/g, '') === cnsDigits);
+      if (exactCns && exactCns.id) return exactCns.id;
+      return `${P.normalizePatientId(nomeClean)}__cns_${cnsDigits}`;
+    }
+
+    // 3. Sem prontuário/CNS: se existe exatamente um cadastro ativo com esse nome, reaproveita; se há homônimos, não funde automaticamente
+    const sameName = activePatients.filter((p) => P.normalizeTextKey(p.nome || '') === nomeNorm);
+    if (sameName.length === 1 && sameName[0].id) return sameName[0].id;
+    if (sameName.length > 1) return P.generateId('pac');
+
+    return P.normalizePatientId(nomeClean);
+  }
+
   async function upsertPatient(patientPayload) {
     const bridge = getBridge();
     const P = getPaths();
@@ -725,7 +790,7 @@
     if (!nomeClean) return { ok: false };
 
     const actor = getActorMeta();
-    const pacienteId = patientPayload.id || P.normalizePatientId(nomeClean);
+    const pacienteId = resolvePersistentPatientId(patientPayload, nomeClean, P);
 
     return trackCloudWrite(async () => {
       const path = P.pacienteDoc(actor.unitId, pacienteId);
@@ -791,21 +856,41 @@
 
     const actor = getActorMeta();
     const pacienteNome = String(payload.pacienteNome || '').trim().toUpperCase();
-    const pacienteId = payload.pacienteId || P.normalizePatientId(pacienteNome || 'PACIENTE');
     const prescricaoId = payload.id || P.generateId('rx');
 
     return trackCloudWrite(async () => {
-      // Garante paciente ativo registrado na unidade antes/junto com a prescrição
+      // Bug #13: verifica retorno de upsertPatient e propaga falha antes de gravar prescrição órfã
+      let pacienteId = payload.pacienteId || '';
       if (pacienteNome) {
-        await upsertPatient({ id: pacienteId, nome: pacienteNome });
+        const patRes = await upsertPatient({
+          id: pacienteId || undefined,
+          nome: pacienteNome,
+          prontuario: payload.prontuario,
+          cns: payload.cns
+        });
+        if (!patRes || !patRes.ok) {
+          throw (patRes && patRes.error) || new Error('Falha ao salvar cadastro do paciente.');
+        }
+        pacienteId = patRes.value?.id || pacienteId || P.normalizePatientId(pacienteNome);
+      } else {
+        pacienteId = pacienteId || P.normalizePatientId('PACIENTE');
       }
+
       const ts = bridge.serverTimestamp();
+      const rawExams = Array.isArray(payload.exames)
+        ? payload.exames
+        : (Array.isArray(payload.exams) ? payload.exams : []);
+      const examJustification = String(payload.justificativaExames ?? payload.examJustification ?? '');
+
+      // Bug #14: preserva exames e justificativa de exames na gravação em nuvem
       const docData = {
         id: prescricaoId,
         unitId: actor.unitId,
         pacienteId,
         pacienteNome,
         itens: Array.isArray(payload.itens) ? JSON.parse(JSON.stringify(payload.itens)) : [],
+        exames: JSON.parse(JSON.stringify(rawExams)),
+        justificativaExames: examJustification,
         obs: String(payload.obs || ''),
         text: payload.text ? String(payload.text) : '',
         tipo: payload.tipo || 'receita',
@@ -860,32 +945,49 @@
     if (!P || !lmePayload) return { ok: false };
     const actor = getActorMeta();
     const pacienteNome = String(lmePayload.patientName || lmePayload.pacienteNome || '').trim().toUpperCase();
-    const pacienteId = lmePayload.pacienteId || P.normalizePatientId(pacienteNome || 'PACIENTE');
     const lmeId = lmePayload.id || P.generateId('lme');
 
     return trackCloudWrite(async () => {
+      // Bug #13: interrompe gravação da LME se o cadastro do paciente falhar
+      let pacienteId = lmePayload.pacienteId || '';
       if (pacienteNome) {
-        await upsertPatient({
-          id: pacienteId,
+        const patRes = await upsertPatient({
+          id: pacienteId || undefined,
           nome: pacienteNome,
+          prontuario: lmePayload.prontuario,
           cns: lmePayload.cns,
-          telefone: lmePayload.tel,
+          telefone: lmePayload.tel || lmePayload.telefone,
           cidCode: lmePayload.cidCode,
           cidDesc: lmePayload.cidDesc
         });
+        if (!patRes || !patRes.ok) {
+          throw (patRes && patRes.error) || new Error('Falha ao salvar cadastro do paciente.');
+        }
+        pacienteId = patRes.value?.id || pacienteId || P.normalizePatientId(pacienteNome);
+      } else {
+        pacienteId = pacienteId || P.normalizePatientId('PACIENTE');
       }
+
       const ts = bridge.serverTimestamp();
+      // Bug #14: preserva observações, peso, altura, CNS, telefone e capacidade
       const partial = {
         id: lmeId,
         unitId: actor.unitId,
         pacienteId,
         pacienteNome,
+        cns: String(lmePayload.cns || '').trim(),
+        telefone: String(lmePayload.tel || lmePayload.telefone || '').trim(),
+        peso: String(lmePayload.peso || '').trim(),
+        altura: String(lmePayload.altura || '').trim(),
         cidCode: String(lmePayload.cidCode || '').trim().toUpperCase(),
         cidDesc: String(lmePayload.cidDesc || '').trim(),
         anamnese: String(lmePayload.anamnese || ''),
+        observacoes: String(lmePayload.observacoes || ''),
         itens: Array.isArray(lmePayload.items || lmePayload.itens) ? JSON.parse(JSON.stringify(lmePayload.items || lmePayload.itens)) : [],
         tratamentoPrevio: lmePayload.tratamentoPrevio || 'nao',
         tratamentoPrevioDesc: String(lmePayload.tratamentoPrevioDesc || ''),
+        capacidadeIncapaz: lmePayload.capacidadeIncapaz || 'nao',
+        capacidadeResponsavel: String(lmePayload.capacidadeResponsavel || ''),
         medicoUid: actor.uid,
         prescritorUid: actor.uid,
         medicoNome: actor.nome,

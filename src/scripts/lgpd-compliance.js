@@ -681,12 +681,12 @@
         document.addEventListener(ev, markActivity, { passive: true });
       });
 
-      // Atalho global Alt + L (fora de inputs/textareas)
+      // Atalho global Alt + L (ativo inclusive durante digitação em campos clínicos — Bug #22)
       document.addEventListener('keydown', (e) => {
         if (!isWorkspaceActive() || this.termsModalOpen) return;
-        const tag = (e.target?.tagName || '').toLowerCase();
-        const inEditable = tag === 'input' || tag === 'textarea' || e.target?.isContentEditable;
-        if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'l' || e.key === 'L') && !inEditable) {
+        const isAltL = e.altKey && !e.ctrlKey && !e.metaKey &&
+          (e.key === 'l' || e.key === 'L' || e.code === 'KeyL');
+        if (isAltL) {
           e.preventDefault();
           e.stopPropagation();
           this.lock(2, 'manual');

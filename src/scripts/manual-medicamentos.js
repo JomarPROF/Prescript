@@ -559,6 +559,11 @@
 
       if (!hasQuery && !hasFilt) {
         this.renderInitialBrowse(box);
+        if (this._showingEmptySearchDetail) {
+          this._showingEmptySearchDetail = false;
+          this.renderMonograph();
+          this.renderSafetyCard();
+        }
         return;
       }
 
@@ -571,7 +576,27 @@
             <a class="mn-link" href="${esc(global.PrescriptManualData.OFFICIAL_LINKS.bulario)}" target="_blank" rel="noopener">Abrir Bulário da Anvisa →</a>
           </div>
         `;
+        // Bug #19: oculta/substitui a ficha anterior na ausência de resultados para evitar coexistência enganosa
+        this._showingEmptySearchDetail = true;
+        const headEl = document.getElementById('mn-mono-header');
+        const scrollEl = document.getElementById('mn-mono-scroll');
+        const safetyEl = document.getElementById('mn-safety-card');
+        if (headEl) headEl.innerHTML = `<h2 class="mn-mono-dcb">Nenhum medicamento encontrado</h2>`;
+        if (scrollEl) {
+          scrollEl.innerHTML = `
+            <div class="mn-missing-box" style="flex-direction:column;align-items:flex-start;gap:6px;">
+              <span>Nenhum resultado corresponde à pesquisa <strong>"${esc(this.query)}"</strong>.</span>
+              <span>Limpe o campo de busca ou ajuste os filtros para selecionar uma substância.</span>
+            </div>
+          `;
+        }
+        if (safetyEl) safetyEl.innerHTML = '';
         return;
+      }
+      if (this._showingEmptySearchDetail) {
+        this._showingEmptySearchDetail = false;
+        this.renderMonograph();
+        this.renderSafetyCard();
       }
 
       let html = '';

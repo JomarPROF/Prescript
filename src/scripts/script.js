@@ -3206,7 +3206,13 @@ injectLoginStyles() {
     },
     getMedType(medName) { 
         if(!medName) return "PILL"; const clean = medName.toUpperCase(); 
-        if (this.config && Array.isArray(this.config.customMeds)) { const customMatch = this.config.customMeds.find(m => m.name.toUpperCase() === clean); if (customMatch) return customMatch.type; } 
+        if (this.config && Array.isArray(this.config.customMeds)) {
+            const customMatch = this.config.customMeds.find(m => {
+                const nm = typeof m === 'string' ? m : (m && (m.name || m.nome));
+                return typeof nm === 'string' && nm.trim().toUpperCase() === clean;
+            });
+            if (customMatch && typeof customMatch === 'object' && customMatch.type) return customMatch.type;
+        } 
         if (typeof MED_LIBRARY !== 'undefined') {
             if(MED_LIBRARY["💉 INJETÁVEIS / DEPOT"] && MED_LIBRARY["💉 INJETÁVEIS / DEPOT"].some(m => clean.includes(m.toUpperCase()))) return "INJECT"; 
             if(MED_LIBRARY["💧 SOLUÇÃO / GOTAS"] && MED_LIBRARY["💧 SOLUÇÃO / GOTAS"].some(m => clean.includes(m.toUpperCase()))) return "LIQUID"; 
@@ -3385,6 +3391,9 @@ injectLoginStyles() {
                 if(extra.unit === 'jato') return val > 1 ? 'jatos' : 'jato';
                 if(extra.unit === 'gota') return val > 1 ? 'gotas' : 'gota';
                 if(extra.unit === 'ampola') return val > 1 ? 'ampolas' : 'ampola';
+                if(extra.unit === 'frasco') return val > 1 ? 'frascos' : 'frasco';
+                if(extra.unit === 'comprimido') return val > 1 ? 'comprimidos' : 'comprimido';
+                if(extra.unit === 'cápsula') return val > 1 ? 'cápsulas' : 'cápsula';
                 return extra.unit; // ml, UI, etc.
             }
             if (type === "ML") return "ml";
@@ -3412,6 +3421,9 @@ injectLoginStyles() {
             verb = "Aplicar no local afetado";
         } else if (medName.match(/\bINALAT[OÓ]RIO\b|\bINALAR\b/i) || type === "JATOS" || extra.unit === 'jato') {
             verb = "Aplicar por via inalatória";
+        } else if (extra.intervalDays) {
+            // Unidade periódica (ex.: ml ou frasco a cada N dias) sem via informada: não inventa via intramuscular
+            verb = "Administrar";
         }
 
         // 📆 4. DURAÇÃO DE TRATAMENTO (por durante X dias)
@@ -3427,10 +3439,13 @@ injectLoginStyles() {
             return `Uso: ${verb} ${formatQty(m)} ${getUnit(m)} no momento${durText}.`;
         }
 
-        // Injetável Tradicional
-        if (type === "INJECT" && !extra.via && !extra.freq) {
-            const qty = m; const days = t; const ampLabel = qty > 1 ? "ampolas" : "ampola"; 
-            return `Uso: ${verb} ${formatQty(qty)} ${ampLabel} a cada ${formatQty(days)} dias${durText}.`; 
+        // Injetável ou intervalo em dias (respeita via explícita e unidade real)
+        if ((type === "INJECT" || extra.intervalDays) && !extra.freq && !extra.momento) {
+            const qty = m;
+            const days = extra.intervalDays != null ? parseFloat(extra.intervalDays) : t;
+            if (!(qty > 0) || !(days > 0)) return "";
+            const unitLabel = extra.unit ? getUnit(qty) : (qty > 1 ? "ampolas" : "ampola");
+            return `Uso: ${verb} ${formatQty(qty)} ${unitLabel} a cada ${formatQty(days)} dias${durText}.`;
         }
 
         // Posologia dividida em 4 tomadas diárias (Ex: 01-01-01-01 -> a cada 6/6 horas)
@@ -5931,8 +5946,12 @@ injectLoginStyles() {
             const res = await window.PrescriptRealtimeSync.savePrescription({
                 pacienteNome: name,
                 itens: Array.isArray(record.items) ? record.items : [],
+                exames: Array.isArray(record.exams) ? record.exams : [],
+                justificativaExames: record.examJustification || '',
                 obs: record.obs || '',
-                tipo: document.body.classList.contains('ward-mode-active') ? 'internamento' : 'receita'
+                tipo: document.body.classList.contains('ward-mode-active')
+                    ? 'internamento'
+                    : ((Array.isArray(record.items) && record.items.length === 0 && Array.isArray(record.exams) && record.exams.length > 0) ? 'exames' : 'receita')
             });
             if (!res || !res.ok) return { ok: false, blockedOffline: Boolean(res?.blockedOffline) };
             try { refresh(); } catch { console.warn('Registro salvo. Atualização da tela pendente.'); }
@@ -6470,12 +6489,31 @@ injectLoginStyles() {
         });
     },
     
+    findIncompletePrescriptionItem() {
+        if (!Array.isArray(this.items)) return null;
+        for (let i = 0; i < this.items.length; i++) {
+            const it = this.items[i];
+            if (!it) continue;
+            if (it.usage === 'CONDUTA' || it.data?.type === 'CONDUTA') continue;
+            const medOk = Boolean(String(it.med || '').trim());
+            const posoRaw = String(it.poso || it.data?.customPoso || '').replace(/^uso\s*:\s*/i, '').replace(/[.!]+$/, '').trim();
+            if (!medOk || !posoRaw) return { index: i, item: it };
+        }
+        return null;
+    },
+
     printAndSave() { 
         if(!this.DOM.patientInput || !this.DOM.patientInput.value.trim()) return this.showNotification("Preencha o nome do paciente para registrar.", "warning"); 
         if(!this.items.length && (!this.selectedExams || this.selectedExams.size === 0)) return this.showNotification("Adicione pelo menos um medicamento ou exame para imprimir.", "warning"); 
-        
+
         if (typeof this.syncDOMToItems === 'function') {
             this.syncDOMToItems();
+        }
+
+        // Bug #09: impede impressão de receita contendo item sem posologia/instrução
+        const incomplete = this.findIncompletePrescriptionItem();
+        if (incomplete) {
+            return this.showNotification(`⚠️ O item ${incomplete.index + 1} (${incomplete.item.med || 'medicação'}) está sem posologia. Edite ou remova antes de imprimir.`, "error");
         }
 
         if (this.isPrintHubEnabled()) {
@@ -15728,6 +15766,12 @@ setTimeout(() => {
                     }
                     return this.showNotification("⚠️ A receita está vazia! Adicione medicações.", "error");
                 }
+                if (typeof this.findIncompletePrescriptionItem === 'function') {
+                    const incomplete = this.findIncompletePrescriptionItem();
+                    if (incomplete) {
+                        return this.showNotification(`⚠️ O item ${incomplete.index + 1} (${incomplete.item.med || 'medicação'}) está sem posologia. Edite ou remova antes de imprimir.`, "error");
+                    }
+                }
                 
                 // Feedback visual de carregamento
                 if (printBtn) {
@@ -16636,38 +16680,73 @@ setTimeout(() => {
                 highlights.scrollLeft = textarea.scrollLeft;
             });
 
-            // 3. MOTOR DE INTELIGÊNCIA
+            // 3. MOTOR DE INTELIGÊNCIA (Validador estrito unificado — sem ambiguidade decimal/via/SOS/intervalo)
             App.validateLoteLine = function(line) {
-                let text = line.replace(/^[\s\-•*]+/, '').replace(/[.;]+$/, '').trim().toUpperCase();
-                if (!text) return { valid: true, type: 'EMPTY' }; 
+                let text = String(line || '').replace(/^[\s\-•*]+/, '').replace(/[.;]+$/, '').trim().toUpperCase();
+                if (!text) return { valid: true, type: 'EMPTY' };
 
-                // Suporte a grupos com " OU "
-                if (text.includes(' OU ')) {
-                    const parts = text.split(/\s+OU\s+/);
-                    let allValid = true;
+                // Suporte a grupos com " OU " (herda posologia da última parte se omitida nas anteriores)
+                if (/\s+OU\s+/.test(text)) {
+                    const parts = text.split(/\s+OU\s+/).map(p => p.trim()).filter(Boolean);
+                    if (parts.length < 2) return { valid: false, reason: 'Grupo OU incompleto.' };
+                    const lastPart = parts[parts.length - 1];
+                    const concSplit = /((?:MG|G|MCG|µG|UG|UI|U)\/(?:[\d.,]+)?ML|MG|MCG|µG|UG|G|UI|U|%)\s+(.+)$/i;
+                    const matchEnd = lastPart.match(concSplit);
+                    const sharedPoso = matchEnd ? (' ' + matchEnd[2]) : '';
                     let lastType = 'PILL';
                     for (let p of parts) {
-                        const vr = App.validateLoteLine(p);
-                        if (!vr.valid) { allValid = false; break; }
+                        const expanded = (!concSplit.test(p) && sharedPoso) ? (p + sharedPoso) : p;
+                        const vr = App.validateLoteLine(expanded);
+                        if (!vr.valid) return { valid: false, reason: vr.reason || 'Alternativa inválida no grupo OU.' };
                         lastType = vr.type || lastType;
                     }
-                    if (allValid) return { valid: true, type: lastType };
+                    return { valid: true, type: lastType, isOuGroup: true };
                 }
 
                 // Linha com forma de uso personalizada no Lote (ex: DIPIRONA 500 MG : TOMAR 1 CP SE DOR)
-                const customPosoMatch = text.match(/^(.*?)(?:\s*[:\-—]\s*|\s+USO:\s*)(.+)$/i);
+                const customPosoMatch = text.match(/^(.*?)(?:\s*[:—]\s*|\s+USO:\s*)(.+)$/i);
                 if (customPosoMatch) {
-                    let mName = customPosoMatch[1].replace(/^[-•*]+\s*/, '').trim();
-                    const concRegex = /\S/; // Aceita qualquer unidade clínica (ex.: mcg/mL, mcg/jato-dose, UI/gota, %) e suplementos sem concentração
-                    if (concRegex.test(mName) || mName.toLowerCase().includes("agulha") || mName.toLowerCase().includes("seringa")) {
+                    const mName = customPosoMatch[1].replace(/^[-•*]+\s*/, '').trim();
+                    const customBody = customPosoMatch[2].trim();
+                    if (/\S/.test(mName) && /\S/.test(customBody)) {
                         return { valid: true, type: "CUSTOM" };
                     }
                 }
 
+                // Helpers estritos de número/fração e condições
+                const SUPPORTED_FREQ = new Set([4, 6, 8, 12, 24]);
+                const parseStrictNum = (raw) => {
+                    if (raw == null) return NaN;
+                    const cleaned = String(raw).trim().toUpperCase()
+                        .replace(/\s*(?:COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U|AMPOLAS?|AMP|FRASCOS?|FR)\b$/i, '')
+                        .trim();
+                    if (!cleaned) return NaN;
+                    const mixed = cleaned.match(/^(\d+)\s+E\s+(\d+)\/(\d+)$/);
+                    if (mixed) {
+                        const den = Number(mixed[3]);
+                        return den > 0 ? Number(mixed[1]) + (Number(mixed[2]) / den) : NaN;
+                    }
+                    const frac = cleaned.match(/^(\d+)\/(\d+)$/);
+                    if (frac) {
+                        const den = Number(frac[2]);
+                        return den > 0 ? Number(frac[1]) / den : NaN;
+                    }
+                    if (!/^\d+(?:[.,]\d+)?$/.test(cleaned)) return NaN;
+                    return parseFloat(cleaned.replace(',', '.'));
+                };
+
+                // Remove condição clínica no final (SOS, S/N, SE NECESSÁRIO, SE DOR, etc.) sem perder a marca
+                let workText = text;
+                const condTrailingRe = /(?:[\s,;—-]+)(SE\s+NECESS[AÁ]RIO|S\s*\/\s*N|S\.?O\.?S\.?|PRN|SE\s+DOR|SE\s+FEBRE|SE\s+AGITA[CÇ][AÃ]O|SE\s+INS[OÔ]NIA|SE\s+N[AÁ]USEA|SE\s+ANSIEDADE|SE\s+CRISE|SE\s+APM|SE\s+PRECISAR|SE\s+HOUVER\s+[^.;]+|EM\s+CASO\s+DE\s+[^.;]+)\s*$/i;
+                const condMatch = workText.match(condTrailingRe);
+                if (condMatch) {
+                    workText = workText.slice(0, condMatch.index).trim();
+                }
+
                 let customMedName = "";
                 let isCustomSchedule = false;
-                let tempTextCustom = text;
-                const durMatch = text.match(/(?:POR DURANTE|POR|DURANTE)\s*(\d+)\s*DIAS?/i);
+                let tempTextCustom = workText;
+                const durMatch = workText.match(/(?:POR DURANTE|POR|DURANTE)\s*(\d+)\s*DIAS?/i);
                 if (durMatch) tempTextCustom = tempTextCustom.replace(durMatch[0], '').trim();
                 
                 const customViaRegex = /\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL|T[OÓ]PICO|CREME|POMADA|INALAT[OÓ]RIO|INALAR)\s*$/i;
@@ -16686,68 +16765,83 @@ setTimeout(() => {
                     }
                 }
 
-                const freqMatch = text.match(/^(.*?)[\s\-\.,;]+(\d+(?:[,\.]\d+)?(?:1\/2|1\/4|3\/4)?)\s*(CP|COMP|ML|GTS|GOTAS|JATOS?|SACH[EÊ]S?|UI|U)?\s*(?:A CADA\s*|DE\s*)?(\d+)\/(\d+)\s*H(?:ORAS)?(?:[\s\-\.,;]+(.*))?$/i);
-                const matchInj = text.match(/^(.*?)(\d+(?:[\.,]\d+)?)\s*(?:AMP|FRASCO|ML).*?(\d+)\s*(?:DIAS|D)(?:[\s\-\.,;]+(.*))?$/i);
-                const matchPill4 = text.match(/^(.*?)[\s\-\.,;]+((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+)((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+)((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+)((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+(.*))?$/i);
-                const matchPill = text.match(/^(.*?)[\s\-\.,;]+((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+)((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+)((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+(.*))?$/i);
-                const matchMomento = text.match(/^(.*?)[\s\-\.,;]+(\d+(?:[,\.]\d+)?(?:1\/2|1\/4|3\/4)?)\s*(CP|COMP|COMPRIMIDOS?|ML|GTS|GOTAS|AMP|AMPOLAS?|FRASCOS?|FR|JATOS?|SACH[EÊ]S?|UI|U)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?[\s\-\.,;]*(?:NO MOMENTO|MOMENTO|AGORA|IMEDIATO|AGR)(?:[\s\-\.,;]+(.*))?$/i);
+                // Regex estritos: NUNCA aceitam "." ou "," como separador de turno e NUNCA capturam [A-Z]* solto
+                const U_TOK = '(?:COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U)';
+                const D_TOK = '((?:\\d+\\s+E\\s+)?\\d+\\/\\d+|\\d+(?:[.,]\\d+)?)(?!\\s*(?:MG|MCG|µG|UG|G|KG|%|MEQ|MMOL)\\b)(?:\\s*' + U_TOK + '\\b)?';
+                const SEP = '(?:\\s*[-xX]\\s*|\\s+)';
+                const ROUTE_OPT = '(?:\\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?';
 
-                let isValidFormat = isCustomSchedule || freqMatch || matchInj || matchPill4 || matchPill || matchMomento;
-                if (!isValidFormat) return { valid: false };
+                const freqMatch = tempTextCustom.match(/^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?\s*(?:A\s+CADA\s+|DE\s+)?(\d+)(?:\s*\/\s*(\d+)|\s+EM\s+(\d+))?\s*H(?:ORAS?)?(?:[\s,;—-]+(.*))?$/i);
+                const matchInj = tempTextCustom.match(/^(.*?)[\s]+(\d+(?:[.,]\d+)?)\s*(AMPOLAS?|AMP|FRASCOS?|FR|ML)(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?\s*(?:A\s+CADA|DE\s+CADA|CADA)\s+(\d+)\s*(?:DIAS?|D)(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?(?:[\s,;—-]+(.*))?$/i);
+                const matchPill4 = tempTextCustom.match(new RegExp('^(.*?)\\s+(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + ROUTE_OPT + '(?:[\\s,;—-]+(.*))?$', 'i'));
+                const matchPill = tempTextCustom.match(new RegExp('^(.*?)\\s+(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + ROUTE_OPT + '(?:[\\s,;—-]+(.*))?$', 'i'));
+                const matchMomento = tempTextCustom.match(/^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|CP|ML|GOTAS?|GTS?|AMPOLAS?|AMP|FRASCOS?|FR|JATOS?|SACH[EÊ]S?|UI|U)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?[\s,;—-]*(?:NO\s+MOMENTO|MOMENTO|AGORA|IMEDIATO|AGR)(?:[\s,;—-]+(.*))?$/i);
 
                 let medNameToCheck = "";
                 let unitExtra = null;
+                let medType = "PILL";
 
-                if (isCustomSchedule) medNameToCheck = customMedName;
-                else if (freqMatch) {
+                if (isCustomSchedule) {
+                    medNameToCheck = customMedName;
+                } else if (freqMatch) {
+                    const doseVal = parseStrictNum(freqMatch[2]);
+                    const h1 = parseInt(freqMatch[5], 10);
+                    const h2Raw = freqMatch[6] || freqMatch[7];
+                    const h2 = h2Raw != null ? parseInt(h2Raw, 10) : h1;
+                    if (!(doseVal > 0) || !SUPPORTED_FREQ.has(h1) || h1 !== h2) {
+                        return { valid: false, reason: 'Intervalo de horas inválido ou inconsistente.' };
+                    }
                     medNameToCheck = freqMatch[1];
                     if (freqMatch[3]) unitExtra = true;
-                }
-                else if (matchInj) medNameToCheck = matchInj[1];
-                else if (matchPill4) {
+                } else if (matchInj) {
+                    const qVal = parseStrictNum(matchInj[2]);
+                    const dVal = parseInt(matchInj[5], 10);
+                    if (!(qVal > 0) || !(dVal > 0)) {
+                        return { valid: false, reason: 'Quantidade ou intervalo em dias inválido.' };
+                    }
+                    medNameToCheck = matchInj[1];
+                    const uRaw = matchInj[3].toUpperCase();
+                    unitExtra = true;
+                    medType = uRaw.startsWith('AMP') ? 'INJECT' : (uRaw === 'ML' ? 'ML' : 'CUSTOM');
+                } else if (matchPill4) {
+                    const vals = [matchPill4[2], matchPill4[4], matchPill4[6], matchPill4[8]].map(parseStrictNum);
+                    if (vals.some(v => !Number.isFinite(v) || v < 0) || vals.reduce((a, b) => a + b, 0) <= 0) {
+                        return { valid: false, reason: 'Posologia zerada ou inválida.' };
+                    }
                     medNameToCheck = matchPill4[1];
-                    const combinedRaw = (matchPill4[2] + matchPill4[3] + matchPill4[4] + matchPill4[5]).toUpperCase();
-                    if (combinedRaw.match(/ML|GT|GOTA|JATO|SACH|UI|\bU\b/)) unitExtra = true;
-                }
-                else if (matchPill) {
+                    const combinedRaw = (matchPill4[2] + matchPill4[4] + matchPill4[6] + matchPill4[8]).toUpperCase();
+                    if (/ML|GT|GOTA|JATO|SACH|UI|\bU\b/.test(combinedRaw)) unitExtra = true;
+                } else if (matchPill) {
+                    const vals = [matchPill[2], matchPill[4], matchPill[6]].map(parseStrictNum);
+                    if (vals.some(v => !Number.isFinite(v) || v < 0) || vals.reduce((a, b) => a + b, 0) <= 0) {
+                        return { valid: false, reason: 'Posologia zerada ou inválida.' };
+                    }
                     medNameToCheck = matchPill[1];
-                    const combinedRaw = (matchPill[2] + matchPill[3] + matchPill[4]).toUpperCase();
-                    if (combinedRaw.match(/ML|GT|GOTA|JATO|SACH|UI|\bU\b/)) unitExtra = true;
-                }
-                else if (matchMomento) {
+                    const combinedRaw = (matchPill[2] + matchPill[4] + matchPill[6]).toUpperCase();
+                    if (/ML|GT|GOTA|JATO|SACH|UI|\bU\b/.test(combinedRaw)) unitExtra = true;
+                } else if (matchMomento) {
+                    const doseVal = parseStrictNum(matchMomento[2]);
+                    if (!(doseVal > 0)) return { valid: false, reason: 'Dose no momento inválida.' };
                     medNameToCheck = matchMomento[1];
                     unitExtra = true;
-                    if (typeof MED_LIBRARY !== 'undefined') {
-                        const u = (matchMomento[3] || "").toUpperCase();
-                        if (u.includes('AMP') || u.includes('FRASCO')) {
-                            const injects = MED_LIBRARY['💉 INJETÁVEIS / DEPOT'] || [];
-                            const found = injects.find(it => it.toUpperCase().startsWith(medNameToCheck.toUpperCase() + ' ') && !it.toUpperCase().includes('DECANOATO'));
-                            if (found) medNameToCheck = found;
-                        }
-                    }
+                } else {
+                    return { valid: false, reason: 'Formato não reconhecido.' };
                 }
 
                 medNameToCheck = medNameToCheck.replace(/^[-•*]+\s*/, '').trim();
                 const viaTrailingInMed = /\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL)$/i;
                 medNameToCheck = medNameToCheck.replace(viaTrailingInMed, '').trim();
 
-                const concRegex = /\S/; // Aceita qualquer unidade clínica (ex.: mcg/mL, mcg/jato-dose, UI/gota, %) e suplementos sem concentração
-                
-                // Validação de erro se não tiver concentração
-                if (!concRegex.test(medNameToCheck) && !unitExtra && !medNameToCheck.match(/\bSL\b/i) && !medNameToCheck.match(/\bSC\b/i) && !isCustomSchedule) {
-                    if (!medNameToCheck.toLowerCase().includes("agulha") && !medNameToCheck.toLowerCase().includes("seringa")) {
-                         return { valid: false };
-                    }
+                if (!/\S/.test(medNameToCheck)) {
+                    return { valid: false, reason: 'Nome da medicação ausente.' };
                 }
-                
-                // === IDENTIFICADOR DE TIPO ===
-                let medType = "PILL";
-                if (matchInj || (matchMomento && (matchMomento[3] || '').toUpperCase().match(/AMP|FRASCO/)) || (customVia && customVia.match(/IM|IV|EV|SC|SUBCUT/i)) || (matchMomento && matchMomento[4] && matchMomento[4].match(/IM|IV|EV|SC|SUBCUT/i)) || text.match(/AMPOLA|INJ|DECANOATO|DEPOT/i)) {
-                    medType = "INJECT";
-                } else if (text.match(/ML|GT|GOTA|XAROPE|SOLUÇÃO/i)) {
-                    medType = "LIQUID";
-                } else {
-                    if (typeof App.getMedType === 'function') {
+
+                if (medType === 'PILL') {
+                    if ((matchMomento && (matchMomento[3] || '').toUpperCase().match(/AMP/)) || (customVia && /IM|IV|EV|SC|SUBCUT/i.test(customVia)) || (matchMomento && matchMomento[4] && /IM|IV|EV|SC|SUBCUT/i.test(matchMomento[4])) || /AMPOLA|DECANOATO|DEPOT/i.test(workText)) {
+                        medType = "INJECT";
+                    } else if (/ML|GT|GOTA|XAROPE|SOLUÇÃO/i.test(workText)) {
+                        medType = "LIQUID";
+                    } else if (typeof App.getMedType === 'function') {
                         medType = App.getMedType(medNameToCheck);
                     }
                 }
@@ -16815,25 +16909,7 @@ setTimeout(() => {
             setTimeout(() => updateHighlights(), 50);
         }
 
-        // 5. CADEADO DE SEGURANÇA NO BOTÃO ADICIONAR
-        if (!App.originalHandleSaveV71) {
-            App.originalHandleSaveV71 = App.handleSave;
-            App.handleSave = async function() {
-                if (this.DOM.modeFast && this.DOM.modeFast.checked && this.editingIndex === -1 && this.DOM.fastInput) {
-                    if (App.loteHasErrors) {
-                        this.showNotification("⚠️ Corrija as medicações em VERMELHO antes de adicionar.", "error");
-                        const wrap = document.getElementById('lote-editor-wrapper');
-                        if (wrap) {
-                            wrap.classList.remove('shake-error');
-                            void wrap.offsetWidth; // Force reflow
-                            wrap.classList.add('shake-error');
-                        }
-                        return; // Bloqueado
-                    }
-                }
-                return await App.originalHandleSaveV71.call(this);
-            };
-        }
+        // 5. Cadeado legado consolidado diretamente no App.handleSave canônico (Bug #28)
     }
 }, 1000);
 // =========================================================================
@@ -17273,38 +17349,8 @@ setTimeout(() => {
     }
 }, 3000);
 // =========================================================================
-// 👻 PATCH V89: FIX DO EFEITO FANTASMA NO MODO LOTE (LIMPEZA PÓS-SALVAR)
+// 👻 PATCH V89: Limpeza pós-salvar consolidada diretamente no App.handleSave canônico (Bug #28)
 // =========================================================================
-setTimeout(() => {
-    if (typeof App !== 'undefined') {
-        
-        // Intercepta a função de salvar (Adicionar Medicamento)
-        if (!App.originalHandleSaveV89) {
-            App.originalHandleSaveV89 = App.handleSave;
-            
-            App.handleSave = async function() {
-                // 1. Deixa o sistema executar a validação e salvar a medicação normalmente
-                await App.originalHandleSaveV89.call(this);
-                
-                // 2. Se estivermos no Modo Lote, limpamos a lente holográfica!
-                if (this.DOM.modeFast && this.DOM.modeFast.checked && this.DOM.fastInput) {
-                    
-                    // Dispara um evento de "digitação falsa" para obrigar o IntelliSense a atualizar e perceber que a caixa está vazia
-                    const event = new Event('input', { bubbles: true });
-                    this.DOM.fastInput.dispatchEvent(event);
-                    
-                    // Trava de segurança absoluta: Se a caixa original estiver vazia, pulveriza o texto do fundo colorido
-                    const highlights = document.getElementById('fast-input-highlights');
-                    if (highlights && this.DOM.fastInput.value.trim() === "") {
-                        highlights.innerHTML = "";
-                        App.loteHasErrors = false; // Reseta o estado de erro
-                    }
-                }
-            };
-        }
-        
-    }
-}, 3500); // 3.5s garante que ele se sobrepõe a todos os outros interceptadores do botão Salvar
 // =========================================================================
 // 🍏 PATCH V90: DESIGN LIQUID GLASS PROFISSIONAL DO CAMPO EMBALAGEM
 // =========================================================================
@@ -20282,10 +20328,10 @@ setTimeout(() => {
 
 }, 12500); // ⏳ 12.5 Segundos: Sobrepõe com sucesso o código que escrevemos no patch anterior.
 // =========================================================================
-// 🧠 PATCH V1100: INTELIGÊNCIA CLÍNICA - FIX OVERDOSE EM INJETÁVEIS
+// 🧠 PATCH V1100: INTELIGÊNCIA CLÍNICA - FIX OVERDOSE EM INJETÁVEIS (Consolidado no App.handleSave canônico — Bug #28)
 // =========================================================================
 setTimeout(() => {
-    if (typeof App === 'undefined') return;
+    if (typeof App === 'undefined' || (App.handleSave && App.handleSave._isCanonicalSave)) return;
 
     // Substitui a função de Salvar inteira para injetar a nova matemática médica
     App.handleSave = async function() {
@@ -24053,12 +24099,75 @@ setTimeout(() => {
         }
     }
 
+    // Paginação que mantém grupos "OU" unidos na mesma folha (Bug #05), sem alterar receitas normais
+    const rxBuildPrescriptionPages = function(items, limit) {
+        if (!Array.isArray(items) || !items.length) return [];
+        const hasOu = items.some(it => it && it.data && (it.data.ouGroupId || it.data.ouGroupStart || it.data.ouGroupMiddle));
+        if (!hasOu) {
+            const pages = [];
+            for (let i = 0; i < items.length; i += limit) pages.push(items.slice(i, i + limit));
+            return pages;
+        }
+        const units = [];
+        for (let i = 0; i < items.length; ) {
+            const it = items[i];
+            const gid = it && it.data && it.data.ouGroupId;
+            if (gid) {
+                const group = [it];
+                let j = i + 1;
+                while (j < items.length && items[j]?.data?.ouGroupId === gid) { group.push(items[j]); j++; }
+                units.push(group);
+                i = j;
+            } else if (it && it.data && it.data.ouGroupStart) {
+                const group = [it];
+                let j = i + 1;
+                while (j < items.length && items[j]?.data?.ouGroupMiddle) {
+                    group.push(items[j]);
+                    const isEnd = items[j]?.data?.ouGroupEnd;
+                    j++;
+                    if (isEnd) break;
+                }
+                units.push(group);
+                i = j;
+            } else {
+                units.push([it]);
+                i++;
+            }
+        }
+        const pages = [];
+        let cur = [];
+        for (const group of units) {
+            if (group.length <= limit) {
+                if (cur.length > 0 && cur.length + group.length > limit) {
+                    pages.push(cur);
+                    cur = [];
+                }
+                cur.push(...group);
+                if (cur.length >= limit) { pages.push(cur); cur = []; }
+            } else {
+                for (const item of group) {
+                    if (cur.length >= limit) { pages.push(cur); cur = []; }
+                    cur.push(item);
+                }
+            }
+        }
+        if (cur.length) pages.push(cur);
+        return pages;
+    };
+
     // 💎 ESTÉTICA CLEAN DA RECEITA COMUM (DATA MAIS ALTA) 💎
     const masterPrescription = function(pageIndex, totalPages, showDate) {
         let limit = parseInt(localStorage.getItem('cerebrum_meds_limit'));
         if (isNaN(limit) || limit < 1 || limit > 8) limit = 5;
 
-        const itemsSlice = this.items.slice(pageIndex * limit, (pageIndex * limit) + limit);
+        const allPages = rxBuildPrescriptionPages(this.items || [], limit);
+        const itemsSlice = allPages[pageIndex] || (this.items || []).slice(pageIndex * limit, (pageIndex * limit) + limit);
+        let baseDisplayNum = 0;
+        for (let p = 0; p < pageIndex && p < allPages.length; p++) {
+            for (const prevIt of allPages[p]) {
+                if (!(prevIt && prevIt.data && prevIt.data.ouGroupMiddle)) baseDisplayNum++;
+            }
+        }
         const dateRaw = new Date();
         const monthName = dateRaw.toLocaleDateString('pt-BR', {month: 'long'});
         const monthCap = monthName.charAt(0).toUpperCase() + monthName.slice(1);
@@ -24094,6 +24203,7 @@ setTimeout(() => {
         // Espaçamentos encolhem mais rápido que as fontes (preserva a leitura)
         const SP = (v) => `calc(${v}px * var(--rx-s, 1) * var(--rx-s, 1))`;
 
+        let runningDisplayNum = baseDisplayNum;
         const listHtml = itemsSlice.map((it, idx) => {
             const safeUsage = (it.usage || "").replace(/ /g, '&nbsp;');
             const nameLen = it.med.length;
@@ -24112,10 +24222,26 @@ setTimeout(() => {
             }
 
             const esc = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')));
-            return `<div class="rx-med-item" style="margin-bottom:${SP(mBot)}; line-height:${lHeight};">
+            const isOuStart = Boolean(it.data && it.data.ouGroupStart);
+            const isOuMiddle = Boolean(it.data && it.data.ouGroupMiddle);
+            const isOuEnd = Boolean(it.data && it.data.ouGroupEnd);
+            if (!isOuMiddle) runningDisplayNum += 1;
+
+            const itemPrefixHtml = isOuMiddle
+                ? `<span class="rx-ou-badge" style="font-weight:900; font-style:italic; margin-right:6px;">${idx === 0 ? 'OU (alternativa)' : 'OU'}</span>`
+                : `${runningDisplayNum}. `;
+            const groupTopHtml = isOuStart
+                ? `<div class="rx-ou-divider-top" style="width:100%; border-top:1.5px dashed rgba(0,0,0,0.35); margin:4px 0 ${SP(6)} 0;"></div>`
+                : '';
+            const groupBottomHtml = isOuEnd
+                ? `<div class="rx-ou-divider-bottom" style="width:100%; border-bottom:1.5px dashed rgba(0,0,0,0.35); margin:${SP(4)} 0 ${SP(mBot)} 0;"></div>`
+                : '';
+            const itemBottomMargin = (isOuStart || (isOuMiddle && !isOuEnd)) ? SP(Math.max(4, Math.round(mBot * 0.6))) : (isOuEnd ? '0px' : SP(mBot));
+
+            return `${groupTopHtml}<div class="rx-med-item${(isOuStart || isOuMiddle) ? ' rx-ou-item' : ''}" style="margin-bottom:${itemBottomMargin}; line-height:${lHeight};">
                         <div style="display: flex !important; align-items: flex-end !important; width: 100% !important;">
                             <span style="font-size: ${S(fMedDynamic)} !important; flex: 0 1 auto !important; max-width: 68% !important; word-break: break-word !important; white-space: normal !important; text-align: left !important; font-weight: bold !important; line-height: 1.1 !important;">
-                                ${((pageIndex * limit) + idx + 1)}. ${esc(it.med)}
+                                ${itemPrefixHtml}${esc(it.med)}
                             </span>
                             <div style="flex: 1 1 auto !important; border-bottom: 2px dotted #000 !important; margin: 0 6px 3px 6px !important; min-width: 10px !important;"></div>
                             <span style="font-size: ${S(fMedBase)} !important; flex: 0 0 auto !important; font-weight: bold !important; white-space: nowrap !important; text-align: right !important;">
@@ -24123,7 +24249,7 @@ setTimeout(() => {
                             </span>
                         </div>
                         <span class="poso-text" style="font-size: ${S(fPoso)} !important; display:block; margin-top: ${S(3)}; margin-bottom: 0 !important; line-height:${lHeight};">${esc(posoToRender)}</span>
-                    </div>`;
+                    </div>${groupBottomHtml}`;
         }).join('');
 
         const escRx = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')));
@@ -24537,7 +24663,7 @@ setTimeout(() => {
             let limit = parseInt(localStorage.getItem('cerebrum_meds_limit'));
             if (isNaN(limit) || limit < 1 || limit > 8) limit = 5;
 
-            let totalPagesPrescription = inWardMode ? 0 : Math.ceil(normals.length / limit); 
+            let totalPagesPrescription = inWardMode ? 0 : rxBuildPrescriptionPages(normals, limit).length; 
             const hasExams = !inWardMode && this.selectedExams && this.selectedExams.size > 0;
             const wardPagesCount = (inWardMode || this.includeWardSheet) ? Math.max(1, Math.ceil(this.items.length / 9)) : 0;
             
@@ -25227,10 +25353,10 @@ setTimeout(() => {
 // =========================================================================
 // 🧠 MÓDULO V5000: INTELIGÊNCIA "OU" ABSOLUTA E SEPARADOR DE RECEITA
 // =========================================================================
-setTimeout(() => {
+(function() {
     if (typeof App === 'undefined') return;
 
-    // 1. REESCREVE O MOTOR DE SALVAMENTO (Para interpretar o "OU" com perfeição)
+    // 1. MOTOR CANÔNICO UNIFICADO DE SALVAMENTO (Lote estrito + Manual + Superdosagem + OU + SOS + 0/0/0)
     App.handleSave = async function() {
         if(!this.DOM.patientInput || !this.DOM.patientInput.value.trim()) { 
             if(this.showNotification) this.showNotification("⚠️ Por favor, preencha o nome do paciente primeiro.", "warning"); 
@@ -25239,52 +25365,172 @@ setTimeout(() => {
         }
         
         const usageText = (this.DOM.packType && this.DOM.packType.value === "Uso contínuo") ? "CONTÍNUO" : `${this.DOM.packQty ? this.DOM.packQty.value : 0} ${this.DOM.packType ? this.DOM.packType.value : ''}`;
-        
+
+        const checkOverdose = async (medName, m, t, n, medType, extraMeta = {}) => {
+            if (typeof this.showOverdoseWarning !== 'function') return true;
+            const concMatch = String(medName || '').match(/(\d+(?:[\.,]\d+)?)\s*MG\b/i);
+            if (!concMatch) return true;
+            const mgPerUnit = parseFloat(concMatch[1].replace(',', '.'));
+            if (!(mgPerUnit > 0)) return true;
+            let dailyDose = 0;
+            if (medType === "INJECT" || extraMeta.intervalDays) {
+                const qtd = parseFloat(m || 0);
+                const dias = parseFloat(extraMeta.intervalDays || t || 1) || 1;
+                dailyDose = (mgPerUnit * qtd) / dias;
+            } else if (extraMeta.freq && Number(extraMeta.freq) > 0) {
+                dailyDose = mgPerUnit * (parseFloat(m || 0) * (24 / Number(extraMeta.freq)));
+            } else if (Array.isArray(extraMeta.q4) && extraMeta.q4.length === 4) {
+                dailyDose = mgPerUnit * extraMeta.q4.reduce((a, b) => a + (parseFloat(b) || 0), 0);
+            } else {
+                dailyDose = mgPerUnit * ((parseFloat(m) || 0) + (parseFloat(t) || 0) + (parseFloat(n) || 0));
+            }
+            dailyDose = Math.round(dailyDose * 100) / 100;
+            const baseName = String(medName).split(' ')[0].toUpperCase();
+            const maxDoses = {
+                "CLONAZEPAM": 20, "DIAZEPAM": 40, "FLUOXETINA": 80, "SERTRALINA": 200, "ESCITALOPRAM": 20, "CITALOPRAM": 40,
+                "HALOPERIDOL": 30, "QUETIAPINA": 800, "RISPERIDONA": 16, "OLANZAPINA": 20, "AMITRIPTILINA": 300, "LITIO": 1800,
+                "CARBAMAZEPINA": 1600, "ZOLPIDEM": 10, "DIPIRONA": 4000, "PARACETAMOL": 4000, "IBUPROFENO": 3200, "AMOXICILINA": 4000,
+                "RITALINA": 80, "VENVANSE": 70
+            };
+            if (maxDoses[baseName] && dailyDose > maxDoses[baseName]) {
+                return await this.showOverdoseWarning(baseName, dailyDose, maxDoses[baseName]);
+            }
+            return true;
+        };
+
+        const SUPPORTED_FREQ = new Set([4, 6, 8, 12, 24]);
+        const U_TOK = '(?:COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U)';
+        const D_TOK = '((?:\\d+\\s+E\\s+)?\\d+\\/\\d+|\\d+(?:[.,]\\d+)?)(?!\\s*(?:MG|MCG|µG|UG|G|KG|%|MEQ|MMOL)\\b)(?:\\s*' + U_TOK + '\\b)?';
+        const SEP = '(?:\\s*[-xX]\\s*|\\s+)';
+        const ROUTE_OPT = '(?:\\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?';
+        const PILL4_RE = new RegExp('^(.*?)\\s+(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + ROUTE_OPT + '(?:[\\s,;—-]+(.*))?$', 'i');
+        const PILL3_RE = new RegExp('^(.*?)\\s+(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + ROUTE_OPT + '(?:[\\s,;—-]+(.*))?$', 'i');
+        const FREQ_RE = /^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?\s*(?:A\s+CADA\s+|DE\s+)?(\d+)(?:\s*\/\s*(\d+)|\s+EM\s+(\d+))?\s*H(?:ORAS?)?(?:[\s,;—-]+(.*))?$/i;
+        const INJ_RE = /^(.*?)[\s]+(\d+(?:[.,]\d+)?)\s*(AMPOLAS?|AMP|FRASCOS?|FR|ML)(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?\s*(?:A\s+CADA|DE\s+CADA|CADA)\s+(\d+)\s*(?:DIAS?|D)(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?(?:[\s,;—-]+(.*))?$/i;
+        const MOMENTO_RE = /^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|CP|ML|GOTAS?|GTS?|AMPOLAS?|AMP|FRASCOS?|FR|JATOS?|SACH[EÊ]S?|UI|U)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?[\s,;—-]*(?:NO\s+MOMENTO|MOMENTO|AGORA|IMEDIATO|AGR)(?:[\s,;—-]+(.*))?$/i;
+        const COND_TRAILING_RE = /(?:[\s,;—-]+)(SE\s+NECESS[AÁ]RIO|S\s*\/\s*N|S\.?O\.?S\.?|PRN|SE\s+DOR|SE\s+FEBRE|SE\s+AGITA[CÇ][AÃ]O|SE\s+INS[OÔ]NIA|SE\s+N[AÁ]USEA|SE\s+ANSIEDADE|SE\s+CRISE|SE\s+APM|SE\s+PRECISAR|SE\s+HOUVER\s+[^.;]+|EM\s+CASO\s+DE\s+[^.;]+)\s*$/i;
+
+        const mapRouteVerb = (rawRoute) => {
+            if (!rawRoute) return null;
+            const r = String(rawRoute).toUpperCase();
+            if (/\bSL\b|SUBLINGUAL/.test(r)) return "Tomar por via sublingual";
+            if (/\bSC\b|SUBCUT[AÂ]NEA/.test(r)) return "Administrar por via subcutânea";
+            if (/\bIV\b|\bEV\b|INTRAVENOSA/.test(r)) return "Administrar por via intravenosa";
+            if (/\bIM\b|INTRAMUSCULAR/.test(r)) return "Administrar por via intramuscular";
+            if (/\bVR\b|RETAL/.test(r)) return "Administrar por via retal";
+            if (/\bVO\b|\bORAL\b/.test(r)) return "Tomar por via oral";
+            if (/T[OÓ]PICO|CREME|POMADA/.test(r)) return "Aplicar no local afetado";
+            if (/INALAT[OÓ]RIO|INALAR|\bJATOS?\b/.test(r)) return "Aplicar por via inalatória";
+            return null;
+        };
+
+        const parseStrictDose = (raw) => {
+            if (raw == null) return NaN;
+            const cleaned = String(raw).trim().toUpperCase()
+                .replace(/\s*(?:COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U|AMPOLAS?|AMP|FRASCOS?|FR)\b$/i, '')
+                .trim();
+            if (!cleaned) return NaN;
+            const mixed = cleaned.match(/^(\d+)\s+E\s+(\d+)\/(\d+)$/);
+            if (mixed) {
+                const den = Number(mixed[3]);
+                return den > 0 ? Number(mixed[1]) + (Number(mixed[2]) / den) : NaN;
+            }
+            const frac = cleaned.match(/^(\d+)\/(\d+)$/);
+            if (frac) {
+                const den = Number(frac[2]);
+                return den > 0 ? Number(frac[1]) / den : NaN;
+            }
+            if (!/^\d+(?:[.,]\d+)?$/.test(cleaned)) return NaN;
+            return parseFloat(cleaned.replace(',', '.'));
+        };
+
+        const formatConditionLabel = (rawCond) => {
+            const c = String(rawCond || '').trim().toUpperCase();
+            if (!c) return '';
+            if (/^S\.?O\.?S\.?$|^PRN$/.test(c)) return 'SOS (se necessário)';
+            if (/^S\s*\/\s*N$|^SE\s+NECESS[AÁ]RIO$/.test(c)) return 'se necessário';
+            return c.toLowerCase();
+        };
+
         if (this.DOM.modeFast && this.DOM.modeFast.checked && this.editingIndex === -1 && this.DOM.fastInput) {
-            
-            const lines = this.DOM.fastInput.value.split(/[\n;]+/);
-            let itemsToAdd = []; 
+            const rawLines = this.DOM.fastInput.value.split(/[\n;]+/);
+            let itemsToAdd = [];
+            let rejectedLines = [];
             let hasError = false;
+            let routeConfirmWarned = false;
 
-            for (let line of lines) {
-                let text = line.replace(/^[\s\-•*]+/, '').replace(/[.;]+$/, '').trim().toUpperCase(); 
-                if(!text) continue;
+            for (let rawLine of rawLines) {
+                let text = rawLine.replace(/^[\s\-•*]+/, '').replace(/[.;]+$/, '').trim().toUpperCase();
+                if (!text) continue;
 
-                // ======================================================
-                // 🧠 O CÉREBRO DO "OU" COMEÇA AQUI 🧠
-                // ======================================================
+                // Grupo OU: processa todas as alternativas em bloco atômico
                 let ouGroup = false;
+                let ouGroupId = null;
                 let subTexts = [text];
-                
-                if (text.includes(' OU ')) {
+
+                if (/\s+OU\s+/.test(text)) {
                     ouGroup = true;
-                    subTexts = text.split(/\s+OU\s+/);
-                    
-                    // LÓGICA DE ROUBO DE POSOLOGIA:
-                    // Se o último item tem posologia (ex: "... 2MG 00-00-01"), copiamos o "00-00-01" para quem não tiver!
-                    let lastPart = subTexts[subTexts.length - 1];
-                    let sharedPoso = "";
-                    
-                    // Procura tudo o que estiver DEPOIS da concentração (MG, ML, G, etc.)
-                    let concRegexSplit = /((?:MG|G|MCG|UI|U)\/(?:[\d.,]+)?ML|MG|MCG|G|UI|U|%)\s+(.+)$/i;
-                    let matchEnd = lastPart.match(concRegexSplit);
-                    
-                    if (matchEnd) {
-                        sharedPoso = " " + matchEnd[2]; // Guarda o "00-00-01" ou "1CP 8/8H"
+                    ouGroupId = 'ou_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                    subTexts = text.split(/\s+OU\s+/).map(s => s.trim()).filter(Boolean);
+                    if (subTexts.length < 2) {
+                        if (this.showNotification) this.showNotification(`⚠️ Grupo "OU" incompleto: "${rawLine.trim().substring(0, 50)}"`, "warning");
+                        rejectedLines.push(rawLine.trim());
+                        continue;
                     }
-                    
+                    const lastPart = subTexts[subTexts.length - 1];
+                    const concRegexSplit = /((?:MG|G|MCG|µG|UG|UI|U)\/(?:[\d.,]+)?ML|MG|MCG|µG|UG|G|UI|U|%)\s+(.+)$/i;
+                    const matchEnd = lastPart.match(concRegexSplit);
+                    const sharedPoso = matchEnd ? (" " + matchEnd[2]) : "";
                     for (let i = 0; i < subTexts.length; i++) {
-                        // Se a parte atual NÃO tem nada depois do MG/ML (ou seja, não tem posologia)
                         if (!subTexts[i].match(concRegexSplit) && sharedPoso !== "") {
-                            subTexts[i] = subTexts[i] + sharedPoso; // Injeta a posologia partilhada!
+                            subTexts[i] = subTexts[i] + sharedPoso;
                         }
                     }
                 }
 
-                // Processa cada parte (seja ela normal ou fatiada pelo "OU")
+                const lineItems = [];
+                let lineFailed = false;
+                let lineFailMsg = '';
+
                 for (let sIdx = 0; sIdx < subTexts.length; sIdx++) {
                     let subText = subTexts[sIdx].replace(/[.;]+$/, '').trim();
-                    
+
+                    // Linha livre explícita (ex.: DIPIRONA 500 MG : TOMAR 1 CP SE DOR)
+                    const mCustomDirect = subText.match(/^(.*?)(?:\s*[:—]\s*|\s+USO:\s*)(.+)$/i);
+                    if (mCustomDirect && !/^[\d\s\-xX.,/]+$/.test(mCustomDirect[2].trim())) {
+                        let medName = (typeof this.expandMedName === 'function')
+                            ? this.expandMedName(mCustomDirect[1].replace(/^[-•*]+\s*/, '').trim())
+                            : mCustomDirect[1].replace(/^[-•*]+\s*/, '').trim();
+                        let customTextLote = mCustomDirect[2].trim();
+                        if (!medName || !customTextLote) {
+                            lineFailed = true;
+                            lineFailMsg = `⚠️ Linha ignorada (formato não reconhecido): "${rawLine.trim().substring(0, 50)}..."`;
+                            break;
+                        }
+                        let finalPoso = /^uso:\s*/i.test(customTextLote) ? customTextLote : `Uso: ${customTextLote}`;
+                        if (!finalPoso.endsWith('.') && !finalPoso.endsWith('!')) finalPoso += '.';
+                        const isCond = /\b(SOS|S\.?O\.?S\.?|PRN|S\/N|SE\s+NECESS[AÁ]RIO|SE\s+DOR|SE\s+FEBRE|SE\s+AGITA)/i.test(customTextLote);
+                        const finalData = {
+                            type: "CUSTOM_POSO", isCustomPoso: true, customPoso: customTextLote,
+                            m: 0, t: 0, n: 0, qty: (this.DOM.packQty ? this.DOM.packQty.value : 0),
+                            sos: isCond,
+                            ouGroupId: ouGroup ? ouGroupId : null,
+                            ouGroupStart: ouGroup && (sIdx === 0),
+                            ouGroupMiddle: ouGroup && (sIdx > 0),
+                            ouGroupEnd: ouGroup && (sIdx === subTexts.length - 1)
+                        };
+                        lineItems.push({ name: medName, poso: finalPoso, usage: usageText, data: finalData });
+                        continue;
+                    }
+
+                    // 1. Extrai condição clínica ANTES de qualquer regex de turno (Bug #04)
+                    let conditionRaw = '';
+                    const condMatch = subText.match(COND_TRAILING_RE);
+                    if (condMatch) {
+                        conditionRaw = condMatch[1].trim();
+                        subText = subText.slice(0, condMatch.index).trim();
+                    }
+
                     let durationDays = null;
                     const durMatch = subText.match(/(?:POR DURANTE|POR|DURANTE)\s*(\d+)\s*DIAS?/i);
                     if (durMatch) { durationDays = durMatch[1]; subText = subText.replace(durMatch[0], '').trim(); }
@@ -25303,41 +25549,27 @@ setTimeout(() => {
                         if (customPairs.length > 1 || (customPairs.length === 1 && customVia)) isCustomSchedule = true;
                     }
 
-                    const freqMatch = subText.match(/^(.*?)[\s\-\.,;]+(\d+(?:[,\.]\d+)?(?:1\/2|1\/4|3\/4)?)\s*(CP|COMP|ML|GTS|GOTAS|JATOS?|SACH[EÊ]S?|UI|U)?\s*(?:A CADA\s*|DE\s*)?(\d+)\/(\d+)\s*H(?:ORAS)?(?:[\s\-\.,;]+(.*))?$/i);
-                    const matchInj = subText.match(/^(.*?)(\d+(?:[\.,]\d+)?)\s*(?:AMP|FRASCO|ML).*?(\d+)\s*(?:DIAS|D)(?:[\s\-\.,;]+(.*))?$/i);
-                    const matchPill4 = subText.match(/^(.*?)[\s\-\.,;]+((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+)((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+)((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+)((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+(.*))?$/i);
-                    const matchPill = subText.match(/^(.*?)[\s\-\.,;]+((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+)((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+)((?:\d+\s*E\s*)?\d+\/\d+|\d+(?:[,\.]\d+)?(?!\s*(?:MG|%|G|MCG|UI|U)\b)\s*[A-Z]*)(?:[\s\-\.,;]+(.*))?$/i);
-                    const matchMomento = subText.match(/^(.*?)[\s\-\.,;]+(\d+(?:[,\.]\d+)?(?:1\/2|1\/4|3\/4)?)\s*(CP|COMP|COMPRIMIDOS?|ML|GTS|GOTAS|AMP|AMPOLAS?|FRASCOS?|FR|JATOS?|SACH[EÊ]S?|UI|U)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?[\s\-\.,;]*(?:NO MOMENTO|MOMENTO|AGORA|IMEDIATO|AGR)(?:[\s\-\.,;]+(.*))?$/i);
-                    
-                    let medName = ""; let finalPoso = ""; let finalData = {}; let obsExtra = ""; let viaExtra = null; let unitExtra = null;
+                    const freqMatch = subText.match(FREQ_RE);
+                    const matchInj = subText.match(INJ_RE);
+                    const matchPill4 = subText.match(PILL4_RE);
+                    const matchPill = subText.match(PILL3_RE);
+                    const matchMomento = subText.match(MOMENTO_RE);
 
-                    if (/\bSL\b/i.test(subText) || /\bSUBLINGUAL\b/i.test(subText)) viaExtra = "Tomar por via sublingual";
-                    else if (/\bSC\b/i.test(subText) || /\bSUBCUT[AÂ]NEA\b/i.test(subText)) viaExtra = "Administrar por via subcutânea";
-                    else if (/\bIV\b|\bEV\b/i.test(subText) || /\bINTRAVENOSA\b/i.test(subText)) viaExtra = "Administrar por via intravenosa";
-                    else if (/\bIM\b/i.test(subText) || /\bINTRAMUSCULAR\b/i.test(subText)) viaExtra = "Administrar por via intramuscular";
-                    else if (/\bT[OÓ]PICO\b|\bCREME\b|\bPOMADA\b/i.test(subText)) viaExtra = "Aplicar no local afetado";
-                    else if (/\bINALAT[OÓ]RIO\b|\bINALAR\b/i.test(subText) || /\bJATOS?\b/i.test(subText)) viaExtra = "Aplicar por via inalatória";
+                    let medName = ""; let finalPoso = ""; let finalData = {}; let obsExtra = "";
+                    let viaExtra = mapRouteVerb(customVia);
+                    let unitExtra = null;
 
-                    const parseFractionLocal = (val) => { 
-                        if (!val) return 0; 
-                        val = val.toString().trim().toLowerCase().replace(/[a-z]+$/i, '').trim();
-                        if (val.includes(' e ')) { let parts = val.split(' e '); return parseFloat(parts[0].trim()) + parseFractionLocal(parts[1]); } 
-                        if (val.includes('/')) { let parts = val.split('/'); return parseFloat(parts[0]) / parseFloat(parts[1]); } 
-                        return parseFloat(val.replace(',', '.')) || 0; 
-                    };
+                    if (!viaExtra) {
+                        const explicitRouteMatch = subText.match(/\b(SUBCUT[AÂ]NEA|SUBLINGUAL|INTRAVENOSA|INTRAMUSCULAR|T[OÓ]PICO|CREME|POMADA|INALAT[OÓ]RIO|INALAR|SL|SC|IV|EV|IM|VO|ORAL|VR|RETAL)\b/i);
+                        if (explicitRouteMatch) viaExtra = mapRouteVerb(explicitRouteMatch[1]);
+                    }
 
                     if (isCustomSchedule) {
                         medName = (typeof this.expandMedName === 'function') ? this.expandMedName(customMedName.replace(/^[-•*]+\s*/, '').trim() || "MEDICAÇÃO") : customMedName;
-                        let verbStr = "Tomar por via oral";
-                        let viaCheck = customVia ? customVia : subText;
-                        if (/\bSL\b/i.test(viaCheck) || /\bSUBLINGUAL\b/i.test(viaCheck)) verbStr = "Tomar por via sublingual";
-                        else if (/\bSC\b/i.test(viaCheck) || /\bSUBCUT[AÂ]NEA\b/i.test(viaCheck)) verbStr = "Administrar por via subcutânea";
-                        else if (/\bIV\b|\bEV\b/i.test(viaCheck) || /\bINTRAVENOSA\b/i.test(viaCheck)) verbStr = "Administrar por via intravenosa";
-                        else if (/\bIM\b/i.test(viaCheck) || /\bINTRAMUSCULAR\b/i.test(viaCheck)) verbStr = "Administrar por via intramuscular";
-
+                        let verbStr = viaExtra || "Tomar por via oral";
                         let linesPoso = [`Uso: ${verbStr}:`]; let totalDose = 0;
                         customPairs.forEach(pair => {
-                            let hourRaw = parseInt(pair[1]); let doseRaw = parseFloat(pair[2].replace(',', '.')); let unitRaw = pair[3].toUpperCase();
+                            let hourRaw = parseInt(pair[1], 10); let doseRaw = parseFloat(pair[2].replace(',', '.')); let unitRaw = pair[3].toUpperCase();
                             totalDose += doseRaw;
                             let timeStr = ""; let hFormat = hourRaw.toString();
                             if (hourRaw >= 0 && hourRaw <= 11) timeStr = `${hFormat}:00 HORAS DA MANHÃ`;
@@ -25355,99 +25587,161 @@ setTimeout(() => {
                             let doseStr = (doseRaw < 10 && doseRaw % 1 === 0) ? `0${doseRaw}` : doseRaw.toString().replace('.', ',');
                             linesPoso.push(`${doseStr} ${unitStr} ÀS ${timeStr}`);
                         });
+                        if (!(totalDose > 0)) { lineFailed = true; lineFailMsg = `⚠️ Dose zerada ignorada: "${rawLine.trim().substring(0, 50)}"`; break; }
                         finalPoso = linesPoso.join('<br>');
                         if (durationDays) finalPoso += `<br>POR DURANTE ${durationDays} DIAS.`;
                         finalData = { m: totalDose, t: 0, n: 0, qty: (this.DOM.packQty ? this.DOM.packQty.value : 0), type: "CUSTOM" };
-                    } 
+                    }
                     else if (freqMatch) {
-                        medName = (typeof this.expandMedName === 'function') ? this.expandMedName(freqMatch[1].replace(/^[-•*]+\s*/, '').trim()) : freqMatch[1];
-                        const dose = parseFractionLocal(freqMatch[2]);
+                        const dose = parseStrictDose(freqMatch[2]);
+                        const h1 = parseInt(freqMatch[5], 10);
+                        const h2Raw = freqMatch[6] || freqMatch[7];
+                        const h2 = h2Raw != null ? parseInt(h2Raw, 10) : h1;
+                        if (!(dose > 0) || !SUPPORTED_FREQ.has(h1) || h1 !== h2) {
+                            lineFailed = true;
+                            lineFailMsg = `⚠️ Intervalo de horas inválido (${freqMatch[5]}${h2Raw ? '/' + h2Raw : ''}h): "${rawLine.trim().substring(0, 50)}"`;
+                            break;
+                        }
+                        medName = (typeof this.expandMedName === 'function') ? this.expandMedName(freqMatch[1].replace(/^[-•*]+\s*/, '').trim()) : freqMatch[1].trim();
                         const unitRaw = freqMatch[3] ? freqMatch[3].toUpperCase() : "";
-                        const freqHrs = freqMatch[5]; 
-                        obsExtra = freqMatch[6] ? freqMatch[6].trim() : "";
+                        if (freqMatch[4]) viaExtra = mapRouteVerb(freqMatch[4]) || viaExtra;
+                        obsExtra = freqMatch[8] ? freqMatch[8].trim() : "";
                         if (unitRaw.includes('ML')) unitExtra = 'ml';
                         else if (unitRaw.includes('GT') || unitRaw.includes('GOTA')) unitExtra = 'gota';
                         else if (unitRaw.includes('JATO')) unitExtra = 'jato';
                         else if (unitRaw.includes('SACH')) unitExtra = 'sachê';
                         else if (unitRaw === 'UI' || unitRaw === 'U') unitExtra = 'UI';
-                        finalPoso = this.calcPoso(dose, 0, 0, medName, unitExtra || "PILL", { freq: freqHrs, duration: durationDays, via: viaExtra, unit: unitExtra });
-                        finalData = { m: dose, t: 0, n: 0, qty: (this.DOM.packQty ? this.DOM.packQty.value : 0), type: unitExtra ? "CUSTOM" : "PILL" };
-                    } 
+                        else if (unitRaw.includes('CAPS')) unitExtra = 'cápsula';
+                        finalPoso = this.calcPoso(dose, 0, 0, medName, unitExtra ? (unitExtra === 'ml' ? 'ML' : (unitExtra === 'gota' ? 'GTS' : 'CUSTOM')) : "PILL", { freq: h1, duration: durationDays, via: viaExtra, unit: unitExtra });
+                        finalData = {
+                            m: dose, t: 0, n: 0,
+                            freq: h1,
+                            dailyDose: dose * (24 / h1),
+                            unit: unitExtra || 'comprimido',
+                            qty: (this.DOM.packQty ? this.DOM.packQty.value : 0),
+                            type: unitExtra ? "CUSTOM" : "PILL"
+                        };
+                    }
                     else if (matchInj) {
-                        medName = (typeof this.expandMedName === 'function') ? this.expandMedName(matchInj[1].replace(/^[-•*]+\s*/, '').trim()) : matchInj[1]; 
-                        const mVal = parseFloat(matchInj[2].replace(',', '.')); 
-                        const tVal = parseFloat(matchInj[3]);
-                        finalPoso = this.calcPoso(mVal, tVal, 0, medName, "INJECT", { duration: durationDays, via: viaExtra });
-                        finalData = { m: mVal, t: tVal, n: 0, qty: (this.DOM.packQty ? this.DOM.packQty.value : 0), type: "INJECT" };
-                        obsExtra = matchInj[4] ? matchInj[4].trim() : "";
-                    } 
+                        const mVal = parseStrictDose(matchInj[2]);
+                        const tVal = parseInt(matchInj[5], 10);
+                        if (!(mVal > 0) || !(tVal > 0)) {
+                            lineFailed = true;
+                            lineFailMsg = `⚠️ Quantidade ou intervalo em dias inválido: "${rawLine.trim().substring(0, 50)}"`;
+                            break;
+                        }
+                        medName = (typeof this.expandMedName === 'function') ? this.expandMedName(matchInj[1].replace(/^[-•*]+\s*/, '').trim()) : matchInj[1].trim();
+                        const unitRaw = matchInj[3].toUpperCase();
+                        const routeInMatch = matchInj[4] || matchInj[6] || null;
+                        if (routeInMatch) viaExtra = mapRouteVerb(routeInMatch);
+                        obsExtra = matchInj[7] ? matchInj[7].trim() : "";
+
+                        let injUnit = 'ampola';
+                        let itemType = 'INJECT';
+                        let needsRouteConfirmation = false;
+                        if (unitRaw === 'ML') {
+                            injUnit = 'ml';
+                            itemType = (viaExtra && /intramuscular|intravenosa|subcutânea/i.test(viaExtra)) ? 'INJECT' : 'ML';
+                            if (!viaExtra) needsRouteConfirmation = true;
+                        } else if (unitRaw.startsWith('FR')) {
+                            injUnit = 'frasco';
+                            itemType = (viaExtra && /intramuscular|intravenosa|subcutânea/i.test(viaExtra)) ? 'INJECT' : 'CUSTOM';
+                            if (!viaExtra) needsRouteConfirmation = true;
+                        } else {
+                            injUnit = 'ampola';
+                            itemType = 'INJECT';
+                        }
+
+                        finalPoso = this.calcPoso(mVal, tVal, 0, medName, itemType, {
+                            duration: durationDays,
+                            via: viaExtra,
+                            unit: injUnit,
+                            intervalDays: tVal
+                        });
+                        finalData = {
+                            m: mVal, t: tVal, n: 0,
+                            intervalDays: tVal,
+                            unit: injUnit,
+                            needsRouteConfirmation,
+                            qty: (this.DOM.packQty ? this.DOM.packQty.value : 0),
+                            type: itemType
+                        };
+                        if (needsRouteConfirmation && !routeConfirmWarned && this.showNotification) {
+                            routeConfirmWarned = true;
+                            this.showNotification(`⚠️ Via de administração não informada para "${medName}". Confirme a via antes de imprimir.`, "warning");
+                        }
+                    }
                     else if (matchPill4) {
-                        medName = (typeof this.expandMedName === 'function') ? this.expandMedName(matchPill4[1].replace(/^[-•*]+\s*/, '').trim()) : matchPill4[1];
-                        const d1 = parseFractionLocal(matchPill4[2] || "");
-                        const d2 = parseFractionLocal(matchPill4[3] || "");
-                        const d3 = parseFractionLocal(matchPill4[4] || "");
-                        const d4 = parseFractionLocal(matchPill4[5] || "");
+                        const rawSlots = [matchPill4[2], matchPill4[4], matchPill4[6], matchPill4[8]];
+                        const vals = rawSlots.map(parseStrictDose);
+                        if (vals.some(v => !Number.isFinite(v) || v < 0) || vals.reduce((a, b) => a + b, 0) <= 0) {
+                            lineFailed = true;
+                            lineFailMsg = `⚠️ Posologia zerada ou inválida: "${rawLine.trim().substring(0, 50)}"`;
+                            break;
+                        }
+                        medName = (typeof this.expandMedName === 'function') ? this.expandMedName(matchPill4[1].replace(/^[-•*]+\s*/, '').trim()) : matchPill4[1].trim();
+                        if (matchPill4[10]) viaExtra = mapRouteVerb(matchPill4[10]) || viaExtra;
+                        const [d1, d2, d3, d4] = vals;
                         let type = this.getMedType ? this.getMedType(medName) : "PILL";
-                        const combinedRaw = ((matchPill4[2] || "") + (matchPill4[3] || "") + (matchPill4[4] || "") + (matchPill4[5] || "")).toUpperCase();
-                        if (combinedRaw.includes('ML')) { type = "ML"; unitExtra = "ml"; }
-                        else if (combinedRaw.includes('GT') || combinedRaw.includes('GOTA')) { type = "GTS"; unitExtra = "gota"; }
-                        else if (combinedRaw.includes('JATO')) { type = "JATOS"; unitExtra = "jato"; }
-                        else if (combinedRaw.includes('SACH')) { type = "SACHE"; unitExtra = "sachê"; }
-                        else if (combinedRaw.includes('UI') || combinedRaw.match(/\bU\b/)) { type = "UI"; unitExtra = "UI"; }
+                        const combinedRaw = rawSlots.join(' ').toUpperCase();
+                        if (/\bML\b/.test(combinedRaw)) { type = "ML"; unitExtra = "ml"; }
+                        else if (/\bGTS?\b|\bGOTAS?\b/.test(combinedRaw)) { type = "GTS"; unitExtra = "gota"; }
+                        else if (/\bJATOS?\b/.test(combinedRaw)) { type = "JATOS"; unitExtra = "jato"; }
+                        else if (/\bSACH[EÊ]S?\b/.test(combinedRaw)) { type = "SACHE"; unitExtra = "sachê"; }
+                        else if (/\bUI\b|\bU\b/.test(combinedRaw)) { type = "UI"; unitExtra = "UI"; }
                         finalPoso = this.calcPoso(d1, d2, d3, medName, type, { q4: [d1, d2, d3, d4], duration: durationDays, via: viaExtra, unit: unitExtra });
                         finalData = { m: d1, t: d2 + d3, n: d4, q4: [d1, d2, d3, d4], qty: (this.DOM.packQty ? this.DOM.packQty.value : 0), type: type };
-                        obsExtra = matchPill4[6] ? matchPill4[6].trim() : "";
+                        obsExtra = matchPill4[11] ? matchPill4[11].trim() : "";
                     }
                     else if (matchPill) {
-                        medName = (typeof this.expandMedName === 'function') ? this.expandMedName(matchPill[1].replace(/^[-•*]+\s*/, '').trim()) : matchPill[1]; 
-                        const mVal = parseFractionLocal(matchPill[2] || ""); 
-                        const tVal = parseFractionLocal(matchPill[3] || ""); 
-                        const nVal = parseFractionLocal(matchPill[4] || "");
+                        const rawSlots = [matchPill[2], matchPill[4], matchPill[6]];
+                        const vals = rawSlots.map(parseStrictDose);
+                        if (vals.some(v => !Number.isFinite(v) || v < 0) || vals.reduce((a, b) => a + b, 0) <= 0) {
+                            lineFailed = true;
+                            lineFailMsg = `⚠️ Posologia zerada ou inválida: "${rawLine.trim().substring(0, 50)}"`;
+                            break;
+                        }
+                        medName = (typeof this.expandMedName === 'function') ? this.expandMedName(matchPill[1].replace(/^[-•*]+\s*/, '').trim()) : matchPill[1].trim();
+                        if (matchPill[8]) viaExtra = mapRouteVerb(matchPill[8]) || viaExtra;
+                        const [mVal, tVal, nVal] = vals;
                         let type = this.getMedType ? this.getMedType(medName) : "PILL";
-                        const combinedRaw = ((matchPill[2] || "") + (matchPill[3] || "") + (matchPill[4] || "")).toUpperCase();
-                        if (combinedRaw.includes('ML')) { type = "ML"; unitExtra = "ml"; }
-                        else if (combinedRaw.includes('GT') || combinedRaw.includes('GOTA')) { type = "GTS"; unitExtra = "gota"; }
-                        else if (combinedRaw.includes('JATO')) { type = "JATOS"; unitExtra = "jato"; }
-                        else if (combinedRaw.includes('SACH')) { type = "SACHE"; unitExtra = "sachê"; }
-                        else if (combinedRaw.includes('UI') || combinedRaw.match(/\bU\b/)) { type = "UI"; unitExtra = "UI"; }
+                        const combinedRaw = rawSlots.join(' ').toUpperCase();
+                        if (/\bML\b/.test(combinedRaw)) { type = "ML"; unitExtra = "ml"; }
+                        else if (/\bGTS?\b|\bGOTAS?\b/.test(combinedRaw)) { type = "GTS"; unitExtra = "gota"; }
+                        else if (/\bJATOS?\b/.test(combinedRaw)) { type = "JATOS"; unitExtra = "jato"; }
+                        else if (/\bSACH[EÊ]S?\b/.test(combinedRaw)) { type = "SACHE"; unitExtra = "sachê"; }
+                        else if (/\bUI\b|\bU\b/.test(combinedRaw)) { type = "UI"; unitExtra = "UI"; }
                         finalPoso = this.calcPoso(mVal, tVal, nVal, medName, type, { duration: durationDays, via: viaExtra, unit: unitExtra });
                         finalData = { m: mVal, t: tVal, n: nVal, qty: (this.DOM.packQty ? this.DOM.packQty.value : 0), type: type };
-                        obsExtra = matchPill[5] ? matchPill[5].trim() : "";
-                    } else if (matchMomento) {
+                        obsExtra = matchPill[9] ? matchPill[9].trim() : "";
+                    }
+                    else if (matchMomento) {
+                        const dose = parseStrictDose(matchMomento[2]);
+                        if (!(dose > 0)) { lineFailed = true; lineFailMsg = `⚠️ Dose inválida: "${rawLine.trim().substring(0, 50)}"`; break; }
                         medName = (typeof this.expandMedName === 'function') ? this.expandMedName(matchMomento[1].replace(/^[-•*]+\s*/, '').trim() || "MEDICAÇÃO") : matchMomento[1].trim();
                         const viaTrailingInMed = /\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL)$/i;
                         const mViaTrailing = medName.match(viaTrailingInMed);
                         if (mViaTrailing && !viaExtra) {
-                            viaExtra = mViaTrailing[1];
+                            viaExtra = mapRouteVerb(mViaTrailing[1]);
                             medName = medName.replace(viaTrailingInMed, '').trim();
                         }
-
-                        const dose = parseFractionLocal(matchMomento[2]);
                         const unitRaw = matchMomento[3] ? matchMomento[3].toUpperCase() : "";
-                        const viaFromRegex = matchMomento[4] ? matchMomento[4].toUpperCase() : "";
+                        if (matchMomento[4]) viaExtra = mapRouteVerb(matchMomento[4]) || viaExtra;
                         obsExtra = matchMomento[5] ? matchMomento[5].trim() : "";
-
-                        if (viaFromRegex) {
-                            if (viaFromRegex.match(/IM|INTRAMUSCULAR/i)) viaExtra = "Administrar por via intramuscular";
-                            else if (viaFromRegex.match(/IV|EV|INTRAVENOSA/i)) viaExtra = "Administrar por via intravenosa";
-                            else if (viaFromRegex.match(/SC|SUBCUT/i)) viaExtra = "Administrar por via subcutânea";
-                            else if (viaFromRegex.match(/SL|SUBLINGUAL/i)) viaExtra = "Tomar por via sublingual";
-                            else if (viaFromRegex.match(/VR|RETAL/i)) viaExtra = "Administrar por via retal";
-                        }
 
                         if (unitRaw.includes('ML')) unitExtra = 'ml';
                         else if (unitRaw.includes('GT') || unitRaw.includes('GOTA')) unitExtra = 'gota';
                         else if (unitRaw.includes('JATO')) unitExtra = 'jato';
                         else if (unitRaw.includes('SACH')) unitExtra = 'sachê';
                         else if (unitRaw === 'UI' || unitRaw === 'U') unitExtra = 'UI';
-                        else if (unitRaw.includes('AMP') || unitRaw.includes('FRASCO')) unitExtra = 'ampola';
+                        else if (unitRaw.includes('AMP')) unitExtra = 'ampola';
+                        else if (unitRaw.includes('FR')) unitExtra = 'frasco';
                         else if (unitRaw.includes('CP') || unitRaw.includes('COMP')) unitExtra = 'comprimido';
 
                         let type = this.getMedType ? this.getMedType(medName) : "PILL";
-                        if (unitExtra === 'ampola' || (viaExtra && viaExtra.match(/intramuscular|intravenosa|subcutânea/i))) type = "INJECT";
+                        if (unitExtra === 'ampola' || (viaExtra && /intramuscular|intravenosa|subcutânea/i.test(viaExtra))) type = "INJECT";
                         else if (unitExtra && unitExtra !== 'comprimido') type = "CUSTOM";
 
-                        // Auto-resolução de concentração caso tenha sido omitida (ex: HALOPERIDOL 01 AMP NO MOMENTO -> HALOPERIDOL 5 MG/ML)
                         const concRegexAuto = /[\d.,]+\s*(?:MG|MCG|µG|UG|G|KG|ML|L|UI|U|%|MEQ|MMOL|UFC|KCAL)(?:\s*\/\s*(?:[\d.,]+\s*)?(?:ML|L|G|MG|DOSE|JATO(?:-DOSE)?|PUFF|GOTA(?:S)?|AMP(?:OLA)?|FRASCO|SACH[EÊ]|CAPS(?:ULA)?|COMP(?:RIMIDO)?|H|24H|DIA))?\s*$/i;
                         if (!concRegexAuto.test(medName) && typeof MED_LIBRARY !== 'undefined') {
                             if (unitExtra === 'ampola' || type === 'INJECT') {
@@ -25463,71 +25757,104 @@ setTimeout(() => {
 
                         finalPoso = this.calcPoso(dose, 0, 0, medName, type, { momento: true, duration: durationDays, via: viaExtra, unit: unitExtra });
                         finalData = { m: dose, t: 0, n: 0, qty: (this.DOM.packQty ? this.DOM.packQty.value : 0), type: type };
-                    } else if (subText.match(/^(.*?)(?:\s*[:\-—]\s*|\s+USO:\s*)(.+)$/i)) {
-                        // Linha com forma de uso personalizada no Lote (ex: DIPIRONA 500 MG : TOMAR 1 CP SE DOR)
-                        const mCustom = subText.match(/^(.*?)(?:\s*[:\-—]\s*|\s+USO:\s*)(.+)$/i);
-                        medName = (typeof this.expandMedName === 'function') ? this.expandMedName(mCustom[1].replace(/^[-•*]+\s*/, '').trim()) : mCustom[1].trim();
-                        let customTextLote = mCustom[2].trim();
-                        finalPoso = /^uso:\s*/i.test(customTextLote) ? customTextLote : `Uso: ${customTextLote}`;
-                        if (!finalPoso.endsWith('.') && !finalPoso.endsWith('!')) finalPoso += '.';
-                        finalData = { type: "CUSTOM_POSO", isCustomPoso: true, customPoso: customTextLote, m: 0, t: 0, n: 0, qty: (this.DOM.packQty ? this.DOM.packQty.value : 0) };
-                    } else {
-                        if (this.showNotification) this.showNotification(`⚠️ Linha ignorada (formato não reconhecido): "${text.substring(0, 50)}..."`, "warning");
-                        continue;
+                    }
+                    else {
+                        lineFailed = true;
+                        lineFailMsg = `⚠️ Linha ignorada (formato não reconhecido): "${rawLine.trim().substring(0, 50)}..."`;
+                        break;
                     }
 
-                    const concRegex = /\S/; // Aceita qualquer unidade clínica (ex.: mcg/mL, mcg/jato-dose, UI/gota, %) e suplementos sem concentração
-                    if (!concRegex.test(medName) && !unitExtra && !medName.match(/\bSL\b/i) && !medName.match(/\bSC\b/i) && !isCustomSchedule && !finalData.isCustomPoso) {
-                        if (!medName.toLowerCase().includes("agulha") && !medName.toLowerCase().includes("seringa")) {
-                            if (this.showNotification) this.showNotification(`ERRO DE SINTAXE: "${medName}" não possui concentração no final.`, "error");
-                            hasError = true; break;
+                    // Limpa sigla de via residual no final do nome do medicamento
+                    medName = medName.replace(/\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL)$/i, '').trim();
+
+                    if (!medName || !finalPoso || !finalPoso.trim()) {
+                        lineFailed = true;
+                        lineFailMsg = `⚠️ Linha incompleta ignorada: "${rawLine.trim().substring(0, 50)}"`;
+                        break;
+                    }
+
+                    // Anexa observação adicional, se houver
+                    if (obsExtra) {
+                        const obsClean = obsExtra.trim();
+                        const obsCond = obsClean.match(/^(SE\s+NECESS[AÁ]RIO|S\s*\/\s*N|S\.?O\.?S\.?|PRN|SE\s+DOR|SE\s+FEBRE|SE\s+AGITA[CÇ][AÃ]O|SE\s+INS[OÔ]NIA|SE\s+N[AÁ]USEA|SE\s+ANSIEDADE|SE\s+CRISE|SE\s+APM|SE\s+PRECISAR)$/i);
+                        if (obsCond && !conditionRaw) {
+                            conditionRaw = obsCond[1];
+                        } else {
+                            let obsUpper = obsClean.toUpperCase().replace(/\bS\s*\/\s*N\b/g, "SE NECESSÁRIO");
+                            finalPoso = finalPoso.replace(/\.$/, '');
+                            if (obsUpper === "SE NECESSÁRIO") finalPoso += `, se necessário.`;
+                            else finalPoso += ` — ${obsUpper}.`;
                         }
                     }
 
-                    if (obsExtra) {
-                        let obsUpper = obsExtra.toUpperCase().replace(/\bS\/?N\b/g, "SE NECESSÁRIO");
-                        finalPoso = finalPoso.replace(/\.$/, '');
-                        if (obsUpper === "SE NECESSÁRIO") finalPoso += `, ${obsUpper}.`;
-                        else finalPoso += ` — ${obsUpper}.`;
+                    // 2. Reinjeta e valida obrigatoriedade da condição (SOS / SE NECESSÁRIO / S/N) (Bug #04)
+                    if (conditionRaw) {
+                        const condLabel = formatConditionLabel(conditionRaw);
+                        finalPoso = finalPoso.replace(/\.$/, '') + `, ${condLabel}.`;
+                        finalData.sos = true;
+                        finalData.condition = condLabel;
+                        if (!/SOS|SE NECESS[AÁ]RIO|S\/N|PRN|SE\s+/i.test(finalPoso)) {
+                            lineFailed = true;
+                            lineFailMsg = `⚠️ Condição clínica não preservada para "${medName}". Linha bloqueada para revisão.`;
+                            break;
+                        }
                     }
 
-                    // 🚨 ETIQUETAGEM DO "OU" PARA A IMPRESSÃO VISUAL 🚨
+                    // Verificação de superdosagem (consolidada do Patch V1100)
+                    const isSafe = await checkOverdose(medName, finalData.m, finalData.t, finalData.n, finalData.type, finalData);
+                    if (!isSafe) { hasError = true; lineFailed = true; break; }
+
+                    // Etiquetagem do grupo OU (Bug #05)
+                    finalData.ouGroupId = ouGroup ? ouGroupId : null;
                     finalData.ouGroupStart = ouGroup && (sIdx === 0);
                     finalData.ouGroupMiddle = ouGroup && (sIdx > 0);
                     finalData.ouGroupEnd = ouGroup && (sIdx === subTexts.length - 1);
 
-                    itemsToAdd.push({ name: medName, poso: finalPoso, usage: usageText, data: finalData });
+                    lineItems.push({ name: medName, poso: finalPoso, usage: usageText, data: finalData });
                 }
+
+                if (hasError) return;
+                if (lineFailed) {
+                    if (lineFailMsg && this.showNotification) this.showNotification(lineFailMsg, "warning");
+                    rejectedLines.push(rawLine.trim());
+                    continue;
+                }
+                itemsToAdd.push(...lineItems);
             }
 
-            if (hasError) return;
+            // Bug #25: Nunca emitir sucesso nem limpar editor quando nenhum item válido foi gerado
+            if (itemsToAdd.length === 0) {
+                if (rejectedLines.length === 0 && this.showNotification) {
+                    this.showNotification("⚠️ Nenhuma medicação válida encontrada no Modo Lote.", "warning");
+                }
+                return;
+            }
 
             itemsToAdd.forEach(item => this.addItem(item.name, item.poso, item.usage, item.data));
-            
-            // Limpa o painel holográfico
-            this.DOM.fastInput.value = "";
+
+            // Mantém apenas linhas rejeitadas no editor para correção imediata
+            this.DOM.fastInput.value = rejectedLines.length > 0 ? rejectedLines.join('\n') : "";
             const event = new Event('input', { bubbles: true });
             this.DOM.fastInput.dispatchEvent(event);
             const highlights = document.getElementById('fast-input-highlights');
-            if (highlights) { highlights.innerHTML = ""; App.loteHasErrors = false; }
-            
+            if (highlights && rejectedLines.length === 0) { highlights.innerHTML = ""; App.loteHasErrors = false; }
+
             this.resetInputs();
             this.render();
             if (this.showNotification) {
-                this.showNotification(`✅ ${itemsToAdd.length > 1 ? itemsToAdd.length + " medicações adicionadas" : "Medicação adicionada"} à receita!`, "success");
+                if (rejectedLines.length > 0) {
+                    this.showNotification(`⚠️ ${itemsToAdd.length} medicação(ões) adicionada(s); ${rejectedLines.length} linha(s) mantida(s) para correção.`, "warning");
+                } else {
+                    this.showNotification(`✅ ${itemsToAdd.length > 1 ? itemsToAdd.length + " medicações adicionadas" : "Medicação adicionada"} à receita!`, "success");
+                }
             }
             
         } else {
-            // MODO MANUAL (Com suporte total a Forma de Uso Própria / Livre)
+            // MODO MANUAL (Com suporte a Forma de Uso Própria + guarda contra dose 0/0/0 — Bug #09)
             if(!this.DOM.medSearch) return;
             let med = this.DOM.medSearch.value.trim(); 
             if (!med) return this.showNotification("⚠️ Digite o nome da medicação!", "error"); 
             med = (typeof this.expandMedName === 'function') ? this.expandMedName(med) : med; 
-            
-            const concRegex = /\S/; // Aceita qualquer unidade clínica (ex.: mcg/mL, mcg/jato-dose, UI/gota, %) e suplementos sem concentração
-            if (!concRegex.test(med) && !med.toLowerCase().includes("agulha") && !med.toLowerCase().includes("seringa") && !med.toUpperCase().includes("CURATIVO")) {
-                return this.showNotification(`ERRO DE SINTAXE: "${med}" deve terminar com a concentração (ex: 2MG).`, "error");
-            }
 
             const customPosoInput = document.getElementById('custom-poso-text');
             const panelCustomPoso = document.getElementById('panel-custom-poso');
@@ -25558,19 +25885,31 @@ setTimeout(() => {
                 let type = "PILL";
                 
                 if (isInject) { 
-                    rawData.m = this.DOM.injInputs[0] ? this.DOM.injInputs[0].value : 0; 
-                    rawData.t = this.DOM.injInputs[1] ? this.DOM.injInputs[1].value : 0; 
+                    rawData.m = parseFloat(this.DOM.injInputs[0] ? this.DOM.injInputs[0].value : 0) || 0; 
+                    rawData.t = parseFloat(this.DOM.injInputs[1] ? this.DOM.injInputs[1].value : 0) || 0; 
                     rawData.n = 0; 
-                    type = "INJECT"; 
+                    type = "INJECT";
+                    if (!(rawData.m > 0) || !(rawData.t > 0)) {
+                        return this.showNotification("⚠️ Informe a quantidade de ampolas e o intervalo em dias antes de adicionar.", "warning");
+                    }
                 } else { 
-                    rawData.m = this.DOM.doseInputs[0] ? this.DOM.doseInputs[0].value : 0; 
-                    rawData.t = this.DOM.doseInputs[1] ? this.DOM.doseInputs[1].value : 0; 
-                    rawData.n = this.DOM.doseInputs[2] ? this.DOM.doseInputs[2].value : 0; 
-                    type = (typeof this.getMedType === 'function') ? this.getMedType(med) : "PILL"; 
+                    rawData.m = parseFloat(this.DOM.doseInputs[0] ? String(this.DOM.doseInputs[0].value).replace(',', '.') : 0) || 0; 
+                    rawData.t = parseFloat(this.DOM.doseInputs[1] ? String(this.DOM.doseInputs[1].value).replace(',', '.') : 0) || 0; 
+                    rawData.n = parseFloat(this.DOM.doseInputs[2] ? String(this.DOM.doseInputs[2].value).replace(',', '.') : 0) || 0; 
+                    type = (typeof this.getMedType === 'function') ? this.getMedType(med) : "PILL";
+                    if ((rawData.m + rawData.t + rawData.n) <= 0) {
+                        return this.showNotification("⚠️ Informe a dose em pelo menos um período (Manhã, Tarde ou Noite) ou ative 'Forma de uso livre'.", "warning");
+                    }
                 }
+
+                const isSafe = await checkOverdose(med, rawData.m, rawData.t, rawData.n, type, rawData);
+                if (!isSafe) return;
 
                 rawData.type = type; 
                 finalPoso = this.calcPoso(rawData.m, rawData.t, rawData.n, med, type);
+                if (!finalPoso || !finalPoso.trim()) {
+                    return this.showNotification("⚠️ Posologia incompleta. Preencha as doses ou use 'Forma de uso livre'.", "warning");
+                }
             }
 
             const obsField = document.getElementById('med-obs');
@@ -25592,173 +25931,8 @@ setTimeout(() => {
             this.render();
         }
     };
-
-    // 2. REESCREVE O DESENHO DA RECEITA PARA AGRUPAR O "OU" VISUALMENTE
-    App.renderPrescriptionPage = function(pageIndex, totalPages, showDate) {
-        let limit = parseInt(localStorage.getItem('cerebrum_meds_limit'));
-        if (isNaN(limit) || limit < 1 || limit > 8) limit = 5;
-
-        const itemsSlice = this.items.slice(pageIndex * limit, (pageIndex * limit) + limit);
-        const dateRaw = new Date();
-        const monthName = dateRaw.toLocaleDateString('pt-BR', {month: 'long'});
-        const monthCap = monthName.charAt(0).toUpperCase() + monthName.slice(1);
-        const cityName = (this.config && this.config.city) ? this.config.city : "Feira de Santana";
-        const dDay = String(dateRaw.getDate()).padStart(2, '0');
-        const dMonth = String(dateRaw.getMonth() + 1).padStart(2, '0');
-        const dYear = dateRaw.getFullYear();
-        const isDateNumerico = localStorage.getItem('cerebrum_date_format') === 'numerico';
-        const dataFormatada = isDateNumerico 
-            ? `${cityName}, ${dDay}/${dMonth}/${dYear}`
-            : `${cityName}, ${dateRaw.getDate()} de ${monthCap} de ${dYear}.`;
-        const dataBranco = `${cityName}, _____/_____/______`;
-
-        const usarManual = this.config && this.config.onlyFirstDate;
-        const textoDataOutras = usarManual ? dataBranco : dataFormatada;
-        const obsText = (pageIndex === totalPages - 1 && this.DOM && this.DOM.obsInput) ? this.DOM.obsInput.value.replace(/\n/g, '<br>') : '';
-        const isHidden = pageIndex !== this.currentPage ? 'page-inactive-pro' : '';
-        const quadDateClass = showDate ? '' : 'invisible';
-        
-        let l1 = 'assets/img/prefeitura.png'; let l2 = 'assets/img/farmacia.png';
-        try { const activeId = localStorage.getItem('cerebrum_active_unit_id'); const dbStr = localStorage.getItem('cerebrum_global_units_db'); if (dbStr) { const units = JSON.parse(dbStr); const activeUnit = units.find(u => u.id === activeId) || units[0]; if (activeUnit) { if (activeUnit.logoPref) l1 = activeUnit.logoPref; if (activeUnit.logoFarm) l2 = activeUnit.logoFarm; } } } catch(e) {}
-
-        let fMedBase = 18, fPoso = 14, mBot = 18, lHeight = 1.4, logoSize = 55, headFont = 12, patFont = 16, dateFont = 16, space = 18, quadPadV = 20, quadPadH = 40;
-        
-        // Ajustes baseados na quantidade de itens (limit)
-        if (limit === 5) { fMedBase = 15; fPoso = 12.5; mBot = 12; lHeight = 1.35; logoSize = 50; headFont = 11; patFont = 15; dateFont = 14; space = 14; quadPadV = 18; quadPadH = 35; }
-        if (limit === 6) { fMedBase = 14; fPoso = 11.5; mBot = 10; lHeight = 1.30; logoSize = 45; headFont = 10; patFont = 14; dateFont = 13; space = 12; quadPadV = 16; quadPadH = 30; }
-        if (limit === 7) { fMedBase = 13; fPoso = 10.5; mBot = 8; lHeight = 1.25; logoSize = 40; headFont = 9;  patFont = 13; dateFont = 12; space = 10; quadPadV = 14; quadPadH = 28; }
-        if (limit >= 8) { fMedBase = 12; fPoso = 9.5; mBot = 6; lHeight = 1.15; logoSize = 35; headFont = 8;  patFont = 12; dateFont = 11; space = 8; quadPadV = 12; quadPadH = 25; }
-
-        // MÁGICA: Escalonamento Dinâmico Global baseado no volume total de caracteres da página
-        let totalChars = 0;
-        itemsSlice.forEach(it => {
-            totalChars += (it.med || "").length + (it.poso || "").length;
-            if (it.data && it.data.customPoso) totalChars += it.data.customPoso.length;
-        });
-
-        // Se a página inteira for muito "pesada" textualmente, aplica um fator de redução extra global
-        let globalScale = 1;
-        if (totalChars > 350) globalScale = 0.93;
-        if (totalChars > 500) globalScale = 0.88;
-        if (totalChars > 650) globalScale = 0.82;
-        if (totalChars > 800) globalScale = 0.75;
-
-        const userFontScale = parseFloat(localStorage.getItem('cerebrum_preview_font_scale') || 100) / 100;
-        globalScale *= userFontScale;
-
-        fMedBase *= globalScale;
-        fPoso *= globalScale;
-        mBot *= globalScale;
-        space *= globalScale;
-
-        const listHtml = itemsSlice.map((it, idx) => {
-            const safeUsage = (it.usage || "").replace(/ /g, '&nbsp;');
-            const nameLen = it.med.length;
-            let fMedDynamic = fMedBase;
-            if (nameLen > 22) fMedDynamic = fMedBase * 0.90;
-            if (nameLen > 30) fMedDynamic = fMedBase * 0.80;
-
-            const previewIndex = pageIndex * limit + idx;
-
-            // 1. Calcula a posologia primeiro para podermos ajustar a fonte
-            let posoToRender = (it.poso || "").trim();
-            if (!posoToRender && it.data && (it.data.customPoso || it.data.isCustomPoso)) {
-                const cText = (it.data.customPoso || (typeof it.data.text === 'string' ? it.data.text : '')).trim();
-                if (cText) {
-                    posoToRender = /^uso:\s*/i.test(cText) ? cText : `Uso: ${cText}`;
-                    if (!posoToRender.endsWith('.') && !posoToRender.endsWith('!')) posoToRender += '.';
-                }
-            }
-
-            // 2. AJUSTE INTELIGENTE DE TAMANHO (Shrink-to-fit) para evitar cortes
-            let fPosoDynamic = fPoso;
-            let mBotDynamic = mBot;
-            let lHeightDynamic = lHeight;
-            const posoLen = posoToRender.length;
-            
-            if (posoLen > 80) {
-                // Diminui gradativamente conforme o texto cresce, garantindo limites legíveis
-                const reductionFactor = Math.max(0.65, 1 - ((posoLen - 80) * 0.0015)); 
-                fPosoDynamic = Math.max(8.5, fPoso * reductionFactor);
-                mBotDynamic = Math.max(4, mBot * reductionFactor);
-                lHeightDynamic = Math.max(1.1, lHeight * (reductionFactor + 0.1));
-            }
-
-            // 3. RENDERIZAÇÃO ESTILIZADA DO "OU" 
-            let wrapperStyle = `margin-bottom:${mBotDynamic}px; line-height:${lHeightDynamic}; position: relative;`;
-            let medPrefix = `${((pageIndex * limit) + idx + 1)}. `;
-            let groupLineTop = '';
-            let groupLineBottom = '';
-
-            if (it.data) {
-                if (it.data.ouGroupStart) {
-                    groupLineTop = `<div style="width: 100%; border-top: 2px dashed rgba(0,0,0,0.3); margin-bottom: 12px; margin-top: 8px;"></div>`;
-                }
-                if (it.data.ouGroupMiddle) {
-                    medPrefix = `<span style="font-size: ${fMedDynamic}px; font-weight: 900; margin-right: 12px; font-style: italic; color: #555;">OU</span>`;
-                }
-                if (it.data.ouGroupEnd) {
-                    groupLineBottom = `<div style="width: 100%; border-bottom: 2px dashed rgba(0,0,0,0.3); margin-top: 12px; margin-bottom: 8px;"></div>`;
-                }
-            }
-
-            return `${groupLineTop}
-                    <div class="med-item-wrapper" style="${wrapperStyle}">
-                        <button class="preview-delete-btn" type="button" data-rx-preview="${previewIndex}" title="Segure para excluir" aria-label="Segure para excluir o medicamento">✖</button>
-                        <div style="display: flex !important; align-items: flex-end !important; width: 100% !important;">
-                            <span style="font-size: ${fMedDynamic}px !important; flex: 0 1 auto !important; max-width: 68% !important; word-break: break-word !important; white-space: normal !important; text-align: left !important; font-weight: bold !important; line-height: 1.1 !important;">
-                                ${medPrefix}${it.med}
-                            </span>
-                            <div style="flex: 1 1 auto !important; border-bottom: 2px dotted #000 !important; margin: 0 8px 4px 8px !important; min-width: 10px !important;"></div>
-                            <span style="font-size: ${fMedBase}px !important; flex: 0 0 auto !important; font-weight: bold !important; white-space: nowrap !important; text-align: right !important;">
-                                ${safeUsage}
-                            </span>
-                        </div>
-                        <span class="poso-text" style="font-size: ${fPosoDynamic}px; display:block; margin-top: 4px;">${posoToRender}</span>
-                    </div>
-                    ${groupLineBottom}`;
-        }).join('');
-
-        const safeName = (this.DOM && this.DOM.patientInput ? this.DOM.patientInput.value : "").toUpperCase();
-        const signatureHtml = this.config && this.config.signature ? `<div style="position: absolute; bottom: 25px; left: 50%; transform: translateX(-50%); height: 50px; width: 180px; background-image:url('${this.config.signature}'); background-size:contain; background-position:center; background-repeat:no-repeat; mix-blend-mode: multiply; z-index: 5; pointer-events: none;"></div>` : '';
-        const safeTitle = this.config && this.config.title ? this.config.title : '';
-        const safeSub = this.config && this.config.sub ? `<br>${this.config.sub}` : '';
-        const safeAddr = this.config && this.config.addr ? `<br>${this.config.addr.replace(/\n/g, '<br>')}` : '';
-        
-        const headerHtml = `<div class="header-mini" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:${space}px; border-bottom:1px solid #000; padding-bottom:${space/2}px;">
-            <div style="height:${logoSize}px; width:${logoSize*2}px; background-image:url('${l1}'); background-size:contain; background-position:left center; background-repeat:no-repeat;"></div>
-            <div class="header-text-center" style="text-align:center; flex:1; font-size:${headFont}px; line-height:1.2; color:#000; font-weight:bold;">${safeTitle}<span style="font-weight:normal;">${safeSub}${safeAddr}</span></div>
-            <div style="height:${logoSize}px; width:${logoSize*2}px; background-image:url('${l2}'); background-size:contain; background-position:right center; background-repeat:no-repeat;"></div>
-        </div>`;
-        
-        const patientHtml = `<div class="patient-block" style="font-size:${patFont}px; margin-bottom:${space}px; line-height:1.3;">Sr.(a): <b style="font-size:${patFont+2}px;">${safeName}</b><br>End:<br><span class="r-symbol" style="display:block; margin-top:${space/2}px; margin-bottom:0px; padding-bottom:0px; font-weight:bold; font-size:${patFont+6}px;">R/</span></div>`;
-        const obsBlock = obsText ? `<div class="obs-block" style="font-size:${fPoso}px; margin-top:${mBot}px;"><b>Obs:</b> ${obsText}</div>` : '';
-        
-        const dateHtml1 = `<div class="data-right-pro ${quadDateClass}" style="text-align:right; font-size:${dateFont}px; font-weight:bold; margin-top:15px; margin-bottom: 5px;">${dataFormatada}</div>`;
-        const dateHtmlOthers = `<div class="data-right-pro ${quadDateClass}" style="text-align:right; font-size:${dateFont}px; font-weight:bold; margin-top:15px; margin-bottom: 5px;">${textoDataOutras}</div>`;
-
-        const footerHtml = `<div class="footer-mini" style="position:relative; margin-top:10px; margin-bottom:30px; text-align:center; font-size:${patFont-2}px;">${signatureHtml}<div class="sig-line-mini" style="width:60%; border-top:1px solid #000; margin:0 auto 3px auto;"></div>Assinatura e carimbo</div>`;
-
-        const content1 = `${patientHtml}<div class="content-mini" style="flex:1; min-height:0; overflow:hidden; padding-top:0px; margin-top:0px;">${listHtml}${obsBlock}</div>${dateHtml1}${footerHtml}`;
-        const contentOthers = `${patientHtml}<div class="content-mini" style="flex:1; min-height:0; overflow:hidden; padding-top:0px; margin-top:0px;">${listHtml}${obsBlock}</div>${dateHtmlOthers}${footerHtml}`;
-
-        const pageHtml = `
-            <div class="a4-page-pro ${isHidden}" style="display: block; width: 210mm; height: 297mm; position: relative; page-break-after: always; overflow: hidden; background: white;">
-                <div class="quadrante" style="display:flex; flex-direction:column; padding:${quadPadV}px ${quadPadH}px !important; box-sizing:border-box;">${headerHtml}${content1}</div>
-                <div class="quadrante" style="display:flex; flex-direction:column; padding:${quadPadV}px ${quadPadH}px !important; box-sizing:border-box;">${headerHtml}${contentOthers}</div>
-                <div class="quadrante" style="display:flex; flex-direction:column; padding:${quadPadV}px ${quadPadH}px !important; box-sizing:border-box;">${headerHtml}${contentOthers}</div>
-                <div class="quadrante" style="display:flex; flex-direction:column; padding:${quadPadV}px ${quadPadH}px !important; box-sizing:border-box;">${headerHtml}${contentOthers}</div>
-            </div>`;
-        
-        if(this.DOM.outputContainer) {
-            this.DOM.outputContainer.insertAdjacentHTML('beforeend', pageHtml);
-
-
-
-        }
-    };
-
-}, 5500); // Entra 5.5s após o carregamento, garantindo que substitui com segurança as funções anteriores
+    App.handleSave._isCanonicalSave = true;
+})();
 
 // =========================================================================
 // 📋 MÓDULO: COPIAR PRESCRIÇÃO FORMATADA (EX: RISPERIDONA 3 MG 01-00-01)
@@ -26154,7 +26328,17 @@ setTimeout(() => {
                 return;
             }
 
-            const lines = this.items.map(it => this.formatItemForCopy(it)).filter(Boolean);
+            const lines = [];
+            for (let i = 0; i < this.items.length; i++) {
+                const it = this.items[i];
+                const formatted = this.formatItemForCopy(it);
+                if (!formatted) continue;
+                if (it && it.data && it.data.ouGroupMiddle && lines.length > 0) {
+                    lines[lines.length - 1] = `${lines[lines.length - 1]} OU ${formatted}`;
+                } else {
+                    lines.push(formatted);
+                }
+            }
             if (lines.length === 0) {
                 if (this.showNotification) {
                     this.showNotification("⚠️ Não foi possível formatar as medicações.", "warning");
@@ -27030,10 +27214,10 @@ setTimeout(() => {
             }
         }
 
-        // Hook supremo para interceptar App.handleSave e garantir o salvamento da Forma de Uso Própria
+        // Hook supremo consolidado no App.handleSave canônico (Bug #28)
         function hookCustomPosoHandleSave() {
             const currentSave = targetApp.handleSave;
-            if (currentSave && currentSave._isCustomPosoHook) return;
+            if (currentSave && (currentSave._isCustomPosoHook || currentSave._isCanonicalSave)) return;
 
             const newHandleSave = async function() {
                 const customInput = document.getElementById('custom-poso-text');

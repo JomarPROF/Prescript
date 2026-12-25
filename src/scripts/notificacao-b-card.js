@@ -276,15 +276,33 @@
   function extractDailyDose(item, formInfo) {
     if (!item || typeof item !== 'object') return 0;
     const d = item.data && typeof item.data === 'object' ? item.data : {};
+    const posoText = String(item.posologia || item.poso || d.customPoso || d.text || '');
 
+    // 1. Quatro tomadas explícitas (q4)
     if (Array.isArray(d.q4) && d.q4.length > 0) {
       const q4Sum = d.q4.reduce((acc, v) => acc + parseNumericToken(v), 0);
       if (q4Sum > 0) return q4Sum;
     }
 
+    // 2. Frequência horária estruturada (ex.: 8/8h, 12/12h, 6/6h) — garante equivalência com 1-1-1 / 1-0-1 / 1-1-1-1 (Bug #11)
+    const freqHrs = parseFloat(d.freq);
+    if (Number.isFinite(freqHrs) && freqHrs > 0 && freqHrs <= 24) {
+      const perTake = parseNumericToken(d.m) || 1;
+      if (perTake > 0) return (24 / freqHrs) * perTake;
+    }
+    if (typeof d.dailyDose === 'number' && Number.isFinite(d.dailyDose) && d.dailyDose > 0) {
+      return d.dailyDose;
+    }
+
+    // 3. Compatibilidade com registros antigos de frequência horária (m=dose, t=0, n=0 e poso="a cada 8/8 horas")
     const m = parseNumericToken(item.manha !== undefined ? item.manha : d.m);
     const t = parseNumericToken(item.tarde !== undefined ? item.tarde : d.t);
     const n = parseNumericToken(item.noite !== undefined ? item.noite : d.n);
+    if (posoText && t === 0 && n === 0 && /(?:a\s+cada|de)\s*\d+(?:\s*\/\s*\d+)?\s*h(?:oras?)?/i.test(posoText)) {
+      const fromInterval = extractDailyDoseFromText(posoText, formInfo.kind === 'liquid');
+      if (fromInterval > 0) return fromInterval;
+    }
+
     const shiftSum = m + t + n;
     if (shiftSum > 0 && d.type !== 'INJECT' && d.type !== 'CUSTOM_POSO') {
       return shiftSum;
@@ -294,7 +312,6 @@
       return item.doseDiaria;
     }
 
-    const posoText = item.posologia || item.poso || d.customPoso || d.text || '';
     return extractDailyDoseFromText(posoText, formInfo.kind === 'liquid');
   }
 

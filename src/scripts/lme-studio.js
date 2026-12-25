@@ -274,10 +274,31 @@
 
   function calcDefaultMonthlyQty(item) {
     if (!item || !item.data) return 30;
-    if (item.data.type === 'INJECT') {
-      return Math.max(1, Math.ceil((30 / (parseFloat(item.data.t) || 30)) * (parseFloat(item.data.m) || 1)));
+    const d = item.data;
+    if (d.type === 'INJECT' || d.intervalDays) {
+      const days = parseFloat(d.intervalDays || d.t) || 30;
+      const qty = parseFloat(d.m) || 1;
+      return Math.max(1, Math.ceil((30 / days) * qty));
     }
-    const perDay = (parseFloat(item.data.m) || 0) + (parseFloat(item.data.t) || 0) + (parseFloat(item.data.n) || 0) + (parseFloat(item.data.q4) || 0);
+    let perDay = 0;
+    if (Array.isArray(d.q4) && d.q4.length > 0) {
+      perDay = d.q4.reduce((acc, v) => acc + (parseFloat(String(v).replace(',', '.')) || 0), 0);
+    } else if (Number.isFinite(parseFloat(d.freq)) && parseFloat(d.freq) > 0 && parseFloat(d.freq) <= 24) {
+      perDay = (24 / parseFloat(d.freq)) * (parseFloat(d.m) || 1);
+    } else if (typeof d.dailyDose === 'number' && Number.isFinite(d.dailyDose) && d.dailyDose > 0) {
+      perDay = d.dailyDose;
+    } else {
+      const m = parseFloat(d.m) || 0;
+      const t = parseFloat(d.t) || 0;
+      const n = parseFloat(d.n) || 0;
+      const posoStr = String(item.poso || d.customPoso || '');
+      const freqM = (t === 0 && n === 0) ? posoStr.match(/(?:a\s+cada|de)\s*(\d+(?:[.,]\d+)?)\s*(?:\/\s*\d+\s*)?h(?:oras?)?/i) : null;
+      if (freqM) {
+        const hrs = parseFloat(freqM[1].replace(',', '.'));
+        if (hrs > 0 && hrs <= 24) perDay = (24 / hrs) * (m > 0 ? m : 1);
+      }
+      if (perDay <= 0) perDay = m + t + n;
+    }
     return Math.max(1, Math.ceil((perDay > 0 ? perDay : 1) * 30));
   }
 
@@ -1711,6 +1732,7 @@
       this.previewPageIdx = 0;
       this.touched = { name: false, cns: false, cid: false };
       this.dirty = false;
+      this._activeLmeRecordId = null;
 
       try { localStorage.removeItem(LS_DRAFT); } catch (_) {}
       if (window.App) {
@@ -2635,10 +2657,8 @@
       document.getElementById('lme-med-search-input').value = parts.conc ? `${parts.name} ${parts.conc}` : parts.name;
       this.closeMedDropdown();
 
-      const curSum = this.composerDose.m + this.composerDose.t + this.composerDose.n;
-      if (curSum === 0) {
-        this.setComposerDose({ m: 0, t: 0, n: 1 });
-      } else {
+      // Bug #10: Não preencher dose unilateralmente ao selecionar medicamento — exige definição explícita pelo médico
+      if (typeof this.updateComposerSummary === 'function') {
         this.updateComposerSummary();
       }
       const msgEl = document.getElementById('lme-add-med-msg');
@@ -3673,15 +3693,15 @@
     },
 
     /* ---------------- Impressão Direta (LME Oficial + Receita de 6 Meses) ---------------- */
-    commitStateToApp() {
+    syncLmeDataToAppForPreview() {
       const App = window.App;
-      if (!App) return;
+      if (!App) return [];
       const cleanItems = JSON.parse(JSON.stringify(this.state.items)).map((it) => ({
         ...it,
         poso: stripLeadingUso(it.poso)
       }));
       App.lmeTempItems = cleanItems;
-      // Mantém active: false para impedir que o gerador de receitas normais ou timers legados acoplam o LME fora da aba Alto-Custo
+      // Mantém active: false para impedir que o gerador de receitas normais ou timers legados acoplem o LME fora da aba Alto-Custo
       App.lmeData = {
         active: false,
         patientName: this.state.patientName.trim().toUpperCase(),
@@ -3699,25 +3719,103 @@
         observacoes: this.state.observacoes || '',
         items: cleanItems
       };
+      return cleanItems;
+    },
 
-      // Salva no histórico do paciente para renovação semestral e auto-preenchimento do CID
-      const norm = normalizeText(this.state.patientName);
-      if (norm) {
+    // Bug #15: aguarda a gravação antes de limpar o rascunho e usa ID estável para evitar duplicatas
+    async commitStateToApp() {
+      if (this._savingLme) return { ok: false, busy: true };
+      this._savingLme = true;
+      try {
+        const cleanItems = this.syncLmeDataToAppForPreview();
+        const norm = normalizeText(this.state.patientName);
+        if (!norm) return { ok: false, error: 'Paciente não informado.' };
+
+        if (!this._activeLmeRecordId) {
+          this._activeLmeRecordId = (window.PrescriptDbPaths?.generateId)
+            ? window.PrescriptDbPaths.generateId('lme')
+            : ('lme_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7));
+        }
+
         if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
-          window.PrescriptRealtimeSync.saveLme({
+          const res = await window.PrescriptRealtimeSync.saveLme({
             ...this.state,
+            id: this._activeLmeRecordId,
             items: cleanItems
           });
+          if (!res || !res.ok) {
+            return { ok: false, blockedOffline: Boolean(res?.blockedOffline), error: res?.error };
+          }
         } else {
           const hist = readJSON(LS_HISTORY, {});
-          hist[norm] = { ...this.state, items: cleanItems, date: new Date().toISOString() };
+          hist[norm] = { ...this.state, id: this._activeLmeRecordId, items: cleanItems, date: new Date().toISOString() };
           writeJSON(LS_HISTORY, hist);
           this.savePatientCidRecord();
         }
-      }
 
-      try { localStorage.removeItem(LS_DRAFT); } catch (_) {}
-      this.dirty = false;
+        // Só remove o rascunho e marca limpo APÓS confirmação real da gravação
+        try { localStorage.removeItem(LS_DRAFT); } catch (_) {}
+        this.dirty = false;
+        return { ok: true, id: this._activeLmeRecordId };
+      } finally {
+        this._savingLme = false;
+      }
+    },
+
+    showLmeAfterPrintConfirm() {
+      const existing = document.getElementById('lme-after-print-modal');
+      if (existing) existing.remove();
+
+      const gCount = this.getLmeGroups().length;
+      const summary = gCount > 1
+        ? `${gCount} laudos LME e ${gCount} receitas de 6 meses`
+        : 'Laudo LME e receita de 6 meses';
+
+      const modal = document.createElement('div');
+      modal.id = 'lme-after-print-modal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-label', 'Confirmar registro da LME');
+      modal.style.cssText = 'position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;background:rgba(4,8,18,0.68);backdrop-filter:blur(8px);padding:16px;';
+      modal.innerHTML = `
+        <div style="width:100%;max-width:420px;background:var(--bg-elevated,#0f172a);border:1px solid rgba(148,163,184,0.22);border-radius:16px;padding:20px;color:var(--text-primary,#f8fafc);box-shadow:0 24px 60px rgba(0,0,0,0.5);">
+          <h3 style="margin:0 0 8px;font-size:16px;font-weight:600;">Confirmar impressão e registrar LME?</h3>
+          <p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:var(--text-secondary,#94a3b8);">
+            ${esc(summary)} para <strong>${esc(this.state.patientName.trim().toUpperCase())}</strong>. O rascunho permanece preservado caso você tenha cancelado a impressão.
+          </p>
+          <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button type="button" id="lme-ap-cancel" style="padding:9px 14px;border-radius:10px;border:1px solid rgba(148,163,184,0.28);background:transparent;color:inherit;cursor:pointer;font-size:13px;">Manter rascunho</button>
+            <button type="button" id="lme-ap-confirm" style="padding:9px 16px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;font-size:13px;">Confirmar e salvar</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      const close = () => modal.remove();
+      const onKey = (e) => { if (e.key === 'Escape') { document.removeEventListener('keydown', onKey); close(); } };
+      document.addEventListener('keydown', onKey);
+
+      modal.querySelector('#lme-ap-cancel').addEventListener('click', () => {
+        document.removeEventListener('keydown', onKey);
+        close();
+      });
+
+      const confirmBtn = modal.querySelector('#lme-ap-confirm');
+      confirmBtn.addEventListener('click', async () => {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Salvando...';
+        const res = await this.commitStateToApp();
+        document.removeEventListener('keydown', onKey);
+        close();
+        if (res && res.ok) {
+          this.showToast('Laudo LME registrado com sucesso no histórico.');
+        } else {
+          const notify = window.PrescriptNotify || window.App?.showNotification;
+          if (typeof notify === 'function') {
+            notify('Não foi possível salvar a LME agora. Seu rascunho foi preservado para nova tentativa.', 'error');
+          }
+        }
+      });
     },
 
     printLME() {
@@ -3729,27 +3827,27 @@
         return;
       }
 
-      this.commitStateToApp();
+      // 1. Gera prévia sem apagar rascunho nem salvar antes da impressão
+      this.syncLmeDataToAppForPreview();
       this.renderLiveWorkspacePreview();
 
       // Garante remoção temporária do destaque azul de espelho durante a impressão
       const mirrors = document.querySelectorAll('#preview-container .lme-mirror-active');
       mirrors.forEach((el) => el.classList.remove('lme-mirror-active'));
 
-      const restore = () => {
+      let handled = false;
+      const finishAfterPrint = () => {
+        if (handled) return;
+        handled = true;
         this.applyMirrorHighlight();
-        window.removeEventListener('afterprint', restore);
+        window.removeEventListener('afterprint', finishAfterPrint);
+        this.showLmeAfterPrintConfirm();
       };
-      window.addEventListener('afterprint', restore);
-      setTimeout(restore, 4000);
+      window.addEventListener('afterprint', finishAfterPrint);
+      setTimeout(finishAfterPrint, 1200);
 
+      // 2. Envia à impressora; confirmação e gravação acontecem depois
       window.print();
-      const gCount = this.getLmeGroups().length;
-      this.showToast(
-        gCount > 1
-          ? `${gCount} laudos LME e ${gCount} receitas de 6 meses enviados para impressão.`
-          : 'Laudo LME e receita de 6 meses enviados para impressão.'
-      );
     },
 
     submitLME() {

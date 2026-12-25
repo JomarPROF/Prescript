@@ -1,7 +1,7 @@
 // Executar com node --test scripts/visual-plan.test.cjs
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const plan=require('../visual-plan');
+const plan=require('../src/scripts/visual-plan');
 const row=(text,options={})=>plan.parseItemSchedule({med:'Exemplo 20 mg',text,...options});
 test('cada linha tem manhã, tarde e noite, inclusive quando não há dose',()=>{
   const table=text=>plan.periodGrid(row(text)).periods.map(cell=>cell.map(d=>d.label));
@@ -122,8 +122,8 @@ test('rotina sem horas padrão e sem mudar os períodos prescritos',()=>{
 });
 test('biblioteca tem QR fixo por URL pública sem dados de pacientes',()=>{
   global.window={};
-  require('../visual-library');
-  require('../visual-qr');
+  require('../src/scripts/visual-library');
+  require('../src/scripts/visual-qr');
   assert.equal(new Set(window.PrescriptLibrary.map(t=>t.id)).size,window.PrescriptLibrary.length);
   for (const {url} of window.PrescriptLibrary){
     assert.match(url,/^https:\/\/[a-z.-]+\.(gov|fiocruz)\.br\/[a-zA-Z0-9/_.-]*$/);

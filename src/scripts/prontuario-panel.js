@@ -134,26 +134,47 @@
     return out;
   }
 
+  function makeValidLocalDate(year, month, day, hours = 12, minutes = 0) {
+    if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return null;
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    const d = new Date(year, month - 1, day, hours, minutes, 0, 0);
+    if (isNaN(d.getTime())) return null;
+    if (d.getFullYear() !== year || d.getMonth() !== (month - 1) || d.getDate() !== day) return null;
+    return d;
+  }
+
   function parseRecordDate(dStr, isoStr) {
+    // Bug #24: valida datas civis sem rollover (ex.: 31/02 -> null) e sem deslocamento UTC em ISO sem hora
     if (isoStr) {
-      const d = new Date(isoStr);
+      const isoClean = String(isoStr).trim();
+      const isoDateOnly = isoClean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (isoDateOnly) {
+        return makeValidLocalDate(parseInt(isoDateOnly[1], 10), parseInt(isoDateOnly[2], 10), parseInt(isoDateOnly[3], 10), 12, 0);
+      }
+      const d = new Date(isoClean);
       if (!isNaN(d.getTime())) return d;
     }
     if (!dStr) return null;
     const clean = String(dStr).trim();
-    const m = clean.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[^\d]+(\d{1,2}):(\d{1,2}))?/);
-    if (m) {
-      return new Date(
-        parseInt(m[3], 10),
-        parseInt(m[2], 10) - 1,
-        parseInt(m[1], 10),
-        m[4] ? parseInt(m[4], 10) : 12,
-        m[5] ? parseInt(m[5], 10) : 0,
-        0
+    const br = clean.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[^\d]+(\d{1,2}):(\d{1,2}))?/);
+    if (br) {
+      return makeValidLocalDate(
+        parseInt(br[3], 10),
+        parseInt(br[2], 10),
+        parseInt(br[1], 10),
+        br[4] ? parseInt(br[4], 10) : 12,
+        br[5] ? parseInt(br[5], 10) : 0
       );
     }
-    const fallback = new Date(clean);
-    return isNaN(fallback.getTime()) ? null : fallback;
+    const isoRaw = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (isoRaw) {
+      return makeValidLocalDate(parseInt(isoRaw[1], 10), parseInt(isoRaw[2], 10), parseInt(isoRaw[3], 10), 12, 0);
+    }
+    if (/^\d{4}-\d{2}-\d{2}T/.test(clean)) {
+      const parsed = new Date(clean);
+      return isNaN(parsed.getTime()) ? null : parsed;
+    }
+    return null;
   }
 
   function formatShortDate(date) {
@@ -843,13 +864,14 @@
       };
       this.syncAllDoseStates();
 
-      // Corrige resetInputs para manter "Adicionar medicamento" em sentence case com ícone SVG e sincronizar visores de dose
+      // Corrige resetInputs para manter "Adicionar medicamento" em sentence case com ícone SVG e sincronizar visores de dose (sem sobrescrever modo Lote)
       const origResetInputs = App.resetInputs;
       if (typeof origResetInputs === 'function') {
         App.resetInputs = function () {
           origResetInputs.apply(this, arguments);
           const addBtn = document.getElementById('add-btn');
-          if (addBtn) {
+          const fastCb = document.getElementById('mode-fast');
+          if (addBtn && !(fastCb && fastCb.checked)) {
             addBtn.innerHTML = `${ICO.plus}<span>Adicionar medicamento</span>`;
           }
           if (ProntuarioPanel.syncAllDoseStates) ProntuarioPanel.syncAllDoseStates();
@@ -1056,9 +1078,10 @@
       if (copyBtn) copyBtn.disabled = count === 0;
       if (clearBtn) clearBtn.disabled = count === 0;
 
-      // Garante "Adicionar medicamento" em sentence case sem "+" duplicado
+      // Garante "Adicionar medicamento" em sentence case sem "+" duplicado (preservando resumo do modo Lote — Bug #25)
       const addBtn = document.getElementById('add-btn');
-      if (addBtn && window.App.editingIndex === -1 && /ADICIONAR|INCLUIR/i.test(addBtn.textContent || '')) {
+      const fastCb = document.getElementById('mode-fast');
+      if (addBtn && !(fastCb && fastCb.checked) && window.App.editingIndex === -1 && /ADICIONAR|INCLUIR/i.test(addBtn.textContent || '')) {
         addBtn.innerHTML = `${ICO.plus}<span>Adicionar medicamento</span>`;
       }
     },
@@ -1587,13 +1610,23 @@
         }
 
         if (q) {
+          // Bug #24: separa pesquisa textual de numérica para que "NOME ERRADO 111" não case só por "111" no CNS
+          const isNumericQuery = /^[0-9.\-/\s]+$/.test(q);
+          const qDigits = q.replace(/\D/g, '');
+          const cnsNorm = p.cns ? normalizeText(p.cns) : '';
+          const cnsDigits = cnsNorm.replace(/\D/g, '');
+          const prontNorm = p.prontuario ? normalizeText(p.prontuario) : '';
+
           const matchName = p.normalizedName.includes(q);
-          const matchCns = p.cns && normalizeText(p.cns).replace(/\D/g, '').includes(q.replace(/\D/g, '') || q);
-          const matchDate = p.lastRecipeAt && normalizeText(formatShortDate(p.lastRecipeAt)).includes(q);
+          const matchCns = isNumericQuery
+            ? Boolean(qDigits && cnsDigits && cnsDigits.includes(qDigits))
+            : Boolean(cnsNorm && cnsNorm.includes(q));
+          const matchPront = Boolean(prontNorm && prontNorm.includes(q));
+          const matchDate = Boolean(p.lastRecipeAt && normalizeText(formatShortDate(p.lastRecipeAt)).includes(q));
           const matchMed = p.recipes.some((r) =>
             r.items.some((it) => normalizeText(it.med).includes(q))
           );
-          if (!matchName && !matchCns && !matchDate && !matchMed) return false;
+          if (!matchName && !matchCns && !matchPront && !matchDate && !matchMed) return false;
         }
         return true;
       });

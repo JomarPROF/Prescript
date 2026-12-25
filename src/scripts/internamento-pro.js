@@ -318,6 +318,11 @@
     const isInject = item && ((item.data && item.data.type === 'INJECT') || /\b(INJ|INJET[AÁ]VEL|AMPOLA|DECANOATO)\b/i.test(String(item.med || '')));
     const m = parseFloat(item?.data?.m) || 0;
     if (isInject) return m > 0 ? formatDoseNum(m) : '•';
+    if (Array.isArray(item?.data?.q4) && item.data.q4.length === 4) {
+      const q4Map = { '06': item.data.q4[0], '12': item.data.q4[1], '18': item.data.q4[2], '00': item.data.q4[3] };
+      const qv = parseFloat(q4Map[hour]) || 0;
+      if (qv > 0) return formatDoseNum(qv);
+    }
     const t = parseFloat(item?.data?.t) || 0;
     const n = parseFloat(item?.data?.n) || 0;
     if (hour === '08' && m > 0) return formatDoseNum(m);
@@ -332,9 +337,22 @@
   function getAutoHoursForItem(item) {
     if (!item) return [];
     if (isWardSpecialItem(item)) return [];
+    if (item.data && (item.data.sos || item.data.condition)) return [];
     const isInject = (item.data && item.data.type === 'INJECT') || /\b(INJ|INJET[AÁ]VEL|AMPOLA|DECANOATO)\b/i.test(String(item.med || ''));
     const m = parseFloat(item?.data?.m) || 0;
     if (isInject) return m > 0 ? ['08'] : [];
+
+    // Bug #12: preserva 4 horários explícitos (06, 12, 18, 00) quando há vetor q4 ou frequência 6/6h
+    if (Array.isArray(item?.data?.q4) && item.data.q4.length === 4) {
+      const slots4 = ['06', '12', '18', '00'];
+      return slots4.filter((_, i) => (parseFloat(item.data.q4[i]) || 0) > 0);
+    }
+    const freq = parseInt(item?.data?.freq, 10);
+    if (freq === 6) return ['06', '12', '18', '00'];
+    if (freq === 8) return ['08', '14', '20'];
+    if (freq === 12) return ['08', '20'];
+    if (freq === 24) return ['08'];
+
     const t = parseFloat(item?.data?.t) || 0;
     const n = parseFloat(item?.data?.n) || 0;
     const out = [];

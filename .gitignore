@@ -9,6 +9,7 @@ backup_sistema_estavel/
 *.log
 
 # Ambientes, caches e arquivos temporarios
+freefall/
 node_modules/
 chrome_temp_profile/
 scratch/
