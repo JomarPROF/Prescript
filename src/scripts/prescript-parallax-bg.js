@@ -209,7 +209,7 @@ V * ============================================================================
 
     loadWallpaperTexture() {
       const img = new Image();
-      img.src = 'assets/parallax/fundo-wallpaper.jpg?v=20261115_clean_v3';
+      img.src = 'assets/parallax/fundo-wallpaper.webp?v=20261225_webp1';
       img.onload = () => {
         if (!this.gl) return;
         const gl = this.gl;

@@ -1425,14 +1425,21 @@
     updateSegmentedIndicator();
   }
 
+  let segIndRaf = 0;
   function updateSegmentedIndicator() {
-    const seg = document.getElementById('ag-view-segmented');
-    const indicator = document.getElementById('ag-seg-indicator');
-    const activeBtn = seg?.querySelector('.ag-seg-btn.is-active');
-    if (seg && indicator && activeBtn) {
-      indicator.style.left = `${activeBtn.offsetLeft}px`;
-      indicator.style.width = `${activeBtn.offsetWidth}px`;
-    }
+    if (segIndRaf) return;
+    segIndRaf = requestAnimationFrame(() => {
+      segIndRaf = 0;
+      const seg = document.getElementById('ag-view-segmented');
+      const indicator = document.getElementById('ag-seg-indicator');
+      const activeBtn = seg?.querySelector('.ag-seg-btn.is-active');
+      if (seg && indicator && activeBtn) {
+        const left = activeBtn.offsetLeft;
+        const width = activeBtn.offsetWidth;
+        indicator.style.left = `${left}px`;
+        indicator.style.width = `${width}px`;
+      }
+    });
   }
 
   function switchView(targetView) {

@@ -464,10 +464,12 @@
         addBtn.innerHTML = `${ICO.plus}<span>Incluir medicamento</span>`;
       }
 
-      // Remove emoji do botão LME se existir
+      // Mantém chip LME compacto no cabeçalho (sem empurrar a lixeira para fora do painel)
       const batchLme = prescPane.querySelector('#btn-batch-lme');
       if (batchLme) {
-        batchLme.innerHTML = `${ICO.doc}<span>Gerar LMEs de alto custo</span>`;
+        batchLme.innerHTML = `${ICO.doc}<span class="lme-chip-prefix">Gerar </span><span>LME</span>`;
+        batchLme.title = 'Gerar LMEs de alto custo';
+        batchLme.setAttribute('aria-label', 'Gerar LMEs de alto custo');
       }
 
       // Cria visão 2 do painel: #panel-view-prontuario

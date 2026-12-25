@@ -40,7 +40,7 @@
   --rx-card-base: #0c162d;
   --rx-card-solid: #0e1a33;
   --rx-action-w: 96px;
-  --rx-row-min-h: 60px;
+  --rx-row-min-h: 44px;
 }
 
 /* SR-ONLY para anúncios aria-live="polite" */
@@ -64,11 +64,12 @@ html body #app-interface #prescription-pro-sidebar #ui-items-list .item-row[data
 #ui-items-list .item-row[data-item] {
   position: relative !important;
   display: block !important;
+  flex-shrink: 0 !important;
   min-height: var(--rx-row-min-h) !important;
   padding: 0 !important;
-  margin: 0 0 var(--s-2, 8px) 0 !important;
+  margin: 0 !important;
   border: 0 !important;
-  border-radius: var(--r-3, 16px) !important;
+  border-radius: 12px !important;
   background: transparent !important;
   background-color: transparent !important;
   box-shadow: none !important;
@@ -236,12 +237,12 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .i
   z-index: 2 !important;
   display: flex !important;
   align-items: center !important;
-  gap: var(--s-2, 8px) !important;
+  gap: 6px !important;
   width: 100% !important;
   min-height: var(--rx-row-min-h) !important;
-  padding: 12px 12px 12px 8px !important;
+  padding: 6px 8px 6px 4px !important;
   box-sizing: border-box !important;
-  border-radius: var(--r-3, 16px) !important;
+  border-radius: 12px !important;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.045)),
     var(--rx-card-base) !important;
@@ -274,9 +275,9 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .i
    ============================================================================ */
 #ui-items-list .rx-drag-handle {
   flex: 0 0 auto !important;
-  width: 32px !important;
-  height: 44px !important;
-  margin: -4px 0 -4px -2px !important;
+  width: 24px !important;
+  height: 32px !important;
+  margin: 0 !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -324,14 +325,14 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .i
   display: flex !important;
   flex-direction: column !important;
   align-items: flex-start !important;
-  gap: 3px !important;
+  gap: 1px !important;
   cursor: pointer !important;
 }
 
 html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .item-row[data-item] .rx-item-name,
 #ui-items-list .item-row[data-item] .rx-item-name {
-  font-size: 14px !important;
-  line-height: 19px !important;
+  font-size: 13px !important;
+  line-height: 17px !important;
   font-weight: 600 !important;
   letter-spacing: -0.01em !important;
   color: rgba(255, 255, 255, 0.92) !important;
@@ -343,8 +344,8 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .i
 
 html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .item-row[data-item] .rx-item-poso,
 #ui-items-list .item-row[data-item] .rx-item-poso {
-  font-size: 12px !important;
-  line-height: 16.5px !important;
+  font-size: 11.5px !important;
+  line-height: 15px !important;
   font-weight: 400 !important;
   font-variant-numeric: tabular-nums !important;
   color: rgba(255, 255, 255, 0.65) !important;
@@ -356,7 +357,7 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .i
   width: 100% !important;
   max-width: 100% !important;
   display: -webkit-box !important;
-  -webkit-line-clamp: 2 !important;
+  -webkit-line-clamp: 1 !important;
   -webkit-box-orient: vertical !important;
   overflow: hidden !important;
   white-space: normal !important;
@@ -388,12 +389,12 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .i
 /* Ações de hover 100% transparentes (sem caixa retangular escura nem recorte) */
 #ui-items-list .rx-item-hover-actions {
   position: absolute !important;
-  right: calc(40px + var(--s-2, 8px)) !important;
+  right: 36px !important;
   top: 50% !important;
   transform: translateY(-50%) !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: var(--s-2, 8px) !important;
+  gap: 4px !important;
   padding: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -426,22 +427,22 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .i
   }
 }
 
-/* Botão 40x40 (alvo Fitts >= 40x40) com face Liquid Glass quadrada exata 36x36 */
+/* Botão compacto 32x32 com face Liquid Glass 28x28 */
 html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .rx-icon-btn,
 #ui-items-list .rx-icon-btn {
   position: relative !important;
-  flex: 0 0 40px !important;
-  width: 40px !important;
-  height: 40px !important;
-  min-width: 40px !important;
-  min-height: 40px !important;
-  max-width: 40px !important;
-  max-height: 40px !important;
+  flex: 0 0 32px !important;
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  max-width: 32px !important;
+  max-height: 32px !important;
   box-sizing: border-box !important;
   padding: 0 !important;
   margin: 0 !important;
   border: 0 !important;
-  border-radius: 10px !important;
+  border-radius: 8px !important;
   background: transparent !important;
   color: rgba(226, 232, 240, 0.84) !important;
   display: inline-flex !important;
@@ -458,10 +459,10 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .r
   position: absolute !important;
   top: 2px !important;
   left: 2px !important;
-  width: 36px !important;
-  height: 36px !important;
+  width: 28px !important;
+  height: 28px !important;
   box-sizing: border-box !important;
-  border-radius: 10px !important;
+  border-radius: 8px !important;
   background: rgba(255, 255, 255, 0.055) !important;
   border: 1px solid rgba(255, 255, 255, 0.11) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
@@ -705,14 +706,14 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .r
   body:not(.ward-mode-active,.lme-mode-active) #ui-items-list {
     scrollbar-gutter:stable!important;
     & [data-deleting=true] {pointer-events:none!important}
-    & [data-actions] {flex:0 0 calc(var(--rx-slots) + 8px)!important;gap:8px!important;margin:0!important}
+    & [data-actions] {position:relative!important;flex:0 0 32px!important;gap:4px!important;margin:0!important}
     & .rx-item-hover-actions {
-      position:static!important;transform:none!important;gap:8px!important;
+      position:absolute!important;right:36px!important;top:50%!important;transform:translateY(-50%)!important;gap:4px!important;
       transition:opacity var(--dur-fast,120ms) var(--ease-standard,ease-out)!important
     }
-    & [data-text] {flex:1 1 0%!important;min-width:0!important;mask:none!important;padding:0!important}
-    & [data-item]:not(.is-expanded) .rx-item-poso {display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;white-space:normal!important;overflow-wrap:anywhere}
-    & .rx-drag-handle {flex:0 0 32px!important;width:32px!important;height:44px!important;opacity:.45!important;display:grid!important;place-items:center}
+    & [data-text] {flex:1 1 0%!important;min-width:0!important;padding:0!important}
+    & [data-item]:not(.is-expanded) .rx-item-poso {display:-webkit-box!important;-webkit-line-clamp:1!important;-webkit-box-orient:vertical!important;white-space:normal!important;overflow-wrap:anywhere}
+    & .rx-drag-handle {flex:0 0 22px!important;width:22px!important;height:30px!important;opacity:.45!important;display:grid!important;place-items:center}
     & .rx-drag-handle:hover {opacity:1!important}
     & .rx-icon-btn {background:transparent!important;box-shadow:none!important;transition:none!important;overflow:visible!important}
     & .rx-item-hover-actions button {color:color-mix(in srgb, var(--t-primary,#f4f7ff) 65%,transparent)!important}

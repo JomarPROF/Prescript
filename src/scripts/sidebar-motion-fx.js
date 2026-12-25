@@ -28,37 +28,50 @@
   }
 
   const railEase = 'cubic-bezier(.22,1,.36,1)';
-  function updateActiveIndicator(immediate) {
+  let indicatorRaf = 0;
+  let indicatorPendingImmediate = false;
+
+  function applyActiveIndicator(immediate) {
     const { sidebar, navList, indicator } = getSidebarEls();
     if (!sidebar || !navList || !indicator) return;
     const selected = navList.querySelector('.sidebar-nav-item:is(.active,.is-active)');
     const parent = document.getElementById('ps-tools-toggle');
     const grouped = selected?.closest('#ps-tools[inert], #ps-tools[popover]');
     const item = grouped ? parent : selected;
+
+    // Fase READ primeiro (evita reflow síncrono logo após mutar atributos/classes)
+    const itemH = item ? item.offsetHeight : 0;
+    const navW = navList.offsetWidth;
+    let y = 0, x = 0;
+    if (item && itemH && navW) {
+      for (let el = item; el && el !== navList; el = el.offsetParent) {
+        x += el.offsetLeft;
+        y += el.offsetTop;
+      }
+    }
+    const key = [x, y, itemH].join(',');
+    const rectChanged = itemH && navW && indicator.dataset.rect !== key;
+    const slide = rectChanged && lastActiveEl && item !== lastActiveEl && !immediate && !reducedMotion();
+    const from = slide ? new DOMMatrixReadOnly(getComputedStyle(indicator).transform).m42 : y;
+
+    // Fase WRITE unificada
     if (parent) parent.classList.toggle('ps-current', !!grouped);
     navList.querySelectorAll('[aria-current]').forEach(el => {
       if (el !== selected) el.removeAttribute('aria-current');
     });
-    if (selected) selected.setAttribute('aria-current', 'page');
-    if (!item?.offsetHeight || !navList.offsetWidth) {
+    if (selected && selected.getAttribute('aria-current') !== 'page') {
+      selected.setAttribute('aria-current', 'page');
+    }
+    if (!itemH || !navW) {
       indicator.classList.remove('is-ready');
       lastActiveEl = null;
       return;
     }
 
-    let y = 0, x = 0;
-    for (let el = item; el && el !== navList; el = el.offsetParent) {
-      x += el.offsetLeft;
-      y += el.offsetTop;
-    }
-    const h = item.offsetHeight;
-    const key = [x, y, h].join(',');
-    if (indicator.dataset.rect !== key) {
-      const slide = lastActiveEl && item !== lastActiveEl && !immediate && !reducedMotion();
-      const from = slide ? new DOMMatrixReadOnly(getComputedStyle(indicator).transform).m42 : y;
+    if (rectChanged) {
       indicator.travel?.cancel();
       indicator.dataset.rect = key;
-      indicator.style.height = h + 'px';
+      indicator.style.height = itemH + 'px';
       const at = top => 'translate3d(' + x + 'px,' + top + 'px,0)';
       indicator.style.transform = at(y);
       if (Math.abs(y - from) > .5) {
@@ -68,6 +81,17 @@
     }
     indicator.classList.add('is-ready');
     lastActiveEl = item;
+  }
+
+  function updateActiveIndicator(immediate) {
+    if (immediate) indicatorPendingImmediate = true;
+    if (indicatorRaf) return;
+    indicatorRaf = requestAnimationFrame(() => {
+      indicatorRaf = 0;
+      const imm = indicatorPendingImmediate;
+      indicatorPendingImmediate = false;
+      applyActiveIndicator(imm);
+    });
   }
 
   function beginResize() {

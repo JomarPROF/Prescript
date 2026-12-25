@@ -175,8 +175,15 @@
         return offscreenCanvas.toDataURL();
     }
 
+    function isLoginHidden() {
+        if (document.body && document.body.classList.contains('logged-in')) return true;
+        if (document.documentElement.getAttribute('data-screen') === 'app') return true;
+        const ls = document.getElementById('login-screen');
+        return !!(ls && ls.classList.contains('hidden'));
+    }
+
     function updateOptics(card) {
-        if (!card) return;
+        if (!card || isLoginHidden()) return;
         const rect = card.getBoundingClientRect();
         const w = Math.round(rect.width);
         const h = Math.round(rect.height);
@@ -223,6 +230,7 @@
     }
 
     function scheduleUpdate(card) {
+        if (!card || isLoginHidden()) return;
         if (pendingRaf) cancelAnimationFrame(pendingRaf);
         pendingRaf = requestAnimationFrame(() => {
             pendingRaf = null;
@@ -348,6 +356,7 @@
 
         if (!timeEl) return;
         const tick = () => {
+            if (isLoginHidden()) return;
             const now = new Date();
             const hh = String(now.getHours()).padStart(2, '0');
             const mm = String(now.getMinutes()).padStart(2, '0');
@@ -580,15 +589,18 @@
 
         if (typeof ResizeObserver !== 'undefined') {
             const ro = new ResizeObserver(() => {
-                if (opticsTimer) return;
+                if (opticsTimer || isLoginHidden()) return;
                 scheduleUpdate(card);
             });
             ro.observe(card);
         } else {
-            window.addEventListener('resize', () => scheduleUpdate(card), { passive: true });
+            window.addEventListener('resize', () => {
+                if (!isLoginHidden()) scheduleUpdate(card);
+            }, { passive: true });
         }
 
         const mo = new MutationObserver(() => {
+            if (isLoginHidden()) return;
             if (card.getAttribute('data-morphing') === 'true') return;
             const bootReady = document.documentElement.getAttribute('data-boot') === 'ready';
             const flying = document.documentElement.dataset.magicMove === 'flying';
@@ -600,10 +612,10 @@
                 scheduleUpdate(card);
             }
         });
-        mo.observe(card, { attributes: true, attributeFilter: ['data-state', 'data-morphing', 'class', 'style'] });
+        mo.observe(card, { attributes: true, attributeFilter: ['data-state', 'data-morphing', 'class'] });
         mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-boot', 'data-screen', 'data-magic-move'] });
         window.addEventListener('prescript-lens-settle', () => {
-            scheduleUpdate(card);
+            if (!isLoginHidden()) scheduleUpdate(card);
         });
 
         window.PrescriptLiquidLens = {

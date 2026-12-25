@@ -215,17 +215,26 @@
       } catch (_) {}
     },
 
-    refreshLiquidGlass() {
+    refreshLiquidGlass(force) {
       if (!this.el) return;
       if (!this.glassApplied) {
         this.applyLiquidGlass();
         return;
       }
-      if (window.LiquidGlass && typeof window.LiquidGlass.refresh === 'function') {
-        try {
+      if (!window.LiquidGlass) return;
+      try {
+        // Evita reconstruir canvas/toDataURL quando dimensões e tema não mudaram!
+        if (!force && typeof window.LiquidGlass.get === 'function') {
+          const inst = window.LiquidGlass.get(this.el);
+          if (inst && typeof inst.schedule === 'function') {
+            inst.schedule();
+            return;
+          }
+        }
+        if (typeof window.LiquidGlass.refresh === 'function') {
           window.LiquidGlass.refresh(this.el);
-        } catch (_) {}
-      }
+        }
+      } catch (_) {}
     },
 
     /* ---------------- Supressão Coordenada para Popovers (ex.: "Itens por folha") ---------------- */
@@ -429,7 +438,7 @@
 
     paintPill() {
       if (!this.pill) return;
-      const trackW = this.track ? this.track.clientWidth : 0;
+      const trackW = this._cachedTrackW || (this.track ? this.track.clientWidth : 0);
       let L = this.springA.value;
       let R = this.springB.value;
       // Limita estritamente dentro da trilha para nunca estourar scrollWidth nem disparar scrollbar
@@ -447,6 +456,7 @@
       const tabs = this.track.querySelectorAll('.pz-lg-tab');
       const tab = tabs[idx];
       if (!tab) return;
+      this._cachedTrackW = this.track.clientWidth || 0;
       const L = tab.offsetLeft;
       const R = L + tab.offsetWidth;
       if (R <= L) return;
@@ -685,18 +695,21 @@
       if (!this.scrollWrap) return;
       const sw = this.scrollWrap;
       const tr = this.track;
+      // Fase READ única (evita Read -> Write -> Read layout thrashing)
       const contentW = tr ? tr.scrollWidth : sw.scrollWidth;
-      // Só habilita rolagem horizontal (invisível) quando a barra realmente exceder o limite máximo
-      const canScroll = this.totalPages > 5 && contentW > sw.clientWidth + 4;
+      const clientW = sw.clientWidth;
+      const scrollL = sw.scrollLeft;
+      const canScroll = this.totalPages > 5 && contentW > clientW + 4;
+      const maxScroll = Math.max(0, contentW - clientW);
+      // Fase WRITE única
       sw.classList.toggle('is-scrollable', canScroll);
       if (!canScroll) {
-        if (sw.scrollLeft !== 0) sw.scrollLeft = 0;
+        if (scrollL !== 0) sw.scrollLeft = 0;
         sw.classList.remove('has-fade-left', 'has-fade-right');
         return;
       }
-      const maxScroll = sw.scrollWidth - sw.clientWidth;
-      sw.classList.toggle('has-fade-left', sw.scrollLeft > 4);
-      sw.classList.toggle('has-fade-right', sw.scrollLeft < maxScroll - 4);
+      sw.classList.toggle('has-fade-left', scrollL > 4);
+      sw.classList.toggle('has-fade-right', scrollL < maxScroll - 4);
     },
 
     syncOverPaperState() {
@@ -828,12 +841,14 @@
         requestAnimationFrame(() => window.PreviewZoom.syncVisibleLayout(true));
       }
 
-      requestAnimationFrame(() => {
+      if (this._updateRaf) cancelAnimationFrame(this._updateRaf);
+      this._updateRaf = requestAnimationFrame(() => {
+        this._updateRaf = 0;
         this.decodePreviewImages();
         this.syncFadeMasks();
         this.aimPillAtIndex(nextIdx, rebuilt && !changedIdx);
         this.syncOverPaperState();
-        this.refreshLiquidGlass();
+        this.refreshLiquidGlass(false);
 
         if (this.isExpanded) {
           const activeTab = this.track.querySelectorAll('.pz-lg-tab')[nextIdx];
@@ -845,12 +860,17 @@
         }
       });
 
+      if (this._compactSettleTimer) {
+        clearTimeout(this._compactSettleTimer);
+        this._compactSettleTimer = null;
+      }
       if (compact && (changedIdx || rebuilt)) {
-        setTimeout(() => {
+        this._compactSettleTimer = setTimeout(() => {
+          this._compactSettleTimer = null;
           if (!this.scrub && this.totalPages > 1) {
             this.aimPillAtIndex(this.currentIdx, false);
             this.syncFadeMasks();
-            this.refreshLiquidGlass();
+            this.refreshLiquidGlass(false);
           }
         }, 260);
       }

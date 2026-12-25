@@ -6248,7 +6248,6 @@ body.theme-pro-blue .dose-grid-inj input[type="number"]:focus {
 
     /* Transição apenas para o tamanho (quando clicar), não para a posição (para não dar lag) */
     transition: transform 0.2s cubic-bezier(0.25, 0.8, 0.25, 1), background 0.2s ease;
-    will-change: left, top, transform;
 }
 
 /* ==========================================================================

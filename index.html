@@ -55,6 +55,32 @@
                 var resolvedMotion = resolveMotion(motionPref, osReduced);
                 root.setAttribute('data-motion', resolvedMotion);
                 root.setAttribute('data-motion-mode', motionPref);
+
+                // Escala padrão da interface ('compact' = 90% com mais espaço útil | 'standard' = 100%)
+                var uiScalePref = localStorage.getItem('prescript_ui_scale') || 'compact';
+                if (['compact', 'standard'].indexOf(uiScalePref) === -1) uiScalePref = 'compact';
+                root.setAttribute('data-ui-scale', uiScalePref);
+                window.PrescriptUIScale = {
+                    getMode: function() { return uiScalePref; },
+                    setMode: function(nextScale) {
+                        var valid = ['compact', 'standard'].indexOf(nextScale) !== -1 ? nextScale : 'compact';
+                        uiScalePref = valid;
+                        try { localStorage.setItem('prescript_ui_scale', valid); } catch (e) {}
+                        root.setAttribute('data-ui-scale', valid);
+                        try {
+                            requestAnimationFrame(function() {
+                                if (window.PreviewZoom && typeof window.PreviewZoom.syncVisibleLayout === 'function') {
+                                    window.PreviewZoom.syncVisibleLayout(true);
+                                }
+                                if (window.PrescriptSidebarMotion && typeof window.PrescriptSidebarMotion.refresh === 'function') {
+                                    window.PrescriptSidebarMotion.refresh();
+                                }
+                                window.dispatchEvent(new Event('resize'));
+                            });
+                        } catch (e) {}
+                        return valid;
+                    }
+                };
                 var motionListeners = [];
                 window.PrescriptMotion = {
                     getMode: function() { return motionPref; },
@@ -137,9 +163,9 @@
                     : Promise.resolve();
 
                 const imagesToDecode = [
-                    'assets/parallax/fundo-wallpaper.jpg?v=20261115_clean_v3',
-                    'assets/parallax/01-capsula-grande.png',
-                    'assets/parallax/06-frasco.png?v=20261116_frasco_v2'
+                    'assets/parallax/fundo-wallpaper.webp?v=20261225_webp1',
+                    'assets/parallax/01-capsula-grande.webp',
+                    'assets/parallax/06-frasco.webp?v=20261225_webp1'
                 ];
                 const scenarioReady = Promise.all(
                     imagesToDecode.map(src => {
@@ -280,9 +306,9 @@
     </script>
 
     <!-- PRELOAD PRIORITÁRIO DE RECURSOS CRÍTICOS -->
-    <link rel="preload" as="image" href="assets/parallax/fundo-wallpaper.jpg?v=20261115_clean_v3" fetchpriority="high">
-    <link rel="preload" as="image" href="assets/parallax/01-capsula-grande.png" fetchpriority="high">
-    <link rel="preload" as="image" href="assets/parallax/06-frasco.png?v=20261116_frasco_v2" fetchpriority="high">
+    <link rel="preload" as="image" href="assets/parallax/fundo-wallpaper.webp?v=20261225_webp1" fetchpriority="high">
+    <link rel="preload" as="image" href="assets/parallax/01-capsula-grande.webp" fetchpriority="high">
+    <link rel="preload" as="image" href="assets/parallax/06-frasco.webp?v=20261225_webp1" fetchpriority="high">
 
     <!-- CSS CRÍTICO DE BOOT (INLINE) -->
     <style id="prescript-critical-boot-css">
@@ -509,11 +535,11 @@
             }
         }
     </style>
-    <link rel="icon" href="assets/img/logo.png" type="image/png">
-    <link rel="stylesheet" href="src/styles/prescript-intro.css?v=20261214_cinematic_v3">
-    <link rel="stylesheet" href="src/styles/styles.css?v=rail_261219a">
+    <link rel="icon" href="assets/img/favicon-64.png?v=20261225_perf2" type="image/png">
+    <link rel="stylesheet" href="src/styles/prescript-intro.css?v=20261225_perf2">
+    <link rel="stylesheet" href="src/styles/styles.css?v=20261225_perf2">
     <link rel="stylesheet" href="src/styles/enterprise.css?v=20261214_cinematic_load_v3">
-    <link rel="stylesheet" href="src/styles/liquid-glass.css?v=20261223_chat">
+    <link rel="stylesheet" href="src/styles/liquid-glass.css?v=20261225_perf2">
     <link rel="stylesheet" href="src/styles/preview-zoom.css?v=20261215_lme_inline_v1">
     <link rel="stylesheet" href="src/styles/settings-pro.css?v=20261122_themes_v1">
     <link rel="stylesheet" href="src/styles/prontuario-panel.css?v=20261220_lgpd_silh2">
@@ -523,7 +549,7 @@
     <link rel="stylesheet" href="src/styles/agenda.css?v=20261212_redesign_v4">
     <link rel="stylesheet" href="src/styles/theme-system.css?v=20261215_profile_pop_v2">
     <link rel="stylesheet" href="src/styles/liquid-glass-apple.css?v=20261215_profile_pop_v1">
-    <link rel="stylesheet" href="src/styles/design-theory-refine.css?v=20261216_notify_v1">
+    <link rel="stylesheet" href="src/styles/design-theory-refine.css?v=20261225_perf2">
     <link rel="stylesheet" href="src/styles/manual-medicamentos.css?v=20261122_v3">
     <link rel="stylesheet" href="src/styles/custom-meds-studio.css?v=20261221_polish3">
     <link rel="stylesheet" href="src/styles/med-autocomplete.css?v=20261220_hdr_fix1">
@@ -531,13 +557,13 @@
     <link rel="stylesheet" href="src/styles/residencia-terapeutica.css?v=20261201_no_reset">
     <link rel="stylesheet" href="src/styles/liquid-lens.css?v=20261204_switch_lens_v1">
     <link rel="stylesheet" href="src/styles/workspace-liquid-lens.css?v=20261204_sb_hover_v1">
-    <link rel="stylesheet" href="src/styles/rx-reorder.css?v=20261203_rx_item_v2">
+    <link rel="stylesheet" href="src/styles/rx-reorder.css?v=20261225_perf2">
     <link rel="stylesheet" href="src/styles/visual-schedule-guide.css?v=20261219_previa1">
     <link rel="stylesheet" href="src/styles/internamento-pro.css?v=20261214_crisp_v1">
     <link rel="stylesheet" href="src/styles/sidebar-sections.css?v=20261220_sb_polish1">
     <link rel="stylesheet" href="src/styles/sidebar-motion-fx.css?v=20261220_chipglow1_usolivre">
     <link rel="stylesheet" href="src/styles/state-b-motion.css?v=20261214_blue_v7">
-    <link rel="stylesheet" href="src/styles/rx-swipe-item.css?v=rx_effects_20261219">
+    <link rel="stylesheet" href="src/styles/rx-swipe-item.css?v=20261225_perf2">
     <link rel="stylesheet" href="src/lib/liquid-glass/liquid-glass.css?v=20261220_lg1">
     <link rel="stylesheet" href="src/styles/rx-top-edit.css?v=20261220_v1">
     <link rel="stylesheet" href="src/styles/pz-page-nav-lg.css?v=20261220_lg4">
@@ -554,6 +580,9 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="dns-prefetch" href="https://firestore.googleapis.com">
+    <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com">
     <link
         href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Montserrat:wght@500;600;700;800&family=Inter:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet" media="print" onload="this.media='all'">
@@ -1782,6 +1811,7 @@
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
         }
     </style>
+    <link rel="stylesheet" href="src/styles/ui-scale-compact.css?v=20261225_perf2">
 </head>
 
 <body class="theme-modern">
@@ -1947,7 +1977,7 @@
     <div id="prescript-parallax-stage" class="prescript-parallax-container" aria-hidden="true">
         <!-- Camada 0: Wallpaper com Deriva Lenta -->
         <div class="parallax-layer layer-wallpaper" id="layer-wallpaper">
-            <img src="assets/parallax/fundo-wallpaper.jpg?v=20261115_clean_v3" alt="" class="wallpaper-img" loading="eager" decoding="async">
+            <img src="assets/parallax/fundo-wallpaper.webp?v=20261225_webp1" alt="" class="wallpaper-img" loading="eager" decoding="async">
         </div>
 
         <!-- Camada 0.75: Malha Óptica Safira (Interage com a Lente Liquid Glass) -->
@@ -1960,26 +1990,26 @@
         <div class="parallax-layer layer-fundo" id="layer-fundo">
             <div class="parallax-item" data-obj="cap-left" data-blur="1.2px" style="--cx: 26.5%; --cy: 42.8%; --cw: 10.8vw; --rot: 15deg; --blur: 1.2px; --flut: 9px; --dur: 14.3s;">
                 <div class="item-body">
-                    <img src="assets/parallax/03-capsula-pequena.png" alt="" class="item-img" decoding="async">
+                    <img src="assets/parallax/03-capsula-pequena.webp" alt="" class="item-img" decoding="async">
                     <span class="item-sheen" aria-hidden="true"></span>
                     <span class="item-react" aria-hidden="true"></span>
                 </div>
             </div>
             <div class="parallax-item" data-obj="ring" data-blur="1.6px" style="--cx: 72.6%; --cy: 26.6%; --cw: 14.2vw; --rot: 0deg; --blur: 1.6px; --flut: 7px; --dur: 21.1s;">
                 <div class="item-body">
-                    <img src="assets/parallax/08-anel-azul.png" alt="" class="item-img" decoding="async">
+                    <img src="assets/parallax/08-anel-azul.webp" alt="" class="item-img" decoding="async">
                     <span class="item-sheen" aria-hidden="true"></span>
                     <span class="item-react" aria-hidden="true"></span>
                 </div>
             </div>
             <div class="parallax-item" data-obj="drop" data-blur="3.2px" style="--cx: 67.8%; --cy: 82.6%; --cw: 6.2vw; --rot: 12deg; --blur: 3.2px; --flut: 7px; --dur: 17.7s;">
                 <div class="item-body">
-                    <img src="assets/parallax/09-gota.png" alt="" class="item-img" decoding="async">
+                    <img src="assets/parallax/09-gota.webp" alt="" class="item-img" decoding="async">
                 </div>
             </div>
             <div class="parallax-item" data-obj="pill" data-blur="2.2px" style="--cx: 37.8%; --cy: 19.4%; --cw: 6.5vw; --rot: -6deg; --blur: 2.2px; --flut: 6px; --dur: 19.3s;">
                 <div class="item-body">
-                    <img src="assets/parallax/04-comprimido.png" alt="" class="item-img" decoding="async">
+                    <img src="assets/parallax/04-comprimido.webp" alt="" class="item-img" decoding="async">
                     <span class="item-sheen" aria-hidden="true"></span>
                     <span class="item-react" aria-hidden="true"></span>
                 </div>
@@ -1990,28 +2020,28 @@
         <div class="parallax-layer layer-meio" id="layer-meio">
             <div class="parallax-item" data-obj="cap-right" data-blur="1.5px" style="--cx: 78.2%; --cy: 73.2%; --cw: 16.5vw; --rot: -10deg; --blur: 1.5px; --flut: 11px; --dur: 16.9s;">
                 <div class="item-body">
-                    <img src="assets/parallax/02-capsula-media.png" alt="" class="item-img" decoding="async">
+                    <img src="assets/parallax/02-capsula-media.webp" alt="" class="item-img" decoding="async">
                     <span class="item-sheen" aria-hidden="true"></span>
                     <span class="item-react" aria-hidden="true"></span>
                 </div>
             </div>
             <div class="parallax-item" data-obj="rx" data-blur="0px" style="--cx: 12.4%; --cy: 39.2%; --cw: 11.4vw; --rot: -9deg; --blur: 0px; --flut: 7px; --dur: 15.7s;">
                 <div class="item-body">
-                    <img src="assets/parallax/05-placa-rx.png" alt="" class="item-img" decoding="async">
+                    <img src="assets/parallax/05-placa-rx.webp" alt="" class="item-img" decoding="async">
                     <span class="item-sheen" aria-hidden="true"></span>
                     <span class="item-react" aria-hidden="true"></span>
                 </div>
             </div>
             <div class="parallax-item" data-obj="bottle" data-blur="0px" style="--cx: 89.8%; --cy: 37.4%; --cw: 8.4vw; --rot: 0deg; --blur: 0px; --flut: 6px; --dur: 18.1s;">
                 <div class="item-body">
-                    <img src="assets/parallax/06-frasco.png?v=20261116_frasco_v2" alt="" class="item-img" decoding="async">
+                    <img src="assets/parallax/06-frasco.webp?v=20261225_webp1" alt="" class="item-img" decoding="async">
                     <span class="item-sheen" aria-hidden="true"></span>
                     <span class="item-react" aria-hidden="true"></span>
                 </div>
             </div>
             <div class="parallax-item" data-obj="cross" data-blur="0.5px" style="--cx: 30.2%; --cy: 79.4%; --cw: 7.4vw; --rot: 7deg; --blur: 0.5px; --flut: 8px; --dur: 15.1s;">
                 <div class="item-body">
-                    <img src="assets/parallax/10-cruz-medica.png" alt="" class="item-img" decoding="async">
+                    <img src="assets/parallax/10-cruz-medica.webp" alt="" class="item-img" decoding="async">
                     <span class="item-sheen" aria-hidden="true"></span>
                     <span class="item-react" aria-hidden="true"></span>
                 </div>
@@ -2022,12 +2052,12 @@
         <div class="parallax-layer layer-frente" id="layer-frente">
             <div class="parallax-item" data-obj="fg-cap" data-blur="9px" style="--cx: 4%; --cy: 93%; --cw: 30vw; --rot: 0deg; --blur: 9px; --flut: 12px; --dur: 13.7s;">
                 <div class="item-body">
-                    <img src="assets/parallax/01-capsula-grande.png" alt="" class="item-img" decoding="async">
+                    <img src="assets/parallax/01-capsula-grande.webp" alt="" class="item-img" decoding="async">
                 </div>
             </div>
             <div class="parallax-item" data-obj="fg-ring" data-blur="10px" style="--cx: 98%; --cy: 95%; --cw: 18vw; --rot: 0deg; --blur: 10px; --flut: 11px; --dur: 16.3s;">
                 <div class="item-body">
-                    <img src="assets/parallax/07-anel-gelo.png" alt="" class="item-img" decoding="async">
+                    <img src="assets/parallax/07-anel-gelo.webp" alt="" class="item-img" decoding="async">
                 </div>
             </div>
         </div>
@@ -2041,7 +2071,7 @@
 
         <!-- Camada 4: Bokeh Tela Cheia (Shift 60px) -->
         <div class="parallax-layer layer-bokeh" id="layer-bokeh">
-            <img src="assets/parallax/11-bokeh-frente.png?v=20261115_clean_v3" alt="" class="bokeh-img" decoding="async">
+            <img src="assets/parallax/11-bokeh-frente.webp?v=20261225_webp1" alt="" class="bokeh-img" decoding="async">
         </div>
 
         <!-- Camada 5: Grão de Filme em Tile 512px -->
@@ -2242,7 +2272,7 @@
 
             <div id="transicao-live-region" class="sr-only" aria-live="polite"></div>
         </div>
-        <script defer src="src/scripts/liquid-lens.js?v=20261213_definitivo_v4"></script>
+        <script defer src="src/scripts/liquid-lens.js?v=20261225_perf2"></script>
         <script defer src="src/scripts/prescript-cursor-fx.js?v=20261129_v4"></script>
 
             <div id="app-profiles-section" class="hidden" style="width: 100%; margin-top: 10px;">
@@ -4188,26 +4218,26 @@
     <script defer src="src/lib/gsap/DrawSVGPlugin.min.js"></script>
     <script defer src="src/lib/gsap/MotionPathPlugin.min.js"></script>
     <script defer src="src/scripts/print-confirmation.js?v=20261218_feedback_v4"></script>
-    <script type="module" src="src/scripts/script.js?v=20261221_logo_fix1_usolivre"></script>
-    <script type="module" src="src/scripts/state-b-motion.js?v=20261214_load_v1"></script></script></script>
+    <script type="module" src="src/scripts/script.js?v=20261225_perf2"></script>
+    <script type="module" src="src/scripts/state-b-motion.js?v=20261214_load_v1"></script>
     <script defer src="src/scripts/notifications-center.js?v=20261201_v2"></script>
     <script defer src="src/scripts/unified-notifications.js?v=20261216_notify_v1"></script>
     <script defer src="src/scripts/lme-studio.js?v=20261220_clean3"></script>
     <script defer src="src/lib/liquid-glass/liquid-glass.js?v=20261220_lg1" data-manual></script>
-    <script defer src="src/scripts/pz-page-nav-lg.js?v=20261220_lg4"></script>
-    <script defer src="src/scripts/preview-zoom.js?v=20261220_lg4"></script>
+    <script defer src="src/scripts/pz-page-nav-lg.js?v=20261225_perf2"></script>
+    <script defer src="src/scripts/preview-zoom.js?v=20261225_perf2"></script>
     <script defer src="src/scripts/lote-pro.js?v=20261216_cm_fix_v1"></script>
     <script defer src="src/scripts/theme-engine.js?v=20261122_lg_v2"></script>
-    <script defer src="src/scripts/liquid-glass-engine.js?v=motion_20261219_2"></script>
-    <script defer src="src/scripts/settings-pro.js?v=rx_effects_20261219"></script>
-    <script defer src="src/scripts/prescript-parallax-bg.js?v=20261214_cinematic_v1"></script>
+    <script defer src="src/scripts/liquid-glass-engine.js?v=20261225_perf2"></script>
+    <script defer src="src/scripts/settings-pro.js?v=20261225_perf2"></script>
+    <script defer src="src/scripts/prescript-parallax-bg.js?v=20261225_perf2"></script>
     <script defer src="src/scripts/suporte-chat.js?v=20261223_auth2"></script>
     <script defer src="src/scripts/rx-swipe-item.js?v=rx_effects_20261219"></script>
-    <script defer src="src/scripts/prontuario-panel.js?v=20261220_lgpd_silh1"></script>
+    <script defer src="src/scripts/prontuario-panel.js?v=20261225_perf2"></script>
     <script defer src="src/scripts/agenda-core.js?v=20261121_v3"></script>
     <script defer src="src/scripts/agenda-components.js?v=20261121_v3"></script>
-    <script defer src="src/scripts/agenda-ui.js?v=20261220_clean1"></script>
-    <script defer src="src/scripts/design-theory-refine.js?v=rail_261219a"></script>
+    <script defer src="src/scripts/agenda-ui.js?v=20261225_perf2"></script>
+    <script defer src="src/scripts/design-theory-refine.js?v=20261225_perf2"></script>
     <script defer src="src/scripts/manual-medicamentos-data.js?v=20261122_v1"></script>
     <script defer src="src/scripts/manual-medicamentos.js?v=20261123_v2"></script>
     <script defer src="src/scripts/custom-meds-studio.js?v=20261221_polish2"></script>
@@ -4223,11 +4253,11 @@
     <script defer src="src/scripts/sidebar-sections.js?v=20261220_sb_polish1"></script>
     <script defer src="src/scripts/internamento-pro.js?v=20261220_clean2"></script>
     <script defer src="src/scripts/radial-utility-wheel.js?v=20261216_suggest_layer_v1"></script>
-    <script defer src="src/scripts/sidebar-motion-fx.js?v=20261220_clean1"></script></script>
+    <script defer src="src/scripts/sidebar-motion-fx.js?v=20261225_perf2"></script>
     <script defer src="src/scripts/print-hub-pro.js?v=20261217_ph_pro_v2"></script>
     <script defer src="src/scripts/rx-top-edit.js?v=20261220_v1"></script>
     <script defer src="src/scripts/audit-logger.js?v=20261222_pin4b"></script>
-    <script defer src="src/scripts/lgpd-compliance.js?v=20261222_pin4b"></script>
+    <script defer src="src/scripts/lgpd-compliance.js?v=20261225_perf2"></script>
     <script defer src="src/scripts/notificacao-b-card.js?v=20261221_nb4"></script>
 
     <script>

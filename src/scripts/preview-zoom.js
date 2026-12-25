@@ -152,10 +152,18 @@
             }
         }
 
-        function updatePageNavPills() {
+        var navDomRaf = 0;
+        function updatePageNavPillsNow() {
+            navDomRaf = 0;
+            // Evita trabalho de layout quando a prévia está oculta (Agenda/RT/Manual)
+            var bcl = document.body && document.body.classList;
+            if (bcl && (bcl.contains('agenda-mode-active') || bcl.contains('rt-mode-active') || bcl.contains('manual-mode-active'))) {
+                return;
+            }
             ensurePageNavInit();
             var pageInd = hud.querySelector('#page-indicator');
-            var text = pageInd ? (pageInd.innerText || pageInd.textContent || '').trim() : '';
+            // textContent evita reflow síncrono forçado de innerText sobre 9.600+ regras CSS
+            var text = pageInd ? (pageInd.textContent || '').trim() : '';
             var match = text.match(/(\d+)\s*(?:de|\/)\s*(\d+)/i);
             var current = match ? parseInt(match[1], 10) : 1;
             var total = match ? parseInt(match[2], 10) : 0;
@@ -164,23 +172,20 @@
                 window.PrescriptPageNavLG.update(current, total);
             }
         }
-        window.updatePageNavPills = updatePageNavPills;
+        function schedulePageNavPills() {
+            if (navDomRaf) return;
+            navDomRaf = requestAnimationFrame(updatePageNavPillsNow);
+        }
+        window.updatePageNavPills = schedulePageNavPills;
 
         var pageInd = hud.querySelector('#page-indicator');
         if (pageInd) {
-            var pageObserver = new MutationObserver(updatePageNavPills);
+            var pageObserver = new MutationObserver(schedulePageNavPills);
             pageObserver.observe(pageInd, { childList: true, characterData: true, subtree: true });
         }
 
         // Atualiza cápsula de páginas quando folhas (Guia, LME, 6 meses, Lote) entram ou saem
-        var navDomRaf = 0;
-        var sheetListObserver = new MutationObserver(function() {
-            if (navDomRaf) return;
-            navDomRaf = requestAnimationFrame(function() {
-                navDomRaf = 0;
-                updatePageNavPills();
-            });
-        });
+        var sheetListObserver = new MutationObserver(schedulePageNavPills);
         sheetListObserver.observe(el, { childList: true });
 
         pane.appendChild(frame);
@@ -348,11 +353,16 @@
                 var fIdeal = Math.min(0.95, fAvailW / m.w, fAvailH / m.h);
                 return clamp(fIdeal, m.kind === 'guide-single' ? 0.32 : 0.42, 0.95);
             }
-            // Receituário comum (397x561): leitura confortável com respiro acima da cápsula de páginas
-            var byHeight = (ph - (136 + multiExtra)) / m.h;
-            var byWidth = (pw - 96) / m.w;
-            var ideal = Math.min(1.28, byHeight, byWidth);
-            return clamp(ideal, 0.78, 1.28);
+            // Receituário comum (397x561): padding e escala proporcionais à altura/largura da tela
+            var isCompactUi = document.documentElement && document.documentElement.getAttribute('data-ui-scale') === 'compact';
+            var padV = isCompactUi ? clamp(ph * 0.19, 96, 188) : clamp(ph * 0.15, 88, 136);
+            var padH = isCompactUi ? clamp(pw * 0.14, 44, 120) : clamp(pw * 0.12, 40, 96);
+            var maxScale = isCompactUi ? 1.14 : 1.28;
+            var minScale = 0.62;
+            var byHeight = (ph - (padV + multiExtra)) / m.h;
+            var byWidth = (pw - padH) / m.w;
+            var ideal = Math.min(maxScale, byHeight, byWidth);
+            return clamp(ideal, minScale, maxScale);
         }
 
         // Posição na tela do ponto de origem (topo-centro) SEM translação aplicada
@@ -796,10 +806,15 @@
             commit(true);
         }
 
-        // Mantém a receita visível e com escala confortável ao redimensionar a janela/painéis
+        // Mantém a receita visível e com escala confortável ao redimensionar a janela/painéis (coalescido em RAF)
         if (window.ResizeObserver) {
+            var pzResizeRaf = 0;
             new ResizeObserver(function () {
-                syncVisibleLayout();
+                if (pzResizeRaf) return;
+                pzResizeRaf = requestAnimationFrame(function () {
+                    pzResizeRaf = 0;
+                    syncVisibleLayout();
+                });
             }).observe(pane);
         }
 

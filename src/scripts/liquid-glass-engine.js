@@ -397,9 +397,17 @@
         }, { passive: true });
     }
 
-    // Adaptive over-paper contrast tone for zoom HUD & page nav pill
-    function syncOverPaperTone() {
-        const a4 = document.querySelector('.preview-pane .a4-page, .preview-pane .lme-bg-page, .preview-pane .a4-page-pro');
+    // Adaptive over-paper contrast tone for zoom HUD & page nav pill (coalesced & skipped when preview hidden)
+    let overPaperRaf = 0;
+    function syncOverPaperToneImmediate() {
+        overPaperRaf = 0;
+        if (!document.body || !document.body.classList.contains('logged-in')) return;
+        const cl = document.body.classList;
+        if (cl.contains('agenda-mode-active') || cl.contains('rt-mode-active') || cl.contains('manual-mode-active')) return;
+        const pane = document.querySelector('#app-interface > .preview-pane');
+        if (!pane || pane.offsetWidth === 0) return;
+
+        const a4 = pane.querySelector('.a4-page:not(.hidden):not(.page-inactive-pro), .lme-bg-page:not(.hidden):not(.page-inactive-pro), .a4-page-pro:not(.hidden):not(.page-inactive-pro)');
         const huds = [
             document.getElementById('pz-hud'),
             document.getElementById('pz-page-nav-hud')
@@ -407,9 +415,10 @@
 
         if (!a4 || huds.length === 0) return;
         const a4Rect = a4.getBoundingClientRect();
+        const hudRects = huds.map(h => h.getBoundingClientRect());
 
-        huds.forEach(hud => {
-            const r = hud.getBoundingClientRect();
+        huds.forEach((hud, idx) => {
+            const r = hudRects[idx];
             const overlaps =
                 r.width > 0 && a4Rect.width > 0 &&
                 r.left < a4Rect.right + 16 &&
@@ -418,6 +427,10 @@
                 r.bottom > a4Rect.top - 16;
             hud.classList.toggle('lg-over-paper', overlaps);
         });
+    }
+    function syncOverPaperTone() {
+        if (overPaperRaf) return;
+        overPaperRaf = requestAnimationFrame(syncOverPaperToneImmediate);
     }
 
     function registerElement(el, opts = {}) {
@@ -495,11 +508,19 @@
         ensureSceneStage();
 
         if (typeof ResizeObserver !== 'undefined') {
+            const pendingResizeTargets = new Set();
+            let resizeDebounceTimer = null;
             resizeObs = new ResizeObserver((entries) => {
-                for (const entry of entries) {
-                    applyFilterToElement(entry.target);
-                }
-                syncOverPaperTone();
+                for (const entry of entries) pendingResizeTargets.add(entry.target);
+                if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);
+                resizeDebounceTimer = setTimeout(() => {
+                    resizeDebounceTimer = null;
+                    requestAnimationFrame(() => {
+                        pendingResizeTargets.forEach((t) => applyFilterToElement(t));
+                        pendingResizeTargets.clear();
+                        syncOverPaperTone();
+                    });
+                }, 90);
             });
         }
 
@@ -511,7 +532,14 @@
         window.addEventListener('prescript:themechange', () => setTimeout(refreshAll, 20));
         window.addEventListener('prescript:accentchange', () => setTimeout(refreshAll, 20));
         window.addEventListener('prescript:blurchange', () => setTimeout(refreshAll, 20));
-        window.addEventListener('resize', () => syncOverPaperTone(), { passive: true });
+        let winResizeToneTimer = null;
+        window.addEventListener('resize', () => {
+            if (winResizeToneTimer) clearTimeout(winResizeToneTimer);
+            winResizeToneTimer = setTimeout(() => {
+                winResizeToneTimer = null;
+                syncOverPaperTone();
+            }, 110);
+        }, { passive: true });
         let wheelToneTimer = null;
         window.addEventListener('wheel', () => {
             if (wheelToneTimer) return;
@@ -521,9 +549,9 @@
             }, 140);
         }, { passive: true });
 
-        // Observe dynamic HUD or toast additions
+        // Observe dynamic HUD or toast additions (escopado a filhos diretos, sem subtree no body inteiro)
         if (typeof MutationObserver !== 'undefined' && document.body) {
-            const mo = new MutationObserver((mutations) => {
+            const handleAdded = (mutations) => {
                 let needsOverPaper = false;
                 for (const m of mutations) {
                     for (const node of m.addedNodes) {
@@ -545,8 +573,11 @@
                     }
                 }
                 if (needsOverPaper) syncOverPaperTone();
-            });
-            mo.observe(document.body, { childList: true, subtree: true });
+            };
+            const mo = new MutationObserver(handleAdded);
+            mo.observe(document.body, { childList: true });
+            const pane = document.querySelector('#app-interface > .preview-pane');
+            if (pane) mo.observe(pane, { childList: true });
         }
     }
 

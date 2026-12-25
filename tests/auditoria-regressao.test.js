@@ -232,3 +232,18 @@ test('Regressão: Splash Screen e animações funcionam em notebooks fracos e co
   assert.match(topoJs, /hardwareConcurrency < 2/, 'Topografia WebGL deve rodar em modo balanced em notebooks de 2-4 núcleos');
   assert.ok(lgCss.includes('html[data-motion="reduced"] *'), 'Wildcard global de reduced-motion deve ser restrito a html[data-motion="reduced"]');
 });
+
+test('Regressão: escala compacta 90% fluida multi-resolução sem distorção de impressão', () => {
+  const html = readSrc('index.html');
+  const css = readSrc('src/styles/ui-scale-compact.css');
+  const pz = readSrc('src/scripts/preview-zoom.js');
+
+  assert.match(html, /window\.PrescriptUIScale\s*=\s*\{/);
+  assert.match(html, /ui-scale-compact\.css/);
+  assert.match(css, /@media screen and \(min-width: 901px\)/);
+  assert.ok(!/@media\s+print\s*\{/.test(css), 'Escala compacta não deve afetar @media print');
+  assert.match(css, /--rail-exp-w:\s*clamp\(/, 'Largura da barra lateral deve ser proporcional via clamp()');
+  assert.match(css, /--pro-panel-w:\s*clamp\(/, 'Largura do painel de prescrição deve ser proporcional via clamp()');
+  assert.match(css, /--pane-left-exp:\s*calc\(/, 'Margem da prévia deve ser derivada das variáveis dos painéis');
+  assert.match(pz, /data-ui-scale.*compact/);
+});

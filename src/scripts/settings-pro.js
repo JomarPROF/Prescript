@@ -652,7 +652,22 @@
     }
 
     function positionAllSegmentedLenses(overlay) {
-        overlay.querySelectorAll('.sp-segmented').forEach(positionSegLens);
+        // Fase READ única seguida de fase WRITE única (elimina N reflows síncronos ao abrir Configurações)
+        const measurements = [];
+        overlay.querySelectorAll('.sp-segmented').forEach((seg) => {
+            const lens = seg.querySelector('.sp-seg-lens');
+            const active = seg.querySelector('.sp-segment-btn.is-active');
+            if (!lens || !active) return;
+            const w = active.offsetWidth;
+            if (w === 0) return;
+            measurements.push({ lens, left: active.offsetLeft, width: w });
+        });
+        for (let i = 0; i < measurements.length; i++) {
+            const m = measurements[i];
+            m.lens.style.transform = `translateX(${m.left}px)`;
+            m.lens.style.width = `${m.width}px`;
+            m.lens.classList.add('is-ready');
+        }
     }
 
     // ======================================================================
@@ -673,6 +688,7 @@
                 theme: val('sp-cfg-theme'),
                 accent: accentVal,
                 fontScale: segVal('sp-seg-font-scale'),
+                uiScale: segVal('sp-seg-ui-scale'),
                 motionMode: segVal('sp-seg-motion-mode'),
                 blur: val('sp-cfg-blur'),
                 sounds: val('sp-cfg-sounds')
@@ -795,6 +811,7 @@
         const theme = themeState ? themeState.mode : 'modern-executive';
         const accentId = themeState ? themeState.accent : 'blue';
         const fontScale = localStorage.getItem('cerebrum_preview_font_scale') || '100';
+        const uiScaleVal = window.PrescriptUIScale ? window.PrescriptUIScale.getMode() : (localStorage.getItem('prescript_ui_scale') || 'compact');
         const motionModeVal = window.PrescriptMotion ? window.PrescriptMotion.getMode() : (localStorage.getItem('prescript_motion_mode') || 'full');
         const blurActive = themeState ? themeState.blurEnabled : (localStorage.getItem('cerebrum_blur_disabled') !== 'true');
         const soundActive = localStorage.getItem('cerebrum_sound_enabled') === 'true';
@@ -1101,6 +1118,19 @@
                                                     { value: '110', label: '110%' },
                                                     { value: '120', label: '120%' }
                                                 ], fontScale, { mono: true, ariaLabel: 'Escala da fonte da receita' })}
+                                            </div>
+                                        </div>
+
+                                        <div class="sp-row">
+                                            <div class="sp-row-info">
+                                                <div class="sp-row-label">Escala da interface</div>
+                                                <div class="sp-row-desc">Ajusta a densidade dos painéis e da barra lateral para liberar mais espaço útil na tela.</div>
+                                            </div>
+                                            <div class="sp-row-control">
+                                                ${renderSegmented('sp-seg-ui-scale', [
+                                                    { value: 'compact', label: 'Compacta (90%)' },
+                                                    { value: 'standard', label: 'Padrão (100%)' }
+                                                ], uiScaleVal, { ariaLabel: 'Escala da interface' })}
                                             </div>
                                         </div>
 
@@ -2424,6 +2454,13 @@
             markDirty();
         });
 
+        setupSegmentedControl(overlay, '#sp-seg-ui-scale', (val) => {
+            if (window.PrescriptUIScale) window.PrescriptUIScale.setMode(val);
+            else try { localStorage.setItem('prescript_ui_scale', val); } catch (e) {}
+            playProSound('click');
+            markDirty();
+        });
+
         setupSegmentedControl(overlay, '#sp-seg-motion-mode', (val) => {
             if (window.PrescriptMotion) window.PrescriptMotion.setMode(val);
             else try { localStorage.setItem('prescript_motion_mode', val); } catch (e) {}
@@ -3357,6 +3394,8 @@
             overlay.querySelector('#sp-palette-dots .sp-swatch[data-accent-option="blue"]')?.click();
             setSegmentedValue(overlay, '#sp-seg-font-scale', '100');
             applyPreviewScale('100');
+            setSegmentedValue(overlay, '#sp-seg-ui-scale', 'compact');
+            if (window.PrescriptUIScale) window.PrescriptUIScale.setMode('compact');
             setSegmentedValue(overlay, '#sp-seg-motion-mode', 'full');
             if (window.PrescriptMotion) window.PrescriptMotion.setMode('full');
             setSwitchValue(overlay, 'sp-cfg-blur', true);
@@ -3409,6 +3448,10 @@
             overlay.querySelector(`#sp-palette-dots .sp-swatch[data-accent-option="${snap.accent}"]`)?.click();
             setSegmentedValue(overlay, '#sp-seg-font-scale', snap.fontScale);
             applyPreviewScale(snap.fontScale);
+            if (snap.uiScale) {
+                setSegmentedValue(overlay, '#sp-seg-ui-scale', snap.uiScale);
+                if (window.PrescriptUIScale) window.PrescriptUIScale.setMode(snap.uiScale);
+            }
             if (snap.motionMode) {
                 setSegmentedValue(overlay, '#sp-seg-motion-mode', snap.motionMode);
                 if (window.PrescriptMotion) window.PrescriptMotion.setMode(snap.motionMode);
@@ -3636,6 +3679,12 @@
 
         const activeScaleBtn = document.querySelector('#sp-seg-font-scale .sp-segment-btn.is-active');
         if (activeScaleBtn) applyPreviewScale(activeScaleBtn.dataset.val);
+
+        const activeUiScaleBtn = document.querySelector('#sp-seg-ui-scale .sp-seg-btn.is-active');
+        if (activeUiScaleBtn && activeUiScaleBtn.dataset.val) {
+            if (window.PrescriptUIScale) window.PrescriptUIScale.setMode(activeUiScaleBtn.dataset.val);
+            else try { localStorage.setItem('prescript_ui_scale', activeUiScaleBtn.dataset.val); } catch (e) {}
+        }
 
         const activeMotionBtn = document.querySelector('#sp-seg-motion-mode .sp-seg-btn.is-active');
         if (activeMotionBtn && activeMotionBtn.dataset.val) {
@@ -3898,10 +3947,11 @@
         }
     });
 
-    if (typeof MutationObserver !== 'undefined') {
-        const proObserver = new MutationObserver(() => {
-            const floatBtn = document.getElementById('btn-float-settings');
-            if (floatBtn && !floatBtn._proHooked) {
+    function hookSettingsTriggers() {
+        let allHooked = true;
+        const floatBtn = document.getElementById('btn-float-settings');
+        if (floatBtn) {
+            if (!floatBtn._proHooked) {
                 floatBtn._proHooked = true;
                 floatBtn.onclick = (e) => {
                     e.preventDefault();
@@ -3909,11 +3959,27 @@
                     openSettingsPro();
                 };
             }
-            if (window.App && window.App.openSettings !== openSettingsPro) {
+        } else {
+            allHooked = false;
+        }
+        if (window.App) {
+            if (window.App.openSettings !== openSettingsPro) {
                 window.App.openSettings = function (tab, unitId) { openSettingsPro(tab, unitId); };
             }
+        } else {
+            allHooked = false;
+        }
+        return allHooked;
+    }
+
+    if (!hookSettingsTriggers() && typeof MutationObserver !== 'undefined' && document.body) {
+        const proObserver = new MutationObserver(() => {
+            if (hookSettingsTriggers()) {
+                proObserver.disconnect();
+            }
         });
-        proObserver.observe(document.documentElement, { childList: true, subtree: true });
+        proObserver.observe(document.body, { childList: true });
+        setTimeout(() => { hookSettingsTriggers(); proObserver.disconnect(); }, 5000);
     }
 
     function restoreInitialSettings() {

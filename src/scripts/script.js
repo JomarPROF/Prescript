@@ -1216,7 +1216,7 @@ const App = {
 
     injectGlobalUIStyles() {
         const style = document.createElement('style');
-        style.innerHTML = `*{-webkit-font-smoothing:antialiased!important;-moz-osx-font-smoothing:grayscale!important;text-rendering:optimizeLegibility!important}::selection{background:rgba(56,189,248,.3)!important;color:#f8fafc!important}.hidden{display:none!important}#loading-screen.hidden,#login-screen.hidden{display:none!important;pointer-events:none!important;visibility:hidden!important;z-index:-99999!important;opacity:0!important;width:0!important;height:0!important}#loading-screen{position:fixed!important;inset:0!important;z-index:999999!important;background:radial-gradient(circle at 50% 50%,rgba(15,23,42,.95) 0,rgba(2,6,23,.98) 100%)!important;backdrop-filter:blur(10px)!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;transition:opacity .5s ease!important}/* #loading-screen * allowed */#loading-screen::before{content:'';display:block;width:60px;height:60px;border-radius:50%;border:4px solid rgba(56,189,248,.1);border-top-color:#38bdf8;animation:spin 1s linear infinite;margin-bottom:20px}#loading-screen::after{content:'AUTENTICANDO E PREPARANDO...';display:block;color:#38bdf8;font-family:'Inter',sans-serif;font-size:.9rem;letter-spacing:4px;font-weight:600;animation:pulseText 2s infinite}#settings-modal{background:rgba(2,6,23,.8)!important;backdrop-filter:blur(12px)!important}#settings-modal .modal-content{background:linear-gradient(145deg,rgba(30,41,59,.9),rgba(15,23,42,.95))!important;border:1px solid rgba(255,255,255,.1)!important;box-shadow:0 20px 50px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.1)!important;border-radius:24px!important;color:#f8fafc!important;padding:40px!important;animation:modalScaleIn .5s cubic-bezier(.16,1,.3,1) forwards!important;max-width:800px!important;will-change:transform,opacity}.settings-tabs{display:flex;background:rgba(0,0,0,.4);border-radius:14px;padding:6px;gap:6px;margin-bottom:30px;box-shadow:inset 0 2px 5px rgba(0,0,0,.5);overflow-x:auto}.settings-tabs::-webkit-scrollbar{display:none}.settings-tab-btn{flex:1;background:0 0!important;color:#94a3b8!important;border:none!important;border-radius:10px!important;padding:12px 15px!important;font-weight:600!important;cursor:pointer;transition:all .3s!important;white-space:nowrap}.settings-tab-btn:hover{color:#f8fafc!important}.settings-tab-btn.active{background:rgba(56,189,248,.15)!important;color:#38bdf8!important;box-shadow:0 4px 10px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.1)!important}html{scroll-behavior:smooth}@keyframes appRevealPro{0%{opacity:0;transform:scale(.98) translateY(10px)}100%{opacity:1;transform:scale(1) translateY(0)}}.app-fade-in{animation:appRevealPro .6s cubic-bezier(.16,1,.3,1) forwards!important;will-change:transform,opacity}.action-icon,.btn-icon,button{transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s ease,background .2s ease!important;position:relative;will-change:transform}.action-icon:active,.btn-icon:active,button:active{transform:scale(.92)!important;box-shadow:inset 0 4px 10px rgba(0,0,0,.3)!important}@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulseText{0%,100%{opacity:.5}50%{opacity:1}}.custom-checkbox-wrapper input:checked+.custom-checkmark{animation:checkPop .4s cubic-bezier(.175,.885,.32,1.275) forwards!important;background-color:#38bdf8!important;border-color:#38bdf8!important}@keyframes checkPop{0%{transform:scale(.8)}50%{transform:scale(1.1)}100%{transform:scale(1)}}.toast-notification{animation:toastSlideIn .5s cubic-bezier(.16,1,.3,1) forwards!important;box-shadow:0 15px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.1)!important;backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,.15);will-change:transform,opacity;z-index:9999999!important}.toast-notification.hiding{animation:toastSlideOut .4s cubic-bezier(.4,0,1,1) forwards!important}@keyframes toastSlideIn{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}@keyframes toastSlideOut{to{transform:translateX(120%);opacity:0}}`;
+        style.innerHTML = `*{-webkit-font-smoothing:antialiased!important;-moz-osx-font-smoothing:grayscale!important}::selection{background:rgba(56,189,248,.3)!important;color:#f8fafc!important}.hidden{display:none!important}#loading-screen.hidden,#login-screen.hidden{display:none!important;pointer-events:none!important;visibility:hidden!important;z-index:-99999!important;opacity:0!important;width:0!important;height:0!important}body.logged-in #login-screen *,body.logged-in #prescript-parallax-stage *{animation-play-state:paused!important;will-change:auto!important}#loading-screen{position:fixed!important;inset:0!important;z-index:999999!important;background:radial-gradient(circle at 50% 50%,rgba(15,23,42,.95) 0,rgba(2,6,23,.98) 100%)!important;backdrop-filter:blur(10px)!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;transition:opacity .5s ease!important}/* #loading-screen * allowed */#loading-screen::before{content:'';display:block;width:60px;height:60px;border-radius:50%;border:4px solid rgba(56,189,248,.1);border-top-color:#38bdf8;animation:spin 1s linear infinite;margin-bottom:20px}#loading-screen::after{content:'AUTENTICANDO E PREPARANDO...';display:block;color:#38bdf8;font-family:'Inter',sans-serif;font-size:.9rem;letter-spacing:4px;font-weight:600;animation:pulseText 2s infinite}#settings-modal{background:rgba(2,6,23,.8)!important;backdrop-filter:blur(12px)!important}#settings-modal .modal-content{background:linear-gradient(145deg,rgba(30,41,59,.9),rgba(15,23,42,.95))!important;border:1px solid rgba(255,255,255,.1)!important;box-shadow:0 20px 50px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.1)!important;border-radius:24px!important;color:#f8fafc!important;padding:40px!important;animation:modalScaleIn .5s cubic-bezier(.16,1,.3,1) forwards!important;max-width:800px!important}.settings-tabs{display:flex;background:rgba(0,0,0,.4);border-radius:14px;padding:6px;gap:6px;margin-bottom:30px;box-shadow:inset 0 2px 5px rgba(0,0,0,.5);overflow-x:auto}.settings-tabs::-webkit-scrollbar{display:none}.settings-tab-btn{flex:1;background:0 0!important;color:#94a3b8!important;border:none!important;border-radius:10px!important;padding:12px 15px!important;font-weight:600!important;cursor:pointer;transition:all .3s!important;white-space:nowrap}.settings-tab-btn:hover{color:#f8fafc!important}.settings-tab-btn.active{background:rgba(56,189,248,.15)!important;color:#38bdf8!important;box-shadow:0 4px 10px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.1)!important}html{scroll-behavior:smooth}@keyframes appRevealPro{0%{opacity:0;transform:scale(.98) translateY(10px)}100%{opacity:1;transform:scale(1) translateY(0)}}.app-fade-in{animation:appRevealPro .6s cubic-bezier(.16,1,.3,1) forwards!important}.action-icon,.btn-icon,button{transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s ease,background .2s ease!important;position:relative}.action-icon:active,.btn-icon:active,button:active{transform:scale(.92)!important;box-shadow:inset 0 4px 10px rgba(0,0,0,.3)!important}@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulseText{0%,100%{opacity:.5}50%{opacity:1}}.custom-checkbox-wrapper input:checked+.custom-checkmark{animation:checkPop .4s cubic-bezier(.175,.885,.32,1.275) forwards!important;background-color:#38bdf8!important;border-color:#38bdf8!important}@keyframes checkPop{0%{transform:scale(.8)}50%{transform:scale(1.1)}100%{transform:scale(1)}}.toast-notification{animation:toastSlideIn .5s cubic-bezier(.16,1,.3,1) forwards!important;box-shadow:0 15px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.1)!important;backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,.15);z-index:9999999!important}.toast-notification.hiding{animation:toastSlideOut .4s cubic-bezier(.4,0,1,1) forwards!important}@keyframes toastSlideIn{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}@keyframes toastSlideOut{to{transform:translateX(120%);opacity:0}}`;
         document.head.appendChild(style);
     },
 
@@ -1416,13 +1416,23 @@ injectLoginStyles() {
         document.head.appendChild(style);
 
         // =========================================================
-        // 🚀 SCRIPTS PRINCIPAIS (ALTA VELOCIDADE)
+        // 🚀 SCRIPTS PRINCIPAIS (ALTA VELOCIDADE — ESCOPADO AO LOGIN)
         // =========================================================
         setTimeout(() => {
+            const isLoginVisible = () => {
+                if (document.body && document.body.classList.contains('logged-in')) return false;
+                if (document.documentElement.getAttribute('data-screen') === 'app') return false;
+                const ls = document.getElementById('login-screen');
+                return !!(ls && !ls.classList.contains('hidden'));
+            };
+
             const safeDOMModifier = () => {
                 try {
-                    // 1. ESCONDE A LISTA DE UNIDADES
-                    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+                    const loginRoot = document.getElementById('login-screen');
+                    if (!loginRoot || !isLoginVisible()) return;
+
+                    // 1. ESCONDE A LISTA DE UNIDADES (somente dentro de #login-screen, sem varrer o app inteiro)
+                    const walker = document.createTreeWalker(loginRoot, NodeFilter.SHOW_TEXT, null, false);
                     let node;
                     while ((node = walker.nextNode())) {
                         const text = node.nodeValue ? node.nodeValue.toUpperCase() : '';
@@ -1440,8 +1450,8 @@ injectLoginStyles() {
                         }
                     }
 
-                    // 2. INJEÇÃO DA LOGO OFICIAL 3D LIQUID GLASS
-                    const logoWrappers = document.querySelectorAll('.brand-icon-wrapper, [class*="logo-wrapper"]');
+                    // 2. INJEÇÃO DA LOGO OFICIAL 3D LIQUID GLASS (escopada ao login)
+                    const logoWrappers = loginRoot.querySelectorAll('.brand-icon-wrapper, [class*="logo-wrapper"]');
                     logoWrappers.forEach(wrap => {
                         if (!wrap.dataset.logoInjected) {
                             wrap.dataset.logoInjected = 'true';
@@ -1484,12 +1494,16 @@ injectLoginStyles() {
 
             safeDOMModifier();
             
-            let debounceTimer;
-            const observer = new MutationObserver(() => { 
-                clearTimeout(debounceTimer); 
-                debounceTimer = setTimeout(safeDOMModifier, 50); 
-            });
-            observer.observe(document.body, { childList: true, subtree: true });
+            const loginScreenTarget = document.getElementById('login-screen');
+            if (loginScreenTarget) {
+                let debounceTimer;
+                const observer = new MutationObserver(() => {
+                    if (!isLoginVisible()) return;
+                    clearTimeout(debounceTimer);
+                    debounceTimer = setTimeout(safeDOMModifier, 100);
+                });
+                observer.observe(loginScreenTarget, { childList: true, subtree: true });
+            }
 
             // --- 4. REDE NEURAL 2D DESATIVADA (CENÁRIO PARALLAX 3D NATIVO + RIPPLE ATIVO) ---
             const existingNeuralCanvas = document.getElementById('neural-bg-canvas');
@@ -1497,28 +1511,28 @@ injectLoginStyles() {
 
             let mouse = { x: -1000, y: -1000 };
             let ticking = false;
-                document.addEventListener('mousemove', (e) => {
-                    mouse.x = e.clientX; mouse.y = e.clientY;
-                    if (!ticking) {
-                        window.requestAnimationFrame(() => {
-                            const containers = document.querySelectorAll('#login-screen .login-container, [class*="offline-container"], #login-screen .form-container');
-                            containers.forEach(container => {
-                                const r = container.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; 
-                                container.style.setProperty('--rx', `${-((e.clientY - cy) / (r.height / 2)) * 2}deg`); 
-                                container.style.setProperty('--ry', `${((e.clientX - cx) / (r.width / 2)) * 2}deg`); 
-                                container.style.setProperty('--mx', `${e.clientX - r.left}px`); 
-                                container.style.setProperty('--my', `${e.clientY - r.top}px`); 
-                            });
-
-                            // Movimentação do logotipo conforme o mouse desativada a pedido do usuário
-                            ticking = false;
-                        }); ticking = true;
-                    }
-                });
-                
-                document.addEventListener('mouseleave', () => {
-                    // Sem movimentação do logotipo ao sair da tela
-                });
+            document.addEventListener('mousemove', (e) => {
+                // Pausa 100% quando estiver dentro da Central de Prescrições (evita reflow e style recalc em idle/hover!)
+                if (!isLoginVisible()) return;
+                mouse.x = e.clientX; mouse.y = e.clientY;
+                if (!ticking) {
+                    ticking = true;
+                    window.requestAnimationFrame(() => {
+                        ticking = false;
+                        if (!isLoginVisible()) return;
+                        const containers = document.querySelectorAll('#login-screen .login-container, #login-screen [class*="offline-container"], #login-screen .form-container');
+                        containers.forEach(container => {
+                            const r = container.getBoundingClientRect();
+                            if (r.width <= 0 || r.height <= 0) return;
+                            const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
+                            container.style.setProperty('--rx', `${-((mouse.y - cy) / (r.height / 2)) * 2}deg`);
+                            container.style.setProperty('--ry', `${((mouse.x - cx) / (r.width / 2)) * 2}deg`);
+                            container.style.setProperty('--mx', `${mouse.x - r.left}px`);
+                            container.style.setProperty('--my', `${mouse.y - r.top}px`);
+                        });
+                    });
+                }
+            }, { passive: true });
         }, 50); 
     },
 
@@ -1563,7 +1577,6 @@ injectLoginStyles() {
                 transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease !important; 
                 box-shadow: 0 5px 15px rgba(0,0,0,0.5) !important; 
                 opacity: 0; transform: translateX(-40px) scale(0.8); 
-                will-change: transform, opacity;
             }
             body.show-action-icons .float-action-btn { opacity: 1; transform: translateX(0) scale(1); }
             /* ... */
@@ -11481,21 +11494,6 @@ setTimeout(() => {
         }
     });
 
-    // Failsafe Automático para a Barra Neon
-    setInterval(() => {
-        if (document.body.classList.contains('hide-floating-menu')) {
-            const activeModals = document.querySelectorAll('#ent-settings-overlay, #macos-settings-overlay, #neo-settings-overlay, #advanced-settings-modal, #exams-modal, #lme-modal, #stats-modal, #timeline-modal, #import-agenda-modal');
-            const isDrawerOpen = Boolean(window.ProntuarioPanel && window.ProntuarioPanel.activeView === 'prontuario');
-            let isReallyBlocked = false;
-            activeModals.forEach(m => { if (m.style.display !== 'none') isReallyBlocked = true; });
-            if (isDrawerOpen) isReallyBlocked = true;
-
-            if (!isReallyBlocked) {
-                document.body.classList.remove('hide-floating-menu');
-            }
-        }
-    }, 1000);
-
 }, 1500);
 // =========================================================================
 // 🛡️ PATCH DE SEGURANÇA: EXCLUSÃO DE BANCO DE DADOS COM SENHA
@@ -12140,21 +12138,6 @@ setTimeout(() => {
             App.closeSettings();
         }
     });
-
-    // Failsafe Automático para a Barra Neon
-    setInterval(() => {
-        if (document.body.classList.contains('hide-floating-menu')) {
-            const activeModals = document.querySelectorAll('#ent-settings-overlay, #macos-settings-overlay, #neo-settings-overlay, #advanced-settings-modal, #exams-modal, #lme-modal, #stats-modal, #timeline-modal, #import-agenda-modal');
-            const isDrawerOpen = Boolean(window.ProntuarioPanel && window.ProntuarioPanel.activeView === 'prontuario');
-            let isReallyBlocked = false;
-            activeModals.forEach(m => { if (m.style.display !== 'none') isReallyBlocked = true; });
-            if (isDrawerOpen) isReallyBlocked = true;
-
-            if (!isReallyBlocked) {
-                document.body.classList.remove('hide-floating-menu');
-            }
-        }
-    }, 1000);
 
 }, 1500);
 // =========================================================================
@@ -12869,18 +12852,17 @@ setTimeout(() => {
     });
 
     setInterval(() => {
-        if (document.body.classList.contains('hide-floating-menu')) {
-            const activeModals = document.querySelectorAll('#ent-settings-overlay, #macos-settings-overlay, #neo-settings-overlay, #advanced-settings-modal, #exams-modal, #lme-modal, #stats-modal, #timeline-modal, #import-agenda-modal, #wipe-db-modal');
-            const isDrawerOpen = Boolean(window.ProntuarioPanel && window.ProntuarioPanel.activeView === 'prontuario');
-            let isReallyBlocked = false;
+        if (!document.body || !document.body.classList.contains('hide-floating-menu')) return;
+        const activeModals = document.querySelectorAll('#ent-settings-overlay, #macos-settings-overlay, #neo-settings-overlay, #advanced-settings-modal, #exams-modal, #lme-modal, #stats-modal, #timeline-modal, #import-agenda-modal, #wipe-db-modal');
+        const isDrawerOpen = Boolean(window.ProntuarioPanel && window.ProntuarioPanel.activeView === 'prontuario');
+        let isReallyBlocked = isDrawerOpen;
+        if (!isReallyBlocked) {
             activeModals.forEach(m => { if (m.style.display !== 'none') isReallyBlocked = true; });
-            if (isDrawerOpen) isReallyBlocked = true;
-
-            if (!isReallyBlocked) {
-                document.body.classList.remove('hide-floating-menu');
-            }
         }
-    }, 1000);
+        if (!isReallyBlocked) {
+            document.body.classList.remove('hide-floating-menu');
+        }
+    }, 3000);
 
 }, 1500);
 // =========================================================================
@@ -13303,30 +13285,14 @@ setTimeout(() => {
     document.addEventListener('click', (e) => { if (e.target.id === 'ent-settings-overlay') App.closeSettings(); });
 
     // =====================================================================
-    // 🚨 5. HARMONIZAÇÃO DO BOTÃO IMPRIMIR E REGISTRAR
+    // 🚨 5. HARMONIZAÇÃO DO BOTÃO IMPRIMIR E REGISTRAR (em fluxo flex via CSS)
     // =====================================================================
     const printBtn = document.querySelector('button[onclick*="printAndSave"]');
     if (printBtn) {
         const wrapper = printBtn.parentElement;
         if (wrapper) {
-            wrapper.className = 'pro-dock';
-            wrapper.style.cssText = `
-                position: absolute !important;
-                bottom: 20px !important;
-                left: 85px !important;
-                right: 20px !important;
-                background: transparent !important;
-                border: none !important;
-                box-shadow: none !important;
-                backdrop-filter: none !important;
-                -webkit-backdrop-filter: none !important;
-                padding: 0 !important;
-                z-index: 100 !important;
-                display: flex !important;
-                flex-direction: column !important;
-                gap: 0 !important;
-                overflow: visible !important;
-            `;
+            wrapper.className = 'pro-dock pro-sidebar-footer';
+            wrapper.style.cssText = '';
             const titleSpan = wrapper.querySelector('.print-tip-text');
             if (titleSpan) titleSpan.remove();
 
@@ -14140,39 +14106,14 @@ setTimeout(() => {
     `;
 }, 1500);
 // =========================================================================
-// 🤖 ROBÔ INVISÍVEL: AUTO-CORRETOR DE Z-INDEX E DATA (RODA EM BACKGROUND)
+// 🤖 AUTO-CORRETOR DE Z-INDEX (EXECUÇÃO ÚNICA — DATA JÁ É NATIVA EM masterPrescription)
 // =========================================================================
-setInterval(() => {
-    // 1. Antiga gaveta removida (ProntuarioPanel integrado)
-    
-    // Força o Botão de Perfil a ficar numa camada muito inferior
+setTimeout(() => {
     const perfil = document.getElementById('top-profile-module');
     if (perfil && perfil.style.zIndex !== '1000') {
         perfil.style.setProperty('z-index', '1000', 'important');
     }
-
-    // 2. A MÁGICA DA DATA: Lê o seu botão de configurações original
-    if (window.App && window.App.config && window.App.config.onlyFirstDate) {
-        // Pega todas as folhas geradas na tela
-        const paginas = document.querySelectorAll('.a4-page');
-        
-        paginas.forEach(pagina => {
-            // Conta os quadrantes (as 4 vias) dentro da folha
-            const vias = pagina.querySelectorAll('.quadrante');
-            
-            if (vias.length === 4) {
-                // Deixa a via 0 (primeira) em paz. Altera apenas a 1, 2 e 3 (Cópias)
-                for (let i = 1; i < 4; i++) {
-                    const caixaData = vias[i].querySelector('.date-right');
-                    // Se a data já não estiver com tracinhos, ele substitui
-                    if (caixaData && !caixaData.innerText.includes('_____/_____/______')) {
-                        caixaData.innerHTML = 'Feira de Santana, _____/_____/______';
-                    }
-                }
-            }
-        });
-    }
-}, 500); // O robô vigia a tela a cada meio segundo
+}, 1800);
 // =========================================================================
 // 🚑 CEREBRUM RESCUE PATCH: CORRIGE O INTERNAMENTO (1 VIA ÚNICA E ALINHADA)
 // =========================================================================
@@ -15380,56 +15321,7 @@ setTimeout(() => {
         }
         style.innerHTML = `.ward-item-text { white-space: normal !important; }`;
 
-        // 2. INJETOR EXCLUSIVO PARA A ABA DE USUÁRIOS NO MENU DE CONFIGURAÇÕES
-        setInterval(() => {
-            try {
-                // Procura o Modal de Configurações aberto
-                const configModal = document.getElementById('config-modal') || document.querySelector('.config-modal') || document.getElementById('settings-modal');
-                
-                if (configModal && configModal.style.display !== 'none' && !document.getElementById('auto-date-config-wrapper')) {
-                    
-                    // Procura especificamente a aba ou sessão de "Usuários"
-                    // (Tenta por IDs comuns que você possa ter usado)
-                    let targetTab = document.getElementById('tab-user') || 
-                                    document.getElementById('config-usuarios') || 
-                                    document.getElementById('usuarios') || 
-                                    document.getElementById('user-settings');
-                    
-                    // Se não achar por ID, procura a div que contenha o texto "Usuário" ou "CRM"
-                    if (!targetTab) {
-                        const sections = configModal.querySelectorAll('div, section, form');
-                        targetTab = Array.from(sections).find(el => {
-                            const txt = el.textContent.toLowerCase();
-                            return (txt.includes('usuário') || txt.includes('usuario') || txt.includes('dados do médico')) && el.children.length > 0;
-                        });
-                    }
-
-                    // Se por algum motivo não achar a aba de usuários, joga no corpo do modal
-                    const finalTarget = targetTab || configModal.querySelector('.modal-body') || configModal.querySelector('form') || configModal;
-
-                    const wrapper = document.createElement('div');
-                    wrapper.id = 'auto-date-config-wrapper';
-                    // Estilo idêntico a opções de formulário profissionais
-                    wrapper.style.cssText = 'margin-top: 15px; padding: 10px 15px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid #334155; display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box;';
-                    
-                    const isChecked = localStorage.getItem('cerebrum_auto_date') !== 'false' ? 'checked' : '';
-                    
-                    wrapper.innerHTML = `
-                        <input type="checkbox" id="chk-auto-date-config" ${isChecked} style="width: 18px; height: 18px; cursor: pointer; margin: 0; accent-color: #3b82f6;">
-                        <label for="chk-auto-date-config" style="color: inherit; cursor: pointer; font-size: 14px; font-weight: 600; margin: 0;">
-                            🗓️ Ativar "Data" por padrão em novas receitas
-                        </label>
-                    `;
-
-                    // Salva na memória do navegador na mesma hora que você clica
-                    wrapper.querySelector('input').addEventListener('change', (e) => {
-                        localStorage.setItem('cerebrum_auto_date', e.target.checked ? 'true' : 'false');
-                    });
-
-                    finalTarget.appendChild(wrapper);
-                }
-            } catch(e) {}
-        }, 1500); // Roda a cada 1.5s no fundo sem pesar o sistema
+        // 2. Auto-date gerenciado nativamente por SettingsPro (sem polling legado de 1.5s)
 
         // 3. BOTÕES E MÓDULO SOS: Mantém #add-btn e #cancel-edit intactos no container Liquid Glass
         if (!document.getElementById('btn-sos-module')) {
@@ -18286,11 +18178,8 @@ setTimeout(() => {
             }
         };
 
-        // Executa imediatamente
+        // Executa uma única vez (sem polling contínuo de 1s que disparava MutationObservers)
         limparFundoImpressao();
-        
-        // Deixa o vigia a rodar a cada 1 segundo para garantir que o sistema não volta a pintar o fundo
-        setInterval(limparFundoImpressao, 1000);
     }
 }, 2000); // Aguarda 2 segundos para o sistema montar a tela
 // =========================================================================
@@ -18335,11 +18224,8 @@ setTimeout(() => {
             }
         };
 
-        // Dispara a limpeza e atualização imediata
+        // Dispara a limpeza e atualização uma única vez (sem mutar DOM a cada 1s)
         limparFundoTeimoso();
-        
-        // Atualiza periodicamente para manter o alinhamento
-        setInterval(limparFundoTeimoso, 1000);
     }
 }, 500);
 // =========================================================================
@@ -19478,7 +19364,8 @@ setTimeout(() => {
         }
     });
 
-    configObserver.observe(document.body, { childList: true, subtree: true });
+    // Observa apenas filhos diretos do body (onde modais de configuração são montados)
+    configObserver.observe(document.body, { childList: true });
 
     // 7. Arranque Inicial do Cadeado
     setTimeout(() => {
@@ -19768,34 +19655,8 @@ setTimeout(() => {
 
 })();
 // =========================================================================
-// 🧹 MÓDULO V810: VASSOURA DEFINITIVA ANTI-DUPLICATAS (MENU CADEADO)
+// 🧹 MÓDULO V810: VASSOURA LEGADA DESATIVADA (SettingsPro substituiu modal antigo)
 // =========================================================================
-(function() {
-    // Um varredor que roda a cada 400ms sem pesar na memória
-    setInterval(function() {
-        var userTab = document.getElementById('e-tab-user') || document.getElementById('tab-user');
-        
-        if (userTab) {
-            // Pega todas as caixas de configuração dentro da aba "Usuários"
-            var sections = userTab.querySelectorAll('.ent-section');
-            var lockBoxCount = 0;
-
-            for (var i = 0; i < sections.length; i++) {
-                var htmlContent = sections[i].innerHTML.toLowerCase();
-                
-                // Identifica se a caixa pertence às opções do Cadeado
-                if ((htmlContent.includes('ocultar botão') || htmlContent.includes('edição livre')) && htmlContent.includes('cadeado')) {
-                    lockBoxCount++;
-                    
-                    // Se for a segunda, terceira ou quarta caixa... ele desintegra!
-                    if (lockBoxCount > 1) {
-                        sections[i].remove();
-                    }
-                }
-            }
-        }
-    }, 400); 
-})();
 // =========================================================================
 // 🛡️ PATCH V950: ALINHAMENTO VISUAL PERFEITO DAS OPÇÕES DO CADEADO
 // =========================================================================
@@ -19834,20 +19695,18 @@ setTimeout(function() {
     `;
     document.head.appendChild(style);
 
-    // 2. O VIGIA DE MEMÓRIA (Aplica a regra na raiz do site)
+    // 2. O VIGIA DE MEMÓRIA (orientado a evento, sem polling de 500ms)
     var applyPadlockVisibility = function() {
         var isHidden = localStorage.getItem('cerebrum_lock_hidden') === 'true';
-        if (isHidden) {
-            document.body.classList.add('force-hide-padlocks');
-        } else {
-            document.body.classList.remove('force-hide-padlocks');
-        }
+        document.body.classList.toggle('force-hide-padlocks', isHidden);
     };
     applyPadlockVisibility();
-    setInterval(applyPadlockVisibility, 500);
+    window.addEventListener('storage', function(e) {
+        if (e.key === 'cerebrum_lock_hidden') applyPadlockVisibility();
+    });
 
-    // 3. INJETOR DO MENU NA ABA USUÁRIO (AGORA COM VISUAL 100% NATIVO)
-    setInterval(function() {
+    // 3. INJETOR LEGADO DESATIVADO (SettingsPro substituiu #ent-settings-overlay)
+    if (false) setInterval(function() {
         try {
             var configModal = document.getElementById('ent-settings-overlay') || document.querySelector('.ent-window') || document.getElementById('config-modal');
             
@@ -21687,15 +21546,15 @@ setTimeout(function() {
 
 }, 2000); // 2 segundos é suficiente
 // =========================================================================
-// 🚀 PATCH V2100: O PORTAL SUPREMO (ANTI-CONFLITOS E ANTI-3D)
+// 🚀 PATCH V2100: O PORTAL SUPREMO (EXECUÇÃO ÚNICA COM AUTO-DESLIGAMENTO)
 // =========================================================================
-setInterval(function() {
+const __portalV2100Timer = setInterval(function() {
     if (typeof App === 'undefined') return;
 
-    // 1. CAÇA E DESTRÓI A CAIXA ANTIGA DEFEITUOSA CONTINUAMENTE
+    // 1. CAÇA E DESTRÓI A CAIXA ANTIGA DEFEITUOSA
     const oldBox = document.getElementById('suggestions-box');
     if (oldBox) {
-        oldBox.remove(); // Extinção total
+        oldBox.remove();
     }
 
     // 2. REMOVE ESTILOS LEGADOS SE EXISTIREM (Estilização Liquid Glass unificada em prescription-liquid-glass.css)
@@ -21704,7 +21563,11 @@ setInterval(function() {
         if (el) el.remove();
     });
 
-    // 3. SEQUESTRA A FUNÇÃO E IMPEDE QUE CÓDIGOS ANTIGOS A SOBRESCREVAM
+    // 3. SEQUESTRA A FUNÇÃO UMA ÚNICA VEZ E ENCERRA O TIMER
+    if (App.handleAutocomplete && App.handleAutocomplete.isPortalV2100) {
+        clearInterval(__portalV2100Timer);
+        return;
+    }
     if (!App.handleAutocomplete || !App.handleAutocomplete.isPortalV2100) {
         const formatTitleCase = (str) => {
             const lowerWords = new Set(['de', 'da', 'do', 'dos', 'das', 'e']);
@@ -22336,21 +22199,12 @@ setTimeout(function() {
         document.head.appendChild(style);
     }
 
-    // 2. RADAR MAGNÉTICO (60 FRAMES POR SEGUNDO)
-    // Esta função persegue a folha branca na tela e cola o botão nela
-    function trackPaper() {
+    // 2. Sincronização única de cadeado legado (sem loop infinito requestAnimationFrame 60fps!)
+    function trackPaperOnce() {
         const lockBtn = document.getElementById('cadeado-coroa-btn') || document.getElementById('final-lock-btn') || document.getElementById('smart-lock-btn');
-        
-        // Caça a folha que está atualmente visível (Receita, LME ou Internamento)
         const activePage = document.querySelector('.a4-page:not(.hidden), .lme-bg-page:not(.hidden), .ward-print-wrapper:not(.hidden) .ward-landscape-page');
-        
         if (lockBtn && activePage) {
-            // Se o cadeado ainda não estiver dentro da página atual, move ele para lá
-            if (lockBtn.parentElement !== activePage) {
-                activePage.appendChild(lockBtn);
-            }
-            
-            // O cadeado agora faz parte da página e sofrerá as mesmas alterações de zoom!
+            if (lockBtn.parentElement !== activePage) activePage.appendChild(lockBtn);
             lockBtn.style.setProperty('position', 'absolute', 'important');
             lockBtn.style.setProperty('top', '25px', 'important');
             lockBtn.style.setProperty('right', '35px', 'important');
@@ -22358,48 +22212,20 @@ setTimeout(function() {
             lockBtn.style.setProperty('z-index', '999999', 'important');
             lockBtn.style.transform = '';
         }
-        
-        // Loop infinito super leve sincronizado com a placa de vídeo
-        requestAnimationFrame(trackPaper);
     }
+    trackPaperOnce();
 
-    // Liga o Radar
-    requestAnimationFrame(trackPaper);
-
-}, 2500); // Entra aos 2.5s para garantir que todos os remendos antigos já carregaram
+}, 2500);
 // =========================================================================
-// ⚔️ PATCH V3000: HIGHLANDER (O EXTERMINADOR DE CLONES DO CADEADO)
+// ⚔️ PATCH V3000: HIGHLANDER (EXECUÇÃO ÚNICA — SEM POLLING 400ms)
 // =========================================================================
-setInterval(function() {
+setTimeout(function() {
     if (typeof document === 'undefined') return;
-
-    // 1. Caça todos os IDs de cadeados que criámos na nossa jornada
     var possibleLocks = document.querySelectorAll('#cadeado-coroa-btn, #final-lock-btn, #smart-lock-btn, #neo-lock-btn, #editor-lock-btn, #omega-lock-btn, #imortal-lock-btn, #titan-lock-btn, #cadeado-supremo-btn');
-
-    // 2. Se o sistema detetar que há mais do que 1 cadeado vivo na tela...
-    if (possibleLocks.length > 1) {
-        // O primeiro (index 0) sobrevive, todos os outros são vaporizados
-        for (var i = 1; i < possibleLocks.length; i++) {
-            possibleLocks[i].remove();
-        }
-    }
-    
-    // 3. Aproveita para limpar também possíveis clones da barrinha de edição (Negrito/Itálico)
+    for (var i = 1; i < possibleLocks.length; i++) possibleLocks[i].remove();
     var toolbars = document.querySelectorAll('#cerebrum-floating-toolbar');
-    if (toolbars.length > 1) {
-        for (var j = 1; j < toolbars.length; j++) {
-            toolbars[j].remove();
-        }
-    }
-    
-    // 4. Limpeza extra de CSS que possa estar a prender o cadeado sobrevivente
-    if (possibleLocks.length > 0) {
-        var survivor = possibleLocks[0];
-        survivor.style.margin = '0';
-        survivor.style.transform = 'none';
-    }
-
-}, 400); // Roda a cada 400 milissegundos silenciosamente
+    for (var j = 1; j < toolbars.length; j++) toolbars[j].remove();
+}, 3200);
 // =========================================================================
 // ⚓ PATCH V3100: ANCORAGEM DE TITÂNIO DO CADEADO (ANTI-DESLOCAMENTO)
 // =========================================================================
@@ -22482,38 +22308,20 @@ setTimeout(function() {
         document.head.appendChild(style);
     }
 
-    // 3. RADAR MAGNÉTICO DE ALTA PRECISÃO (Sincronizado com a placa de vídeo)
-    function trackPaperPosition() {
-        var lockBtn = document.getElementById('cadeado-coroa-btn') || document.getElementById('final-lock-btn') || document.getElementById('smart-lock-btn');
-        
-        // Caça a folha branca que está visível na tela
-        var activePage = document.querySelector('.a4-page:not(.hidden), .lme-bg-page:not(.hidden), .ward-print-wrapper:not(.hidden) .ward-landscape-page');
-        
-        if (lockBtn && activePage) {
-            // Se o cadeado ainda não estiver dentro da página atual, move ele para lá
-            if (lockBtn.parentElement !== activePage) {
-                activePage.appendChild(lockBtn);
-            }
-            
-            // O cadeado agora faz parte da página e sofrerá as mesmas alterações de zoom!
-            lockBtn.style.setProperty('position', 'absolute', 'important');
-            lockBtn.style.setProperty('top', '25px', 'important');
-            lockBtn.style.setProperty('right', '35px', 'important');
-            lockBtn.style.setProperty('left', 'auto', 'important');
-            lockBtn.style.setProperty('z-index', '999999', 'important');
-            
-            // Remove transformações manuais que poderiam conflitar com o zoom
-            lockBtn.style.transform = '';
-        }
-        
-        // Ciclo infinito super leve e fluido (60 FPS)
-        requestAnimationFrame(trackPaperPosition);
+    // 3. Posicionamento único do cadeado legado (sem loop infinito requestAnimationFrame 60fps!)
+    var lockBtn = document.getElementById('cadeado-coroa-btn') || document.getElementById('final-lock-btn') || document.getElementById('smart-lock-btn');
+    var activePage = document.querySelector('.a4-page:not(.hidden), .lme-bg-page:not(.hidden), .ward-print-wrapper:not(.hidden) .ward-landscape-page');
+    if (lockBtn && activePage) {
+        if (lockBtn.parentElement !== activePage) activePage.appendChild(lockBtn);
+        lockBtn.style.setProperty('position', 'absolute', 'important');
+        lockBtn.style.setProperty('top', '25px', 'important');
+        lockBtn.style.setProperty('right', '35px', 'important');
+        lockBtn.style.setProperty('left', 'auto', 'important');
+        lockBtn.style.setProperty('z-index', '999999', 'important');
+        lockBtn.style.transform = '';
     }
     
-    // Inicia a perseguição
-    requestAnimationFrame(trackPaperPosition);
-    
-}, 4000); // 4 Segundos: Garante que entra depois do patch problemático e assume o comando.
+}, 4000);
 // =========================================================================
 // 🎨 PATCH V3000: REFINAMENTO DE LAYOUT (CABEÇALHO, LOGO E R/)
 // =========================================================================
@@ -23865,20 +23673,16 @@ setTimeout(() => {
         document.head.appendChild(style);
     }
 
-    // 2. O MOTOR DO RADAR (Roda a cada 400 milissegundos)
-    setInterval(() => {
+    // 2. Sincronização de logos orientada a eventos (sem JSON.parse + varredura DOM a cada 400ms)
+    const syncUnitLogosNow = () => {
         try {
-            // A. Tenta puxar a unidade atual gravada na memória RAM do navegador
             let units = [];
             let activeId = 'unit_default';
-            
             const dbStr = localStorage.getItem('cerebrum_global_units_db');
             if (dbStr) units = JSON.parse(dbStr);
-            
             const activeStr = localStorage.getItem('cerebrum_active_unit_id');
             if (activeStr) activeId = activeStr;
 
-            // Encontra os dados da unidade ativa
             const activeUnit = units.find(u => u.id === activeId) || units[0];
             if (!activeUnit) return;
 
@@ -23890,37 +23694,28 @@ setTimeout(() => {
             const prefSrc = fixPath(activeUnit.logoPref, 'assets/img/prefeitura.png');
             const farmSrc = fixPath(activeUnit.logoFarm, 'assets/img/farmacia.png');
 
-            // B. Sincroniza logotipos marcados explicitamente (nunca confunde prefeitura_olindina.jpeg com logo esquerda!)
             const syncImg = (img, targetSrc) => {
                 if (!targetSrc) {
-                    img.style.opacity = '0';
-                    img.style.visibility = 'hidden';
+                    if (img.style.opacity !== '0') img.style.opacity = '0';
+                    if (img.style.visibility !== 'hidden') img.style.visibility = 'hidden';
                     return;
                 }
                 if (img.getAttribute('src') !== targetSrc) {
                     img.setAttribute('src', targetSrc);
                 }
-                img.style.opacity = '1';
-                img.style.visibility = 'visible';
-                img.style.display = 'inline-block';
+                if (img.style.opacity !== '1') img.style.opacity = '1';
+                if (img.style.visibility !== 'visible') img.style.visibility = 'visible';
             };
             document.querySelectorAll('img[data-unit-logo="pref"]').forEach(img => syncImg(img, prefSrc));
             document.querySelectorAll('img[data-unit-logo="farm"]').forEach(img => syncImg(img, farmSrc));
-
-            // C. Compatibilidade legada apenas para imagens sem data-unit-logo com caminho exato padrão
-            document.querySelectorAll('img:not([data-unit-logo])').forEach(img => {
-                const rawSrc = img.getAttribute('src') || '';
-                if (/(?:^|\/)prefeitura\.(?:png|jpe?g)$/i.test(rawSrc)) {
-                    syncImg(img, prefSrc);
-                } else if (/(?:^|\/)farmacia\.(?:png|jpe?g)$/i.test(rawSrc)) {
-                    syncImg(img, farmSrc);
-                }
-            });
-            
-        } catch (e) {
-            // Failsafe silencioso para não poluir a consola
-        }
-    }, 400);
+        } catch (e) {}
+    };
+    window.__prescriptSyncUnitLogos = syncUnitLogosNow;
+    window.addEventListener('storage', (e) => {
+        if (e.key === 'cerebrum_active_unit_id' || e.key === 'cerebrum_global_units_db') syncUnitLogosNow();
+    });
+    window.addEventListener('prescript:unitchange', syncUnitLogosNow);
+    setTimeout(syncUnitLogosNow, 600);
 
 })();
 
@@ -24079,7 +23874,8 @@ setTimeout(() => {
                         result = RX_MIN_SCALE;
                     } else {
                         let lo = RX_MIN_SCALE, hi = 1;
-                        for (let i = 0; i < 10; i++) {
+                        // 6 iterações atingem precisão de 0,43% (0,28/64), sub-pixel igual a 10 iterações com 40% menos reflows
+                        for (let i = 0; i < 6; i++) {
                             const mid = (lo + hi) / 2;
                             if (measureAt(mid) <= avail) lo = mid; else hi = mid;
                         }
@@ -24091,22 +23887,43 @@ setTimeout(() => {
         return result;
     };
 
+    // Reutiliza 1 único sandbox offscreen com contain:strict para evitar criar/destruir milhares de nós DOM
+    let rxSandboxEl = null;
     const rxMeasureOnce = function(quadHtml, simulatePrint) {
-        const sb = document.createElement('div');
-        sb.setAttribute('aria-hidden', 'true');
-        if (simulatePrint) sb.className = 'rx-print-sim';
-        // Usa opacity:0 em vez de visibility:hidden para garantir recálculo confiável de calc(var(--rx-s)) no Blink/Edge
-        sb.style.cssText = 'position:fixed;left:-9999px;top:0;width:105mm;height:148.5mm;opacity:0;overflow:hidden;pointer-events:none;z-index:-1;background:#fff;color:#000;display:block;contain:layout style;';
-        sb.innerHTML = quadHtml.replace(/__RXS__/g, '1');
-        document.body.appendChild(sb);
-        try { return rxFitContent(sb); }
-        finally { sb.remove(); }
+        if (!rxSandboxEl || !rxSandboxEl.isConnected) {
+            rxSandboxEl = document.createElement('div');
+            rxSandboxEl.id = 'rx-measure-sandbox';
+            rxSandboxEl.setAttribute('aria-hidden', 'true');
+            rxSandboxEl.style.cssText = 'position:fixed;left:-9999px;top:0;width:105mm;height:148.5mm;opacity:0;overflow:hidden;pointer-events:none;z-index:-1;background:#fff;color:#000;display:block;contain:strict;';
+            document.body.appendChild(rxSandboxEl);
+        }
+        rxSandboxEl.style.display = 'block';
+        rxSandboxEl.className = simulatePrint ? 'rx-print-sim' : '';
+        rxSandboxEl.innerHTML = quadHtml.replace(/__RXS__/g, '1');
+        try { return rxFitContent(rxSandboxEl); }
+        finally { rxSandboxEl.innerHTML = ''; rxSandboxEl.style.display = 'none'; }
     };
 
-    // Usa a MENOR escala entre a tipografia da tela e a da impressão (garante que caiba nos dois)
+    // Cache LRU para evitar reflows redundantes ao re-renderizar ou trocar de abas
+    const rxScaleCache = new Map();
+    const rxGetFontSig = () => (document.fonts && document.fonts.status === 'loaded') ? 'L' : 'P';
+
+    // Usa a MENOR escala entre a tipografia da tela e a da impressão (com fast-path + cache)
     const rxMeasureScale = function(quadHtml) {
         if (typeof document === 'undefined' || !document.body) return 1;
-        return Math.min(rxMeasureOnce(quadHtml, false), rxMeasureOnce(quadHtml, true));
+        const cacheKey = rxGetFontSig() + '|' + quadHtml;
+        if (rxScaleCache.has(cacheKey)) {
+            return rxScaleCache.get(cacheKey);
+        }
+        // Impressão (Inter + line-height 1.5) é mais restritiva: testa primeiro; se já couber em 1.0, evita 2º sandbox quando só há <=5 itens
+        const printScale = rxMeasureOnce(quadHtml, true);
+        const finalScale = (printScale === 1) ? 1 : Math.min(printScale, rxMeasureOnce(quadHtml, false));
+        if (rxScaleCache.size >= 64) {
+            const firstKey = rxScaleCache.keys().next().value;
+            rxScaleCache.delete(firstKey);
+        }
+        rxScaleCache.set(cacheKey, finalScale);
+        return finalScale;
     };
 
     // Reajusta páginas já desenhadas (usado antes de imprimir e após o carregamento das fontes)
@@ -25072,12 +24889,14 @@ setTimeout(() => {
     document.body.appendChild(newModal);
 }, 1500);
 // =========================================================================
-// 🚀 NÚCLEO TITÃ V4: INJEÇÃO FORÇADA (BOTÃO 'X' + FONTES GIGANTES)
+// 🚀 NÚCLEO TITÃ V4: INJEÇÃO ÚNICA COM AUTO-DESLIGAMENTO
 // =========================================================================
-setInterval(() => {
+const __titanV4Timer = setInterval(() => {
     // Só injeta se a aplicação já existir e se o V4 ainda não estiver ativo
-    if (typeof window.App === 'undefined' || window.App.isTitanV4) return;
+    if (typeof window.App === 'undefined') return;
+    if (window.App.isTitanV4) { clearInterval(__titanV4Timer); return; }
     window.App.isTitanV4 = true;
+    clearInterval(__titanV4Timer);
 
     // 1. INJETA CSS DO BOTÃO 'X' E DA ILUSÃO ÓTICA ANTI-PISCAR
     const style = document.createElement('style');
@@ -26538,7 +26357,8 @@ setTimeout(() => {
             }
         }
 
-        setInterval(injectSettingsUI, 400);
+        if (window.__prescriptCopyModuleReady) return;
+        window.__prescriptCopyModuleReady = true;
 
         // Hook supremo para saveEnterpriseSettings
         const origSaveEnt = targetApp.saveEnterpriseSettings;
@@ -26560,7 +26380,6 @@ setTimeout(() => {
 
     setupCopyModule();
     setTimeout(setupCopyModule, 1000);
-    setTimeout(setupCopyModule, 3000);
 })();
 
 // =========================================================================
@@ -27595,13 +27414,11 @@ setTimeout(() => {
         setTimeout(purgeResiduals, 100);
         setTimeout(purgeResiduals, 500);
 
-        // Heartbeat de segurança suave para checagem de integridade
-        setInterval(() => {
-            const activePage = document.querySelector('#preview-container .a4-page:not(.hidden):not(.page-inactive-pro), #preview-container .a4-page-pro:not(.hidden):not(.page-inactive-pro)');
-            if (activePage) {
-                targetApp.syncPrescriptionPage(activePage);
-            }
-        }, 1000);
+        // Sincronização orientada a eventos (sem polling de 1s em ociosidade)
+        const activePageInit = document.querySelector('#preview-container .a4-page:not(.hidden):not(.page-inactive-pro), #preview-container .a4-page-pro:not(.hidden):not(.page-inactive-pro)');
+        if (activePageInit) {
+            targetApp.syncPrescriptionPage(activePageInit);
+        }
     }
 
     if (document.readyState === 'loading') {

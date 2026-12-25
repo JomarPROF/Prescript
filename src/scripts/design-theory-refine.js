@@ -461,18 +461,16 @@
             syncVal();
         });
 
-        // Observa a criação tardia do seletor customizado (.apple-select-trigger) após login
+        // Observa a criação tardia do seletor customizado (.apple-select-trigger) apenas no container de embalagem
         const packParent = document.getElementById('pack-type')?.parentElement;
         if (packParent && typeof MutationObserver !== 'undefined') {
-            new MutationObserver(() => syncPackDataField()).observe(packParent, { childList: true, subtree: true });
-        }
-        const sidebarRoot = document.getElementById('prescription-pro-sidebar');
-        if (sidebarRoot && typeof MutationObserver !== 'undefined') {
-            new MutationObserver(() => {
-                if (sidebarRoot.querySelector('.apple-select-trigger:not([data-field])')) {
-                    syncPackDataField();
+            const packObs = new MutationObserver(() => {
+                syncPackDataField();
+                if (packParent.querySelector('.apple-select-trigger[data-field]')) {
+                    packObs.disconnect();
                 }
-            }).observe(sidebarRoot, { childList: true, subtree: true });
+            });
+            packObs.observe(packParent, { childList: true, subtree: true });
         }
 
         const list = document.getElementById('ui-items-list');

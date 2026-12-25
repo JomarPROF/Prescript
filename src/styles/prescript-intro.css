@@ -475,8 +475,8 @@ html:not([data-splash-open="true"]) #prescript-parallax-stage .parallax-item .it
 }
 #prescript-parallax-stage .parallax-item[data-obj="rx"] .item-sheen,
 #prescript-parallax-stage .parallax-item[data-obj="rx"] .item-react {
-    -webkit-mask-image: url('../../assets/parallax/05-placa-rx.png');
-    mask-image: url('../../assets/parallax/05-placa-rx.png');
+    -webkit-mask-image: url('../../assets/parallax/05-placa-rx.webp');
+    mask-image: url('../../assets/parallax/05-placa-rx.webp');
 }
 #prescript-parallax-stage .parallax-item[data-obj="rx"] .item-sheen {
     --sheen-angle: 130deg; --sheen-dur: 17.4s; --sheen-delay: -2.1s;
@@ -494,8 +494,8 @@ html:not([data-splash-open="true"]) #prescript-parallax-stage .parallax-item .it
 }
 #prescript-parallax-stage .parallax-item[data-obj="cap-left"] .item-sheen,
 #prescript-parallax-stage .parallax-item[data-obj="cap-left"] .item-react {
-    -webkit-mask-image: url('../../assets/parallax/03-capsula-pequena.png');
-    mask-image: url('../../assets/parallax/03-capsula-pequena.png');
+    -webkit-mask-image: url('../../assets/parallax/03-capsula-pequena.webp');
+    mask-image: url('../../assets/parallax/03-capsula-pequena.webp');
 }
 #prescript-parallax-stage .parallax-item[data-obj="cap-left"] .item-sheen {
     --sheen-angle: 142deg; --sheen-dur: 15.8s; --sheen-delay: -9.6s;
@@ -513,8 +513,8 @@ html:not([data-splash-open="true"]) #prescript-parallax-stage .parallax-item .it
 }
 #prescript-parallax-stage .parallax-item[data-obj="pill"] .item-sheen,
 #prescript-parallax-stage .parallax-item[data-obj="pill"] .item-react {
-    -webkit-mask-image: url('../../assets/parallax/04-comprimido.png');
-    mask-image: url('../../assets/parallax/04-comprimido.png');
+    -webkit-mask-image: url('../../assets/parallax/04-comprimido.webp');
+    mask-image: url('../../assets/parallax/04-comprimido.webp');
 }
 #prescript-parallax-stage .parallax-item[data-obj="pill"] .item-sheen {
     --sheen-angle: 135deg; --sheen-dur: 21.6s; --sheen-delay: -14.2s;
@@ -534,8 +534,8 @@ html:not([data-splash-open="true"]) #prescript-parallax-stage .parallax-item .it
 }
 #prescript-parallax-stage .parallax-item[data-obj="ring"] .item-sheen,
 #prescript-parallax-stage .parallax-item[data-obj="ring"] .item-react {
-    -webkit-mask-image: url('../../assets/parallax/08-anel-azul.png');
-    mask-image: url('../../assets/parallax/08-anel-azul.png');
+    -webkit-mask-image: url('../../assets/parallax/08-anel-azul.webp');
+    mask-image: url('../../assets/parallax/08-anel-azul.webp');
 }
 #prescript-parallax-stage .parallax-item[data-obj="ring"] .item-sheen {
     --sheen-angle: 138deg; --sheen-dur: 19.8s; --sheen-delay: -5.3s;
@@ -557,8 +557,8 @@ html:not([data-splash-open="true"]) #prescript-parallax-stage .parallax-item .it
 }
 #prescript-parallax-stage .parallax-item[data-obj="bottle"] .item-sheen,
 #prescript-parallax-stage .parallax-item[data-obj="bottle"] .item-react {
-    -webkit-mask-image: url('../../assets/parallax/06-frasco.png?v=20261116_frasco_v2');
-    mask-image: url('../../assets/parallax/06-frasco.png?v=20261116_frasco_v2');
+    -webkit-mask-image: url('../../assets/parallax/06-frasco.webp?v=20261225_webp1');
+    mask-image: url('../../assets/parallax/06-frasco.webp?v=20261225_webp1');
 }
 #prescript-parallax-stage .parallax-item[data-obj="bottle"] .item-sheen {
     --sheen-angle: 96deg; --sheen-dur: 16.8s; --sheen-delay: -11.4s;
@@ -587,8 +587,8 @@ html:not([data-splash-open="true"]) #prescript-parallax-stage .parallax-item .it
 }
 #prescript-parallax-stage .parallax-item[data-obj="cross"] .item-sheen,
 #prescript-parallax-stage .parallax-item[data-obj="cross"] .item-react {
-    -webkit-mask-image: url('../../assets/parallax/10-cruz-medica.png');
-    mask-image: url('../../assets/parallax/10-cruz-medica.png');
+    -webkit-mask-image: url('../../assets/parallax/10-cruz-medica.webp');
+    mask-image: url('../../assets/parallax/10-cruz-medica.webp');
 }
 #prescript-parallax-stage .parallax-item[data-obj="cross"] .item-sheen {
     --sheen-angle: 132deg; --sheen-dur: 18.6s; --sheen-delay: -7.5s;
@@ -612,8 +612,8 @@ html:not([data-splash-open="true"]) #prescript-parallax-stage .parallax-item .it
 }
 #prescript-parallax-stage .parallax-item[data-obj="cap-right"] .item-sheen,
 #prescript-parallax-stage .parallax-item[data-obj="cap-right"] .item-react {
-    -webkit-mask-image: url('../../assets/parallax/02-capsula-media.png');
-    mask-image: url('../../assets/parallax/02-capsula-media.png');
+    -webkit-mask-image: url('../../assets/parallax/02-capsula-media.webp');
+    mask-image: url('../../assets/parallax/02-capsula-media.webp');
 }
 #prescript-parallax-stage .parallax-item[data-obj="cap-right"] .item-sheen {
     --sheen-angle: 116deg; --sheen-dur: 20.4s; --sheen-delay: -4.2s;
@@ -917,7 +917,7 @@ html:not([data-motion="reduced"]) {
 /* Textura anti-banding monocromática ultra-fina (~1% perceptível, estática — Seção 14) */
 .ps-splash-grain {
     inset: 0;
-    background-image: url('../../assets/parallax/12-grao-filme-tile.png');
+    background-image: url('../../assets/parallax/12-grao-filme-tile.webp');
     background-repeat: repeat;
     background-size: 512px 512px;
     opacity: 0.065;

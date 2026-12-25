@@ -1126,20 +1126,27 @@
         printDock.appendChild(pNote);
       }
 
-      // 2. Observa abertura do LME para injetar aviso Não-SaMD abaixo do campo Anamnese / "Preencher pelo CID"
+      // 2. Injeta aviso Não-SaMD abaixo do campo Anamnese quando o LME abrir (sem observar todo o body)
       const attachLmeNote = () => {
+        if (document.getElementById('lgpd-lme-nonsamd-note')) return true;
         const anam = document.getElementById('lme-anamnese');
-        if (!anam || document.getElementById('lgpd-lme-nonsamd-note')) return;
+        if (!anam) return false;
         const note = document.createElement('div');
         note.id = 'lgpd-lme-nonsamd-note';
         note.className = 'lgpd-non-samd-note';
         note.innerHTML = `${ICO.info}<span>Texto sugestivo editável — revisão obrigatória do prescritor (ferramenta de apoio, Não-SaMD).</span>`;
         anam.insertAdjacentElement('afterend', note);
+        return true;
       };
 
-      const mo = new MutationObserver(() => attachLmeNote());
-      mo.observe(document.body, { childList: true, subtree: true });
-      attachLmeNote();
+      if (!attachLmeNote() && !this._lmeNoteObsBound) {
+        this._lmeNoteObsBound = true;
+        const mo = new MutationObserver(() => {
+          if (!document.body.classList.contains('lme-mode-active') && !document.getElementById('lme-anamnese')) return;
+          if (attachLmeNote()) mo.disconnect();
+        });
+        mo.observe(document.body, { attributes: true, attributeFilter: ['class'], childList: true });
+      }
     },
 
     /* ---------------- 5. OBSERVAR ENTRADA NO WORKSPACE & GANCHOS DE AUDITORIA ---------------- */

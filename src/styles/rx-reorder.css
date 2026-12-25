@@ -4,15 +4,14 @@
    fluida com animação FLIP de mola para os itens da receita.
    ============================================================================ */
 
-/* Respiro interno de 6px no topo e 4px nas laterais para que o 1º card nunca seja cortado
-   pelo overflow da lista ao passar o mouse, clicar, expandir ou pousar */
+/* Respiro interno compacto sem deslocar a largura da lista */
 html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list.scrollable-list,
 html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list,
 html body #app-interface #prescription-pro-sidebar #ui-items-list.scrollable-list,
 html body #app-interface #prescription-pro-sidebar #ui-items-list {
-  padding: 6px 4px 18px 4px !important;
-  margin: -4px -4px 0 -4px !important;
-  width: calc(100% + 8px) !important;
+  padding: 3px 2px 8px 2px !important;
+  margin: 0 !important;
+  width: 100% !important;
   box-sizing: border-box !important;
 }
 
