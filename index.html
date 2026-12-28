@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex, nofollow, noarchive">
     <title>Prescript — Prontuário & Prescrição Inteligente</title>
     <script src="src/scripts/security-sanitize.js?v=20261222_sec1"></script>
-    <link rel="preload" as="script" href="src/scripts/prescript-intro.js?v=20261225_lowspec1" fetchpriority="high">
+    <link rel="preload" as="script" href="src/scripts/prescript-intro.js?v=20261228_menufix1" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/prescript-logo-mark.png" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/layer-p.png" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/layer-pen.png" fetchpriority="high">
@@ -317,9 +317,42 @@
                             }
                         }
                         const card = document.getElementById('prescript-login-card');
+                        const stateA = document.getElementById('google-login-section');
+                        const stateB = document.getElementById('local-profiles-wrapper');
+                        const legacyProf = document.getElementById('app-profiles-section');
+                        if (legacyProf) legacyProf.classList.add('hidden');
                         if (card) {
                             card.style.pointerEvents = 'auto';
-                            card.setAttribute('data-state', 'A');
+                            const alreadyInStateB = Boolean(
+                                card.getAttribute('data-state') === 'B' ||
+                                window.PrescriptCardTransition?.currentState === 'B' ||
+                                (stateB && !stateB.classList.contains('hidden'))
+                            );
+                            if (alreadyInStateB) {
+                                card.setAttribute('data-state', 'B');
+                                if (stateB) {
+                                    stateB.classList.remove('hidden');
+                                    stateB.removeAttribute('inert');
+                                    stateB.removeAttribute('aria-hidden');
+                                }
+                                if (stateA) {
+                                    stateA.classList.add('hidden');
+                                    stateA.setAttribute('inert', '');
+                                    stateA.setAttribute('aria-hidden', 'true');
+                                }
+                            } else {
+                                card.setAttribute('data-state', 'A');
+                                if (stateA) {
+                                    stateA.classList.remove('hidden');
+                                    stateA.removeAttribute('inert');
+                                    stateA.removeAttribute('aria-hidden');
+                                }
+                                if (stateB) {
+                                    stateB.classList.add('hidden');
+                                    stateB.setAttribute('inert', '');
+                                    stateB.setAttribute('aria-hidden', 'true');
+                                }
+                            }
                         }
                     } else if (finalScreen === 'app') {
                         const appInterface = document.getElementById('app-interface');
@@ -2159,7 +2192,7 @@
         <div class="layer-vignette"></div>
     </div>
     <!-- Inicia a Splash Screen imediatamente após #boot e #prescript-parallax-stage (zero espera por DOMContentLoaded) -->
-    <script src="src/scripts/prescript-intro.js?v=20261225_lowspec1"></script>
+    <script src="src/scripts/prescript-intro.js?v=20261228_menufix1"></script>
 
     <section id="login-screen" inert style="opacity: 0;">
         <!-- Granulado SVG Analógico ~4% -->
@@ -4290,7 +4323,7 @@
     <script defer src="src/lib/gsap/DrawSVGPlugin.min.js?v=20261227_auditfix1"></script>
     <script defer src="src/lib/gsap/MotionPathPlugin.min.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/print-confirmation.js?v=20261227_auditfix1"></script>
-    <script type="module" src="src/scripts/script.js?v=20261228_syncfix3"></script>
+    <script type="module" src="src/scripts/script.js?v=20261228_menufix1"></script>
     <script type="module" src="src/scripts/state-b-motion.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/liquid-lens.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/prescript-cursor-fx.js?v=20261227_auditfix1"></script>

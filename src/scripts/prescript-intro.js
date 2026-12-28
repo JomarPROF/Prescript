@@ -1708,7 +1708,8 @@
                 return finalize(skip);
             }
 
-            const canMagicFly = !skip && !reduced.matches && actualScreen === 'login' &&
+            const cardInStateB = byId('prescript-login-card')?.getAttribute('data-state') === 'B';
+            const canMagicFly = !skip && !reduced.matches && actualScreen === 'login' && !cardInStateB &&
                 (mode === 'return' || (mode === 'full' && byId('ps-brand-lockup')?.classList.contains('is-signed')));
 
             if (canMagicFly) {

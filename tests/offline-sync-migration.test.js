@@ -563,8 +563,15 @@ test('Parser de Service Account (/api/_service-account.js) trata JSON com aspas,
   assert.equal(rBad.ok, false);
   assert.equal(rBad.reason, 'invalid_service_account');
 
-  // 7. Verifica que patchDoc em script.js consulta getDoc antes de updateDoc/setDoc e modal não faz fallback silencioso
+  // 7. Verifica que patchDoc em script.js consulta getDoc antes de updateDoc/setDoc e modal não faz fallback silencioso nem exige Google
   const scriptJs = read('src/scripts/script.js');
+  const indexHtml = read('index.html');
+  const introJs = read('src/scripts/prescript-intro.js');
   assert.match(scriptJs, /const snap = await getDoc\(ref\);\s*if \(snap\.exists\(\)\)/);
   assert.match(scriptJs, /renderLocalVerifiedWarning\(res\.cloudReason\)/);
+  assert.doesNotMatch(scriptJs, /id="usl-warn-google"/);
+  assert.doesNotMatch(scriptJs, /id="usl-google-alt"/);
+  // revealDestinationScreen preserva State B sem zerar botões do menu no F5
+  assert.match(indexHtml, /alreadyInStateB/);
+  assert.match(introJs, /cardInStateB/);
 });

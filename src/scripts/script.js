@@ -994,7 +994,7 @@ const App = {
                 </form>
                 <div class="usl-footer">
                     ${fromWorkspace
-                        ? `<button type="button" class="usl-link-btn" id="usl-google-alt">Ou entrar com conta Google pessoal</button>`
+                        ? `<button type="button" class="usl-link-btn" id="usl-close-footer">Fechar e continuar trabalhando</button>`
                         : `<button type="button" class="usl-link-btn" id="usl-offline-fallback">Continuar apenas neste PC (sem nuvem)</button>`
                     }
                 </div>
@@ -1014,10 +1014,7 @@ const App = {
             this.openLocalProfiles({ __forceOfflineLocal: true, currentTarget: ev.currentTarget });
         });
 
-        overlay.querySelector('#usl-google-alt')?.addEventListener('click', (ev) => {
-            closeModal();
-            this.loginWithGoogle(ev);
-        });
+        overlay.querySelector('#usl-close-footer')?.addEventListener('click', closeModal);
 
         const form = overlay.querySelector('#usl-form');
         const passEl = overlay.querySelector('#usl-password');
@@ -1029,31 +1026,26 @@ const App = {
         const renderLocalVerifiedWarning = (cloudReason) => {
             if (!cloudWarnEl) return;
             const detailMsg = cloudReason === 'invalid_service_account'
-                ? 'A variável <code>FIREBASE_SERVICE_ACCOUNT_JSON</code> cadastrada na Vercel está com formato inválido. Revise o JSON da conta de serviço e faça redeploy.'
+                ? 'A variável <code>FIREBASE_SERVICE_ACCOUNT_JSON</code> cadastrada na Vercel está com formato inválido. Revise o JSON da conta de serviço e faça Redeploy.'
                 : (cloudReason === 'admin_init_error'
                     ? 'O servidor não conseguiu inicializar a credencial do Firebase Admin na Vercel. Verifique a chave privada da conta de serviço.'
-                    : 'A senha institucional foi aceita, mas falta cadastrar a variável <code>FIREBASE_SERVICE_ACCOUNT_JSON</code> na Vercel para ativar o banco na nuvem entre computadores.');
+                    : 'A senha institucional foi aceita, mas falta cadastrar a variável <code>FIREBASE_SERVICE_ACCOUNT_JSON</code> na Vercel (configuração única do administrador — nenhum médico precisa de conta Google).');
             cloudWarnEl.innerHTML = `
-                <div class="usl-warn-title">Sincronização entre PCs indisponível no servidor</div>
-                <p class="usl-warn-text">${detailMsg} Se você continuar agora, as receitas ficarão salvas <strong>apenas neste PC</strong>.</p>
+                <div class="usl-warn-title">Sincronização entre PCs aguardando configuração na Vercel</div>
+                <p class="usl-warn-text">${detailMsg} Enquanto não for configurada, as receitas ficam salvas <strong>apenas neste PC</strong>.</p>
                 <div class="usl-warn-actions">
-                    <button type="button" class="usl-warn-btn-primary" id="usl-warn-google">Entrar com conta Google (nuvem)</button>
-                    <button type="button" class="usl-warn-btn-secondary" id="usl-warn-local">Entrar apenas neste PC (sem sincronizar)</button>
+                    <button type="button" class="usl-warn-btn-primary" id="usl-warn-local">Entrar com os perfis da equipe (apenas neste PC)</button>
                 </div>
             `;
             cloudWarnEl.classList.remove('hidden');
             if (form) form.classList.add('hidden');
-            cloudWarnEl.querySelector('#usl-warn-google')?.addEventListener('click', (e) => {
-                closeModal();
-                this.loginWithGoogle(e);
-            });
             cloudWarnEl.querySelector('#usl-warn-local')?.addEventListener('click', (e) => {
                 closeModal();
                 if (!fromWorkspace) {
                     this.openLocalProfiles({ __forceOfflineLocal: true, currentTarget: e.currentTarget });
                 }
                 this.showNotification(
-                    'Sessão iniciada em Modo Local (apenas neste PC). Configure FIREBASE_SERVICE_ACCOUNT_JSON na Vercel para sincronizar entre PCs.',
+                    'Sessão iniciada em Modo Local (apenas neste PC). Cadastre FIREBASE_SERVICE_ACCOUNT_JSON na Vercel para sincronizar entre PCs sem conta Google.',
                     'warning',
                     { duration: 6500 }
                 );
@@ -1138,8 +1130,8 @@ const App = {
                 this.googleUserEmail = user.email || '';
                 this.isSharedUnitSession = isSharedUnitSession;
                 this.closeUnitCloudLoginModal?.();
-                if(loginSec) loginSec.classList.add('hidden');
-                if(profSec) profSec.classList.remove('hidden');
+                // Não oculta #google-login-section nem abre #app-profiles-section legado antes da transição atômica State B (evita card vazio no F5)
+                if (profSec) profSec.classList.add('hidden');
 
                 // Antes de limpar o localStorage para a sessão em nuvem, captura eventual histórico salvo no Modo Offline
                 // para migrar automaticamente ao Firestore sem perder nenhum paciente ou receita.
@@ -1215,8 +1207,17 @@ const App = {
             this.googleUserEmail = '';
             this.isSharedUnitSession = false;
             try { window.PrescriptRealtimeSync?.unsubscribeAll?.(); } catch (e) {}
-            if(loginSec) loginSec.classList.remove('hidden');
-            if(profSec) profSec.classList.add('hidden');
+            if (profSec) profSec.classList.add('hidden');
+            // Garante sincronia atômica entre data-state="A" e visibilidade/interatividade dos botões do menu inicial
+            if (wasCloudLoggedIn || !window.PrescriptCardTransition || window.PrescriptCardTransition.currentState !== 'B') {
+                if (window.PrescriptCardTransition && typeof window.PrescriptCardTransition.init === 'function') {
+                    window.PrescriptCardTransition.init();
+                } else if (loginSec) {
+                    loginSec.classList.remove('hidden');
+                    loginSec.removeAttribute('inert');
+                    loginSec.removeAttribute('aria-hidden');
+                }
+            }
             if (wasCloudLoggedIn && this.DOM.appInterface && !this.DOM.appInterface.classList.contains('hidden')) {
                 try { sessionStorage.setItem('prescript_skip_splash_once', '1'); sessionStorage.removeItem('prescript_in_workspace'); } catch (e) {}
                 location.reload();
@@ -9762,6 +9763,13 @@ const PrescriptCardTransition = {
             stateB.querySelectorAll('.morph-item-b').forEach(el => {
                 el.classList.remove('is-exiting', 'is-entering-prep', 'is-entering-active');
             });
+        }
+
+        // Garante visibilidade imediata mesmo quando a Splash Screen ainda estiver encerrando
+        if (document.documentElement) {
+            document.documentElement.dataset.revealEyebrow = 'on';
+            document.documentElement.dataset.revealSubtitle = 'on';
+            document.documentElement.dataset.revealControls = 'on';
         }
 
         if (shouldSeedCuratedProfiles(App.profiles)) {
