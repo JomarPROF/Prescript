@@ -2350,8 +2350,11 @@ body.theme-oled .hg-rec-card {
         visibility: visible !important;
     }
 
-    /* Revela páginas ocultas no preview */
-    #preview-container .hidden,
+    /* Revela apenas páginas diretas ocultas no preview (T10.6) */
+    #preview-container > .a4-page.hidden,
+    #preview-container > .lme-bg-page.hidden,
+    #preview-container > .a4-page-pro.hidden,
+    #preview-container > .ward-print-wrapper.hidden,
     .a4-page.hidden,
     .lme-bg-page.hidden,
     .a4-page-pro.hidden,

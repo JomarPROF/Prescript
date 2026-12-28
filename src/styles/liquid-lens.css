@@ -528,8 +528,9 @@ html[data-theme] body #login-screen #prescript-login-card #btn-quick-login {
   gap: 11px !important;
   overflow: hidden !important;
   isolation: isolate !important;
-  backdrop-filter: blur(12px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+  /* T10.22: sem backdrop-filter aninhado dentro de #prescript-login-card (evita backdrop-root duplo no Chromium) */
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
   font-size: 14px !important;
   letter-spacing: -0.01em !important;

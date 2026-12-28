@@ -475,7 +475,7 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .r
   box-shadow: none !important;
 }
 
-#ui-items-list .rx-icon-btn > svg {
+#ui-items-list .rx-icon-btn > svg:not(.rx-ring) {
   position: relative !important;
   z-index: 1 !important;
   width: 18px !important;
@@ -607,14 +607,15 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .r
 /* ============================================================================
    6. SECONDARY ACTIONS — TOAST DESFAZER (ALVO 40px + POUSO LEVE) & CONTADOR
    ============================================================================ */
+/* T10.24: .pront-toast é ancorado no canto superior direito (sem left:50%), logo rxToastLand NÃO deve deslocar -50% em X */
 .pront-toast {
   animation: rxToastLand 220ms var(--spring-snappy) both !important;
 }
 
 @keyframes rxToastLand {
-  0%   { opacity: 0; transform: translate3d(-50%, 14px, 0) scaleX(1.02) scaleY(0.95); }
-  70%  { opacity: 1; transform: translate3d(-50%, -1px, 0) scaleX(0.995) scaleY(1.01); }
-  100% { opacity: 1; transform: translate3d(-50%, 0, 0) scaleX(1) scaleY(1); }
+  0%   { opacity: 0; transform: translate3d(0, 14px, 0) scaleX(1.02) scaleY(0.95); }
+  70%  { opacity: 1; transform: translate3d(0, -1px, 0) scaleX(0.995) scaleY(1.01); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1) scaleY(1); }
 }
 
 .pront-toast .pront-toast-undo {
@@ -720,7 +721,13 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .r
     & .rx-item-hover-actions button::before {background:rgb(255 255 255/.06)!important;border:1px solid rgb(255 255 255/.09)!important;box-shadow:none!important;transition:none!important}
     & .rx-act-edit:hover {color:#7cc8ff!important}
     & .rx-act-delete:is(:hover,:focus-visible,[data-press]) {color:#c9768a!important}
-    & .rx-act-delete:is(:hover,:focus-visible,[data-press])::before {border-color:rgb(201 118 138/.30)!important}
+    & .rx-act-delete:is(:hover,:focus-visible,[data-press=armando])::before {border-color:rgb(201 118 138/.30)!important}
+    & .rx-act-delete[data-press=progresso]::before {
+      border-radius:50%!important;
+      background:rgb(201 118 138/.14)!important;
+      border-color:transparent!important;
+      transition:border-radius 140ms ease,background-color 140ms ease,border-color 140ms ease,transform 160ms var(--spring-snappy,ease-out)!important;
+    }
     & :is([data-item],button):focus-visible {outline:2px solid #7cc8ff!important;outline-offset:-2px!important}
     & [data-pose=saindo] .rx-item-action {opacity:0!important}
     & [data-delete-phase=progresso] .rx-item-text {opacity:calc(1 - .08 * var(--rx-progress,0))!important}
@@ -733,16 +740,26 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .r
   }
   [data-press=conclusao] .rx-ring {opacity:0}
   #clear-all[data-press] {position:relative!important;overflow:visible!important;color:#c9768a!important}
-  [data-press] svg.rx-ring {
-    position:absolute!important;inset:0!important;margin:auto!important;display:block!important;z-index:3;
-    min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;
-    width:40px!important;height:40px!important;overflow:visible!important;pointer-events:none!important;
-    fill:none!important;stroke:rgb(255 255 255/.12)!important;stroke-width:1!important
+  #clear-all[data-press=progresso] {
+    border-radius:50%!important;border-color:transparent!important;background:rgb(201 118 138/.14)!important
   }
-  #clear-all .rx-ring {width:112%!important;height:112%!important}
+  #ui-items-list .rx-item-action-btn[data-press] {position:relative!important;overflow:visible!important}
+  [data-press] svg.rx-ring {
+    position:absolute!important;top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;
+    margin:0!important;transform:translate(-50%,-50%)!important;display:block!important;z-index:3!important;
+    min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;
+    width:34px!important;height:34px!important;overflow:visible!important;pointer-events:none!important;
+    fill:none!important;stroke:rgb(255 255 255/.14)!important;stroke-width:2!important
+  }
+  html[data-theme="classic-light"] [data-press] svg.rx-ring {stroke:rgb(15 23 42/.14)!important}
+  #clear-all[data-press] svg.rx-ring {width:32px!important;height:32px!important}
+  #ui-items-list .rx-item-action-btn[data-press] svg.rx-ring {width:40px!important;height:40px!important}
   [data-press=armando] .rx-ring {visibility:hidden!important}
   [data-press] .rx-ring circle {fill:none!important}
-  [data-press] .rx-ring circle:last-child {stroke:#c9768a!important;stroke-width:2.5!important;transform-origin:center;transform:rotate(-90deg)}
+  [data-press] .rx-ring circle:last-child {
+    stroke:#c9768a!important;stroke-width:2.6!important;
+    transform-box:view-box;transform-origin:24px 24px;transform:rotate(-90deg)
+  }
   @media (prefers-reduced-motion:reduce){
     [data-press] .rx-ring {display:none!important}
     .rx-delete-wash {top:auto!important;height:3px!important;background:#c9768a!important}
@@ -759,7 +776,7 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .r
   [data-press=progresso] .rx-lid {transform:rotate(calc(-24deg * var(--rx-progress)));transition:none}
   .rx-tension svg:not(.rx-ring)>path {animation:rxTension 60ms linear infinite}
   .rx-restored .rx-item-card::after {content:"";position:absolute;inset:0;pointer-events:none;background:rgb(124 200 255/.12);animation:rxRestore 600ms ease-out both}
-  [data-press=progresso] .rx-ring,[data-delete-phase=progresso] .rx-delete-wash {will-change:transform}
+  [data-delete-phase=progresso] .rx-delete-wash {will-change:transform}
 }
 @keyframes rxTension {25%{transform:translateX(.5px)}75%{transform:translateX(-.5px)}}
 @keyframes rxRestore {from{opacity:1}to{opacity:0}}

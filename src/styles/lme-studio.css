@@ -2311,7 +2311,7 @@ html[data-theme="classic-light"] body #lme-inline-panel .lme-group-chip {
   position: fixed !important;
   bottom: 76px !important;
   right: 24px !important;
-  z-index: 99999999 !important;
+  z-index: 999990 !important;
   display: flex !important;
   align-items: center !important;
   gap: 10px !important;
@@ -2360,7 +2360,31 @@ html[data-theme="classic-light"] body #lme-inline-panel .lme-group-chip {
   cursor: pointer !important;
 }
 
-/* ---------- Tema Claro (classic-light / light) ---------- */
+/* ---------- Tema Claro (classic-light / light — contraste WCAG AA T10.12) ---------- */
+html[data-theme="classic-light"] body #lme-inline-panel,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-title,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-sec-title,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-label,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-med-name,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-guide-lbl {
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] body #lme-inline-panel .lme-med-poso,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-subtitle,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-hint,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-field-hint {
+  color: #334155 !important;
+}
+
+html[data-theme="classic-light"] body #lme-inline-panel .lme-ghost-pill,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-step-btn,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-btn-print-main:not(.is-ready) {
+  background: rgba(15, 23, 42, 0.05) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  color: #0f172a !important;
+}
+
 html[data-theme="classic-light"] body #lme-inline-panel .lme-fraction-toggle,
 html[data-theme="classic-light"] body #lme-inline-panel .lme-pro-stepper-capsule,
 html[data-theme="classic-light"] body #lme-inline-panel .lme-flag-card,

@@ -584,16 +584,16 @@ html[data-theme="classic-light"] #med-ac-popover .mac-badge.is-mpp {color:#922f5
 html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .mac-selected-chip {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 8px !important;
+  gap: 7px !important;
   flex: 1 1 0% !important;
   min-width: 0 !important;
-  height: 32px !important;
-  padding: 0 6px 0 8px !important;
+  height: 30px !important;
+  padding: 0 4px 0 8px !important;
   border-radius: 8px !important;
-  background: rgba(124, 200, 255, 0.12) !important;
-  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+  background: rgba(124, 200, 255, 0.11) !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
   color: var(--mac-ink-92) !important;
-  font: 500 13px/18px var(--font-ui, 'Inter', sans-serif) !important;
+  font: 500 12.5px/18px var(--font-ui, 'Inter', sans-serif) !important;
 }
 html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .mac-selected-chip.hidden {
   display: none !important;

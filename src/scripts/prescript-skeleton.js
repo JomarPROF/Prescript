@@ -89,6 +89,7 @@
         m.addEl('#liquid-switch-track', { radius: '999px', extraClass: 'ps-bone--accent ps-delay-5' });
         m.addEl('#wrap-keep-connected .keep-text', { height: 12, centerY: true, radius: '6px', extraClass: 'ps-delay-5' });
         m.addEl('#wrap-cloud-security', { width: 184, height: 11, centerX: true, centerY: true, radius: '6px', extraClass: 'ps-delay-6', opacity: '0.72' });
+        m.addEl('#lgpd-login-institutional-note', { extraClass: 'ps-delay-6', opacity: '0.72' });
 
         if (m.parts.length >= 6) {
           return `<div class="ps-skel-mapped" aria-hidden="true">${m.parts.join('')}</div>`;
@@ -476,7 +477,8 @@
     void ctrl.overlay.offsetWidth;
 
     requestAnimationFrame(() => {
-      if (!activeControllers.has(container)) return;
+      // T09.21: garante que este rAF/timer pertence ao mesmo controlador ainda ativo
+      if (activeControllers.get(container) !== ctrl) return;
       container.setAttribute('data-ps-skeleton', 'revealing');
       ctrl.overlay.classList.add('is-exiting');
 
@@ -485,9 +487,11 @@
         if (ctrl.overlay && ctrl.overlay.parentNode) {
           ctrl.overlay.remove();
         }
-        container.removeAttribute('data-ps-skeleton');
-        container.removeAttribute('data-ps-preserve-header');
-        activeControllers.delete(container);
+        if (activeControllers.get(container) === ctrl) {
+          container.removeAttribute('data-ps-skeleton');
+          container.removeAttribute('data-ps-preserve-header');
+          activeControllers.delete(container);
+        }
         if (typeof onDone === 'function') onDone();
       }, EXIT_TRANSITION_MS);
     });
@@ -671,9 +675,14 @@
       cardObserver.observe(loginCard, { attributes: true, attributeFilter: ['data-state'] });
     }
 
+    // T09.26: método real em App.UnitsDB é setActive(id) (com fallback para setActiveUnit se existir)
     const attachUnitHook = () => {
-      if (window.App && App.UnitsDB && typeof App.UnitsDB.setActiveUnit === 'function' && !App.UnitsDB.setActiveUnit.__psSkelWrapped) {
-        const orig = App.UnitsDB.setActiveUnit.bind(App.UnitsDB);
+      if (!window.App || !App.UnitsDB) return;
+      const methodName = typeof App.UnitsDB.setActive === 'function'
+        ? 'setActive'
+        : (typeof App.UnitsDB.setActiveUnit === 'function' ? 'setActiveUnit' : null);
+      if (methodName && !App.UnitsDB[methodName].__psSkelWrapped) {
+        const orig = App.UnitsDB[methodName].bind(App.UnitsDB);
         const wrapped = function (...args) {
           const res = orig(...args);
           if (document.body.classList.contains('logged-in')) {
@@ -682,7 +691,7 @@
           return res;
         };
         wrapped.__psSkelWrapped = true;
-        App.UnitsDB.setActiveUnit = wrapped;
+        App.UnitsDB[methodName] = wrapped;
       }
     };
 

@@ -14,6 +14,11 @@ backup_sistema_estavel/
 # Servidor local de desenvolvimento, regras internas, docs e backups/temporarios
 server.js
 firestore.rules
+firestore.indexes.json
+firebase.json
+auditoria-funcional.cjs
+package.json
+package-lock.json
 README.md
 *.md
 *.bak

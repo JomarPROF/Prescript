@@ -842,8 +842,6 @@ body .preview-pane.pz-dragging * {
     opacity: 0 !important;
     visibility: hidden !important;
     pointer-events: none !important;
-}
-    opacity: 0;
     transform: translateY(8px) scale(0.97);
     transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -950,8 +948,12 @@ body .preview-pane.pz-dragging * {
         z-index: 1 !important;
     }
 
-    #preview-container .hidden,
-    #preview-container .page-inactive-pro,
+    /* T10.6: revela apenas folhas diretas ocultas na paginação — nunca elementos internos .hidden */
+    #preview-container > .a4-page.hidden,
+    #preview-container > .lme-bg-page.hidden,
+    #preview-container > .a4-page-pro.hidden,
+    #preview-container > .ward-print-wrapper.hidden,
+    #preview-container > .page-inactive-pro,
     .a4-page.hidden,
     .lme-bg-page.hidden,
     .a4-page-pro.hidden,

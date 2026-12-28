@@ -1371,12 +1371,14 @@ body > #btn-sos-module {
 /* ----------------------------------------------------------------------------
    9. TEMA CLARO (COMPATIBILIDADE TOTAL)
    ---------------------------------------------------------------------------- */
+html[data-theme="classic-light"] .ward-sheet-options,
 html[data-theme="light"] .ward-sheet-options,
 body.theme-light .ward-sheet-options {
   background: rgba(239, 246, 255, 0.92) !important;
   border-color: rgba(37, 99, 235, 0.22) !important;
 }
 
+html[data-theme="classic-light"] input#ward-prontuario-sidebar-input,
 html[data-theme="light"] input#ward-prontuario-sidebar-input,
 body.theme-light input#ward-prontuario-sidebar-input {
   background: #ffffff !important;
@@ -1384,6 +1386,8 @@ body.theme-light input#ward-prontuario-sidebar-input {
   color: #0f172a !important;
 }
 
+html[data-theme="classic-light"] .ward-quick-btn,
+html[data-theme="classic-light"] .ward-opt-btn,
 html[data-theme="light"] .ward-quick-btn,
 html[data-theme="light"] .ward-opt-btn,
 body.theme-light .ward-quick-btn,
@@ -1393,6 +1397,11 @@ body.theme-light .ward-opt-btn {
   color: #0f172a !important;
 }
 
+html[data-theme="classic-light"] .ward-quick-btn-text strong,
+html[data-theme="classic-light"] .ward-opt-label,
+html[data-theme="classic-light"] .ward-quick-label,
+html[data-theme="classic-light"] .ward-field-label,
+html[data-theme="classic-light"] .ward-header-clear-btn,
 html[data-theme="light"] .ward-quick-btn-text strong,
 html[data-theme="light"] .ward-opt-label,
 html[data-theme="light"] .ward-quick-label,
@@ -1402,6 +1411,22 @@ body.theme-light .ward-quick-label {
   color: #0f172a !important;
 }
 
+/* T10.29: rótulos, dicas e subtítulos do Internamento com contraste WCAG AA no Classic Light */
+html[data-theme="classic-light"] .ward-step-caption,
+html[data-theme="classic-light"] .ward-quick-btn-text small,
+html[data-theme="classic-light"] .ward-opt-hint,
+body.theme-light .ward-step-caption,
+body.theme-light .ward-quick-btn-text small,
+body.theme-light .ward-opt-hint {
+  color: #334155 !important;
+}
+
+html[data-theme="classic-light"] .ward-header-clear-btn {
+  background: rgba(15, 23, 42, 0.06) !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-theme="classic-light"] .ward-opt-btn.is-active,
 html[data-theme="light"] .ward-opt-btn.is-active,
 body.theme-light .ward-opt-btn.is-active {
   background: #2563eb !important;

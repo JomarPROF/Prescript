@@ -378,11 +378,12 @@
 
         btn.classList.remove('is-launching', 'is-profile-synced');
 
+        // T09.9: monta CTA sem interpolar resolvedName em innerHTML (zero risco de XSS DOM)
         btn.innerHTML = `
             <span class="sb-cta-sheen" aria-hidden="true"></span>
             <span class="sb-cta-label-wrap">
                 <span class="sb-cta-prefix">Entrar como</span>
-                <span class="sb-cta-name-slot" id="sb-cta-name-slot">${resolvedName}</span>
+                <span class="sb-cta-name-slot" id="sb-cta-name-slot"></span>
             </span>
             <span class="sb-cta-icon-slot" aria-hidden="true">
                 <svg class="btn-arrow-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -392,6 +393,8 @@
                 <span class="sb-cta-spinner"></span>
             </span>
         `;
+        const nameSlotEl = btn.querySelector('#sb-cta-name-slot');
+        if (nameSlotEl) nameSlotEl.textContent = resolvedName;
 
         attachSpotlight(btn, '--cta-mx', '--cta-my');
     }
@@ -684,9 +687,11 @@
                 card.removeAttribute('aria-busy');
                 card.removeAttribute('data-morphing');
                 card.style.height = 'auto';
-                card.style.setProperty('--card-width', `${wTarget.toFixed(2)}px`);
-                card.style.setProperty('--card-height', `${hTarget.toFixed(2)}px`);
-                card.style.setProperty('--card-offset-y', `${this.CONFIG.OFFSET_Y_B}px`);
+                // T09.22: limpa custom properties inline do card para não sobrescrever :root em showStateADirect/showStateBDirect
+                card.style.removeProperty('--card-width');
+                card.style.removeProperty('--card-height');
+                card.style.removeProperty('--card-offset-y');
+                card.style.removeProperty('--brand-rim-rot');
                 document.documentElement.style.setProperty('--card-width', `${wTarget.toFixed(2)}px`);
                 document.documentElement.style.setProperty('--card-height', `${hTarget.toFixed(2)}px`);
                 document.documentElement.style.setProperty('--card-offset-y', `${this.CONFIG.OFFSET_Y_B}px`);
@@ -728,18 +733,19 @@
                 return;
             }
 
+            // T09.27: fecha popovers do Estado B antes mesmo do retorno antecipado de movimento reduzido
+            if (window.PrescriptProfileCarousel) {
+                window.PrescriptProfileCarousel.closeUnitPopover();
+                window.PrescriptProfileCarousel.closeMoreMenu();
+                window.PrescriptProfileCarousel.closeProfileContextMenu();
+            }
+
             if (isReducedMotion()) {
                 if (window.PrescriptLiquidLens && typeof window.PrescriptLiquidLens.setFrostImmediate === 'function') {
                     window.PrescriptLiquidLens.setFrostImmediate(0);
                 }
                 this.executeReducedMotionTransition('A');
                 return;
-            }
-
-            if (window.PrescriptProfileCarousel) {
-                window.PrescriptProfileCarousel.closeUnitPopover();
-                window.PrescriptProfileCarousel.closeMoreMenu();
-                window.PrescriptProfileCarousel.closeProfileContextMenu();
             }
 
             const stateA = document.getElementById('google-login-section');
@@ -824,9 +830,11 @@
                 card.removeAttribute('aria-busy');
                 card.removeAttribute('data-morphing');
                 card.style.height = '';
-                card.style.setProperty('--card-width', `${wTarget.toFixed(2)}px`);
-                card.style.setProperty('--card-height', `${hTarget.toFixed(2)}px`);
-                card.style.setProperty('--card-offset-y', `${this.CONFIG.OFFSET_Y_A}px`);
+                // T09.22: limpa custom properties inline do card para não sobrescrever :root em showStateBDirect/showStateADirect
+                card.style.removeProperty('--card-width');
+                card.style.removeProperty('--card-height');
+                card.style.removeProperty('--card-offset-y');
+                card.style.removeProperty('--brand-rim-rot');
                 document.documentElement.style.setProperty('--card-width', `${wTarget.toFixed(2)}px`);
                 document.documentElement.style.setProperty('--card-height', `${hTarget.toFixed(2)}px`);
                 document.documentElement.style.setProperty('--card-offset-y', `${this.CONFIG.OFFSET_Y_A}px`);
@@ -1000,7 +1008,7 @@
 
             const live = document.getElementById('transicao-live-region');
             if (live) {
-                live.textContent = `Perfil selecionado: ${titleName}, Médico`;
+                live.textContent = `Perfil selecionado: ${titleName}${roleSentence ? `, ${roleSentence}` : ''}`;
             }
         };
 

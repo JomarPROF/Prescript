@@ -1273,10 +1273,10 @@ html body.rt-mode-active #app-interface #prescript-nav-sidebar.is-collapsed ~ #r
   display: flex !important;
 }
 
-/* Menus flutuantes e modais Liquid Glass (Portal) */
+/* Menus flutuantes e modais Liquid Glass (Portal — abaixo do bloqueio LGPD 2147483645, T10.10) */
 .rt-popover-menu {
   position: fixed !important;
-  z-index: 2147483645 !important;
+  z-index: 2147483010 !important;
   min-width: 230px !important;
   padding: 6px !important;
   border-radius: var(--r-3, 16px) !important;
@@ -1319,7 +1319,7 @@ html body.rt-mode-active #app-interface #prescript-nav-sidebar.is-collapsed ~ #r
 .rt-modal-overlay {
   position: fixed !important;
   inset: 0 !important;
-  z-index: 2147483646 !important;
+  z-index: 2147483020 !important;
   background: rgba(5, 10, 22, 0.68) !important;
   display: flex !important;
   align-items: center !important;
@@ -1418,9 +1418,19 @@ html body.rt-mode-active #app-interface #prescript-nav-sidebar.is-collapsed ~ #r
   }
 }
 
+/* T10.27: em <= 900px remove margem esquerda fantasma de 296px e respeita header recolhido */
+@media (max-width: 900px) {
+  html body.rt-mode-active #app-interface #rt-workspace.rt-workspace {
+    left: 12px !important;
+    top: 64px !important;
+    grid-template-columns: 1fr !important;
+  }
+}
+
 @media (max-width: 700px) {
   html body.rt-mode-active #app-interface #rt-workspace.rt-workspace {
     left: 12px !important;
+    top: 60px !important;
     grid-template-columns: 1fr !important;
   }
   #rt-workspace:not(.is-mobile-detail) .rt-zone-left {

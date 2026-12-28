@@ -2554,7 +2554,7 @@ html[data-theme="light"] .panel-sync-lock-ico {
   position: fixed !important;
   top: 64px !important;
   right: 20px !important;
-  z-index: 999999 !important;
+  z-index: 999990 !important;
   max-width: min(380px, calc(100vw - 32px)) !important;
   padding: 12px 14px !important;
   border-radius: 16px !important;
@@ -3305,12 +3305,42 @@ body.theme-light .pront-simple-med-poso {
   transform: scale(0.96) !important;
 }
 
+html[data-theme="classic-light"] .pront-quick-use-btn,
 html[data-theme="light"] .pront-quick-use-btn,
 html[data-theme="apple-light"] .pront-quick-use-btn,
 body.theme-light .pront-quick-use-btn {
   background: rgba(37, 99, 235, 0.08) !important;
   border-color: rgba(37, 99, 235, 0.22) !important;
   color: #1d4ed8 !important;
+}
+
+/* T10.11: Contraste WCAG AA completo no Classic Light para busca, chips, tabs e controles do Prontuário */
+html[data-theme="classic-light"] input.pront-search-input,
+body.theme-light input.pront-search-input {
+  color: #0f172a !important;
+  caret-color: #2563eb !important;
+}
+
+html[data-theme="classic-light"] input.pront-search-input::placeholder,
+body.theme-light input.pront-search-input::placeholder {
+  color: #64748b !important;
+}
+
+html[data-theme="classic-light"] .panel-mode-tab,
+html[data-theme="classic-light"] .pront-chip,
+html[data-theme="classic-light"] .pront-sort-btn,
+html[data-theme="classic-light"] .pront-date-chip,
+html[data-theme="classic-light"] .pront-detail-back-btn,
+html[data-theme="classic-light"] .pront-cns-row,
+html[data-theme="classic-light"] .pront-simple-obs {
+  color: #1e293b !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+html[data-theme="classic-light"] .panel-mode-tab.is-active,
+html[data-theme="classic-light"] .pront-chip.is-active {
+  color: #1d4ed8 !important;
+  border-color: rgba(37, 99, 235, 0.38) !important;
 }
 
 /* Centralização exata da pílula "Pré-visualização do histórico" acima da folha A4

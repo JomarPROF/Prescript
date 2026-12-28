@@ -38,7 +38,8 @@
         "HALDOL DECANOATO": "HALOPERIDOL DECANOATO",
         "AMPLICTIL": "CLORPROMAZINA",
         "NEOZINE": "LEVOMEPROMAZINA",
-        "PIPORTIL": "PIPAMPERONA",
+        "PIPORTIL": "PIPOTIAZINA",
+        "PIPORTIL L4": "PALMITATO DE PIPOTIAZINA",
         "CLOPIXOL": "ZUCLOPENTIXOL",
         "CLOPIXOL DECANOATO": "ZUCLOPENTIXOL DECANOATO",
         "RISPERDAL": "RISPERIDONA",
@@ -110,8 +111,26 @@
         "VONAU": "ONDANSETRONA",
         "AAS": "ÁCIDO ACETILSALICÍLICO",
         "LASIX": "FUROSEMIDA",
-        "ALDACTONE": "ESPIRONOLACTONA"
+        "ALDACTONE": "ESPIRONOLACTONA",
+        "FENERGAN": "PROMETAZINA",
+        "EXODUS": "ESCITALOPRAM",
+        "RECONTER": "ESCITALOPRAM",
+        "ARISTAB": "ARIPIPRAZOL",
+        "CARBOLITIUM": "CARBONATO DE LÍTIO",
+        "BENZETACIL": "BENZILPENICILINA BENZATINA"
     };
+
+    // Ordena chaves do termo mais longo para o mais curto (ex.: HALDOL DECANOATO antes de HALDOL)
+    const BRAND_KEYS_DESC = Object.keys(BRAND_SYNONYMS).sort((a, b) => b.length - a.length);
+
+    function escHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
 
     const COMMON_TYPOS = {
         "CLONAZEPAN": "CLONAZEPAM",
@@ -152,12 +171,27 @@
     // Pares perigosos (LASA - Look-Alike, Sound-Alike) onde NUNCA se deve fazer fuzzy automático cego
     const LASA_PAIRS = [
         ["CLONAZEPAM", "CLOZAPINA"],
+        ["CLONAZEPAM", "LORAZEPAM"],
+        ["CLONAZEPAM", "DIAZEPAM"],
+        ["CLONAZEPAM", "BROMAZEPAM"],
+        ["LORAZEPAM", "DIAZEPAM"],
+        ["ALPRAZOLAM", "MIDAZOLAM"],
+        ["CLOZAPINA", "OLANZAPINA"],
+        ["CLOZAPINA", "QUETIAPINA"],
+        ["OLANZAPINA", "QUETIAPINA"],
         ["FLUOXETINA", "FLUVOXAMINA"],
+        ["FLUOXETINA", "PAROXETINA"],
         ["HALOPERIDOL", "HALOPERIDOL DECANOATO"],
         ["AMITRIPTILINA", "NORTRIPTILINA"],
+        ["IMIPRAMINA", "CLOMIPRAMINA"],
         ["CITALOPRAM", "ESCITALOPRAM"],
+        ["VENLAFAXINA", "DESVENLAFAXINA"],
         ["BUSPIRONA", "BUPROPIONA"],
-        ["VALPROATO", "DIVALPROATO"]
+        ["VALPROATO", "DIVALPROATO"],
+        ["CARBAMAZEPINA", "OXCARBAZEPINA"],
+        ["CLORPROMAZINA", "LEVOMEPROMAZINA"],
+        ["PREDNISONA", "PREDNISOLONA"],
+        ["AMOXICILINA", "AMPICILINA"]
     ];
 
     function isLasaConflict(a, b) {
@@ -175,7 +209,7 @@
         return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     }
 
-    // Distância de Levenshtein para aproximação fonética segura
+    // Distância de Damerau-Levenshtein (trata transposição adjacente como distância 1, ex.: CLONAZEPMA -> CLONAZEPAM)
     function levenshtein(a, b) {
         const al = a.length, bl = b.length;
         if (al === 0) return bl;
@@ -186,11 +220,15 @@
         for (let i = 1; i <= al; i++) {
             for (let j = 1; j <= bl; j++) {
                 const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-                matrix[i][j] = Math.min(
+                let best = Math.min(
                     matrix[i - 1][j] + 1,
                     matrix[i][j - 1] + 1,
                     matrix[i - 1][j - 1] + cost
                 );
+                if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+                    best = Math.min(best, matrix[i - 2][j - 2] + 1);
+                }
+                matrix[i][j] = best;
             }
         }
         return matrix[al][bl];
@@ -235,115 +273,156 @@
     // 2. PARSER FLEXÍVEL & RESOLVEDOR INTELIGENTE
     // ──────────────────────────────────────────────────────────────────────────
 
+    const TYPO_KEYS_DESC = Object.keys(COMMON_TYPOS).sort((a, b) => b.length - a.length);
+    const CONC_TAIL_RE = /\s+(\d+(?:[.,]\d+)?\s*(?:(?:MG|MCG|µG|UG|G|UI|U|MEQ|MMOL|ML)\s*\/\s*(?:[\d.,]+\s*)?(?:ML|L|G|MG|DOSE|JATO(?:-DOSE)?|PUFF|GOTA(?:S)?|AMP(?:OLA)?|FRASCO|SACH[EÊ]|CAPS(?:ULA)?|COMP(?:RIMIDO)?|H|24H|DIA)|MG|MCG|µG|UG|G|KG|ML|L|UI|U|%|MEQ|MMOL|UFC|KCAL))\s*$/i;
+
     // Normaliza espaços em unidades coladas (ex: 2MG -> 2 MG, 500MG -> 500 MG)
     function normalizeUnitsSpacing(str) {
         return str
-            .replace(/(\d+(?:[.,]\d+)?)(MG|MCG|G|UI|U|%|ML|GTS|GT|CP|COMP|AMP)/gi, '$1 $2')
+            .replace(/(\d+(?:[.,]\d+)?)(MG|MCG|µG|UG|G|UI|U|%|ML|GTS|GT|CP|COMP|AMP|MEQ|MMOL)\b/gi, '$1 $2')
             .replace(/\s+/g, ' ')
             .trim();
     }
 
-    // Tenta encontrar a medicação oficial ou sugerir correção segura
+    // Tenta encontrar a medicação oficial ou sugerir correção segura (NUNCA inventa nem troca concentração!)
     function resolveMedicationName(rawName) {
         let clean = removeAccents(rawName).trim().toUpperCase();
         clean = normalizeUnitsSpacing(clean);
+        if (!clean) return { original: rawName, resolved: '', matchedBy: 'NONE' };
 
-        // 1. Verificação de sinônimo comercial exato (RIVOTRIL -> CLONAZEPAM)
+        // 1. Verificação de sinônimo comercial exato (mais longo primeiro: HALDOL DECANOATO antes de HALDOL)
+        let pendingMatchedBy = null;
+        let pendingNote = '';
         const allowTradenames = localStorage.getItem('cerebrum_lote_tradename_convert') !== 'false';
         if (allowTradenames) {
-            for (let brand in BRAND_SYNONYMS) {
+            for (let brand of BRAND_KEYS_DESC) {
                 if (clean === brand || clean.startsWith(brand + ' ')) {
                     const replacement = BRAND_SYNONYMS[brand];
                     const rest = clean.slice(brand.length).trim();
-                    const resolved = (replacement + (rest ? ' ' + rest : '')).trim();
-                    return {
-                        original: rawName,
-                        resolved: resolved,
-                        matchedBy: 'BRAND',
-                        note: `Marca: ${brand} → ${replacement}`
-                    };
+                    clean = (replacement + (rest ? ' ' + rest : '')).trim();
+                    pendingMatchedBy = 'BRAND';
+                    pendingNote = `Marca: ${brand} → ${replacement}`;
+                    break;
                 }
             }
         }
 
-        // 2. Verificação de erros ortográficos comuns mapeados
-        for (let typo in COMMON_TYPOS) {
-            if (clean === typo || clean.startsWith(typo + ' ')) {
-                const correction = COMMON_TYPOS[typo];
-                const rest = clean.slice(typo.length).trim();
-                const resolved = (correction + (rest ? ' ' + rest : '')).trim();
+        // 2. Verificação de erros ortográficos comuns mapeados (mais longo primeiro)
+        if (!pendingMatchedBy) {
+            for (let typo of TYPO_KEYS_DESC) {
+                if (clean === typo || clean.startsWith(typo + ' ')) {
+                    const correction = COMMON_TYPOS[typo];
+                    const rest = clean.slice(typo.length).trim();
+                    clean = (correction + (rest ? ' ' + rest : '')).trim();
+                    pendingMatchedBy = 'TYPO';
+                    pendingNote = `Correção: ${typo} → ${correction}`;
+                    break;
+                }
+            }
+        }
+
+        // 3. Correspondência EXATA completa no catálogo (NUNCA faz startsWith para não inventar concentração!)
+        const catalog = getAllCatalogMeds();
+        const exactFull = catalog.find(m => removeAccents(m) === clean);
+        if (exactFull) {
+            return {
+                original: rawName,
+                resolved: exactFull,
+                matchedBy: pendingMatchedBy || 'EXACT',
+                note: pendingNote || undefined
+            };
+        }
+
+        // 4. Auto-resolução segura se o médico digitou número sem unidade (ex: RISPERIDONA 2 ou RIVOTRIL 2 -> CLONAZEPAM 2 MG)
+        //    Só aplica se existir UMA ÚNICA apresentação compatível no catálogo (zero ambiguidade MG vs MCG vs MG/ML)
+        const numberEndingMatch = clean.match(/^([A-Z\s]+?)[\s\-]+(\d+(?:[.,]\d+)?)$/);
+        if (numberEndingMatch) {
+            const baseDrug = numberEndingMatch[1].trim();
+            const doseNumComma = numberEndingMatch[2].replace('.', ',');
+            const doseNumDot = numberEndingMatch[2].replace(',', '.');
+            const candidates = catalog.filter(m => {
+                const normM = removeAccents(m);
+                const baseM = normM.replace(CONC_TAIL_RE, '').trim();
+                if (baseM !== baseDrug) return false;
+                return new RegExp(`\\b(?:${doseNumComma.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|${doseNumDot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})\\s*(?:MG|MCG|G|UI|%)\\b`, 'i').test(normM);
+            });
+            if (candidates.length === 1) {
+                return {
+                    original: rawName,
+                    resolved: candidates[0],
+                    matchedBy: pendingMatchedBy || 'AUTO_DOSE',
+                    note: pendingNote || `Unidade inferida: ${candidates[0]}`
+                };
+            }
+        }
+
+        if (pendingMatchedBy) {
+            return {
+                original: rawName,
+                resolved: clean,
+                matchedBy: pendingMatchedBy,
+                note: pendingNote
+            };
+        }
+
+        // 5. Fuzzy Match SOMENTE no nome-base (Damerau-Levenshtein === 1, sem violar LASA, NUNCA altera nome já exato no catálogo e SEMPRE preserva a concentração!)
+        const concTailMatch = clean.match(CONC_TAIL_RE);
+        const concPart = concTailMatch ? concTailMatch[1].trim() : '';
+        const cleanNoConc = concTailMatch ? clean.slice(0, concTailMatch.index).trim() : clean;
+
+        if (cleanNoConc.length >= 6) {
+            const seenBases = new Map();
+            for (let item of catalog) {
+                const origBase = item.replace(CONC_TAIL_RE, '').trim();
+                const normBase = removeAccents(origBase);
+                if (normBase && !seenBases.has(normBase)) seenBases.set(normBase, origBase);
+            }
+
+            // Se o nome-base já existe grafado corretamente no catálogo (ex.: CLONAZEPAM), JAMAIS aplica fuzzy!
+            if (seenBases.has(cleanNoConc)) {
+                const canonicalBase = seenBases.get(cleanNoConc);
+                const resolved = concPart ? `${canonicalBase} ${concPart}` : canonicalBase;
+                return { original: rawName, resolved, matchedBy: 'EXACT_BASE' };
+            }
+
+            let bestBase = null;
+            let tieCount = 0;
+
+            for (let [normBase, origBase] of seenBases.entries()) {
+                if (isLasaConflict(cleanNoConc, normBase)) continue; // Blindagem LASA
+                const dist = levenshtein(cleanNoConc, normBase);
+                if (dist === 1) {
+                    if (!bestBase) {
+                        bestBase = origBase;
+                        tieCount = 1;
+                    } else {
+                        tieCount++;
+                    }
+                }
+            }
+
+            // Só aplica correção se houver vencedor único de distância 1 e preserva 100% da concentração informada pelo médico
+            if (bestBase && tieCount === 1) {
+                const resolved = concPart ? `${bestBase} ${concPart}` : bestBase;
                 return {
                     original: rawName,
                     resolved: resolved,
-                    matchedBy: 'TYPO',
-                    note: `Correção: ${typo} → ${correction}`
+                    matchedBy: 'FUZZY',
+                    note: `Correção de grafia: ${bestBase}`
                 };
             }
-        }
-
-        // 3. Procura no catálogo completo
-        const catalog = getAllCatalogMeds();
-        const cleanNoConc = clean.replace(/[\d.,]+\s*(?:MG|MCG|G|UI|U|%|(?:MG|G|MCG|UI|U)\/(?:[\d.,]+)?ML)\s*$/i, '').trim();
-
-        // Correspondência direta por prefixo no catálogo
-        const exactPrefix = catalog.find(m => removeAccents(m) === clean || removeAccents(m).startsWith(clean + ' '));
-        if (exactPrefix) {
-            return { original: rawName, resolved: exactPrefix, matchedBy: 'EXACT' };
-        }
-
-        // 4. Auto-resolução se o médico digitou o número mas esqueceu a unidade (ex: RISPERIDONA 2 -> RISPERIDONA 2 MG)
-        const numberEndingMatch = clean.match(/^(.*?)[\s\-]+(\d+(?:[.,]\d+)?)$/);
-        if (numberEndingMatch) {
-            const baseDrug = numberEndingMatch[1].trim();
-            const doseNum = numberEndingMatch[2].replace('.', ',');
-            const candidate = catalog.find(m => {
-                const normM = removeAccents(m);
-                return normM.startsWith(baseDrug) && normM.includes(doseNum + ' MG');
-            });
-            if (candidate) {
-                return {
-                    original: rawName,
-                    resolved: candidate,
-                    matchedBy: 'AUTO_DOSE',
-                    note: `Unidade detectada: ${candidate}`
-                };
-            }
-        }
-
-        // 5. Fuzzy Match para pequenos erros de digitação (Levenshtein seguro, sem violar LASA)
-        let bestCandidate = null;
-        let minDistance = 999;
-
-        for (let item of catalog) {
-            const itemBase = removeAccents(item).replace(/[\d.,]+\s*(?:MG|MCG|G|UI|U|%|(?:MG|G|MCG|UI|U)\/(?:[\d.,]+)?ML)\s*$/i, '').trim();
-            if (isLasaConflict(cleanNoConc, itemBase)) continue; // Blindagem LASA
-
-            const dist = levenshtein(cleanNoConc, itemBase);
-            if (dist <= 2 && dist < minDistance) {
-                // Se a distância for pequena (1 ou 2 caracteres trocados), considera match de alta confiança
-                minDistance = dist;
-                bestCandidate = item;
-            }
-        }
-
-        if (bestCandidate && minDistance <= 2) {
-            return {
-                original: rawName,
-                resolved: bestCandidate,
-                matchedBy: 'FUZZY',
-                note: `Sugerido: ${bestCandidate}`
-            };
         }
 
         // Retorna o próprio texto higienizado caso não haja catálogo equivalente
         return { original: rawName, resolved: clean, matchedBy: 'NONE' };
     }
 
-    // Normaliza posologias flexíveis (1-0-1, 1/0/1, 1x0x1, "ao dormir", etc.)
-    function normalizePosologyString(rawPoso) {
-        let p = rawPoso.trim().toUpperCase();
+    // Normaliza posologias flexíveis (1-0-1, 1/0/1, 1x0x1, "ao dormir", "até 6/6h", etc.)
+    function normalizePosologyString(rawPoso, medNameHint = '') {
+        let p = String(rawPoso || '').trim().toUpperCase();
+        if (!p) return '';
 
-        // 1. Expressões de horário comuns em clínica
+        // 1. Expressões de horário comuns em clínica (apenas quando não há unidade/dose customizada à frente)
         if (/^(?:1\s*CP\s*)?(?:À\s*NOITE|A\s*NOITE|AO\s*DORMIR|AO\s*DEITAR|NOTURNO)$/i.test(p)) {
             return "00 00 01";
         }
@@ -381,16 +460,27 @@
             return `${padSlot(duoMatch[1])}-00-${padSlot(duoMatch[2])}`;
         }
 
-        // 4. Intervalo horário: só normaliza se ambos os termos forem idênticos e suportados (4, 6, 8, 12, 24)
-        const intMatch = p.match(/^(?:TOMAR\s*)?((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(CP|COMP|GTS|GOTAS|ML|AMP)?\s*(?:A\s+CADA|DE)?\s*(\d+)(?:\s*\/\s*(\d+)|\s+EM\s+(\d+))?\s*H(?:ORAS?)?$/i);
+        // 4. Intervalo horário (com suporte opcional a ATÉ e POR X DIAS): exige espaço após dose/unidade para não quebrar "08H 10 GTS"
+        const intMatch = p.match(/^(?:TOMAR\s*)?((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)(?:\s*(CP|COMP|COMPRIMIDOS?|CAPS?(?:ULAS?)?|GTS?|GOTAS?|ML|AMP|JATOS?|SACH[EÊ]S?|UI|U))?\s+(?:(AT[EÉ])\s+)?(?:(?:A\s+CADA|DE)\s+)?(\d+)(?:\s*\/\s*(\d+)|\s+EM\s+(\d+))?\s*H(?:ORAS?)?(.*)$/i);
         if (intMatch) {
-            const h1 = parseInt(intMatch[3], 10);
-            const h2Raw = intMatch[4] || intMatch[5];
+            const h1 = parseInt(intMatch[4], 10);
+            const h2Raw = intMatch[5] || intMatch[6];
             const h2 = h2Raw != null ? parseInt(h2Raw, 10) : h1;
             if (h1 === h2 && [4, 6, 8, 12, 24].includes(h1)) {
                 const dose = intMatch[1];
-                const unit = intMatch[2] || "CP";
-                return `${dose} ${unit} A CADA ${h1}/${h1}H`;
+                let defaultUnit = "CP";
+                if (!intMatch[2] && medNameHint) {
+                    const mn = String(medNameHint).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+                    if (/(?:MG|G|MCG|UI)\s*\/\s*(?:[2-9]|\d{2,})(?:[.,]\d+)?\s*ML\b/i.test(mn) || /\b(XAROPE|SUSPENSAO|ELIXIR)\b/.test(mn)) {
+                        defaultUnit = "ML";
+                    } else if (/(?:MG|G|MCG|UI)\s*\/\s*(?:1\s*)?ML\b/i.test(mn) || /\b(GOTAS?|GTS|SOLUCAO|NEULEPTIL|PERICIAZINA)\b/.test(mn)) {
+                        defaultUnit = "GTS";
+                    }
+                }
+                const unit = intMatch[2] || defaultUnit;
+                const ate = intMatch[3] ? 'ATÉ ' : '';
+                const tail = (intMatch[7] || '').trim();
+                return `${dose} ${unit} ${ate}A CADA ${h1}/${h1}H${tail ? ' ' + tail : ''}`.trim();
             }
             return p; // Preserva inválido para ser rejeitado na validação
         }
@@ -402,22 +492,33 @@
     // 2.1 NORMALIZADOR GLOBAL DE LINHA (MEDICAÇÃO + CONCENTRAÇÃO + POSOLOGIA + OBS)
     // ──────────────────────────────────────────────────────────────────────────
 
+    const STRUCTURED_POSO_HINT_RE = /^(?:(?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(?:[-xX\s]+\d|CP|COMP|COMPRIMIDOS?|CAPS?(?:ULAS?)?|GTS?|GOTAS?|ML|AMP(?:OLAS?)?|FR(?:ASCOS?)?|JATOS?|SACH[EÊ]S?|UI|U|H\b|A\s+CADA|AT[EÉ]\s+\d|DE\s+\d|NO\s+MOMENTO|DOSE\s+[UÚ]NICA|PELA\s+MANH[AÃ]|[AÀ]\s+NOITE|AO\s+DORMIR|(?:[1-4]\s*(?:X|VEZ(?:ES)?)\s+)?(?:AO|POR)\s+DIA)/i;
+
     function normalizeFullLine(rawLine) {
         if (!rawLine || !rawLine.trim()) return { original: rawLine, normalized: '', valid: true, type: 'EMPTY' };
 
         let line = rawLine.replace(/^[\s\-•*]+/, '').replace(/[.;]+$/, '').trim();
         if (!line) return { original: rawLine, normalized: '', valid: true, type: 'EMPTY' };
 
-        // 1. Grupos com " OU "
-        if (line.includes(' OU ')) {
-            const parts = line.split(/\s+OU\s+/);
+        // 0. Suporte a múltiplos itens separados por ";" na mesma linha (exceto se for uso livre com ":")
+        if (line.includes(';') && !/^(.*?)(?:\s*[:—]\s*|\s+USO:\s*)(.+)$/i.test(line)) {
+            const semiParts = line.split(';').map(p => p.trim()).filter(Boolean);
+            if (semiParts.length > 1) {
+                const normParts = semiParts.map(p => normalizeFullLine(p).normalized).filter(Boolean);
+                return { original: rawLine, normalized: normParts.join('; '), valid: true };
+            }
+        }
+
+        // 1. Grupos com " OU " (case-insensitive)
+        if (/\s+OU\s+/i.test(line)) {
+            const parts = line.split(/\s+OU\s+/i);
             const normParts = parts.map(p => normalizeFullLine(p).normalized);
             return { original: rawLine, normalized: normParts.join(' OU '), valid: true };
         }
 
-        // 2. Linhas com forma de uso personalizada (ex: DIPIRONA 500 MG : TOMAR 1 CP SE DOR)
-        const customMatch = line.match(/^(.*?)(?:\s*[:\-—]\s*|\s+USO:\s*)(.+)$/i);
-        if (customMatch && !customMatch[2].match(/^[\d\s\-\/xX\.]+$/)) {
+        // 2. Linhas com forma de uso personalizada explícita (apenas ":", "—" ou "USO:" — nunca confundir "-" de posologia estruturada!)
+        const customMatch = line.match(/^(.*?)(?:\s*[:—]\s*|\s+USO:\s*)(.+)$/i);
+        if (customMatch && !customMatch[2].trim().match(/^[\d\s\-\/xX.,]+$/)) {
             let m = normalizeUnitsSpacing(customMatch[1].trim());
             let resMed = resolveMedicationName(m);
             let finalMed = (resMed.matchedBy !== 'NONE') ? resMed.resolved : m;
@@ -431,6 +532,12 @@
             };
         }
 
+        // 2.5 Se houver hífen separando medicação e posologia estruturada (ex.: RISPERIDONA 2 MG - 1 CP 12/12H), remove o hífen separador
+        const hyphenDelim = line.match(/^(.*?)\s+[-–]\s+(.+)$/);
+        if (hyphenDelim && STRUCTURED_POSO_HINT_RE.test(hyphenDelim[2].trim())) {
+            line = `${hyphenDelim[1].trim()} ${hyphenDelim[2].trim()}`;
+        }
+
         let text = normalizeUnitsSpacing(line).toUpperCase();
 
         // 3. Extrai observação/condição médica no final se houver (ex: SE DOR, SOS, S/N, SE NECESSÁRIO)
@@ -442,8 +549,8 @@
             text = text.replace(obsRegex, '').trim();
         }
 
-        // 4. Divide concentração e posologia
-        const concSplitRegex = /^(.*?\b\d+(?:[.,]\d+)?\s*(?:(?:MG|G|MCG|UI|U)\/(?:[\d.,]+)?ML|MG|MCG|G|UI|U|%))\s+(.+)$/i;
+        // 4. Divide concentração e posologia (cobrindo MG/ML, MG/5ML, MCG/JATO-DOSE, UI/ML, MEQ, etc.)
+        const concSplitRegex = /^(.*?\b\d+(?:[.,]\d+)?\s*(?:(?:MG|MCG|µG|UG|G|UI|U|MEQ|MMOL|ML)\s*\/\s*(?:[\d.,]+\s*)?(?:ML|L|G|MG|DOSE|JATO(?:-DOSE)?|PUFF|GOTA(?:S)?|AMP(?:OLA)?|FRASCO|SACH[EÊ]|CAPS(?:ULA)?|COMP(?:RIMIDO)?|H|24H|DIA)|MG|MCG|µG|UG|G|KG|ML|L|UI|U|%|MEQ|MMOL|UFC|KCAL))\s+(.+)$/i;
         const matchConc = text.match(concSplitRegex);
 
         let medPart = text;
@@ -453,7 +560,8 @@
             medPart = matchConc[1].trim();
             posoPart = matchConc[2].trim();
         } else {
-            const trailingPosoRegex = /\s+(\d+[\-\/xX\.]\d+[\-\/xX\.]\d+[\-\/xX\.]\d+|\d+[\-\/xX\.]\d+[\-\/xX\.]\d+|\d+[\-\/xX\.]\d+|AO\s+DORMIR|AO\s+DEITAR|[AÀ]\s+NOITE|A\s+NOITE|PELA\s+MANH[AÃ]|DE\s+MANH[AÃ]|EM\s+JEJUM|NO\s+ALMO[CÇ]O|12\/12\s*H(?:ORAS)?|8\/8\s*H(?:ORAS)?|6\/6\s*H(?:ORAS)?)\s*$/i;
+            // Sem "." como separador de turno para nunca quebrar decimais como 0.5
+            const trailingPosoRegex = /\s+((?:\d+\/\d+|\d+(?:[.,]\d+)?)(?:[\-xX](?:\d+\/\d+|\d+(?:[.,]\d+)?)){2,3}|\d+\/\d+\/\d+|\d+[\-xX]\d+|AO\s+DORMIR|AO\s+DEITAR|[AÀ]\s+NOITE|A\s+NOITE|PELA\s+MANH[AÃ]|DE\s+MANH[AÃ]|EM\s+JEJUM|NO\s+ALMO[CÇ]O|12\/12\s*H(?:ORAS)?|8\/8\s*H(?:ORAS)?|6\/6\s*H(?:ORAS)?)\s*$/i;
             const trailMatch = text.match(trailingPosoRegex);
             if (trailMatch) {
                 medPart = text.slice(0, trailMatch.index).trim();
@@ -461,12 +569,12 @@
             }
         }
 
-        // Resolve nome e concentração da medicação (marcas comerciais, sinônimos e erros comuns com blindagem LASA)
+        // Resolve nome e concentração da medicação (marcas comerciais, erros comuns e fuzzy seguro sem trocar concentração)
         const resolvedMed = resolveMedicationName(medPart);
         let finalMedName = (resolvedMed.matchedBy !== 'NONE') ? resolvedMed.resolved : medPart;
 
-        // Normaliza a posologia (1-0-1, 1/0/1, ao dormir, 8/8h, etc.)
-        let finalPoso = posoPart ? normalizePosologyString(posoPart) : '';
+        // Normaliza a posologia (1-0-1, 1/0/1, ao dormir, 8/8h, etc.) preservando unidade correta (GTS/ML/CP)
+        let finalPoso = posoPart ? normalizePosologyString(posoPart, finalMedName) : '';
 
         let normalizedResult = (finalMedName + (finalPoso ? ' ' + finalPoso : '') + obs).trim();
 
@@ -789,8 +897,9 @@
     }
 
     function handlePosologyBackspace() {
-        const resetVal = posologyMode === 'inject' ? 0 : 0;
-        // 1. Se o usuário digitou algum número no slot atual (buffer) ou o valor é diferente de 0:
+        // T01.14: em injetáveis, o valor mínimo seguro de reset é 1 (evita gerar 00 AMP / 00 DIAS)
+        const resetVal = posologyMode === 'inject' ? 1 : 0;
+        // 1. Se o usuário digitou algum número no slot atual (buffer) ou o valor é diferente do valor mínimo:
         if (slotDigitBuffer !== '' || posologyValues[posologySlot] !== resetVal) {
             slotDigitBuffer = '';
             posologyValues[posologySlot] = resetVal;
@@ -798,7 +907,7 @@
             return;
         }
 
-        // 2. Antes de digitar o valor (está 00): volta para o slot anterior ou para o nome da medicação
+        // 2. No valor mínimo e sem buffer: volta para o slot anterior ou para o nome da medicação
         if (posologySlot > 0) {
             setPosologySlot(posologySlot - 1);
         } else {
@@ -1041,7 +1150,7 @@
             html += `
                 <div class="lote-intellisense-item ${isSel}" data-idx="${idx}">
                     <span class="lote-item-icon">${icon}</span>
-                    <span class="lote-item-name">${item}</span>
+                    <span class="lote-item-name">${escHtml(item)}</span>
                 </div>
             `;
         });
@@ -1201,44 +1310,83 @@
     }
 
     // ──────────────────────────────────────────────────────────────────────────
-    // 4. HIGIENIZADOR DE PRONTUÁRIOS (PEP SANITIZER)
+    // 4. HIGIENIZADOR DE PRONTUÁRIOS (PEP SANITIZER — PRESERVA INJETÁVEIS E DOSES)
     // ──────────────────────────────────────────────────────────────────────────
 
     function sanitizePepPrescription(rawText) {
         if (!rawText || !rawText.trim()) return "";
         const lines = rawText.split(/\r?\n/);
         const cleanedLines = [];
+        const padSlot = (v) => {
+            const s = String(v).trim();
+            if (s.includes('/') || s.includes('.') || s.includes(',')) return s;
+            const n = parseInt(s, 10);
+            return (!isNaN(n) && n < 10) ? `0${n}` : s;
+        };
 
         lines.forEach(line => {
             let l = line.trim();
             if (!l) return;
 
-            // Remove marcadores de item (ex: "1.", "Item 2:", "•", "- ")
+            // Remove marcadores de lista (ex.: "1.", "Item 2:", "•", "- ")
             l = l.replace(/^(?:item\s*\d+[\s:.\-]*|\d+[\s:.\-\)]+|[•*\-–—]+\s*)/i, '').trim();
 
-            // Detecta padrões com dosagem e uso
-            // Ex: "CLONAZEPAM 2MG COMPRIMIDO - VIA ORAL - TOMAR 1 COMPRIMIDO A NOITE"
-            l = l.replace(/\b(?:COMPRIMIDO|COMPRIMIDOS|C[AÁ]PSULA|C[AÁ]PSULAS|FRASCO|FRASCOS|AMPOLA|AMPOLAS)\b/gi, '');
-            l = l.replace(/\b(?:VIA\s+ORAL|USO\s+ORAL|USO\s+CONTINUO|USO\s+CONT[IÍ]NUO|USO\s+INTERNO)\b/gi, '');
-
-            // Trata formatos comuns
+            // Remove descritores redundantes de prontuário SEM apagar unidades clínicas (AMPOLA, FRASCO, ML, GOTAS)
+            l = l.replace(/\b(?:VIA\s+ORAL|USO\s+ORAL|USO\s+CONTINUO|USO\s+CONT[IÍ]NUO|USO\s+INTERNO|SOLU[CÇ][AÃ]O\s+INJET[AÁ]VEL)\b/gi, '');
+            // Remove "COMPRIMIDO(S) / CÁPSULA(S)" apenas quando for forma farmacêutica após concentração (não após dose numérica de posologia)
+            l = l.replace(/(\b\d+(?:[.,]\d+)?\s*(?:MG|MCG|µG|UG|G|UI|U|%))\s*(?:COMPRIMIDOS?(?:\s+REVESTIDOS?)?|C[AÁ]PSULAS?(?:\s+DURAS?)?)\b/gi, '$1');
+            l = l.replace(/\s*[-–—]+\s*/g, ' ');
             l = normalizeUnitsSpacing(l);
 
-            // Mapeia posologias descritivas para formato conciso
-            if (/tomar\s*1\s*(?:cp|comprimido)?\s*(?:[àa]\s*noite|ao\s*dormir|ao\s*deitar)/i.test(l)) {
-                l = l.replace(/tomar\s*1.*?$/i, '00 00 01');
-            } else if (/tomar\s*1\s*(?:cp|comprimido)?\s*(?:pela\s*manh[ãa]|de\s*manh[ãa]|em\s*jejum)/i.test(l)) {
-                l = l.replace(/tomar\s*1.*?$/i, '01 00 00');
-            } else if (/tomar\s*1\s*(?:cp|comprimido)?\s*(?:12\/12|de\s*12\s*em\s*12)/i.test(l)) {
-                l = l.replace(/tomar\s*1.*?$/i, '01 00 01');
-            } else if (/(\d+)\s*gotas?\s*(?:[àa]\s*noite|ao\s*dormir)/i.test(l)) {
-                const gts = l.match(/(\d+)\s*gotas?/i)[1];
-                l = l.replace(/(\d+)\s*gotas?.*?$/i, `00 00 ${gts} GTS`);
+            // Extrai condição clínica no final (SOS / SE DOR / SE NECESSÁRIO) para preservar após a conversão
+            let condSuffix = '';
+            const condMatch = l.match(/\s+(SE\s+NECESS[AÁ]RIO|S\s*\/\s*N|S\.?O\.?S\.?|PRN|SE\s+DOR|SE\s+FEBRE|SE\s+AGITA[CÇ][AÃ]O|SE\s+INS[OÔ]NIA|SE\s+ANSIEDADE|SE\s+CRISE)\s*$/i);
+            if (condMatch) {
+                condSuffix = ' ' + condMatch[1].toUpperCase();
+                l = l.slice(0, condMatch.index).trim();
             }
 
-            // Limpa hífens residuais
-            l = l.replace(/[\-–—\s]+$/, '').replace(/\s+/g, ' ').trim().toUpperCase();
+            // Remove verbo "APLICAR" / "ADMINISTRAR" antes de injetáveis preservando AMPOLA / FRASCO / via / intervalo
+            l = l.replace(/\b(?:APLICAR|ADMINISTRAR)\s+(?=\d+\s*(?:AMP|FRASCO|FR|ML|UI))/gi, '');
 
+            // Converte posologias descritivas com qualquer quantidade (1, 2, 1/2, 0.5...)
+            const Q = '((?:\\d+\\s+E\\s+)?\\d+\\/\\d+|\\d+(?:[.,]\\d+)?)';
+            const CP_OPT = '(?:\\s*(?:COMPRIMIDOS?|COMP|C[AÁ]PSULAS?|CAPS?|CP))?';
+
+            const mMultiTurn = l.match(new RegExp(`\\bTOMAR\\s+${Q}${CP_OPT}\\s+(?:PELA\\s+MANH[ÃA]|DE\\s+MANH[ÃA])\\s+E\\s+${Q}${CP_OPT}\\s+(?:[ÀA]\\s*NOITE|AO\\s+DORMIR|AO\\s+DEITAR)\\b`, 'i'));
+            const mNoite = l.match(new RegExp(`\\bTOMAR\\s+${Q}${CP_OPT}\\s+(?:[ÀA]\\s*NOITE|AO\\s+DORMIR|AO\\s+DEITAR|NOTURNO)\\b`, 'i'));
+            const mManha = l.match(new RegExp(`\\bTOMAR\\s+${Q}${CP_OPT}\\s+(?:PELA\\s+MANH[ÃA]|DE\\s+MANH[ÃA]|EM\\s+JEJUM|MATUTINO)\\b`, 'i'));
+            const mTarde = l.match(new RegExp(`\\bTOMAR\\s+${Q}${CP_OPT}\\s+(?:[ÀA]\\s*TARDE|PELA\\s+TARDE|AP[ÓO]S\\s+O\\s+ALMO[ÇC]O|VESPERTINO)\\b`, 'i'));
+            const m12 = l.match(new RegExp(`\\bTOMAR\\s+${Q}${CP_OPT}\\s+(?:(?:DE|A\\s+CADA)\\s+)?(?:12\\/12|12\\s+EM\\s+12)\\s*H(?:ORAS?)?|\\bTOMAR\\s+${Q}${CP_OPT}\\s+(?:PELA\\s+)?MANH[ÃA]\\s+E\\s+(?:[ÀA]\\s+)?NOITE\\b`, 'i'));
+            const m8 = l.match(new RegExp(`\\bTOMAR\\s+${Q}${CP_OPT}\\s+(?:(?:DE|A\\s+CADA)\\s+)?(?:8\\/8|8\\s+EM\\s+8)\\s*H(?:ORAS?)?`, 'i'));
+            const m6 = l.match(new RegExp(`\\bTOMAR\\s+${Q}${CP_OPT}\\s+(?:(?:DE|A\\s+CADA)\\s+)?(?:6\\/6|6\\s+EM\\s+6)\\s*H(?:ORAS?)?`, 'i'));
+            const mGts = l.match(new RegExp(`\\b(?:TOMAR\\s+)?${Q}\\s*GOTAS?\\s+(?:([ÀA]\\s*NOITE|AO\\s+DORMIR|AO\\s+DEITAR|PELA\\s+MANH[ÃA]|DE\\s+MANH[ÃA]|[ÀA]\\s*TARDE|PELA\\s+TARDE))`, 'i'));
+
+            if (mMultiTurn) {
+                l = l.replace(mMultiTurn[0], `${padSlot(mMultiTurn[1])}-00-${padSlot(mMultiTurn[2])}`);
+            } else if (m12) {
+                const q = padSlot(m12[1] || m12[2]);
+                l = l.replace(m12[0], `${q}-00-${q}`);
+            } else if (m8) {
+                const q = padSlot(m8[1]);
+                l = l.replace(m8[0], `${q}-${q}-${q}`);
+            } else if (m6) {
+                const q = padSlot(m6[1]);
+                l = l.replace(m6[0], `${q}-${q}-${q}-${q}`);
+            } else if (mGts) {
+                l = l.replace(mGts[0], `${mGts[1]} GTS ${mGts[2].toUpperCase()}`);
+            } else if (mNoite) {
+                l = l.replace(mNoite[0], `00-00-${padSlot(mNoite[1])}`);
+            } else if (mManha) {
+                l = l.replace(mManha[0], `${padSlot(mManha[1])}-00-00`);
+            } else if (mTarde) {
+                l = l.replace(mTarde[0], `00-${padSlot(mTarde[1])}-00`);
+            } else {
+                // Remove apenas o verbo "TOMAR" solto se seguido de posologia já numérica
+                l = l.replace(/\bTOMAR\s+(?=\d)/i, '');
+            }
+
+            l = (l.replace(/[\-–—\s]+$/, '').replace(/\s+/g, ' ').trim() + condSuffix).trim().toUpperCase();
             if (l) cleanedLines.push(l);
         });
 
@@ -1321,24 +1469,42 @@
     }
 
     function saveCustomProtocol(title, text) {
-        if (!title || !text) return;
+        if (!title || !text) return false;
+        const cleanTitle = String(title).trim();
         const items = text.split('\n').map(l => l.trim()).filter(Boolean);
+        if (!cleanTitle || items.length === 0) return false;
+        const id = 'proto_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
         if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
-            if (!window.PrescriptRealtimeSync.assertOnlineForWrite().ok) return;
+            if (!window.PrescriptRealtimeSync.assertOnlineForWrite().ok) return false;
             window.PrescriptRealtimeSync.saveMyMedication({
-                id: 'proto_' + Date.now().toString(36),
-                name: title.toUpperCase(),
-                displayName: title,
+                id,
+                name: cleanTitle.toUpperCase(),
+                displayName: cleanTitle,
                 _isProtocol: true,
-                title,
+                title: cleanTitle,
                 badge: "Personalizado",
                 items
             });
+            return true;
+        }
+        const current = getCustomProtocols();
+        current.unshift({ id, title: cleanTitle, badge: "Personalizado", items, _isProtocol: true });
+        localStorage.setItem('cerebrum_custom_protocols', JSON.stringify(current));
+        return true;
+    }
+
+    function deleteCustomProtocol(proto) {
+        if (!proto) return;
+        if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
+            if (!window.PrescriptRealtimeSync.assertOnlineForWrite().ok) return;
+            if (proto.id && typeof window.PrescriptRealtimeSync.archiveMyMedication === 'function') {
+                window.PrescriptRealtimeSync.archiveMyMedication(proto.id);
+            }
             return;
         }
         const current = getCustomProtocols();
-        current.unshift({ title, badge: "Personalizado", items });
-        localStorage.setItem('cerebrum_custom_protocols', JSON.stringify(current));
+        const next = current.filter(p => (proto.id ? p.id !== proto.id : p.title !== proto.title));
+        localStorage.setItem('cerebrum_custom_protocols', JSON.stringify(next));
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -1476,6 +1642,44 @@
         const textarea = document.getElementById('fast-input');
         if (!textarea) return;
 
+        const shouldAutoCleanOnPaste = () => localStorage.getItem('cerebrum_lote_autoclean') !== 'false';
+        const looksLikePepPaste = (raw) => {
+            if (!raw || raw.trim().length < 6) return false;
+            // Se TODAS as linhas coladas já estão em sintaxe limpa válida do Lote, não altera nada!
+            const nonEmpty = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            if (nonEmpty.length > 0 && window.App && typeof window.App.validateLoteLine === 'function') {
+                const allAlreadyClean = nonEmpty.every(l => {
+                    const r = window.App.validateLoteLine(l);
+                    return r && r.valid && !/^\s*(?:item\s*\d+|\d+[\s:.\-\)]+|[•*\-–—]+\s+)/i.test(l) && !/\b(?:VIA\s+ORAL|USO\s+ORAL|USO\s+CONT[IÍ]NUO|TOMAR\s+\d)/i.test(l);
+                });
+                if (allAlreadyClean) return false;
+            }
+            return /^\s*(?:item\s*\d+|\d+[\s:.\-\)]+|[•*\-–—]+\s+)/im.test(raw) ||
+                /\b(?:VIA\s+ORAL|USO\s+ORAL|USO\s+CONT[IÍ]NUO|USO\s+CONTINUO|USO\s+INTERNO|TOMAR\s+\d|COMPRIMIDO\s+REVESTIDO|C[AÁ]PSULA\s+DURA)\b/i.test(raw);
+        };
+
+        // Higienização instantânea ao colar diretamente com Ctrl+V no Modo Lote
+        if (!textarea.dataset.loteAutoCleanBound) {
+            textarea.dataset.loteAutoCleanBound = '1';
+            textarea.addEventListener('paste', (ev) => {
+                if (!shouldAutoCleanOnPaste()) return;
+                const raw = (ev.clipboardData || window.clipboardData)?.getData('text');
+                if (!raw || !looksLikePepPaste(raw)) return;
+                const cleaned = sanitizePepPrescription(raw);
+                if (!cleaned || cleaned === raw.trim()) return;
+                ev.preventDefault();
+                const start = textarea.selectionStart ?? textarea.value.length;
+                const end = textarea.selectionEnd ?? textarea.value.length;
+                textarea.value = textarea.value.slice(0, start) + cleaned + textarea.value.slice(end);
+                const nextPos = start + cleaned.length;
+                try { textarea.setSelectionRange(nextPos, nextPos); } catch (e) {}
+                textarea.dispatchEvent(new Event('input', { bubbles: true }));
+                if (window.App && window.App.showNotification) {
+                    window.App.showNotification("✨ Texto colado e higienizado automaticamente!", "info");
+                }
+            });
+        }
+
         // Botão Colar
         const btnPaste = document.getElementById('btn-lote-paste');
         if (btnPaste) {
@@ -1483,10 +1687,15 @@
                 try {
                     const text = await navigator.clipboard.readText();
                     if (text) {
-                        textarea.value = text;
+                        const autoClean = shouldAutoCleanOnPaste() && looksLikePepPaste(text);
+                        const finalVal = autoClean ? (sanitizePepPrescription(text) || text) : text;
+                        textarea.value = finalVal;
                         textarea.dispatchEvent(new Event('input', { bubbles: true }));
                         if (window.App && window.App.showNotification) {
-                            window.App.showNotification("📋 Conteúdo colado no Modo Lote!", "info");
+                            window.App.showNotification(
+                                autoClean ? "✨ Conteúdo colado e higienizado no Modo Lote!" : "📋 Conteúdo colado no Modo Lote!",
+                                "info"
+                            );
                         }
                     }
                 } catch (e) {
@@ -1524,7 +1733,7 @@
             });
         }
 
-        // Botão Alinhar / Formatar
+        // Botão Alinhar / Formatar (usa normalizeFullLine preservando 100% da posologia e das concentrações!)
         const btnFormat = document.getElementById('btn-lote-format');
         if (btnFormat) {
             btnFormat.addEventListener('click', () => {
@@ -1534,12 +1743,14 @@
                 const formatted = lines.map(line => {
                     let l = line.trim();
                     if (!l) return "";
-                    // Resolve possíveis sinônimos de marcas e normaliza posologia
-                    const res = resolveMedicationName(l);
-                    return res.resolved || l;
+                    const res = normalizeFullLine(l);
+                    return (res && res.normalized) ? res.normalized : l;
                 }).filter(Boolean);
                 textarea.value = formatted.join('\n');
                 textarea.dispatchEvent(new Event('input', { bubbles: true }));
+                if (window.App && window.App.showNotification) {
+                    window.App.showNotification("✨ Linhas formatadas preservando todas as posologias!", "info");
+                }
             });
         }
 
@@ -1581,7 +1792,7 @@
         }
 
         const custom = getCustomProtocols();
-        const all = [...custom, ...CLINICAL_PRESETS];
+        const all = [...custom.map(c => ({ ...c, _isCustom: true })), ...CLINICAL_PRESETS];
 
         let html = `
             <div class="lote-modal-backdrop" onclick="document.getElementById('lote-protocols-modal').classList.remove('is-open')"></div>
@@ -1597,14 +1808,20 @@
         `;
 
         all.forEach((proto, idx) => {
+            const delBtn = proto._isCustom
+                ? `<button type="button" class="lote-proto-delete" data-del-idx="${idx}" title="Remover protocolo personalizado" style="margin-left:6px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.28);color:#fca5a5;border-radius:6px;width:22px;height:22px;cursor:pointer;line-height:1;font-size:13px;">×</button>`
+                : '';
             html += `
                 <div class="lote-proto-card" data-idx="${idx}">
                     <div class="lote-proto-top">
-                        <span class="lote-proto-title">${proto.title}</span>
-                        <span class="lote-proto-badge">${proto.badge}</span>
+                        <span class="lote-proto-title">${escHtml(proto.title)}</span>
+                        <span style="display:inline-flex;align-items:center;">
+                            <span class="lote-proto-badge">${escHtml(proto.badge)}</span>
+                            ${delBtn}
+                        </span>
                     </div>
                     <div class="lote-proto-items">
-                        ${proto.items.map(it => `<div>• ${it}</div>`).join('')}
+                        ${proto.items.map(it => `<div>• ${escHtml(it)}</div>`).join('')}
                     </div>
                 </div>
             `;
@@ -1612,9 +1829,10 @@
 
         html += `
                 </div>
-                <div class="lote-modal-footer">
+                <div class="lote-modal-footer" style="gap:8px;flex-wrap:wrap;">
+                    <input type="text" id="lote-proto-name-input" placeholder="Nome do protocolo (ex.: Minha Rotina Bipolar)" maxlength="60" autocomplete="off" style="flex:1;min-width:200px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:10px;color:#f8fafc;font-size:12px;padding:8px 12px;outline:none;">
                     <button type="button" class="lote-btn-save-current" id="btn-save-custom-proto">
-                        Salvar prescrição atual como protocolo
+                        Salvar prescrição atual
                     </button>
                 </div>
             </div>
@@ -1622,6 +1840,22 @@
 
         modal.innerHTML = html;
         modal.classList.add('is-open');
+
+        // Exclusão de protocolo personalizado (sem propagar clique para inserção)
+        modal.querySelectorAll('.lote-proto-delete').forEach(delBtn => {
+            delBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const idx = parseInt(delBtn.dataset.delIdx, 10);
+                const target = all[idx];
+                if (target && target._isCustom) {
+                    deleteCustomProtocol(target);
+                    if (window.App && window.App.showNotification) {
+                        window.App.showNotification(`🗑️ Protocolo "${target.title}" removido.`, "info");
+                    }
+                    openProtocolsModal();
+                }
+            });
+        });
 
         // Adiciona evento aos cards
         const cards = modal.querySelectorAll('.lote-proto-card');
@@ -1645,23 +1879,58 @@
             });
         });
 
-        // Salvar custom
+        // Salvar protocolo personalizado sem alert()/prompt() nativos
         const btnSaveCurrent = modal.querySelector('#btn-save-custom-proto');
-        if (btnSaveCurrent) {
-            btnSaveCurrent.addEventListener('click', () => {
-                const textarea = document.getElementById('fast-input');
-                const text = textarea ? textarea.value.trim() : '';
-                if (!text) {
-                    alert("Digite primeiro as medicações no editor para salvar como protocolo.");
-                    return;
+        const nameInput = modal.querySelector('#lote-proto-name-input');
+        const handleSaveProto = () => {
+            const textarea = document.getElementById('fast-input');
+            const text = textarea ? textarea.value.trim() : '';
+            if (!text) {
+                if (window.App && window.App.showNotification) {
+                    window.App.showNotification("⚠️ Digite primeiro as medicações no editor para salvar como protocolo.", "warning");
                 }
-                const title = prompt("Digite o nome deste protocolo (ex: Minha Rotina Bipolar):");
-                if (title) {
-                    saveCustomProtocol(title, text);
-                    openProtocolsModal(); // Recarrega
+                return;
+            }
+            const title = nameInput ? nameInput.value.trim() : '';
+            if (!title) {
+                if (nameInput) {
+                    nameInput.style.borderColor = '#f87171';
+                    nameInput.focus();
                 }
-            });
+                if (window.App && window.App.showNotification) {
+                    window.App.showNotification("⚠️ Informe um nome para o protocolo.", "warning");
+                }
+                return;
+            }
+            if (saveCustomProtocol(title, text)) {
+                if (window.App && window.App.showNotification) {
+                    window.App.showNotification(`✅ Protocolo "${title}" salvo!`, "success");
+                }
+                openProtocolsModal();
+            }
+        };
+        if (btnSaveCurrent) btnSaveCurrent.addEventListener('click', handleSaveProto);
+        if (nameInput) nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); handleSaveProto(); } });
+
+        // T01.21: fecha o modal de Protocolos via Esc (com limpeza automática do listener)
+        if (modal._escHandler) {
+            document.removeEventListener('keydown', modal._escHandler, true);
         }
+        modal._escHandler = (e) => {
+            if (!modal.classList.contains('is-open')) {
+                document.removeEventListener('keydown', modal._escHandler, true);
+                modal._escHandler = null;
+                return;
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                modal.classList.remove('is-open');
+                document.removeEventListener('keydown', modal._escHandler, true);
+                modal._escHandler = null;
+            }
+        };
+        document.addEventListener('keydown', modal._escHandler, true);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -2028,10 +2297,30 @@
                 }
             });
         });
+
+        // T01.21: fecha o Manual do Modo Lote via Esc (com limpeza automática do listener)
+        if (modal._escHandler) {
+            document.removeEventListener('keydown', modal._escHandler, true);
+        }
+        modal._escHandler = (e) => {
+            if (!modal.classList.contains('is-open')) {
+                document.removeEventListener('keydown', modal._escHandler, true);
+                modal._escHandler = null;
+                return;
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                modal.classList.remove('is-open');
+                document.removeEventListener('keydown', modal._escHandler, true);
+                modal._escHandler = null;
+            }
+        };
+        document.addEventListener('keydown', modal._escHandler, true);
     }
 
     // Atualiza o rodapé de metadados e o botão primário (Minimalista Apple)
-    function updateLiveStatusFooter(totalLines, validCount, errorCount) {
+    function updateLiveStatusFooter(totalLines, validCount, errorCount, firstErrorReason = '') {
         const badgeCount = document.getElementById('lote-badge-count');
         const badgeSheets = document.getElementById('lote-badge-sheets');
         const badgeStatus = document.getElementById('lote-badge-status');
@@ -2060,12 +2349,15 @@
             if (errorCount > 0) {
                 if (textSpan) textSpan.innerText = `${errorCount} ${errorCount === 1 ? 'pendência' : 'pendências'}`;
                 badgeStatus.className = "lote-apple-status-pill is-error";
+                badgeStatus.title = firstErrorReason || 'Há pendências de sintaxe ou concentração.';
             } else if (validCount > 0) {
                 if (textSpan) textSpan.innerText = `Pronto`;
                 badgeStatus.className = "lote-apple-status-pill is-ok";
+                badgeStatus.title = 'Todas as linhas estão válidas para prescrição.';
             } else {
                 if (textSpan) textSpan.innerText = `Em espera`;
                 badgeStatus.className = "lote-apple-status-pill";
+                badgeStatus.title = 'Digite ou cole medicações para validar em tempo real.';
             }
         }
 
@@ -3265,6 +3557,15 @@
                 if (lineEnd === -1) lineEnd = text.length;
                 const currentLine = text.slice(lineStart, lineEnd).trim();
 
+                // Caso já tenha injetável (ex: HALOPERIDOL DECANOATO 50 MG/ML 01 AMP A CADA 30 DIAS) -> reabre para edição
+                const injEditMatch = currentLine.match(/^(.*?)\s+(\d{1,2})\s+AMP(?:OLAS?)?\s+A\s+CADA\s+(\d{1,3})\s+DIAS?\s*$/i);
+                if (injEditMatch) {
+                    e.preventDefault();
+                    const vals = [parseInt(injEditMatch[2], 10), parseInt(injEditMatch[3], 10)];
+                    startPosologyMode(injEditMatch[1].trim(), vals, 0, lineStart);
+                    return;
+                }
+
                 // Caso já tenha tríade (ex: CLONAZEPAM 2MG 01-00-01) -> reabre para edição
                 const triadMatch = currentLine.match(/^(.*?)\s+(\d{1,2})[\-\/](\d{1,2})[\-\/](\d{1,2})\s*$/);
                 if (triadMatch) {
@@ -3274,12 +3575,12 @@
                     return;
                 }
 
-                // Caso tenha apenas medicamento + concentração (ex: LOSARTANA 50MG)
+                // Caso tenha apenas medicamento + concentração (ex: LOSARTANA 50MG ou HALOPERIDOL DECANOATO 50MG/ML)
                 const concMatch = currentLine.match(/^(.*?\b\d+(?:[.,]\d+)?\s*(?:(?:MG|G|MCG|UI|U)\/(?:[\d.,]+)?ML|MG|MCG|G|UI|U|%))\s*$/i);
                 if (concMatch) {
                     e.preventDefault();
                     const medName = concMatch[1].trim();
-                    startPosologyMode(medName, [0, 0, 0], 0, lineStart);
+                    startPosologyMode(medName, getRecommendedPosologyPreset(medName), 0, lineStart);
                     return;
                 }
             }
@@ -3329,12 +3630,12 @@
         });
 
         // ──────────────────────────────────────────────────────────────────────
-        // Hook inteligente e resiliente na validação e salvamento do Lote
+        // Hook determinístico e resiliente na validação do Lote (preserva reason + sem corrupção no handleSave)
         // ──────────────────────────────────────────────────────────────────────
         function installSmartValidationHook() {
             if (!window.App) return;
 
-            // 1. Hook na validação inteligente de linha do Lote
+            // Hook na validação inteligente de linha do Lote (dispara imediatamente via evento prescript-lote-validator-ready)
             if (typeof window.App.validateLoteLine === 'function' && !window.App.validateLoteLine._isLotePro) {
                 const originalValidate = window.App.validateLoteLine;
 
@@ -3342,67 +3643,47 @@
                     let text = (line || '').replace(/^[\s\-•*]+/, '').replace(/[.;]+$/, '').trim();
                     if (!text) return { valid: true, type: 'EMPTY' };
 
-                    // Tenta com o validador original direto
-                    let res = originalValidate.call(window.App, line);
-                    if (res && res.valid) return res;
+                    // 1. Tenta com o validador estrito original direto
+                    const origRes = originalValidate.call(window.App, line);
+                    if (origRes && origRes.valid) return origRes;
 
-                    // Normaliza totalmente a linha (medicação + concentração + posologia + observações)
+                    // 2. Normaliza totalmente a linha (medicação + concentração + posologia + observações) e revalida
                     const normInfo = normalizeFullLine(text);
+                    let normRes = null;
                     if (normInfo && normInfo.normalized) {
-                        res = originalValidate.call(window.App, normInfo.normalized);
-                        if (res && res.valid) {
-                            res.normalizedText = normInfo.normalized;
-                            res.correctionNote = normInfo.correctionNote;
-                            return res;
+                        normRes = originalValidate.call(window.App, normInfo.normalized);
+                        if (normRes && normRes.valid) {
+                            normRes.normalizedText = normInfo.normalized;
+                            normRes.correctionNote = normInfo.correctionNote;
+                            return normRes;
                         }
                     }
 
-                    // Linha de uso livre explícito (com ":" ou "USO:")
-                    if (text.includes(':') || /USO:/i.test(text)) {
+                    // 3. Linha de uso livre explícito (com ":", "—" ou "USO:" e conteúdo não vazio)
+                    const explicitFree = text.match(/^(.*?)(?:\s*[:—]\s*|\s+USO:\s*)(.+)$/i);
+                    if (explicitFree && /\S/.test(explicitFree[1]) && /\S/.test(explicitFree[2])) {
                         return { valid: true, type: 'CUSTOM', normalizedText: normInfo ? normInfo.normalized : text };
                     }
 
-                    return { valid: false };
+                    return {
+                        valid: false,
+                        reason: (normRes && normRes.reason) || (origRes && origRes.reason) || 'Formato não reconhecido. Ex.: CLONAZEPAM 2MG 00-00-01'
+                    };
                 };
 
                 loteProValidate._isLotePro = true;
                 window.App.validateLoteLine = loteProValidate;
-            }
-
-            // 2. Hook no handleSave para aplicar normalização antes de salvar no prontuário
-            if (window.App.handleSave && !window.App.handleSaveLoteProHooked) {
-                const prevHandleSave = window.App.handleSave;
-                window.App.handleSaveLoteProHooked = true;
-
-                window.App.handleSave = async function () {
-                    if (this.DOM && this.DOM.modeFast && this.DOM.modeFast.checked && this.editingIndex === -1 && this.DOM.fastInput) {
-                        const raw = this.DOM.fastInput.value;
-                        if (raw.trim()) {
-                            // Pré-normaliza as linhas para que o parser do sistema processe com 100% de precisão clínica
-                            const lines = raw.split('\n');
-                            const normalizedLines = lines.map(l => {
-                                if (!l.trim()) return "";
-                                const valResult = window.App.validateLoteLine ? window.App.validateLoteLine(l) : null;
-                                if (valResult && valResult.normalizedText) {
-                                    return valResult.normalizedText;
-                                }
-                                const n = normalizeFullLine(l);
-                                return (n && n.normalized) ? n.normalized : l;
-                            });
-                            this.DOM.fastInput.value = normalizedLines.join('\n');
-                            this.DOM.fastInput.dispatchEvent(new Event('input', { bubbles: true }));
-                        }
-                    }
-                    return await prevHandleSave.call(this);
-                };
+                if (typeof window.App.updateLoteHighlights === 'function') {
+                    window.App.updateLoteHighlights();
+                }
+                updateLiveStats();
             }
         }
 
+        window.addEventListener('prescript-lote-validator-ready', installSmartValidationHook);
         installSmartValidationHook();
-        setTimeout(installSmartValidationHook, 600);
-        setTimeout(installSmartValidationHook, 1200);
+        setTimeout(installSmartValidationHook, 1100);
         setTimeout(installSmartValidationHook, 2200);
-        setTimeout(installSmartValidationHook, 3600);
 
         textarea.addEventListener('focus', installSmartValidationHook);
         const modeFastEl = document.getElementById('mode-fast');
@@ -3452,16 +3733,21 @@
             const lines = textarea.value.split('\n').filter(l => l.trim().length > 0);
             let valid = 0;
             let errors = 0;
+            let firstErrorReason = '';
 
             lines.forEach(l => {
                 if (window.App && typeof window.App.validateLoteLine === 'function') {
                     const r = window.App.validateLoteLine(l);
-                    if (r && r.valid && r.type !== 'EMPTY') valid++;
-                    else if (r && !r.valid) errors++;
+                    if (r && r.valid && r.type !== 'EMPTY') {
+                        valid += (r.multiCount && r.multiCount > 1) ? r.multiCount : 1;
+                    } else if (r && !r.valid) {
+                        errors++;
+                        if (!firstErrorReason && r.reason) firstErrorReason = r.reason;
+                    }
                 }
             });
 
-            updateLiveStatusFooter(lines.length, valid, errors);
+            updateLiveStatusFooter(lines.length, valid, errors, firstErrorReason);
         }
 
         setTimeout(updateLiveStats, 100);

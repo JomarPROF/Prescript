@@ -20,6 +20,7 @@
     : `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 
   const listeners = new Map();
+  let syncEpoch = 0;
   let activeContext = null; // { uid, unitId, nomeProfissional, crm, role }
   let connectionState = 'local'; // 'local' | 'synced' | 'syncing' | 'offline'
   let pendingWrites = 0;
@@ -32,6 +33,7 @@
   // Caches exclusivamente em memória RAM (zerados imediatamente no secureLogout / unsubscribeAll)
   const mem = {
     patientsById: new Map(),
+    unitPrescriptionsById: new Map(),
     prescriptionsById: new Map(),
     patientStreamMeta: new Map(), // pacienteId -> { items, lastDoc, hasMore, loadingMore }
     lmesById: new Map(),
@@ -260,6 +262,7 @@
 
   function clearMemoryCaches() {
     mem.patientsById.clear();
+    mem.unitPrescriptionsById.clear();
     mem.prescriptionsById.clear();
     mem.patientStreamMeta.clear();
     mem.lmesById.clear();
@@ -271,7 +274,55 @@
     lastAppliedRemoteDraftSig = '';
   }
 
+  function mergePrescriptionsCache() {
+    mem.prescriptionsById.clear();
+    for (const [id, rec] of mem.unitPrescriptionsById.entries()) {
+      mem.prescriptionsById.set(id, rec);
+    }
+    for (const meta of mem.patientStreamMeta.values()) {
+      if (!meta || !Array.isArray(meta.items)) continue;
+      for (const rec of meta.items) {
+        if (rec && rec.id) mem.prescriptionsById.set(rec.id, rec);
+      }
+    }
+  }
+
+  function resolvePatientIdByIdOrName(idOrName) {
+    const P = getPaths();
+    const raw = String(idOrName || '').trim();
+    if (!raw) return '';
+    if (mem.patientsById.has(raw)) return raw;
+    if (!P) return raw;
+    if (raw.startsWith('pac_')) return raw;
+
+    // Suporta chave desambiguada "NOME [PRONT. XYZ]" ou "NOME [pac_...]"
+    const bracketMatch = raw.match(/^(.*?)\s*\[([^\]]+)\]\s*$/);
+    if (bracketMatch) {
+      const tag = bracketMatch[2].trim();
+      if (mem.patientsById.has(tag)) return tag;
+      const prontMatch = tag.match(/^PRONT\.\s*(.+)$/i);
+      if (prontMatch) {
+        const prontVal = prontMatch[1].trim().toLowerCase();
+        for (const p of mem.patientsById.values()) {
+          if (p && p.status !== 'arquivado' && String(p.prontuario || '').trim().toLowerCase() === prontVal) {
+            return p.id;
+          }
+        }
+      }
+    }
+
+    const norm = P.normalizeTextKey(raw);
+    const matches = [];
+    for (const p of mem.patientsById.values()) {
+      if (!p || p.status === 'arquivado') continue;
+      if (P.normalizeTextKey(p.nome || '') === norm) matches.push(p);
+    }
+    if (matches.length === 1 && matches[0].id) return matches[0].id;
+    return P.normalizePatientId(raw);
+  }
+
   function unsubscribeAll() {
+    syncEpoch += 1;
     if (draftDebounceTimer) {
       clearTimeout(draftDebounceTimer);
       draftDebounceTimer = null;
@@ -336,7 +387,11 @@
 
     // 2. Popula prescrições e evoluções ativas (ordenadas da mais recente para a mais antiga), respeitando pacienteId
     const allPresc = Array.from(mem.prescriptionsById.values())
-      .filter((r) => r && r.status !== 'arquivado')
+      .filter((r) => {
+        if (!r) return false;
+        const st = String(r.status || '').toLowerCase();
+        return st !== 'arquivado' && st !== 'arquivada' && st !== 'cancelado' && st !== 'cancelada';
+      })
       .sort((a, b) => tsToMillis(b.criadoEm) - tsToMillis(a.criadoEm));
 
     for (const r of allPresc) {
@@ -437,11 +492,12 @@
     const bridge = getBridge();
     const P = getPaths();
     if (!bridge || !P) return false;
+    const myEpoch = ++syncEpoch;
     const ready = await bridge.waitReady();
-    if (!ready) return false;
+    if (!ready || myEpoch !== syncEpoch) return false;
 
     const uid = String(context?.uid || bridge.getCurrentUid() || '').trim();
-    if (!uid) return false;
+    if (!uid || myEpoch !== syncEpoch) return false;
 
     const rbac = global.PrescriptSecurity?.currentUserDoc || null;
     const unitId = P.safeSegment(
@@ -455,7 +511,10 @@
       return true;
     }
 
+    // Limpa listeners anteriores mantendo o mesmo epoch desta inicialização
+    const prevEpoch = myEpoch;
     unsubscribeAll();
+    syncEpoch = prevEpoch;
     activeContext = {
       uid,
       unitId,
@@ -497,8 +556,9 @@
       ],
       (snap) => {
         if (!snap.metadata.fromCache) recomputeConnectionState();
-        mem.prescriptionsById.clear();
-        snap.docs.forEach((d) => mem.prescriptionsById.set(d.id, { id: d.id, ...d.data }));
+        mem.unitPrescriptionsById.clear();
+        snap.docs.forEach((d) => mem.unitPrescriptionsById.set(d.id, { id: d.id, ...d.data }));
+        mergePrescriptionsCache();
         rebuildAppDbFromCloud();
         try {
           global.dispatchEvent(new CustomEvent('prescript:sync-prescriptions', {
@@ -659,9 +719,8 @@
     const P = getPaths();
     if (!isCloudActive() || !bridge || !P) return;
 
-    const pacienteId = String(pacienteIdOrName || '').startsWith('pac_')
-      ? String(pacienteIdOrName)
-      : P.normalizePatientId(pacienteIdOrName);
+    const pacienteId = resolvePatientIdByIdOrName(pacienteIdOrName);
+    if (!pacienteId) return;
     const pageSize = Math.max(10, Math.min(100, Number(options.pageSize) || DEFAULT_HISTORY_LIMIT));
 
     registerListener('patient:prescricoes_detail', bridge.subscribeCollection(
@@ -672,7 +731,12 @@
         { type: 'limit', value: pageSize }
       ],
       (snap) => {
-        const items = snap.docs.map((d) => ({ id: d.id, ...d.data }));
+        const items = snap.docs
+          .map((d) => ({ id: d.id, ...d.data }))
+          .filter((r) => {
+            const st = String(r.status || '').toLowerCase();
+            return st !== 'arquivado' && st !== 'arquivada' && st !== 'cancelado' && st !== 'cancelada';
+          });
         const prevMeta = mem.patientStreamMeta.get(pacienteId);
         const extraOlder = prevMeta && Array.isArray(prevMeta.olderItems) ? prevMeta.olderItems : [];
         const seen = new Set(items.map((x) => x.id));
@@ -686,8 +750,8 @@
           loadingMore: false
         });
 
-        // Mescla no mapa global para manter UI sincronizada
-        merged.forEach((rec) => mem.prescriptionsById.set(rec.id, rec));
+        // Mescla no mapa global preservando registros paginados sem ser apagado por unit:prescricoes
+        mergePrescriptionsCache();
         rebuildAppDbFromCloud();
 
         try {
@@ -705,9 +769,8 @@
     const P = getPaths();
     if (!isCloudActive() || !bridge || !P) return { ok: false, items: [], hasMore: false };
 
-    const pacienteId = String(pacienteIdOrName || '').startsWith('pac_')
-      ? String(pacienteIdOrName)
-      : P.normalizePatientId(pacienteIdOrName);
+    const pacienteId = resolvePatientIdByIdOrName(pacienteIdOrName);
+    if (!pacienteId) return { ok: false, items: [], hasMore: false };
 
     const meta = mem.patientStreamMeta.get(pacienteId);
     if (!meta || !meta.lastDoc || meta.loadingMore) {
@@ -727,7 +790,12 @@
     meta.loadingMore = false;
     if (!res.ok) return { ok: false, items: meta.items, hasMore: meta.hasMore };
 
-    const moreItems = (res.value?.docs || []).map((d) => ({ id: d.id, ...d.data }));
+    const moreItems = (res.value?.docs || [])
+      .map((d) => ({ id: d.id, ...d.data }))
+      .filter((r) => {
+        const st = String(r.status || '').toLowerCase();
+        return st !== 'arquivado' && st !== 'arquivada' && st !== 'cancelado' && st !== 'cancelada';
+      });
     const seen = new Set(meta.items.map((x) => x.id));
     const newlyAdded = moreItems.filter((x) => !seen.has(x.id));
     meta.olderItems = [...(meta.olderItems || []), ...newlyAdded];
@@ -736,10 +804,10 @@
       meta.olderLastDoc = res.value.lastDoc;
       meta.lastDoc = res.value.lastDoc;
     }
-    meta.hasMoreOlder = moreItems.length >= pageSize;
+    meta.hasMoreOlder = (res.value?.docs || []).length >= pageSize;
     meta.hasMore = meta.hasMoreOlder;
 
-    newlyAdded.forEach((rec) => mem.prescriptionsById.set(rec.id, rec));
+    mergePrescriptionsCache();
     rebuildAppDbFromCloud();
     return { ok: true, items: meta.items, hasMore: meta.hasMore };
   }
@@ -781,43 +849,49 @@
     return P.normalizePatientId(nomeClean);
   }
 
-  async function upsertPatient(patientPayload) {
+  async function upsertPatientInternal(patientPayload) {
     const bridge = getBridge();
     const P = getPaths();
-    if (!P || !patientPayload) return { ok: false };
-
-    const nomeClean = String(patientPayload.nome || patientPayload.name || '').trim().toUpperCase();
-    if (!nomeClean) return { ok: false };
+    const nomeClean = String(patientPayload?.nome || patientPayload?.name || '').trim().toUpperCase();
+    if (!P || !bridge || !nomeClean) return null;
 
     const actor = getActorMeta();
     const pacienteId = resolvePersistentPatientId(patientPayload, nomeClean, P);
+    const path = P.pacienteDoc(actor.unitId, pacienteId);
+    const ts = bridge.serverTimestamp();
+    const partial = {
+      nome: nomeClean,
+      nomeNormalizado: P.normalizeTextKey(nomeClean),
+      unitId: actor.unitId,
+      status: patientPayload.status || 'ativo',
+      atualizadoPorUid: actor.uid,
+      atualizadoEm: ts
+    };
+    if (patientPayload.cns !== undefined) partial.cns = String(patientPayload.cns || '').trim();
+    if (patientPayload.telefone !== undefined) partial.telefone = String(patientPayload.telefone || '').trim();
+    if (patientPayload.prontuario !== undefined) partial.prontuario = String(patientPayload.prontuario || '').trim();
+    if (patientPayload.cidCode !== undefined) partial.ultimoCidCode = String(patientPayload.cidCode || '').trim().toUpperCase();
+    if (patientPayload.cidDesc !== undefined) partial.ultimoCidDesc = String(patientPayload.cidDesc || '').trim();
+    if (patientPayload.pinned !== undefined) partial.fixado = Boolean(patientPayload.pinned);
+
+    const createObj = {
+      ...partial,
+      id: pacienteId,
+      criadoPorUid: actor.uid,
+      criadoEm: ts
+    };
+    await bridge.patchDoc(path, partial, createObj);
+    return { id: pacienteId, nome: nomeClean };
+  }
+
+  async function upsertPatient(patientPayload) {
+    const P = getPaths();
+    if (!P || !patientPayload) return { ok: false };
+    const nomeClean = String(patientPayload.nome || patientPayload.name || '').trim().toUpperCase();
+    if (!nomeClean) return { ok: false };
 
     return trackCloudWrite(async () => {
-      const path = P.pacienteDoc(actor.unitId, pacienteId);
-      const ts = bridge.serverTimestamp();
-      const partial = {
-        nome: nomeClean,
-        nomeNormalizado: P.normalizeTextKey(nomeClean),
-        unitId: actor.unitId,
-        status: patientPayload.status || 'ativo',
-        atualizadoPorUid: actor.uid,
-        atualizadoEm: ts
-      };
-      if (patientPayload.cns !== undefined) partial.cns = String(patientPayload.cns || '').trim();
-      if (patientPayload.telefone !== undefined) partial.telefone = String(patientPayload.telefone || '').trim();
-      if (patientPayload.prontuario !== undefined) partial.prontuario = String(patientPayload.prontuario || '').trim();
-      if (patientPayload.cidCode !== undefined) partial.ultimoCidCode = String(patientPayload.cidCode || '').trim().toUpperCase();
-      if (patientPayload.cidDesc !== undefined) partial.ultimoCidDesc = String(patientPayload.cidDesc || '').trim();
-      if (patientPayload.pinned !== undefined) partial.fixado = Boolean(patientPayload.pinned);
-
-      const createObj = {
-        ...partial,
-        id: pacienteId,
-        criadoPorUid: actor.uid,
-        criadoEm: ts
-      };
-      await bridge.patchDoc(path, partial, createObj);
-      return { id: pacienteId, nome: nomeClean };
+      return upsertPatientInternal(patientPayload);
     }, 'Sem conexão com a nuvem — não foi possível salvar o cadastro do paciente.');
   }
 
@@ -826,9 +900,8 @@
     const P = getPaths();
     if (!P) return { ok: false };
     const actor = getActorMeta();
-    const pacienteId = String(pacienteIdOrName || '').startsWith('pac_')
-      ? String(pacienteIdOrName)
-      : P.normalizePatientId(pacienteIdOrName);
+    const pacienteId = resolvePatientIdByIdOrName(pacienteIdOrName);
+    if (!pacienteId) return { ok: false };
 
     return trackCloudWrite(async () => {
       const ts = bridge.serverTimestamp();
@@ -840,7 +913,7 @@
         atualizadoEm: ts,
         motivoCancelamento: String(motivo || 'Arquivado pelo profissional').slice(0, 180)
       });
-      global.PrescriptAudit?.log?.('arquivou_paciente', {
+      await global.PrescriptAudit?.log?.('arquivou_paciente', {
         entidade: 'paciente',
         entidadeId: pacienteId,
         detalhesResumidos: 'Paciente arquivado (Soft Delete)'
@@ -859,19 +932,19 @@
     const prescricaoId = payload.id || P.generateId('rx');
 
     return trackCloudWrite(async () => {
-      // Bug #13: verifica retorno de upsertPatient e propaga falha antes de gravar prescrição órfã
+      // Bug #13: grava cadastro do paciente dentro da mesma transação rastreada (sem dupla notificação)
       let pacienteId = payload.pacienteId || '';
       if (pacienteNome) {
-        const patRes = await upsertPatient({
+        const patVal = await upsertPatientInternal({
           id: pacienteId || undefined,
           nome: pacienteNome,
           prontuario: payload.prontuario,
           cns: payload.cns
         });
-        if (!patRes || !patRes.ok) {
-          throw (patRes && patRes.error) || new Error('Falha ao salvar cadastro do paciente.');
+        if (!patVal || !patVal.id) {
+          throw new Error('Falha ao salvar cadastro do paciente.');
         }
-        pacienteId = patRes.value?.id || pacienteId || P.normalizePatientId(pacienteNome);
+        pacienteId = patVal.id;
       } else {
         pacienteId = pacienteId || P.normalizePatientId('PACIENTE');
       }
@@ -904,7 +977,7 @@
         atualizadoEm: ts
       };
       await bridge.createDoc(P.prescricaoDoc(actor.unitId, prescricaoId), docData);
-      global.PrescriptAudit?.log?.('gerou_receita', {
+      await global.PrescriptAudit?.log?.('gerou_receita', {
         entidade: 'prescricao',
         entidadeId: prescricaoId,
         detalhesResumidos: `${docData.itens.length} item(ns) — ${docData.tipo}`
@@ -930,7 +1003,7 @@
         atualizadoEm: ts,
         motivoCancelamento: String(motivo || 'Cancelada pelo profissional').slice(0, 180)
       });
-      global.PrescriptAudit?.log?.('cancelou_receita', {
+      await global.PrescriptAudit?.log?.('cancelou_receita', {
         entidade: 'prescricao',
         entidadeId: prescricaoId,
         detalhesResumidos: 'Prescrição cancelada (Soft Delete)'
@@ -948,10 +1021,10 @@
     const lmeId = lmePayload.id || P.generateId('lme');
 
     return trackCloudWrite(async () => {
-      // Bug #13: interrompe gravação da LME se o cadastro do paciente falhar
+      // Bug #13: grava cadastro do paciente dentro da mesma operação rastreada
       let pacienteId = lmePayload.pacienteId || '';
       if (pacienteNome) {
-        const patRes = await upsertPatient({
+        const patVal = await upsertPatientInternal({
           id: pacienteId || undefined,
           nome: pacienteNome,
           prontuario: lmePayload.prontuario,
@@ -960,20 +1033,21 @@
           cidCode: lmePayload.cidCode,
           cidDesc: lmePayload.cidDesc
         });
-        if (!patRes || !patRes.ok) {
-          throw (patRes && patRes.error) || new Error('Falha ao salvar cadastro do paciente.');
+        if (!patVal || !patVal.id) {
+          throw new Error('Falha ao salvar cadastro do paciente.');
         }
-        pacienteId = patRes.value?.id || pacienteId || P.normalizePatientId(pacienteNome);
+        pacienteId = patVal.id;
       } else {
         pacienteId = pacienteId || P.normalizePatientId('PACIENTE');
       }
 
       const ts = bridge.serverTimestamp();
-      // Bug #14: preserva observações, peso, altura, CNS, telefone e capacidade
+      const existingLme = mem.lmesById.get(lmeId) || null;
+      // Preserva autoria original (medicoUid/medicoNome/medicoCrm) em atualizações (firestore.rules)
       const partial = {
         id: lmeId,
         unitId: actor.unitId,
-        pacienteId,
+        pacienteId: existingLme?.pacienteId || pacienteId,
         pacienteNome,
         cns: String(lmePayload.cns || '').trim(),
         telefone: String(lmePayload.tel || lmePayload.telefone || '').trim(),
@@ -988,20 +1062,25 @@
         tratamentoPrevioDesc: String(lmePayload.tratamentoPrevioDesc || ''),
         capacidadeIncapaz: lmePayload.capacidadeIncapaz || 'nao',
         capacidadeResponsavel: String(lmePayload.capacidadeResponsavel || ''),
+        status: 'ativo',
+        atualizadoPorUid: actor.uid,
+        atualizadoEm: ts
+      };
+      const createObj = {
+        ...partial,
         medicoUid: actor.uid,
         prescritorUid: actor.uid,
         medicoNome: actor.nome,
         medicoCrm: actor.crm,
-        status: 'ativo',
-        atualizadoEm: ts
+        criadoEm: ts
       };
-      await bridge.patchDoc(P.lmeDoc(actor.unitId, lmeId), partial, { ...partial, criadoEm: ts });
-      global.PrescriptAudit?.log?.('gerou_lme', {
+      await bridge.patchDoc(P.lmeDoc(actor.unitId, lmeId), partial, createObj);
+      await global.PrescriptAudit?.log?.('gerou_lme', {
         entidade: 'lme',
         entidadeId: lmeId,
         detalhesResumidos: `LME CID ${partial.cidCode || '—'}`
       });
-      return { id: lmeId, pacienteId };
+      return { id: lmeId, pacienteId: partial.pacienteId };
     }, 'Sem conexão — não foi possível registrar o LME na nuvem.');
   }
 
@@ -1015,20 +1094,27 @@
     return trackCloudWrite(async () => {
       const ts = bridge.serverTimestamp();
       const clean = JSON.parse(JSON.stringify(eventObj));
+      delete clean.criadoEm;
+      delete clean.criadoPorUid;
       const partial = {
         ...clean,
         id: eventoId,
         unitId: actor.unitId,
-        arquivado: clean.arquivado === true || clean.status === 'arquivado',
-        status: clean.status || 'agendado',
         atualizadoPorUid: actor.uid,
         atualizadoEm: ts
       };
-      if (isPartialUpdate) {
-        await bridge.patchDoc(P.agendaDoc(actor.unitId, eventoId), partial, { ...partial, criadoPorUid: actor.uid, criadoEm: ts });
-      } else {
-        await bridge.patchDoc(P.agendaDoc(actor.unitId, eventoId), partial, { ...partial, criadoPorUid: actor.uid, criadoEm: ts });
+      if (!isPartialUpdate || clean.arquivado !== undefined || clean.status !== undefined) {
+        partial.arquivado = clean.arquivado === true || clean.status === 'arquivado';
+        partial.status = clean.status || 'agendado';
       }
+      const createObj = {
+        ...partial,
+        arquivado: partial.arquivado === true,
+        status: partial.status || 'agendado',
+        criadoPorUid: actor.uid,
+        criadoEm: ts
+      };
+      await bridge.patchDoc(P.agendaDoc(actor.unitId, eventoId), partial, createObj);
       return { id: eventoId };
     }, 'Sem conexão — não foi possível salvar o agendamento na nuvem.');
   }
@@ -1156,7 +1242,12 @@
       const pacienteNome = String(document.getElementById('patient-name')?.value || '').trim();
       const obs = String(document.getElementById('obs-input')?.value || '');
       const itens = Array.isArray(App.items) ? JSON.parse(JSON.stringify(App.items)) : [];
-      if (!pacienteNome && !obs && itens.length === 0) return;
+      if (!pacienteNome && !obs && itens.length === 0) {
+        if (lastAppliedRemoteDraftSig || (mem.activeDraft && mem.activeDraft.status !== 'limpo')) {
+          await clearCloudDraft();
+        }
+        return;
+      }
 
       const payload = {
         pacienteNome,
@@ -1275,15 +1366,12 @@
     getActiveListenerKeys: () => Array.from(listeners.keys()),
     getPatients: () => Array.from(mem.patientsById.values()),
     getPatientByName: (name) => {
-      const P = getPaths();
-      if (!P || !name) return null;
-      return mem.patientsById.get(P.normalizePatientId(name)) || null;
+      const id = resolvePatientIdByIdOrName(name);
+      return id ? (mem.patientsById.get(id) || null) : null;
     },
     getPatientHistoryMeta: (pacienteIdOrName) => {
-      const P = getPaths();
-      if (!P) return null;
-      const id = String(pacienteIdOrName || '').startsWith('pac_') ? String(pacienteIdOrName) : P.normalizePatientId(pacienteIdOrName);
-      const meta = mem.patientStreamMeta.get(id);
+      const id = resolvePatientIdByIdOrName(pacienteIdOrName);
+      const meta = id ? mem.patientStreamMeta.get(id) : null;
       if (!meta) return null;
       return {
         ...meta,

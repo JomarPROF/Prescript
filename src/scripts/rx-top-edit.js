@@ -15,8 +15,41 @@
   const state = {
     editingIndex: -1,
     allowDropdownInEdit: false, // Só vira true quando o usuário clica em "Trocar" ou digita/apaga no input
+    autoEnabledFraction: false,
     pulseTimer: null
   };
+
+  function isBlockingModalOpen() {
+    const selectors = [
+      '#overdose-modal:not(.hidden)',
+      '#lote-guide-modal.is-open',
+      '#lote-protocols-modal.is-open',
+      '#settings-pro-overlay.is-open',
+      '#custom-meds-modal.is-open',
+      '#prescript-global-lgpd-lock.is-open',
+      '#print-hub-modal.is-open',
+      '#print-hub-modal:not(.hidden)',
+      '#ph-lightbox-modal',
+      '.ag-modal-overlay',
+      'dialog[open]'
+    ];
+    for (const sel of selectors) {
+      const el = document.querySelector(sel);
+      if (el && el.offsetParent !== null) return true;
+    }
+    return false;
+  }
+
+  function hasAdvancedNonTriadPoso(item) {
+    const d = item && item.data;
+    if (!d || typeof d !== 'object') return false;
+    if (d.type === 'INJECT') return false;
+    if (d.isCustomPoso || d.type === 'CUSTOM_POSO' || d.type === 'SOS' || d.type === 'CONDUTA' || d.type === 'OU_GROUP') return true;
+    if (d.freq || d.duration || d.q4 || d.momento || d.doseUnica || d.aoDia || d.condition || d.sos || d.ouGroupId) return true;
+    if (d.via && !/^(VO|ORAL)$/i.test(String(d.via).trim())) return true;
+    if (d.unit && !/^(comprimido|comprimidos|cp|comp|gota|gotas|gt|gts|ampola|ampolas|amp|ml|cápsula|capsula|cápsulas|capsulas)$/i.test(String(d.unit).trim())) return true;
+    return false;
+  }
 
   /* --------------------------------------------------------------------------
      UTILITÁRIOS
@@ -137,9 +170,14 @@
         );
         if (matchedOpt) {
           packSelect.value = matchedOpt.value;
+          if (packQty) packQty.value = qty;
+          if (qtyWrap) qtyWrap.classList.remove('hidden');
+        } else {
+          // T01.17: se o rótulo não corresponder a nenhuma opção, volta limpo para Uso contínuo
+          packSelect.value = 'Uso contínuo';
+          if (packQty) packQty.value = 0;
+          if (qtyWrap) qtyWrap.classList.add('hidden');
         }
-        if (packQty) packQty.value = qty;
-        if (qtyWrap) qtyWrap.classList.remove('hidden');
       }
       // Dispara 'change' para atualizar o rótulo visual do select customizado sem roubar foco para #pack-qty
       const origQtyFocus = packQty ? packQty.focus : null;
@@ -171,8 +209,23 @@
     });
     const modeFrac = document.getElementById('mode-fraction');
     if (modeFrac && hasFrac && !modeFrac.checked) {
+      state.autoEnabledFraction = true;
       modeFrac.checked = true;
       modeFrac.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    // 4. T01.7: preserva posologias avançadas (8/8h, duração, 4 turnos, dose única, SOS, via SC/SL) no painel livre
+    if (hasAdvancedNonTriadPoso(item)) {
+      if (window.App && typeof window.App.toggleCustomPoso === 'function') {
+        window.App.toggleCustomPoso(true);
+      }
+      const customField = document.getElementById('custom-poso-text');
+      if (customField) {
+        let text = (item.data && item.data.customPoso) ? item.data.customPoso : (item.poso || '');
+        text = String(text).replace(/^Uso:\s*/i, '').replace(/<br\s*\/?>/gi, ' ').trim();
+        const parts = text.split(/\s+—\s+/);
+        customField.value = parts[0].trim();
+      }
     }
   }
 
@@ -325,6 +378,15 @@
   function clearEditModeVisuals() {
     state.editingIndex = -1;
     state.allowDropdownInEdit = false;
+
+    if (state.autoEnabledFraction) {
+      state.autoEnabledFraction = false;
+      const modeFrac = document.getElementById('mode-fraction');
+      if (modeFrac && modeFrac.checked) {
+        modeFrac.checked = false;
+        modeFrac.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
 
     const box = document.getElementById('region-medication-box');
     if (box) box.classList.remove('is-top-editing');
@@ -493,8 +555,27 @@
   /* --------------------------------------------------------------------------
      TECLADO RÁPIDO: CTRL+ENTER / ENTER SALVA · ESC EM 2 ETAPAS
      -------------------------------------------------------------------------- */
+  function syncEditingIndex(nextIdx) {
+    const normalized = (typeof nextIdx === 'number' && Number.isFinite(nextIdx)) ? nextIdx : -1;
+    if (normalized < 0 || !window.App || !Array.isArray(window.App.items) || !window.App.items[normalized]) {
+      if (state.editingIndex > -1) clearEditModeVisuals();
+      return;
+    }
+    state.editingIndex = normalized;
+    const tag = document.getElementById('rx-te-banner-tag');
+    if (tag) tag.textContent = `Editando item #${normalized + 1}`;
+    const med = document.getElementById('rx-te-banner-med');
+    if (med && window.App.items[normalized]) {
+      med.textContent = formatMedLabel(window.App.items[normalized].med);
+    }
+    syncLinkedCardHighlight();
+  }
+
   function onDocumentKeyDownCapture(e) {
     if (state.editingIndex < 0) return;
+
+    // T01.17: se um modal/diálogo estiver aberto acima do editor, deixa-o consumir Escape/Enter
+    if (isBlockingModalOpen()) return;
 
     // 1. Escape: fecha dropdown primeiro; se já fechado, cancela edição limpamente
     if (e.key === 'Escape') {
@@ -662,6 +743,7 @@
         return res;
       };
       wrappedSave._rxTopEditWrapped = true;
+      if (prevSave._isCanonicalSave) wrappedSave._isCanonicalSave = true;
       window.App.handleSave = wrappedSave;
     }
 
@@ -709,16 +791,30 @@
     }
   }
 
+  function allHooksInstalled() {
+    return Boolean(
+      window.App &&
+      window.App.loadItemForEdit?._rxTopEditWrapped &&
+      window.App.handleSave?._rxTopEditWrapped &&
+      window.App.resetInputs?._rxTopEditWrapped &&
+      window.App.cancelEdit?._rxTopEditWrapped &&
+      window.PrescriptMedAutocomplete?._rxTopEditPatched &&
+      window.ProntuarioPanel?.syncPrescriptionStateUI?._rxTopEditWrapped
+    );
+  }
+
   function init() {
     document.addEventListener('keydown', onDocumentKeyDownCapture, true);
     attachHooks();
 
-    let tries = 0;
-    const poll = setInterval(() => {
-      tries++;
-      attachHooks();
-      if (tries > 50) clearInterval(poll);
-    }, 150);
+    if (!allHooksInstalled()) {
+      let tries = 0;
+      const poll = setInterval(() => {
+        tries++;
+        attachHooks();
+        if (allHooksInstalled() || tries >= 35) clearInterval(poll);
+      }, 150);
+    }
   }
 
   window.RxTopEdit = {
@@ -728,6 +824,7 @@
     getEditingIndex() {
       return state.editingIndex;
     },
+    syncEditingIndex,
     isDropdownOpen: isSearchDropdownOpen,
     syncLinkedCardHighlight
   };

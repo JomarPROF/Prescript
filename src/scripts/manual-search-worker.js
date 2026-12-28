@@ -335,6 +335,12 @@ function runSearch(query, filters) {
     for (const medRec of INDEX.medicamentos) {
       const parentSub = INDEX.subMap.get(medRec.primarySubId);
       if (!parentSub || !passesSubFilters(parentSub, filters)) continue;
+      // T08.11: valida filtros de categoria, via e forma também sobre o registro comercial individual
+      if (filters) {
+        if (filters.categoria && medRec.raw.categoria !== filters.categoria) continue;
+        if (filters.via && !medRec.vias.some((v) => v.includes(norm(filters.via)))) continue;
+        if (filters.forma && !medRec.formas.some((fm) => fm.includes(norm(filters.forma)))) continue;
+      }
 
       let best = scoreTokenMatch(qNorm, qPhon, qTri, medRec.nomeN, medRec.nomeP, medRec.nomeTri);
       let reason = best > 0 ? 'Nome comercial' : '';

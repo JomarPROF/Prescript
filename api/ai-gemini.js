@@ -44,10 +44,14 @@ function normalizeOrigin(raw) {
 }
 
 function isOriginAllowed(req) {
-  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
-  const proto = String(req.headers['x-forwarded-proto'] || (host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https')).split(',')[0].trim();
+  const host = String((process.env.VERCEL ? (req.headers['x-forwarded-host'] || req.headers.host) : req.headers.host) || '').split(',')[0].trim().toLowerCase();
+  const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+  const proto = isLocal ? 'http' : 'https';
   const selfOrigin = host ? `${proto}://${host}` : '';
   const secFetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+    return false;
+  }
 
   const origin = normalizeOrigin(req.headers.origin || '');
   const referer = normalizeOrigin(req.headers.referer || '');
@@ -71,7 +75,7 @@ function isOriginAllowed(req) {
 
   if (allowed.has(candidate)) return true;
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(candidate)) {
-    return host.startsWith('localhost') || host.startsWith('127.0.0.1');
+    return isLocal;
   }
   return false;
 }
@@ -125,16 +129,22 @@ function readJsonBody(req) {
     }
 
     let size = 0;
+    let settled = false;
     const chunks = [];
     req.on('data', (chunk) => {
+      if (settled) return;
       size += chunk.length;
       if (size > MAX_BODY_BYTES) {
+        settled = true;
+        try { req.destroy(); } catch {}
         reject(Object.assign(new Error('Payload too large'), { statusCode: 413 }));
         return;
       }
       chunks.push(chunk);
     });
     req.on('end', () => {
+      if (settled) return;
+      settled = true;
       try {
         const raw = Buffer.concat(chunks).toString('utf8');
         resolve(JSON.parse(raw || '{}'));
@@ -142,7 +152,11 @@ function readJsonBody(req) {
         reject(Object.assign(new Error('Invalid JSON'), { statusCode: 400 }));
       }
     });
-    req.on('error', () => reject(Object.assign(new Error('Read error'), { statusCode: 400 })));
+    req.on('error', () => {
+      if (settled) return;
+      settled = true;
+      reject(Object.assign(new Error('Read error'), { statusCode: 400 }));
+    });
   });
 }
 
@@ -206,7 +220,8 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  const rl = checkRateLimit(`uid:${verifiedUser.uid}:${getClientIp(req)}`);
+  // Rate-limit por UID (não permite multiplicar cota forjando X-Forwarded-For)
+  const rl = checkRateLimit(`uid:${verifiedUser.uid}`);
   if (!rl.allowed) {
     res.setHeader('Retry-After', String(rl.retryAfterSec));
     res.statusCode = 429;
@@ -251,8 +266,9 @@ module.exports = async function handler(req, res) {
     return;
   }
   const turns = [...history, { role: 'user', text: message }];
-  // Defesa adicional para identificadores comuns. Não é anonimização automática.
-  if (turns.some(({ text }) => /\b(?:\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{15})\b|\S+@\S+\.\S+|\b(?:paciente|cpf|cns|prontuário)\s*:\s*\S/iu.test(text))) {
+  // Defesa adicional para identificadores comuns (CPF, CNS corrido/formatado, e-mail, telefone, paciente/prontuário).
+  const PII_RE = /\b(?:\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{15}|\d{3}\s+\d{4}\s+\d{4}\s+\d{4})\b|\S+@\S+\.\S+|(?:\(\d{2}\)\s*9?\d{4}-?\d{4})|\b(?:paciente|cpf|cns|prontu[aá]rio)\s*:\s*\S/iu;
+  if (turns.some(({ text }) => PII_RE.test(text))) {
     res.statusCode = 422;
     res.end(JSON.stringify({ error: 'Remova os dados identificáveis e reformule a pergunta.' }));
     return;

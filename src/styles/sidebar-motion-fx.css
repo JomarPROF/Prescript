@@ -220,10 +220,10 @@ body.manual-mode-active #vsg-preview-toolbar {
       & #sidebar-nav-list > .sidebar-nav-section-title:first-of-type {
         margin:10px auto 6px auto!important;
       }
-      /* Rodapé retraído: padding-bottom 14px idêntico ao topo */
-      & .sidebar-footer-profile {
+      /* Rodapé retraído: padding-bottom 14px idêntico ao topo (usa ID #sidebar-footer-profile para igualar especificidade do :is()) */
+      & #sidebar-footer-profile.sidebar-footer-profile {
         flex:0 0 auto!important;justify-content:center!important;
-        padding:8px 0 14px 0!important;margin:0!important;
+        padding:8px 0 14px 0!important;margin:0!important;gap:8px!important;
       }
       & #sidebar-profile-card {border:0!important;box-shadow:none!important;background:transparent!important;overflow:visible!important}
       & #sidebar-profile-avatar {width:36px!important;height:36px!important;display:grid!important;place-items:center!important}
@@ -603,9 +603,11 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapp
   align-items: center !important;
   justify-content: space-between !important;
   gap: 6px !important;
-    height: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 16px !important;
   min-height: 16px !important;
-    margin: 0 0 6px !important;
+  margin: 0 0 6px !important;
   padding: 0 !important;
   overflow: visible !important;
 }
@@ -614,15 +616,19 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapp
   margin: 0 !important;
   padding: 0 !important;
   line-height: 16px !important;
+  flex: 0 0 auto !important;
 }
 
 html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapper #custom-poso-switch-bar.custom-poso-switch-bar {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: flex-end !important;
+  min-width: 0 !important;
+  max-width: calc(100% - 62px) !important;
+  flex: 0 1 auto !important;
   margin: 0 !important;
   padding: 0 !important;
-  height: auto !important;
+  height: 18px !important;
   line-height: 1 !important;
   background: transparent !important;
   border: none !important;
@@ -638,38 +644,67 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapp
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapper a#custom-poso-toggle-link.custom-poso-link {
+html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapper #custom-poso-toggle-link.custom-poso-link {
   display: inline-flex !important;
   align-items: center !important;
+  justify-content: center !important;
   gap: 4px !important;
-  height: auto !important;
-  padding: 4px 10px !important;
+  height: 18px !important;
+  min-height: 18px !important;
+  max-width: 100% !important;
+  padding: 0 7px !important;
   margin: 0 !important;
   border-radius: 999px !important;
-  font-size: 12px !important;
-  line-height: 1.2 !important;
+  font-family: inherit !important;
+  font-size: 10.5px !important;
+  line-height: 1 !important;
   position: static !important;
   font-weight: 600 !important;
   letter-spacing: 0.01em !important;
-  color: rgba(147, 213, 255, 0.88) !important;
+  color: rgba(147, 213, 255, 0.90) !important;
   background: rgba(56, 189, 248, 0.10) !important;
-  border: 1px solid rgba(124, 200, 255, 0.22) !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
   text-decoration: none !important;
   white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  cursor: pointer !important;
   box-shadow: none !important;
+  transform: none !important;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease !important;
 }
 
-html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapper a#custom-poso-toggle-link.custom-poso-link:hover {
+html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapper #custom-poso-toggle-link.custom-poso-link > span {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapper #custom-poso-toggle-link.custom-poso-link:hover {
   background: rgba(56, 189, 248, 0.20) !important;
   border-color: rgba(124, 200, 255, 0.48) !important;
   color: #ffffff !important;
+  transform: none !important;
+  box-shadow: none !important;
 }
 
-html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapper a#custom-poso-toggle-link.custom-poso-link.is-active {
-  background: rgba(56, 189, 248, 0.24) !important;
-  border-color: rgba(124, 200, 255, 0.56) !important;
+html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapper #custom-poso-toggle-link.custom-poso-link.is-active {
+  background: rgba(56, 189, 248, 0.18) !important;
+  border: 1px solid rgba(124, 200, 255, 0.42) !important;
   color: #e0f2fe !important;
+}
+
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar #obs-inline-wrapper #custom-poso-toggle-link.custom-poso-link {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border: 1px solid rgba(37, 99, 235, 0.24) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar #obs-inline-wrapper #custom-poso-toggle-link.custom-poso-link:hover,
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar #obs-inline-wrapper #custom-poso-toggle-link.custom-poso-link.is-active {
+  background: rgba(37, 99, 235, 0.15) !important;
+  border-color: rgba(37, 99, 235, 0.42) !important;
+  color: #1e3a8a !important;
 }
 
 /* Indicador sutil de fração 1/4 (0,25) quando Shift está pressionado nos steppers Manhã / Tarde / Noite */
@@ -1598,8 +1633,9 @@ html[data-theme] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):n
       rgba(37, 99, 235, 0.10) 100%
     ),
     rgba(28, 48, 92, 0.54) !important;
-  backdrop-filter: blur(18px) saturate(165%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+  /* T10.22: sem backdrop-filter aninhado dentro de #prescript-nav-sidebar.glass (regra HIG) */
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border: 1px solid rgba(168, 214, 255, 0.24) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
@@ -2333,40 +2369,20 @@ html[data-motion="reduced"] {
 }
 
 /* ============================================================================
-   H. MICRO-INTERAÇÃO DE FEEDBACK POSITIVO — COPIAR PRESCRIÇÃO
+   H. MICRO-INTERAÇÃO MINIMALISTA — COPIAR PRESCRIÇÃO
       (#btn-copy-prescription e #btn-copy-preview)
-      - Morphing de ícone Copiar -> Check com stroke-draw ao vivo
-      - Pop elástico tátil (zero shift de layout) + halo esmeralda discreto
-      - Micro-badge flutuante "Copiado" acima do botão (Obsidian Dark & Classic Light)
+      - Troca silenciosa Copiar -> Check fino com traço desenhado em 220ms
+      - Sem halo neon, sem anel expansivo, sem badge flutuante e sem bounce
    ============================================================================ */
-@keyframes rxCopyBtnPop {
-  0%   { transform: scale(0.88); }
-  45%  { transform: scale(1.10); }
-  78%  { transform: scale(0.98); }
-  100% { transform: scale(1); }
-}
-
 @keyframes rxCopyCheckDraw {
   0%   { stroke-dashoffset: 1; }
   100% { stroke-dashoffset: 0; }
 }
 
-@keyframes rxCopyRingPulse {
-  0% {
-    opacity: 0.68;
-    transform: scale(0.86);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.48);
-  }
-}
-
 @keyframes rxCopyEmptyShake {
   0%, 100% { transform: translate3d(0, 0, 0); }
-  22%      { transform: translate3d(-3px, 0, 0); }
-  50%      { transform: translate3d(3px, 0, 0); }
-  78%      { transform: translate3d(-2px, 0, 0); }
+  25%      { transform: translate3d(-2px, 0, 0); }
+  60%      { transform: translate3d(2px, 0, 0); }
 }
 
 html[data-theme] body #app-interface #prescription-pro-sidebar #btn-copy-prescription,
@@ -2374,40 +2390,36 @@ html[data-theme] body .preview-pane.pz-enabled #pz-hud #btn-copy-preview {
   position: relative !important;
   overflow: visible !important;
   transition:
-    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+    background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+    color 180ms cubic-bezier(0.2, 0, 0, 1),
+    transform 120ms cubic-bezier(0.2, 0, 0, 1) !important;
 }
 
 html[data-theme] body #app-interface #prescription-pro-sidebar #btn-copy-prescription:active:not(:disabled),
 html[data-theme] body .preview-pane.pz-enabled #pz-hud #btn-copy-preview:active:not(:disabled) {
-  transform: scale(0.90) !important;
+  transform: scale(0.95) !important;
 }
 
-/* Estado Copiado — Esmeralda clínico refinado (Dark) */
+/* Estado Copiado — Minimalista e contido (Dark) */
 html[data-theme] body #app-interface #prescription-pro-sidebar #btn-copy-prescription.copied,
 html[data-theme] body #app-interface #prescription-pro-sidebar #btn-copy-prescription.copied:hover,
 html[data-theme] body .preview-pane.pz-enabled #pz-hud #btn-copy-preview.copied,
 html[data-theme] body .preview-pane.pz-enabled #pz-hud #btn-copy-preview.copied:hover {
-  background: rgba(16, 185, 129, 0.17) !important;
-  background-color: rgba(16, 185, 129, 0.17) !important;
-  border-color: rgba(52, 211, 153, 0.52) !important;
-  color: #34d399 !important;
-  box-shadow:
-    0 0 0 1px rgba(52, 211, 153, 0.16),
-    0 6px 18px -6px rgba(16, 185, 129, 0.42),
-    inset 0 1px 0 rgba(167, 243, 208, 0.24) !important;
-  animation: rxCopyBtnPop 360ms cubic-bezier(0.22, 1.35, 0.36, 1) both !important;
+  background: rgba(110, 231, 183, 0.08) !important;
+  background-color: rgba(110, 231, 183, 0.08) !important;
+  border-color: rgba(110, 231, 183, 0.22) !important;
+  color: rgba(110, 231, 183, 0.92) !important;
+  box-shadow: none !important;
+  animation: none !important;
 }
 
 /* Micro-shake discreto se a lista estiver vazia */
 html[data-theme] body #app-interface #prescription-pro-sidebar #btn-copy-prescription.is-copy-empty,
 html[data-theme] body .preview-pane.pz-enabled #pz-hud #btn-copy-preview.is-copy-empty {
-  border-color: rgba(245, 158, 11, 0.45) !important;
-  color: #fbbf24 !important;
-  animation: rxCopyEmptyShake 280ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both !important;
+  border-color: rgba(245, 158, 11, 0.34) !important;
+  color: rgba(251, 191, 36, 0.88) !important;
+  animation: rxCopyEmptyShake 220ms cubic-bezier(0.2, 0, 0, 1) both !important;
 }
 
 /* Palco interno de morphing de ícone (dimensões fixas, 0 layout shift) */
@@ -2422,8 +2434,8 @@ html[data-theme] body .preview-pane.pz-enabled #pz-hud #btn-copy-preview.is-copy
 }
 
 #btn-copy-preview .rx-copy-stage {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
 
 .rx-copy-stage > svg {
@@ -2431,23 +2443,22 @@ html[data-theme] body .preview-pane.pz-enabled #pz-hud #btn-copy-preview.is-copy
   inset: 0;
   width: 100%;
   height: 100%;
-  will-change: transform, opacity;
 }
 
 .rx-copy-svg-default {
   opacity: 1;
-  transform: scale(1) rotate(0deg);
+  transform: scale(1);
   transition:
-    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 210ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 120ms cubic-bezier(0.2, 0, 0, 1),
+    transform 150ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .rx-copy-svg-check {
   opacity: 0;
-  transform: scale(0.55) rotate(-14deg);
+  transform: scale(0.84);
   transition:
-    opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 280ms cubic-bezier(0.22, 1.32, 0.36, 1);
+    opacity 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .rx-copy-check-path {
@@ -2457,65 +2468,23 @@ html[data-theme] body .preview-pane.pz-enabled #pz-hud #btn-copy-preview.is-copy
 
 .copied .rx-copy-svg-default {
   opacity: 0;
-  transform: scale(0.55) rotate(-16deg);
+  transform: scale(0.80);
 }
 
 .copied .rx-copy-svg-check {
   opacity: 1;
-  transform: scale(1) rotate(0deg);
-  transition-delay: 55ms;
+  transform: scale(1);
+  transition-delay: 25ms;
 }
 
 .copied .rx-copy-check-path {
-  animation: rxCopyCheckDraw 260ms cubic-bezier(0.22, 1, 0.36, 1) 85ms forwards;
+  animation: rxCopyCheckDraw 220ms cubic-bezier(0.16, 1, 0.3, 1) 40ms forwards;
 }
 
-/* Anel expansivo único em esmeralda */
-.rx-copy-ring {
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  border: 1.5px solid rgba(52, 211, 153, 0.72);
-  pointer-events: none;
-  opacity: 0;
-  transform: scale(0.86);
-}
-
-.copied .rx-copy-ring {
-  animation: rxCopyRingPulse 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-/* Micro-badge flutuante "Copiado" acima do botão (sem afetar largura/alinhamento) */
+/* Elementos legados desativados no modo minimalista */
+.rx-copy-ring,
 .rx-copy-badge {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 7px);
-  transform: translate3d(-50%, 5px, 0) scale(0.92);
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(9, 20, 26, 0.94);
-  border: 1px solid rgba(52, 211, 153, 0.42);
-  box-shadow:
-    0 8px 20px -6px rgba(0, 0, 0, 0.62),
-    inset 0 1px 0 rgba(167, 243, 208, 0.18);
-  color: #6ee7b7;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  z-index: 40;
-  transition:
-    opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 220ms cubic-bezier(0.22, 1.25, 0.36, 1);
-}
-
-.copied .rx-copy-badge {
-  opacity: 1;
-  transform: translate3d(-50%, 0, 0) scale(1);
+  display: none !important;
 }
 
 /* Tema claro (Classic Light) */
@@ -2523,27 +2492,14 @@ html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar #
 html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar #btn-copy-prescription.copied:hover,
 html[data-theme="classic-light"] body .preview-pane.pz-enabled #pz-hud #btn-copy-preview.copied,
 html[data-theme="classic-light"] body .preview-pane.pz-enabled #pz-hud #btn-copy-preview.copied:hover {
-  background: rgba(16, 185, 129, 0.14) !important;
-  background-color: rgba(16, 185, 129, 0.14) !important;
-  border-color: rgba(5, 150, 105, 0.44) !important;
+  background: rgba(5, 150, 105, 0.08) !important;
+  background-color: rgba(5, 150, 105, 0.08) !important;
+  border-color: rgba(5, 150, 105, 0.22) !important;
   color: #059669 !important;
-  box-shadow: 0 4px 12px -4px rgba(5, 150, 105, 0.28) !important;
-}
-
-html[data-theme="classic-light"] .rx-copy-ring {
-  border-color: rgba(5, 150, 105, 0.62);
-}
-
-html[data-theme="classic-light"] .rx-copy-badge {
-  background: #ffffff;
-  border-color: rgba(5, 150, 105, 0.34);
-  color: #047857;
-  box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.16);
+  box-shadow: none !important;
 }
 
 html[data-motion="reduced"] .copied .rx-copy-check-path {
   stroke-dashoffset: 0 !important;
-}
-html[data-motion="reduced"] .copied .rx-copy-ring {
-  opacity: 0 !important;
+  animation: none !important;
 }

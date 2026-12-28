@@ -1,0 +1,385 @@
+/* ============================================================================
+   PRESCRIPT — MODO PC FRACO (LOW-SPEC / ZERO-LAG GPU MODE)
+   Ativado via html[data-low-spec="true"] (Configurações -> Modo PC Fraco
+   ou botão rápido "Modo PC Fraco" no canto superior direito da tela inicial).
+   - Remove 100% de backdrop-filter, filtros SVG <feDisplacementMap>, parallax 3D,
+     partículas de cursor, WebGL2, brilhos especulares contínuos e sombras pesadas.
+   - Mantém 100% do layout, cores dos temas, legibilidade, privacidade LGPD e
+     impressão A4 (@media print intocada).
+   ============================================================================ */
+
+/* Botão rápido discreto no canto superior direito da tela de login */
+html body #login-screen button#btn-login-low-spec.portal-low-spec-btn,
+button#btn-login-low-spec.portal-low-spec-btn {
+  position: fixed !important;
+  top: 18px !important;
+  right: 20px !important;
+  left: auto !important;
+  bottom: auto !important;
+  z-index: 60 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: max-content !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 13px !important;
+  margin: 0 !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(186, 224, 255, 0.22) !important;
+  background: rgba(10, 18, 36, 0.78) !important;
+  background-image: none !important;
+  color: rgba(226, 236, 252, 0.90) !important;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  letter-spacing: 0.01em !important;
+  white-space: nowrap !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+  cursor: pointer !important;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease !important;
+  user-select: none !important;
+}
+
+html body #login-screen button#btn-login-low-spec.portal-low-spec-btn:hover,
+button#btn-login-low-spec.portal-low-spec-btn:hover {
+  background: rgba(20, 36, 70, 0.92) !important;
+  border-color: rgba(124, 200, 255, 0.55) !important;
+  color: #ffffff !important;
+}
+
+html body #login-screen button#btn-login-low-spec.portal-low-spec-btn:active,
+button#btn-login-low-spec.portal-low-spec-btn:active {
+  transform: scale(0.97) !important;
+}
+
+button#btn-login-low-spec.portal-low-spec-btn svg {
+  width: 13px !important;
+  height: 13px !important;
+  flex-shrink: 0 !important;
+  color: #7cc8ff !important;
+}
+
+button#btn-login-low-spec .portal-low-spec-dot {
+  width: 7px !important;
+  height: 7px !important;
+  border-radius: 50% !important;
+  background: rgba(148, 163, 184, 0.45) !important;
+  flex-shrink: 0 !important;
+}
+
+html body #login-screen button#btn-login-low-spec.portal-low-spec-btn.is-active,
+html body #login-screen button#btn-login-low-spec.portal-low-spec-btn[aria-pressed="true"],
+button#btn-login-low-spec.portal-low-spec-btn.is-active,
+button#btn-login-low-spec.portal-low-spec-btn[aria-pressed="true"] {
+  background: rgba(16, 185, 129, 0.20) !important;
+  border-color: rgba(52, 211, 153, 0.62) !important;
+  color: #d1fae5 !important;
+}
+
+button#btn-login-low-spec.portal-low-spec-btn.is-active svg,
+button#btn-login-low-spec.portal-low-spec-btn[aria-pressed="true"] svg {
+  color: #34d399 !important;
+}
+
+button#btn-login-low-spec.portal-low-spec-btn.is-active .portal-low-spec-dot,
+button#btn-login-low-spec.portal-low-spec-btn[aria-pressed="true"] .portal-low-spec-dot {
+  background: #34d399 !important;
+}
+
+/* Oculta durante a Splash Screen e dentro da Central de Prescrições */
+html[data-splash-open="true"] button#btn-login-low-spec,
+html[data-boot="loading"] button#btn-login-low-spec,
+html[data-screen="app"] button#btn-login-low-spec,
+body.logged-in button#btn-login-low-spec {
+  display: none !important;
+}
+
+html[data-theme="classic-light"] body #login-screen button#btn-login-low-spec.portal-low-spec-btn {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+  color: #1e293b !important;
+}
+
+html[data-theme="classic-light"] body #login-screen button#btn-login-low-spec.portal-low-spec-btn.is-active {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(16, 185, 129, 0.55) !important;
+  color: #065f46 !important;
+}
+
+@media screen {
+  /* --------------------------------------------------------------------------
+     1. DESLIGA 100% DE BACKDROP-FILTER E FILTROS SVG EM TODO O APP
+     -------------------------------------------------------------------------- */
+  html[data-low-spec="true"] *,
+  html[data-low-spec="true"] *::before,
+  html[data-low-spec="true"] *::after,
+  html[data-low-spec="true"] body #login-screen *,
+  html[data-low-spec="true"] body #app-interface *,
+  html[data-low-spec="true"] body #login-screen #prescript-login-card,
+  html[data-low-spec="true"][data-theme] body #login-screen #prescript-login-card,
+  html[data-low-spec="true"][data-gpu-tier] body #login-screen #prescript-login-card,
+  html[data-low-spec="true"][data-gpu-tier][data-theme] body #login-screen #prescript-login-card,
+  html[data-low-spec="true"][data-gpu-software][data-theme] body #login-screen #prescript-login-card,
+  html[data-low-spec="true"].has-liquid-lens body #login-screen #prescript-login-card.login-container,
+  html[data-low-spec="true"][data-screen="login"] body #login-screen #prescript-login-card #btn-google-login,
+  html[data-low-spec="true"][data-screen="login"] body #login-screen #prescript-login-card #btn-local-profiles,
+  html[data-low-spec="true"][data-screen="login"] body #login-screen #prescript-login-card #btn-quick-login,
+  html[data-low-spec="true"] body #login-screen #prescript-login-card #btn-google-login,
+  html[data-low-spec="true"] body #login-screen #prescript-login-card #btn-local-profiles,
+  html[data-low-spec="true"] body #login-screen #prescript-login-card #btn-quick-login,
+  html[data-low-spec="true"] body #login-screen #prescript-login-card #liquid-switch-track,
+  html[data-low-spec="true"] body #login-screen #prescript-login-card #liquid-switch-track #liquid-switch-thumb,
+  html[data-low-spec="true"] body #login-screen #prescript-login-card #liquid-switch-track.is-checked #liquid-switch-thumb,
+  html[data-low-spec="true"] body #sidebar-lg-tooltip.sidebar-lg-tooltip,
+  html[data-low-spec="true"][data-theme] body #sidebar-lg-tooltip.sidebar-lg-tooltip,
+  html[data-low-spec="true"][data-theme] body #cyber-toast-container .cyber-toast,
+  html[data-low-spec="true"][data-theme] body #toast-container .cyber-toast,
+  html[data-low-spec="true"][data-theme] body .cyber-toast,
+  html[data-low-spec="true"] body #cyber-toast-container .cyber-toast,
+  html[data-low-spec="true"][data-theme] body #app-interface #prescript-nav-sidebar.prescript-nav-sidebar.side.glass[data-ws-lens-ready="true"],
+  html[data-low-spec="true"][data-theme] body #app-interface #prescript-nav-sidebar.prescript-nav-sidebar.side.glass,
+  html[data-low-spec="true"][data-theme] body #app-interface #prescript-nav-sidebar,
+  html[data-low-spec="true"][data-theme] body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar.glass[data-ws-lens-ready="true"],
+  html[data-low-spec="true"][data-theme] body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar.glass,
+  html[data-low-spec="true"][data-theme] body #app-interface #prescription-pro-sidebar,
+  html[data-low-spec="true"][data-theme] body #app-interface .preview-pane.pz-enabled #pz-hud.pz-hud,
+  html[data-low-spec="true"][data-theme] body #app-interface .preview-pane.pz-enabled #pz-page-nav-hud,
+  html[data-low-spec="true"][data-theme] body #settings-pro-overlay,
+  html[data-low-spec="true"][data-theme] body #settings-pro-overlay .sp-sheet,
+  html[data-low-spec="true"] body #custom-meds-modal.cm-modal,
+  html[data-low-spec="true"] body #custom-meds-backdrop,
+  html[data-low-spec="true"] body #print-hub-modal.ph-pro-v2,
+  html[data-low-spec="true"] body #print-hub-modal.ph-pro-v2 .print-hub-container,
+  html[data-low-spec="true"] body #ph-lightbox-modal.ph-pro-lightbox,
+  html[data-low-spec="true"] body #prescript-admin-gate.pag-overlay,
+  html[data-low-spec="true"] body #prescript-admin-gate .pag-card,
+  html[data-low-spec="true"][data-theme="classic-light"] .lgpd-lock-scrim,
+  html[data-low-spec="true"] body .lgpd-lock-scrim,
+  html[data-low-spec="true"] body #success-anim-overlay .print-veil,
+  html[data-low-spec="true"] body #sp-floating-toast.sp-toast {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Desliga camadas ópticas de refração, spots especulares, shimmers e órbitas */
+  html[data-low-spec="true"] .lg-layers,
+  html[data-low-spec="true"] .ws-lens-orb,
+  html[data-low-spec="true"] .ws-lens-specular-spot,
+  html[data-low-spec="true"] .btn-shimmer-sweep,
+  html[data-low-spec="true"] .portal-ambient-topbar::after,
+  html[data-low-spec="true"] .portal-status-dot::after,
+  html[data-low-spec="true"] .ps-splash-ambient-bloom,
+  html[data-low-spec="true"] .ps-splash-grain,
+  html[data-low-spec="true"] .ps-fx-canvas {
+    display: none !important;
+  }
+
+  /* --------------------------------------------------------------------------
+     2. TELA DE LOGIN ULTRA-LEVE (ZERO PARALLAX 3D / ZERO CURSOR FX / ZERO BLUR)
+     -------------------------------------------------------------------------- */
+  html[data-low-spec="true"] #prescript-parallax-stage .layer-fundo,
+  html[data-low-spec="true"] #prescript-parallax-stage .layer-meio,
+  html[data-low-spec="true"] #prescript-parallax-stage .layer-frente,
+  html[data-low-spec="true"] #prescript-parallax-stage .layer-bokeh,
+  html[data-low-spec="true"] #prescript-parallax-stage .layer-grain,
+  html[data-low-spec="true"] #prescript-parallax-stage .layer-liquid-lenses,
+  html[data-low-spec="true"] #prescript-parallax-stage .layer-chess-mesh,
+  html[data-low-spec="true"] #prescript-ripple-canvas,
+  html[data-low-spec="true"] #prescript-cursor-fx-canvas {
+    display: none !important;
+  }
+
+  html[data-low-spec="true"] #prescript-parallax-stage {
+    background: linear-gradient(155deg, #060b18 0%, #0a142a 55%, #050914 100%) !important;
+    transform: none !important;
+  }
+
+  html[data-low-spec="true"] #prescript-parallax-stage .wallpaper-img {
+    animation: none !important;
+    transform: none !important;
+    filter: none !important;
+    opacity: 0.42 !important;
+    will-change: auto !important;
+  }
+
+  html[data-low-spec="true"] body #login-screen #prescript-login-card,
+  html[data-low-spec="true"][data-theme] body #login-screen #prescript-login-card,
+  html[data-low-spec="true"].has-liquid-lens body #login-screen #prescript-login-card {
+    background: #0b1428 !important;
+    background-image: none !important;
+    border: 1px solid rgba(186, 224, 255, 0.22) !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52) !important;
+    transform: translate3d(0, var(--card-offset-y, 0px), 0) !important;
+  }
+
+  html[data-low-spec="true"] .portal-ambient-topbar {
+    background: #0b1428 !important;
+    border: 1px solid rgba(186, 224, 255, 0.18) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+  }
+
+  /* --------------------------------------------------------------------------
+     3. WORKSPACE OBSIDIAN SATIN (VISUAL LIMPO, ZERO LAG DE COMPOSIÇÃO)
+     -------------------------------------------------------------------------- */
+  html[data-low-spec="true"] .ws-lens-backdrop {
+    background: #050a16 !important;
+  }
+
+  html[data-low-spec="true"] .ws-lens-mesh {
+    display: none !important;
+  }
+
+  html[data-low-spec="true"][data-theme] body #app-interface #prescript-nav-sidebar.prescript-nav-sidebar.side.glass,
+  html[data-low-spec="true"][data-theme] body #app-interface #prescript-nav-sidebar.glass,
+  html[data-low-spec="true"][data-theme] body #app-interface #prescript-nav-sidebar,
+  html[data-low-spec="true"][data-theme] body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar.glass,
+  html[data-low-spec="true"][data-theme] body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar,
+  html[data-low-spec="true"][data-theme] body #app-interface #prescription-pro-sidebar.glass,
+  html[data-low-spec="true"][data-theme] body #app-interface #prescription-pro-sidebar {
+    background: #0a1224 !important;
+    background-image: none !important;
+    border: 1px solid rgba(186, 224, 255, 0.15) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42) !important;
+  }
+
+  html[data-low-spec="true"][data-theme] body #app-interface #prescript-nav-sidebar.glass::before,
+  html[data-low-spec="true"][data-theme] body #app-interface #prescript-nav-sidebar.glass::after,
+  html[data-low-spec="true"][data-theme] body #app-interface #prescription-pro-sidebar.glass::before,
+  html[data-low-spec="true"][data-theme] body #app-interface #prescription-pro-sidebar.glass::after {
+    display: none !important;
+  }
+
+  /* True Black & Dark Charcoal preservados no Modo PC Fraco */
+  html[data-low-spec="true"][data-theme="true-black"] .ws-lens-backdrop {
+    background: #000000 !important;
+  }
+  html[data-low-spec="true"][data-theme="true-black"] body #app-interface #prescript-nav-sidebar.prescript-nav-sidebar.side.glass,
+  html[data-low-spec="true"][data-theme="true-black"] body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar.glass {
+    background: #060608 !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+  }
+
+  html[data-low-spec="true"][data-theme="dark-charcoal"] .ws-lens-backdrop {
+    background: #0e0f11 !important;
+  }
+  html[data-low-spec="true"][data-theme="dark-charcoal"] body #app-interface #prescript-nav-sidebar.prescript-nav-sidebar.side.glass,
+  html[data-low-spec="true"][data-theme="dark-charcoal"] body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar.glass {
+    background: #15171c !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+  }
+
+  /* HUDs flutuantes, Toasts, Tooltips, Modais, Roda Radial e Chat */
+  html[data-low-spec="true"][data-theme] body .preview-pane.pz-enabled #pz-hud.pz-hud,
+  html[data-low-spec="true"][data-theme] body .preview-pane.pz-enabled #pz-page-nav-hud,
+  html[data-low-spec="true"][data-theme] body #vsg-preview-toolbar,
+  html[data-low-spec="true"][data-theme] body #sidebar-lg-tooltip.sidebar-lg-tooltip,
+  html[data-low-spec="true"] body #sidebar-lg-tooltip.sidebar-lg-tooltip,
+  html[data-low-spec="true"][data-theme] body #cyber-toast-container .cyber-toast,
+  html[data-low-spec="true"][data-theme] body .cyber-toast,
+  html[data-low-spec="true"][data-theme] body .toast-notification,
+  html[data-low-spec="true"][data-theme] body #settings-pro-overlay .sp-sheet,
+  html[data-low-spec="true"][data-theme] body #lme-modal .lme-dialog,
+  html[data-low-spec="true"][data-theme] body #custom-meds-overlay .cm-shell,
+  html[data-low-spec="true"][data-theme] body .lgpd-terms-card,
+  html[data-low-spec="true"][data-theme] body .lgpd-lock-card,
+  html[data-low-spec="true"][data-theme] body .radial-wheel,
+  html[data-low-spec="true"][data-theme] body #chatContainer {
+    background: #0d162c !important;
+    background-image: none !important;
+    border: 1px solid rgba(186, 224, 255, 0.20) !important;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45) !important;
+  }
+
+  /* Backdrops de modais e privacidade LGPD (100% opacos/protegidos sem precisar de blur) */
+  html[data-low-spec="true"][data-theme] body #settings-pro-overlay,
+  html[data-low-spec="true"][data-theme] body #custom-meds-overlay,
+  html[data-low-spec="true"][data-theme] body .lgpd-terms-backdrop,
+  html[data-low-spec="true"][data-theme] body .lgpd-lock-overlay {
+    background: rgba(4, 8, 18, 0.94) !important;
+  }
+
+  html[data-low-spec="true"] .patients-protected-content.is-privacy-locked {
+    filter: none !important;
+    opacity: 0.04 !important;
+    transform: none !important;
+  }
+
+  html[data-low-spec="true"] #pront-privacy-overlay {
+    background: rgba(9, 16, 33, 0.92) !important;
+  }
+
+  /* Tema Claro (Classic Light) no Modo PC Fraco */
+  html[data-low-spec="true"][data-theme="classic-light"] .ws-lens-backdrop {
+    background: #e9eff7 !important;
+  }
+  html[data-low-spec="true"][data-theme="classic-light"] body #app-interface #prescript-nav-sidebar.prescript-nav-sidebar.side.glass,
+  html[data-low-spec="true"][data-theme="classic-light"] body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar.glass {
+    background: #f8fafc !important;
+    border: 1px solid rgba(15, 23, 42, 0.12) !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08) !important;
+  }
+  html[data-low-spec="true"][data-theme="classic-light"] body .preview-pane.pz-enabled #pz-hud.pz-hud,
+  html[data-low-spec="true"][data-theme="classic-light"] body .preview-pane.pz-enabled #pz-page-nav-hud,
+  html[data-low-spec="true"][data-theme="classic-light"] body #sidebar-lg-tooltip.sidebar-lg-tooltip,
+  html[data-low-spec="true"][data-theme="classic-light"] body #settings-pro-overlay .sp-sheet,
+  html[data-low-spec="true"][data-theme="classic-light"] body .lgpd-terms-card,
+  html[data-low-spec="true"][data-theme="classic-light"] body .lgpd-lock-card,
+  html[data-low-spec="true"][data-theme="classic-light"] body #cyber-toast-container .cyber-toast,
+  html[data-low-spec="true"][data-theme="classic-light"] body .cyber-toast {
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 23, 42, 0.14) !important;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.10) !important;
+  }
+  html[data-low-spec="true"][data-theme="classic-light"] body #settings-pro-overlay,
+  html[data-low-spec="true"][data-theme="classic-light"] body .lgpd-terms-backdrop,
+  html[data-low-spec="true"][data-theme="classic-light"] body .lgpd-lock-overlay {
+    background: rgba(226, 232, 240, 0.94) !important;
+  }
+
+  /* --------------------------------------------------------------------------
+     4. DESLIGA SHIMMER CONTÍNUO, DROP-SHADOWS PESADOS E WILL-CHANGE EXCESSIVO (T10.23)
+     -------------------------------------------------------------------------- */
+  html[data-low-spec="true"] .ps-bone::after,
+  html[data-low-spec="true"] .ps-skel-block::after,
+  html[data-low-spec="true"] .ps-skel-line::after,
+  html[data-low-spec="true"] .ps-skel-pill::after {
+    animation: none !important;
+    display: none !important;
+  }
+
+  html[data-low-spec="true"] .rx-topography canvas {
+    display: none !important;
+  }
+
+  html[data-low-spec="true"] #app-interface *,
+  html[data-low-spec="true"] #app-interface #prescript-nav-sidebar,
+  html[data-low-spec="true"] #app-interface #prescription-pro-sidebar,
+  html[data-low-spec="true"] #app-interface #prescript-nav-sidebar *,
+  html[data-low-spec="true"] #app-interface #prescription-pro-sidebar * {
+    will-change: auto !important;
+  }
+
+  /* Override explícito na mesma Cascade Layer de sidebar-motion-fx.css
+     (em CSS Cascade Layers, !important de uma layer vence !important fora dela) */
+  @layer prescriptRail {
+    html[data-low-spec="true"] #sidebar-lg-tooltip.sidebar-lg-tooltip,
+    html[data-low-spec="true"][data-theme] #sidebar-lg-tooltip.sidebar-lg-tooltip {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      background: #0d162c !important;
+    }
+    html[data-low-spec="true"][data-theme="classic-light"] #sidebar-lg-tooltip.sidebar-lg-tooltip {
+      background: #ffffff !important;
+    }
+    html[data-low-spec="true"] #app-interface #prescript-nav-sidebar,
+    html[data-low-spec="true"] #app-interface #prescript-nav-sidebar * {
+      will-change: auto !important;
+      transition: none !important;
+    }
+  }
+}

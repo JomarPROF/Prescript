@@ -64,15 +64,44 @@
     return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   }
 
+  function safeHttpUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    try {
+      const u = new URL(s);
+      return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function stripSaltPrefix(name) {
+    return norm(name)
+      .replace(/^(?:cloridrato|maleato|mesilato|tartarato|sulfato|fumarato|besilato|succinato|bromidrato|fosfato|acetato|benzoato|citrato|dicloridrato|hemitartarato|oxolato|oxalato|palmitato|decanoato|dipropionato|valerato)\s+de\s+/i, '')
+      .replace(/\s+(?:sodico|potassico|calcico|hidratado|monoidratado|diidratado)$/i, '')
+      .trim();
+  }
+
   function highlightTerm(text, query) {
-    const safe = esc(text);
+    const raw = String(text ?? '');
     const q = String(query || '').trim();
-    if (q.length < 2) return safe;
+    if (q.length < 2) return esc(raw);
     const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     try {
-      return safe.replace(new RegExp(`(${escapedQ})`, 'ig'), '<mark>$1</mark>');
+      const re = new RegExp(escapedQ, 'ig');
+      let out = '';
+      let last = 0;
+      let m;
+      while ((m = re.exec(raw)) !== null) {
+        if (m.index > last) out += esc(raw.slice(last, m.index));
+        out += `<mark>${esc(m[0])}</mark>`;
+        last = m.index + m[0].length;
+        if (m[0].length === 0) re.lastIndex++;
+      }
+      if (last < raw.length) out += esc(raw.slice(last));
+      return out;
     } catch (e) {
-      return safe;
+      return esc(raw);
     }
   }
 
@@ -185,6 +214,7 @@
         this.worker.postMessage({ type: 'INDEX', dataset: this.dataset });
       } catch (e) {
         this.worker = null;
+        this.workerReady = false;
         this.buildFallbackClasses();
       }
     },
@@ -201,12 +231,49 @@
     fallbackSearch(query, filters) {
       const t0 = performance.now();
       const q = norm(query);
-      const subs = (this.dataset?.substancias || []).filter((s) => {
+      const flt = filters || {};
+      const allMeds = this.dataset?.medicamentos || [];
+      const monos = this.dataset?.monografias || {};
+
+      const subPasses = (s) => {
         const f = s.flags || {};
-        if (filters.classe && s.classeTerapeutica !== filters.classe) return false;
-        if (filters.rename && !f.rename) return false;
-        if (filters.controlado && !f.controladoLista) return false;
-        if (filters.mpp && !f.mpp) return false;
+        if (flt.classe && s.classeTerapeutica !== flt.classe) return false;
+        if (flt.rename && !f.rename) return false;
+        if (flt.controlado && !f.controladoLista) return false;
+        if (flt.mpp && !f.mpp) return false;
+        const linked = allMeds.filter((m) => (Array.isArray(m.substanciaId) ? m.substanciaId : [m.substanciaId]).includes(s.id));
+        if (flt.via) {
+          const viaQ = norm(flt.via);
+          const okVia = linked.some((m) => (m.apresentacoes || []).some((ap) => norm(ap.via).includes(viaQ)));
+          if (!okVia) return false;
+        }
+        if (flt.forma) {
+          const formaQ = norm(flt.forma);
+          const okForma = linked.some((m) => (m.apresentacoes || []).some((ap) => norm(ap.forma).includes(formaQ)));
+          if (!okForma) return false;
+        }
+        if (flt.categoria) {
+          if (!linked.some((m) => m.categoria === flt.categoria)) return false;
+        }
+        if (flt.populacao) {
+          const mono = monos[s.id] || {};
+          const pops = new Set();
+          for (const row of mono.posologia?.estrutura || []) {
+            const pn = norm(row.populacao);
+            if (pn.includes('pediatr') || pn.includes('crianc')) pops.add('pediatrico');
+            if (pn.includes('idos')) pops.add('idoso');
+            if (pn.includes('gest')) pops.add('gestante');
+            if (pn.includes('adult')) pops.add('adulto');
+          }
+          if (mono.pediatria?.texto) pops.add('pediatrico');
+          if (pops.size === 0) pops.add('adulto');
+          if (!pops.has(flt.populacao)) return false;
+        }
+        return true;
+      };
+
+      const subs = (this.dataset?.substancias || []).filter((s) => {
+        if (!subPasses(s)) return false;
         if (!q) return true;
         return norm(s.nomeDCB).includes(q) || (s.sinonimos || []).some((x) => norm(x).includes(q)) || norm(s.atc).includes(q) || norm(s.classeTerapeutica).includes(q);
       }).map((s) => ({
@@ -215,12 +282,22 @@
         classeTerapeutica: s.classeTerapeutica,
         atc: s.atc,
         flags: s.flags,
-        apresentacoesCount: (this.dataset.medicamentos || []).filter((m) => (m.substanciaId || []).includes(s.id)).reduce((acc, m) => acc + (m.apresentacoes || []).length, 0),
+        apresentacoesCount: allMeds.filter((m) => (m.substanciaId || []).includes(s.id)).reduce((acc, m) => acc + (m.apresentacoes || []).length, 0),
         isExemploFicticio: !!s.isExemploFicticio,
         matchReason: q ? 'DCB' : ''
       }));
-      const coms = q ? (this.dataset?.medicamentos || []).filter((m) => norm(m.nome).includes(q) || norm(m.empresa).includes(q)).map((m) => {
-        const subId = (m.substanciaId || [])[0];
+
+      const coms = q ? allMeds.filter((m) => {
+        if (!norm(m.nome).includes(q) && !norm(m.empresa).includes(q)) return false;
+        const subId = Array.isArray(m.substanciaId) ? m.substanciaId[0] : m.substanciaId;
+        const sub = (this.dataset.substancias || []).find((s) => s.id === subId);
+        if (!sub || !subPasses(sub)) return false;
+        if (flt.categoria && m.categoria !== flt.categoria) return false;
+        if (flt.via && !(m.apresentacoes || []).some((ap) => norm(ap.via).includes(norm(flt.via)))) return false;
+        if (flt.forma && !(m.apresentacoes || []).some((ap) => norm(ap.forma).includes(norm(flt.forma)))) return false;
+        return true;
+      }).map((m) => {
+        const subId = Array.isArray(m.substanciaId) ? m.substanciaId[0] : m.substanciaId;
         const sub = (this.dataset.substancias || []).find((s) => s.id === subId);
         return {
           registroAnvisa: m.registroAnvisa,
@@ -267,9 +344,14 @@
         const idx = App.config.favorites.findIndex((f) => norm(f) === norm(sub.nomeDCB));
         if (idx >= 0) App.config.favorites.splice(idx, 1);
         else App.config.favorites.unshift(target);
-        if (typeof App.saveConfig === 'function') App.saveConfig();
-        else {
-          try { localStorage.setItem('prescript_config', JSON.stringify(App.config)); } catch (e) {}
+        if (typeof App.saveConfigToProfile === 'function') {
+          try { App.saveConfigToProfile(); } catch (e) {}
+        }
+        if (typeof App.syncToCloud === 'function' && App.userUID) {
+          try { App.syncToCloud(); } catch (e) {}
+        }
+        if (typeof App.renderFavoritesList === 'function') {
+          try { App.renderFavoritesList(); } catch (e) {}
         }
       }
       this.renderMonograph();
@@ -576,11 +658,11 @@
             <a class="mn-link" href="${esc(global.PrescriptManualData.OFFICIAL_LINKS.bulario)}" target="_blank" rel="noopener">Abrir Bulário da Anvisa →</a>
           </div>
         `;
-        // Bug #19: oculta/substitui a ficha anterior na ausência de resultados para evitar coexistência enganosa
+        // Bug #19 / T08.3: limpa ficha anterior e cartão de segurança (#mn-safety-scroll) na ausência de resultados
         this._showingEmptySearchDetail = true;
         const headEl = document.getElementById('mn-mono-header');
         const scrollEl = document.getElementById('mn-mono-scroll');
-        const safetyEl = document.getElementById('mn-safety-card');
+        const safetyEl = document.getElementById('mn-safety-scroll');
         if (headEl) headEl.innerHTML = `<h2 class="mn-mono-dcb">Nenhum medicamento encontrado</h2>`;
         if (scrollEl) {
           scrollEl.innerHTML = `
@@ -755,9 +837,15 @@
     },
 
     sourceFooterHtml(fieldObj, sectionLabel, sub) {
+      const safeSrcUrl = fieldObj && fieldObj.fonte ? safeHttpUrl(fieldObj.fonte.url) : '';
+      const srcLinkHtml = fieldObj && fieldObj.fonte
+        ? (safeSrcUrl
+            ? `<a class="mn-link" href="${esc(safeSrcUrl)}" target="_blank" rel="noopener noreferrer">${esc(fieldObj.fonte.nome)}</a>`
+            : `<span>${esc(fieldObj.fonte.nome)}</span>`)
+        : '';
       const srcText = fieldObj && fieldObj.fonte
-        ? `Fonte: <a class="mn-link" href="${esc(fieldObj.fonte.url)}" target="_blank" rel="noopener">${esc(fieldObj.fonte.nome)}</a>, versão ${esc(fieldObj.versao || '—')} de ${esc(fieldObj.data || '—')}`
-        : `Sem fonte registrada · <a class="mn-link" href="https://consultas.anvisa.gov.br/#/bulario/q/?nomeProduto=${encodeURIComponent(sub.nomeDCB)}" target="_blank" rel="noopener">Bulário Anvisa</a>`;
+        ? `Fonte: ${srcLinkHtml}, versão ${esc(fieldObj.versao || '—')} de ${esc(fieldObj.data || '—')}`
+        : `Sem fonte registrada · <a class="mn-link" href="https://consultas.anvisa.gov.br/#/bulario/q/?nomeProduto=${encodeURIComponent(sub.nomeDCB)}" target="_blank" rel="noopener noreferrer">Bulário Anvisa</a>`;
       return `
         <div class="mn-sec-foot">
           <span>${srcText}</span>
@@ -855,16 +943,19 @@
           <table class="mn-table">
             <thead><tr><th>Nome comercial</th><th>Categoria</th><th>Forma / Via</th><th>Concentração</th><th>Tarja</th><th>Bula</th></tr></thead>
             <tbody>
-              ${filteredPres.map((p) => `
+              ${filteredPres.map((p) => {
+                const safeBula = safeHttpUrl(p.linkBula);
+                return `
                 <tr>
                   <td><strong>${esc(p.nome)}</strong><div style="font-size:11px;color:var(--ink-55);">${esc(p.empresa)} · Reg. ${esc(p.registro)}</div></td>
                   <td>${esc(p.categoria)}</td>
                   <td>${esc(p.forma)} · ${esc(p.via)}</td>
                   <td>${esc(p.concentracao)}</td>
                   <td>${esc(p.tarja || '—')}</td>
-                  <td><a class="mn-link" href="${esc(p.linkBula)}" target="_blank" rel="noopener">Bula →</a></td>
+                  <td>${safeBula ? `<a class="mn-link" href="${esc(safeBula)}" target="_blank" rel="noopener noreferrer">Bula →</a>` : '—'}</td>
                 </tr>
-              `).join('')}
+              `;
+              }).join('')}
             </tbody>
           </table>
         </div>
@@ -1009,7 +1100,10 @@
           <table class="mn-table">
             <thead><tr><th>Fonte oficial</th><th>Data de consulta/publicação</th><th>Acesso</th></tr></thead>
             <tbody>
-              ${fontesList.map((f) => `<tr><td>${esc(f.nome)}</td><td>${esc(f.data)}</td><td><a class="mn-link" href="${esc(f.url)}" target="_blank" rel="noopener">Abrir fonte →</a></td></tr>`).join('')}
+              ${fontesList.map((f) => {
+                const safeFonte = safeHttpUrl(f.url);
+                return `<tr><td>${esc(f.nome)}</td><td>${esc(f.data)}</td><td>${safeFonte ? `<a class="mn-link" href="${esc(safeFonte)}" target="_blank" rel="noopener noreferrer">Abrir fonte →</a>` : '—'}</td></tr>`;
+              }).join('')}
             </tbody>
           </table>
         </div>
@@ -1102,8 +1196,15 @@
       const mono = (this.dataset?.monografias || {})[sub.id] || {};
       const f = sub.flags || {};
       const unitLists = this.getUnitCustomLists();
-      const isUnitMpp = (unitLists.mpp || []).some((x) => norm(x) === norm(sub.nomeDCB));
-      const unitLasa = (unitLists.lasa || []).filter((x) => norm(x).includes(norm(sub.nomeDCB)));
+      const subBaseNorm = stripSaltPrefix(sub.nomeDCB);
+      const isUnitMpp = (unitLists.mpp || []).some((x) => {
+        const xn = stripSaltPrefix(x);
+        return xn === norm(sub.nomeDCB) || (subBaseNorm && xn === subBaseNorm);
+      });
+      const unitLasa = (unitLists.lasa || []).filter((x) => {
+        const xn = norm(x);
+        return xn.includes(norm(sub.nomeDCB)) || (subBaseNorm.length >= 4 && xn.includes(subBaseNorm));
+      });
       const allLasa = [...(f.lasa || []), ...unitLasa.map((t) => ({ termo: t, alerta: 'Lista personalizada da unidade', fonte: { nome: 'Lista interna da unidade', data: 'local' } }))];
       const maxRows = mono.doseMaximaDiaria?.estrutura || [];
       const jt = mono.janelaTerapeutica?.estrutura || null;
@@ -1280,10 +1381,10 @@
       try {
         const parsed = JSON.parse(await file.text());
         const validation = global.PrescriptManualData.ManualDatasetValidator.validate(parsed);
-        if (!validation.valid) {
-          this.openModal('Importação rejeitada — Proveniência incompleta', `
-            <p class="mn-sec-text">Foram encontrados <strong>${validation.camposSemFonte}</strong> campo(s) clínico(s) sem fonte oficial, versão ou data.</p>
-            <div class="mn-missing-box" style="flex-direction:column;align-items:flex-start;">${validation.issues.slice(0, 8).map((i) => `<div>• ${esc(i)}</div>`).join('')}</div>
+        if (!validation.valid || !validation.publishable || !Array.isArray(parsed.substancias) || parsed.substancias.length === 0) {
+          this.openModal('Importação rejeitada — Proveniência ou estrutura inválida', `
+            <p class="mn-sec-text">A base foi rejeitada pelo gate de segurança clínica (campos sem fonte: <strong>${validation.camposSemFonte}</strong> · exemplos fictícios: <strong>${validation.exemplosFicticios || 0}</strong>).</p>
+            <div class="mn-missing-box" style="flex-direction:column;align-items:flex-start;">${(validation.issues || ['Base vazia ou marcada como exemplo fictício.']).slice(0, 8).map((i) => `<div>• ${esc(i)}</div>`).join('')}</div>
           `);
           return;
         }

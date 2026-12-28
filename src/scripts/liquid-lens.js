@@ -57,12 +57,19 @@
         }
     }
 
+    function isReducedMotionLens() {
+        if (window.PrescriptMotion && typeof window.PrescriptMotion.isReduced === 'function') {
+            return window.PrescriptMotion.isReduced();
+        }
+        return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
     function animateFrostTo(target, durationMs, easingFn) {
         if (frostRaf) {
             cancelAnimationFrame(frostRaf);
             frostRaf = null;
         }
-        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const reduced = isReducedMotionLens();
         if (reduced || durationMs <= 0) {
             applyFrostVisuals(target);
             return;
@@ -180,6 +187,7 @@
     }
 
     function isLoginHidden() {
+        if (window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec()) return true;
         if (document.body && document.body.classList.contains('logged-in')) return true;
         if (document.documentElement.getAttribute('data-screen') === 'app') return true;
         const ls = document.getElementById('login-screen');
@@ -369,15 +377,27 @@
         }
 
         if (!timeEl) return;
+        let clockInterval = null;
         const tick = () => {
-            if (isLoginHidden()) return;
+            if (isLoginHidden()) {
+                if (clockInterval) { clearInterval(clockInterval); clockInterval = null; }
+                return;
+            }
             const now = new Date();
             const hh = String(now.getHours()).padStart(2, '0');
             const mm = String(now.getMinutes()).padStart(2, '0');
             timeEl.innerHTML = `${hh}<span class="portal-clock-sep">:</span>${mm}`;
         };
-        tick();
-        setInterval(tick, 30000);
+        const ensureClockRunning = () => {
+            if (isLoginHidden()) {
+                if (clockInterval) { clearInterval(clockInterval); clockInterval = null; }
+                return;
+            }
+            tick();
+            if (!clockInterval) clockInterval = setInterval(tick, 30000);
+        };
+        ensureClockRunning();
+        window.__prescriptSyncPortalClock = ensureClockRunning;
     }
 
     function buildSwitchDomeMap(w, h) {
@@ -452,9 +472,9 @@
         if (!checkbox || !label || !track || !thumb || track.dataset.lensSwitchBound === '1') return;
         track.dataset.lensSwitchBound = '1';
 
-        // Injeta o mapa SDF esférico convexo no filtro SVG dedicado da gota Liquid Glass
+        // Injeta o mapa SDF esférico convexo no filtro SVG dedicado da gota Liquid Glass (respeita Modo PC Fraco — T09.8)
         const swMap = document.getElementById('liquid-switch-lens-map');
-        if (swMap) {
+        if (swMap && !(window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec())) {
             const domeUrl = buildSwitchDomeMap(34, 28);
             if (domeUrl) {
                 swMap.setAttribute('width', '68');
@@ -482,7 +502,7 @@
         checkbox.addEventListener('change', () => {
             syncCheckedVisual();
             // Micro-squash elástico de gota líquida ao pousar
-            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            if (!isReducedMotionLens()) {
                 track.classList.add('is-lens-settling');
                 clearTimeout(settleTimer);
                 settleTimer = setTimeout(() => track.classList.remove('is-lens-settling'), 260);
@@ -614,6 +634,7 @@
         }
 
         const mo = new MutationObserver(() => {
+            if (typeof window.__prescriptSyncPortalClock === 'function') window.__prescriptSyncPortalClock();
             if (isLoginHidden()) return;
             if (card.getAttribute('data-morphing') === 'true') return;
             const bootReady = document.documentElement.getAttribute('data-boot') === 'ready';
@@ -628,8 +649,31 @@
         });
         mo.observe(card, { attributes: true, attributeFilter: ['data-state', 'data-morphing', 'class'] });
         mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-boot', 'data-screen', 'data-magic-move'] });
+        if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
         window.addEventListener('prescript-lens-settle', () => {
             if (!isLoginHidden()) scheduleUpdate(card);
+        });
+        window.PrescriptGraphics?.onChange?.((_tier, _mode, lowSpec) => {
+            if (lowSpec) {
+                // T09.8: remove imediatamente filtros ópticos e classes de lente no login ao ativar Modo PC Fraco
+                document.documentElement.classList.remove('has-liquid-lens', 'has-switch-liquid-lens');
+                card.removeAttribute('data-lens-ready');
+                lastKey = '';
+                applyFrostVisuals(0);
+            } else if (!isLoginHidden()) {
+                lastKey = '';
+                const swMap = document.getElementById('liquid-switch-lens-map');
+                if (swMap && !swMap.getAttribute('href')) {
+                    const domeUrl = buildSwitchDomeMap(34, 28);
+                    if (domeUrl) {
+                        swMap.setAttribute('width', '68');
+                        swMap.setAttribute('height', '56');
+                        swMap.setAttribute('href', domeUrl);
+                    }
+                }
+                document.documentElement.classList.add('has-switch-liquid-lens');
+                scheduleUpdate(card);
+            }
         });
 
         window.PrescriptLiquidLens = {

@@ -19,6 +19,27 @@
   const REMINDERS_KEY = 'prescript_notif_reminders_v1';
   const ACTIVITY_KEY = 'prescript_notif_activity_v1';
 
+  function getActorScope() {
+    const uid = window.App?.userUID || window.__prescriptFirestoreBridge?.getCurrentUid?.() || '';
+    if (uid) return `uid_${String(uid).replace(/[^a-zA-Z0-9_-]/g, '')}`;
+    const prof = window.App?.currentProfile;
+    if (prof?.isAnonymous) return 'anon';
+    const pname = String(prof?.name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 32);
+    return pname ? `prof_${pname}` : 'local';
+  }
+
+  function isProtectedStorageMode() {
+    return Boolean(window.PrescriptRealtimeSync?.isCloudActive?.() || window.App?.currentProfile?.isAnonymous);
+  }
+
+  function scopedKey(baseKey) {
+    return `${baseKey}_${getActorScope()}`;
+  }
+
+  function getReminderStorage() {
+    return isProtectedStorageMode() ? sessionStorage : localStorage;
+  }
+
   const ICONS = {
     calendar: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
     home: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
@@ -75,44 +96,76 @@
     return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
   }
 
-  function loadSet(key) {
+  function loadSet(baseKey) {
     try {
-      const arr = JSON.parse(localStorage.getItem(key) || '[]');
+      const store = isProtectedStorageMode() ? sessionStorage : localStorage;
+      const arr = JSON.parse(store.getItem(scopedKey(baseKey)) || '[]');
       return new Set(Array.isArray(arr) ? arr.slice(-150) : []);
     } catch {
       return new Set();
     }
   }
 
-  function saveSet(key, set) {
+  function saveSet(baseKey, set) {
     try {
-      localStorage.setItem(key, JSON.stringify(Array.from(set).slice(-150)));
+      const store = isProtectedStorageMode() ? sessionStorage : localStorage;
+      store.setItem(scopedKey(baseKey), JSON.stringify(Array.from(set).slice(-150)));
     } catch {}
   }
 
-  function loadJson(storage, key, fallback) {
+  function loadJson(storage, baseKey, fallback) {
     try {
-      const val = JSON.parse(storage.getItem(key) || 'null');
+      const val = JSON.parse(storage.getItem(scopedKey(baseKey)) || 'null');
       return val != null ? val : fallback;
     } catch {
       return fallback;
     }
   }
 
-  function saveJson(storage, key, val) {
+  function saveJson(storage, baseKey, val) {
     try {
-      storage.setItem(key, JSON.stringify(val));
+      storage.setItem(scopedKey(baseKey), JSON.stringify(val));
     } catch {}
   }
 
   const state = {
     activeTab: 'all', // 'all' | 'pending' | 'activity'
+    actorScope: getActorScope(),
     readIds: loadSet(READ_KEY),
     dismissedIds: loadSet(DISMISSED_KEY),
-    reminders: loadJson(localStorage, REMINDERS_KEY, []),
+    reminders: loadJson(getReminderStorage(), REMINDERS_KEY, []),
     activities: loadJson(sessionStorage, ACTIVITY_KEY, []),
     lastRefreshAt: 0
   };
+
+  function syncActorScopeIfChanged() {
+    const curScope = getActorScope();
+    if (curScope === state.actorScope) return;
+    state.actorScope = curScope;
+    state.readIds = loadSet(READ_KEY);
+    state.dismissedIds = loadSet(DISMISSED_KEY);
+    state.reminders = loadJson(getReminderStorage(), REMINDERS_KEY, []);
+    state.activities = loadJson(sessionStorage, ACTIVITY_KEY, []);
+  }
+
+  function resetForLogout() {
+    closePopover();
+    const curScope = state.actorScope;
+    state.readIds = new Set();
+    state.dismissedIds = new Set();
+    state.reminders = [];
+    state.activities = [];
+    state.activeTab = 'all';
+    try {
+      [READ_KEY, DISMISSED_KEY, REMINDERS_KEY, ACTIVITY_KEY].forEach((k) => {
+        sessionStorage.removeItem(k);
+        sessionStorage.removeItem(`${k}_${curScope}`);
+        localStorage.removeItem(k);
+        if (isProtectedStorageMode()) localStorage.removeItem(`${k}_${curScope}`);
+      });
+    } catch (_) {}
+    refreshBadge();
+  }
 
   function getTodayTag() {
     const d = new Date();
@@ -166,6 +219,7 @@
   }
 
   function collectLiveItems() {
+    syncActorScopeIfChanged();
     const items = [];
     const today = getTodayTag();
     const month = getMonthTag();
@@ -502,7 +556,7 @@
 
     const pop = document.getElementById('sidebar-notifications-popover');
     if (pop && pop.classList.contains('active')) {
-      renderPopover(pop, items);
+      renderPopover(pop, items, 'flip');
     }
   }
 
@@ -540,6 +594,7 @@
   }
 
   function addReminder(text) {
+    syncActorScopeIfChanged();
     const clean = String(text || '').trim();
     if (!clean) return;
     state.reminders.unshift({
@@ -549,15 +604,16 @@
       done: false
     });
     if (state.reminders.length > 20) state.reminders.length = 20;
-    saveJson(localStorage, REMINDERS_KEY, state.reminders);
+    saveJson(getReminderStorage(), REMINDERS_KEY, state.reminders);
     refreshBadge();
   }
 
   function completeReminder(remId) {
+    syncActorScopeIfChanged();
     const idx = state.reminders.findIndex((r) => r.id === remId);
     if (idx === -1) return;
     const removed = state.reminders.splice(idx, 1)[0];
-    saveJson(localStorage, REMINDERS_KEY, state.reminders);
+    saveJson(getReminderStorage(), REMINDERS_KEY, state.reminders);
     if (removed) {
       recordActivity(`Lembrete concluído: ${removed.text}`, 'success');
     } else {
@@ -596,7 +652,13 @@
     refreshBadge();
   }
 
-  function renderPopover(popover, precomputed) {
+  function renderPopover(popover, precomputed, animMode = 'flip') {
+    const AL = window.PrescriptAnimatedList;
+    const prevListEl = popover.querySelector('#notif-list-container');
+    const prevRects = (animMode === 'flip' && AL && !AL.isDisabled() && prevListEl)
+      ? AL.capturePositions(prevListEl, ':scope > .notif-item', (el) => el.getAttribute('data-notif-id'))
+      : null;
+
     const allItems = precomputed || collectLiveItems();
     const pendingItems = allItems.filter((it) => it.category === 'pending');
     const activityItems = allItems.filter((it) => it.category === 'activity');
@@ -684,7 +746,7 @@
       tabBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         state.activeTab = tabBtn.getAttribute('data-notif-tab') || 'all';
-        renderPopover(popover);
+        renderPopover(popover, null, 'sequence');
       });
     });
 
@@ -748,6 +810,29 @@
         refreshBadge();
       });
     });
+
+    // Aplica AnimatedList (sequência na abertura/troca de aba; spring+FLIP em novos lembretes/atividades/remoções)
+    if (AL && !AL.isDisabled()) {
+      const nextListEl = popover.querySelector('#notif-list-container');
+      if (nextListEl) {
+        if (animMode === 'sequence') {
+          AL.revealSequence(nextListEl, ':scope > .notif-item', {
+            delay: 52,
+            maxTotalMs: 420,
+            fromScale: 0.34,
+            maxAnimated: 10
+          });
+        } else if (prevRects && prevRects.size > 0) {
+          AL.playFlip(
+            nextListEl,
+            prevRects,
+            ':scope > .notif-item',
+            (el) => el.getAttribute('data-notif-id'),
+            { staggerMs: 55, maxTotalMs: 420, fromScale: 0.28 }
+          );
+        }
+      }
+    }
   }
 
   function openNotifications(e) {
@@ -770,8 +855,6 @@
       document.body.appendChild(popover);
     }
 
-    renderPopover(popover);
-
     if (notifBtn) {
       notifBtn.classList.add('is-popover-open');
       const rect = notifBtn.getBoundingClientRect();
@@ -782,6 +865,7 @@
       popover.style.zIndex = '2147483647';
     }
     popover.classList.add('active');
+    renderPopover(popover, null, 'sequence');
   }
 
   function attachToApp() {
@@ -822,10 +906,10 @@
     bindAgenda();
     setTimeout(bindAgenda, 800);
 
-    // Atualiza alertas da prescrição ativa quando itens ou paciente mudam
+    // Atualiza alertas da prescrição ativa quando itens ou paciente mudam (T01.18: ID real é #ui-items-list)
     const patEl = document.getElementById('patient-name');
     if (patEl) patEl.addEventListener('input', scheduleRefresh);
-    const itemsList = document.getElementById('items-list');
+    const itemsList = document.getElementById('ui-items-list') || document.getElementById('items-list');
     if (itemsList) {
       new MutationObserver(scheduleRefresh).observe(itemsList, { childList: true, subtree: true });
     }
@@ -842,6 +926,7 @@
     addReminder,
     completeReminder,
     markAllRead,
+    resetForLogout,
     getItems: collectLiveItems
   };
 

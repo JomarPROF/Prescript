@@ -161,6 +161,10 @@
   let wardModeActive = false;
   let viewingWard = false;
   let cachedProntuario = '';
+  let lastPatientKey = '';
+  let memProntuarioMap = {};
+  let prontSaveDebounceTimer = null;
+  let sosModalKeyHandler = null;
   let dateMode = 'today'; // 'today' | 'custom' | 'blank'
   let customDateISO = ''; // 'YYYY-MM-DD'
   let wardCopies = 1;
@@ -198,9 +202,17 @@
   }
 
   /* --------------------------------------------------------------------------
-     PERSISTÊNCIA DE PRONTUÁRIO POR PACIENTE (localStorage)
+     PERSISTÊNCIA DE PRONTUÁRIO POR PACIENTE (LGPD: memória em nuvem/anônimo)
      -------------------------------------------------------------------------- */
+  function isProtectedLocalStorageMode() {
+    if (window.PrescriptRealtimeSync?.isCloudActive?.()) return true;
+    const app = getApp();
+    if (app && !app.isLoggedIn) return true;
+    return false;
+  }
+
   function readProntuarioMap() {
+    if (isProtectedLocalStorageMode()) return { ...memProntuarioMap };
     try {
       const raw = localStorage.getItem(PRONTUARIO_STORE_KEY);
       return raw ? JSON.parse(raw) : {};
@@ -213,10 +225,12 @@
     const key = String(patientName || '').trim().toUpperCase();
     const val = String(pront || '').trim();
     if (key.length < 3 || !val) return;
+    memProntuarioMap[key] = val;
     if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
       window.PrescriptRealtimeSync.upsertPatient({ nome: key, prontuario: val });
       return;
     }
+    if (isProtectedLocalStorageMode()) return;
     try {
       const map = readProntuarioMap();
       map[key] = val;
@@ -231,10 +245,31 @@
     if (key.length < 3) return '';
     if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
       const cloudPat = window.PrescriptRealtimeSync.getPatientByName(key);
-      return cloudPat?.prontuario ? String(cloudPat.prontuario) : '';
+      if (cloudPat?.prontuario) return String(cloudPat.prontuario);
+      return memProntuarioMap[key] || '';
     }
+    if (isProtectedLocalStorageMode()) return memProntuarioMap[key] || '';
     const map = readProntuarioMap();
     return map[key] || '';
+  }
+
+  function scheduleProntuarioPersist(patientName, pront) {
+    if (prontSaveDebounceTimer) clearTimeout(prontSaveDebounceTimer);
+    prontSaveDebounceTimer = setTimeout(() => {
+      prontSaveDebounceTimer = null;
+      saveProntuarioForPatient(patientName, pront);
+    }, 450);
+  }
+
+  function flushProntuarioPersist() {
+    if (prontSaveDebounceTimer) {
+      clearTimeout(prontSaveDebounceTimer);
+      prontSaveDebounceTimer = null;
+      const pat = document.getElementById('patient-name');
+      if (pat && pat.value.trim() && cachedProntuario) {
+        saveProntuarioForPatient(pat.value, cachedProntuario);
+      }
+    }
   }
 
   /* --------------------------------------------------------------------------
@@ -487,8 +522,14 @@
 
     const patientName = escapeHtml((document.getElementById('patient-name')?.value || '').trim().toUpperCase());
     const prontVal = escapeHtml(cachedProntuario);
-    const signature = (app && app.config && app.config.signature)
-      ? `<img src="${app.config.signature}" style="position:absolute; bottom:14.5%; left:14.5%; max-width:160px; max-height:45px; object-fit:contain; mix-blend-mode:multiply; z-index:5; pointer-events:none;">`
+    const rawSig = (app && app.config && app.config.signature) ? String(app.config.signature) : '';
+    const safeSig = rawSig
+      ? (window.PrescriptSanitize && typeof window.PrescriptSanitize.safeUrl === 'function'
+          ? window.PrescriptSanitize.safeUrl(rawSig, { allowDataImage: true })
+          : (/^(?:https?:|data:image\/(?:png|jpeg|jpg|webp|gif);base64,|\/|assets\/)/i.test(rawSig.trim()) ? rawSig.trim() : ''))
+      : '';
+    const signature = safeSig
+      ? `<img src="${escapeHtml(safeSig)}" style="position:absolute; bottom:14.5%; left:14.5%; max-width:160px; max-height:45px; object-fit:contain; mix-blend-mode:multiply; z-index:5; pointer-events:none;">`
       : '';
 
     const dateParts = getDatePartsForCopy(copyDayOffset);
@@ -702,6 +743,7 @@
         return res;
       };
       guardedSyncDOM.__wardGuarded = true;
+      if (origSyncDOM.__lmeGuarded) guardedSyncDOM.__lmeGuarded = true;
       app.syncDOMToItems = guardedSyncDOM;
     }
 
@@ -915,8 +957,14 @@
     app.editingIndex = -1;
     app.includeWardSheet = true;
 
-    const remembered = lookupProntuarioForPatient(currentRepeatCandidate.key);
-    if (remembered && !cachedProntuario) syncProntuarioValues(remembered);
+    const nextKey = String(currentRepeatCandidate.key || '').trim().toUpperCase();
+    const remembered = lookupProntuarioForPatient(nextKey);
+    if (nextKey !== lastPatientKey) {
+      lastPatientKey = nextKey;
+      syncProntuarioValues(remembered || '', { persist: false });
+    } else if (remembered && !cachedProntuario) {
+      syncProntuarioValues(remembered, { persist: false });
+    }
 
     const banner = document.getElementById('ward-repeat-banner');
     if (banner) banner.classList.add('hidden');
@@ -1383,12 +1431,14 @@
     scheduleEnhanceListItems();
   }
 
-  function syncProntuarioValues(sourceValue) {
+  function syncProntuarioValues(sourceValue, opts = {}) {
+    const shouldPersist = opts.persist !== false;
     if (typeof sourceValue === 'string') {
       cachedProntuario = sourceValue;
       const pat = document.getElementById('patient-name');
-      if (pat && pat.value.trim()) {
-        saveProntuarioForPatient(pat.value, cachedProntuario);
+      if (shouldPersist && pat && pat.value.trim()) {
+        lastPatientKey = pat.value.trim().toUpperCase();
+        scheduleProntuarioPersist(pat.value, cachedProntuario);
       }
     }
     const sidebarInput = document.getElementById('ward-prontuario-sidebar-input');
@@ -1402,7 +1452,7 @@
       }
       if (!inp.__wardSyncBound) {
         inp.__wardSyncBound = true;
-        inp.addEventListener('input', (e) => syncProntuarioValues(e.target.value));
+        inp.addEventListener('input', (e) => syncProntuarioValues(e.target.value, { persist: true }));
       }
     });
   }
@@ -1556,8 +1606,12 @@
     lastKnownItemCount = (app && Array.isArray(app.items)) ? app.items.length : 0;
 
     const pat = document.getElementById('patient-name');
-    if (pat && pat.value.trim() && !cachedProntuario) {
-      const remembered = lookupProntuarioForPatient(pat.value);
+    const curKey = pat ? pat.value.trim().toUpperCase() : '';
+    if (curKey !== lastPatientKey) {
+      lastPatientKey = curKey;
+      cachedProntuario = curKey ? lookupProntuarioForPatient(curKey) : '';
+    } else if (curKey && !cachedProntuario) {
+      const remembered = lookupProntuarioForPatient(curKey);
       if (remembered) cachedProntuario = remembered;
     }
 
@@ -1684,6 +1738,10 @@
   }
 
   function closeSOSModal() {
+    if (sosModalKeyHandler) {
+      document.removeEventListener('keydown', sosModalKeyHandler);
+      sosModalKeyHandler = null;
+    }
     const modal = document.getElementById('ward-sos-modal-backdrop');
     if (!modal) return;
     modal.classList.remove('is-open');
@@ -1857,13 +1915,16 @@
       }
     });
 
-    const onKey = (e) => {
+    if (sosModalKeyHandler) {
+      document.removeEventListener('keydown', sosModalKeyHandler);
+      sosModalKeyHandler = null;
+    }
+    sosModalKeyHandler = (e) => {
       if (e.key === 'Escape') {
-        document.removeEventListener('keydown', onKey);
         closeSOSModal();
       }
     };
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', sosModalKeyHandler);
   }
 
   /* --------------------------------------------------------------------------
@@ -1882,17 +1943,23 @@
     }
 
     syncProntuarioValues();
+    flushProntuarioPersist();
 
     if (opts.alsoSaveHistory && app) {
       if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
         const pName = (document.getElementById('patient-name')?.value || '').trim().toUpperCase();
         if (pName && Array.isArray(app.items) && app.items.length > 0) {
-          window.PrescriptRealtimeSync.savePrescription({
+          Promise.resolve(window.PrescriptRealtimeSync.savePrescription({
             pacienteNome: pName,
+            prontuario: cachedProntuario || undefined,
             itens: app.items,
-            obs: document.getElementById('obs-input')?.value || '',
+            obs: '',
             tipo: 'internamento'
-          });
+          })).then((res) => {
+            if (res && res.ok === false && typeof app.showNotification === 'function') {
+              app.showNotification('Não foi possível registrar a folha de internamento na nuvem agora.', 'warning');
+            }
+          }).catch(() => {});
         }
       } else if (typeof app.saveHistory === 'function') {
         try { app.saveHistory(); } catch (_) {}
@@ -1930,17 +1997,25 @@
       }
     });
 
+    let cleaned = false;
+    let fallbackTimer = null;
     const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
       tagged.forEach((el) => {
         el.classList.remove('skip-print-page');
         el.removeAttribute('data-ward-temp-skip');
       });
       extraNodes.forEach((el) => { if (el.parentNode) el.remove(); });
       window.removeEventListener('afterprint', cleanup);
+      window.removeEventListener('focus', onFocusReturn);
     };
+    const onFocusReturn = () => { setTimeout(cleanup, 300); };
 
     window.addEventListener('afterprint', cleanup);
-    setTimeout(cleanup, 6000);
+    window.addEventListener('focus', onFocusReturn);
+    fallbackTimer = setTimeout(cleanup, 45000);
     window.print();
   }
 
@@ -1998,11 +2073,16 @@
       patInput.__wardProntLookupBound = true;
       const onPatientChange = () => {
         if (!wardModeActive) return;
-        const remembered = lookupProntuarioForPatient(patInput.value);
-        if (remembered && !cachedProntuario) {
-          syncProntuarioValues(remembered);
-        } else if (cachedProntuario && patInput.value.trim().length >= 3) {
-          saveProntuarioForPatient(patInput.value, cachedProntuario);
+        const curKey = patInput.value.trim().toUpperCase();
+        if (curKey !== lastPatientKey) {
+          if (prontSaveDebounceTimer) {
+            clearTimeout(prontSaveDebounceTimer);
+            prontSaveDebounceTimer = null;
+          }
+          lastPatientKey = curKey;
+          const remembered = curKey ? lookupProntuarioForPatient(curKey) : '';
+          // Sempre substitui pelo prontuário do novo paciente (ou limpa), jamais grava o prontuário do paciente anterior!
+          syncProntuarioValues(remembered || '', { persist: false });
         }
         checkRepeatBanner();
       };
@@ -2154,9 +2234,22 @@
     boot();
   }
 
+  function resetForLogout() {
+    if (prontSaveDebounceTimer) { clearTimeout(prontSaveDebounceTimer); prontSaveDebounceTimer = null; }
+    closeSOSModal();
+    cachedProntuario = '';
+    lastPatientKey = '';
+    memProntuarioMap = {};
+    dismissedRepeatKey = '';
+    currentRepeatCandidate = null;
+    exitMode(true);
+    try { localStorage.removeItem(PRONTUARIO_STORE_KEY); } catch (_) {}
+  }
+
   window.PrescriptInternamento = {
     open,
     exitMode,
+    resetForLogout,
     detachSheet,
     returnToNormalPrescription,
     openSOSModal,

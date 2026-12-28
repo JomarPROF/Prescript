@@ -1351,8 +1351,10 @@ html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A
 #login-screen .ps-login-brand-title,
 .ps-magic-flyer--title {
     display: flex;
+    align-items: center;
     color: var(--ps-ice);
     width: min(192px, 58vw);
+    aspect-ratio: 500 / 164;
     font-size: 24px;
     justify-content: center;
 }
@@ -1383,6 +1385,8 @@ html[data-screen="login"] body #login-screen #prescript-login-card .portal-subtl
 html[data-screen="login"] body #login-screen #prescript-login-card #wrap-cloud-security {
     color: var(--ps-text-muted) !important;
     opacity: 0.94;
+    min-height: 15px !important;
+    line-height: 15px !important;
 }
 
 html[data-screen="login"] body #login-screen #prescript-login-card #btn-google-login {

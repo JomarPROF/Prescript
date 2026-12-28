@@ -127,15 +127,17 @@
       if (!App || !Array.isArray(App.items) || App.items.length === 0) return;
       const patientName = (App.DOM?.patientInput?.value || document.getElementById('patient-name')?.value || '').trim();
       const obs = (App.DOM?.obsInput?.value || document.getElementById('med-obs')?.value || '').trim();
+      const actorKey = window.PrescriptSecurity?.getActorKey?.() || '';
       const snapshot = {
         patientName,
         items: JSON.parse(JSON.stringify(App.items)),
         obs,
+        actorKey,
         savedAt: Date.now(),
         source: source || 'auto'
       };
       this._memLastRx = snapshot;
-      if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
+      if (App.isAnonymous || window.PrescriptRealtimeSync?.isCloudActive?.()) {
         try { localStorage.removeItem(LS_LAST_RX); } catch (_) {}
         return;
       }
@@ -145,16 +147,20 @@
     },
 
     getLastPrescriptionRecord() {
-      // 1. Snapshot mais recente salvo em memória (nuvem) ou localStorage (modo local)
+      const currentActor = window.PrescriptSecurity?.getActorKey?.() || '';
+      // 1. Snapshot mais recente salvo em memória (nuvem/anônimo) ou localStorage (modo local)
       if (this._memLastRx && Array.isArray(this._memLastRx.items) && this._memLastRx.items.length > 0) {
-        return this._memLastRx;
+        if (!this._memLastRx.actorKey || !currentActor || this._memLastRx.actorKey === currentActor) {
+          return this._memLastRx;
+        }
       }
-      if (!window.PrescriptRealtimeSync?.isCloudActive?.()) {
+      if (!window.App?.isAnonymous && !window.PrescriptRealtimeSync?.isCloudActive?.()) {
         try {
           const raw = localStorage.getItem(LS_LAST_RX);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
+            if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0 &&
+                (!parsed.actorKey || !currentActor || parsed.actorKey === currentActor)) {
               return parsed;
             }
           }
@@ -206,6 +212,16 @@
           wrap(window.App, 'executeDirectPrint', 'print', () => this.captureLastPrescriptionSnapshot('print'));
           wrap(window.App, 'confirmNextPatient', 'nextPatient', () => this.captureLastPrescriptionSnapshot('nextPatient'));
           wrap(window.App, 'confirmClear', 'confirmClear', () => this.captureLastPrescriptionSnapshot('clear'));
+          wrap(window.App, 'switchProfile', 'switchProfile', () => {
+            this._memLastRx = null;
+            this.close(false);
+            try { localStorage.removeItem(LS_LAST_RX); } catch (_) {}
+          });
+          wrap(window.App, 'logout', 'logout', () => {
+            this._memLastRx = null;
+            this.close(false);
+            try { localStorage.removeItem(LS_LAST_RX); } catch (_) {}
+          });
         }
         if (window.ProntuarioPanel) {
           wrap(window.ProntuarioPanel, 'confirmClearListInline', 'trash', () => this.captureLastPrescriptionSnapshot('trash'));
@@ -306,7 +322,11 @@
           return;
         }
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(() => this.showToast('Resumo do LME copiado para a área de transferência.'));
+          navigator.clipboard.writeText(text)
+            .then(() => this.showToast('Resumo do LME copiado para a área de transferência.'))
+            .catch(() => this.showToast('Não foi possível acessar a área de transferência.', { danger: true }));
+        } else {
+          this.showToast('Área de transferência indisponível neste navegador.', { danger: true });
         }
         return;
       }
@@ -355,11 +375,14 @@
         items: JSON.parse(JSON.stringify(App.items || [])),
         patientName: App.DOM?.patientInput?.value || document.getElementById('patient-name')?.value || '',
         obs: App.DOM?.obsInput?.value || document.getElementById('med-obs')?.value || '',
-        lmeData: App.lmeData ? JSON.parse(JSON.stringify(App.lmeData)) : null
+        lmeData: App.lmeData ? JSON.parse(JSON.stringify(App.lmeData)) : null,
+        selectedExams: App.selectedExams ? Array.from(App.selectedExams) : [],
+        examJustification: App.examJustification || '',
+        currentPage: App.currentPage || 0
       } : null;
 
       const prevLmeState = window.LmeStudio ? JSON.parse(JSON.stringify(window.LmeStudio.state)) : null;
-      const hasRxContent = !!(prevRx && (prevRx.items.length > 0 || prevRx.patientName.trim() || prevRx.obs.trim()));
+      const hasRxContent = !!(prevRx && (prevRx.items.length > 0 || prevRx.patientName.trim() || prevRx.obs.trim() || prevRx.selectedExams.length > 0 || prevRx.examJustification.trim()));
       const hasLmeContent = !!(window.LmeStudio && window.LmeStudio.hasAnyContent && window.LmeStudio.hasAnyContent());
 
       if (inWard && window.PrescriptInternamento && typeof window.PrescriptInternamento.clearAll === 'function') {
@@ -409,6 +432,12 @@
           if (App && prevRx) {
             App.items = prevRx.items;
             App.lmeData = prevRx.lmeData;
+            if (App.selectedExams && typeof App.selectedExams.clear === 'function') {
+              App.selectedExams.clear();
+              (prevRx.selectedExams || []).forEach((ex) => App.selectedExams.add(ex));
+            }
+            App.examJustification = prevRx.examJustification || '';
+            App.currentPage = prevRx.currentPage || 0;
             const pIn = App.DOM?.patientInput || document.getElementById('patient-name');
             const oIn = App.DOM?.obsInput || document.getElementById('med-obs');
             if (pIn) pIn.value = prevRx.patientName;
@@ -428,6 +457,9 @@
           }
           if (!inLme && App && typeof App.render === 'function') {
             App.render();
+          }
+          if (App && typeof App.updatePrintButton === 'function') {
+            App.updatePrintButton();
           }
           this.showToast('Alteração desfeita.');
         }
@@ -670,9 +702,19 @@
     canTriggerOn(target) {
       if (!this.isEnabled()) return false;
       if (document.getElementById('boot') || !document.body.classList.contains('logged-in')) return false;
+      if (window.PrescriptLGPD?.isLocked || window.PrescriptLGPD?.termsModalOpen) return false;
+      if (document.body.classList.contains('lgpd-global-locked') || document.body.classList.contains('lgpd-terms-open')) return false;
 
-      // Não abre por cima de modais bloqueantes
+      // Não abre por cima de modais bloqueantes ou tela de bloqueio LGPD
       const blockingSelectors = [
+        '#prescript-global-lgpd-lock.is-open',
+        '#prescript-terms-modal.is-open',
+        '#prescript-pending-approval-overlay',
+        '#loading-screen.is-open',
+        '#logout-glass-screen.is-open',
+        '#spotlight-terminal[open]',
+        '#overdose-modal-pro.is-open',
+        '#prescript-admin-gate',
         '#settings-pro-overlay.is-open',
         '#print-hub-modal',
         '#after-print-modal:not(.hidden)',
@@ -688,7 +730,7 @@
       }
 
       // Respeita elementos que possuem menu de contexto próprio do aplicativo
-      if (target && target.closest('[oncontextmenu], .item-row, .sched-item, .apple-inner-card, #selected-profile-inner-card, #profile-glass-context-menu, #context-menu, #agenda-ctx-menu')) {
+      if (target && target.closest('[oncontextmenu], .item-row, .sched-item, .apple-inner-card, #selected-profile-inner-card, #profile-glass-context-menu, #context-menu, #agenda-ctx-menu, .header-mini, #rx-header-unit-popover, .unit-context-menu')) {
         return false;
       }
       return true;

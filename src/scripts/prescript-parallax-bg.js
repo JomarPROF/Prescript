@@ -665,7 +665,8 @@ V * ============================================================================
     }
 
     onPointerDown(e) {
-      if (this.isReducedMotion) return;
+      if (this.isReducedMotion || this.isSleeping) return;
+      if (document.documentElement.getAttribute('data-screen') === 'app' || (document.body && document.body.classList.contains('logged-in'))) return;
       this.lastPointer.x = e.clientX;
       this.lastPointer.y = e.clientY;
       this.lastPointerTime = performance.now();
@@ -677,7 +678,8 @@ V * ============================================================================
 
     onVisibilityChange() {
       this.isPaused = document.hidden;
-      if (!this.isPaused) this.wakeUp();
+      const inApp = document.documentElement.getAttribute('data-screen') === 'app' || (document.body && document.body.classList.contains('logged-in'));
+      if (!this.isPaused && !inApp) this.wakeUp();
     }
 
     wakeUp() {
@@ -1094,14 +1096,23 @@ V * ============================================================================
       this.pendingCardTilt = false;
 
       const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-      const readReduced = () => (window.PrescriptMotion ? window.PrescriptMotion.isReduced() : motionQuery.matches);
+      const readReduced = () => {
+        if (window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec()) return true;
+        return window.PrescriptMotion ? window.PrescriptMotion.isReduced() : motionQuery.matches;
+      };
       this.isReducedMotion = readReduced();
       const handleMotionUpdate = () => {
         this.isReducedMotion = readReduced();
-        if (this.isReducedMotion) this.resetTransforms();
+        if (this.isReducedMotion) {
+          this.resetTransforms();
+          if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
+        } else {
+          this.wakeUp();
+        }
       };
       motionQuery.addEventListener('change', handleMotionUpdate);
       window.PrescriptMotion?.onChange?.(handleMotionUpdate);
+      window.PrescriptGraphics?.onChange?.(handleMotionUpdate);
 
       window.addEventListener('mousemove', (e) => {
         if (this.isReducedMotion) return;
@@ -1115,7 +1126,14 @@ V * ============================================================================
         this.wakeUp();
       }, { passive: true });
 
+      const isInAppScreen = () => (
+        document.documentElement.getAttribute('data-screen') === 'app' ||
+        (document.body && document.body.classList.contains('logged-in')) ||
+        (document.getElementById('app-interface') && !document.getElementById('app-interface').classList.contains('hidden'))
+      );
+
       window.addEventListener('mouseleave', () => {
+        if (this.isReducedMotion || isInAppScreen()) return;
         this.target.x = 0;
         this.target.y = 0;
         this.pendingCardTilt = true;
@@ -1128,7 +1146,7 @@ V * ============================================================================
 
       if (window.DeviceOrientationEvent) {
         window.addEventListener('deviceorientation', (e) => {
-          if (this.isReducedMotion) return;
+          if (this.isReducedMotion || isInAppScreen()) return;
           if (e.gamma !== null && e.beta !== null) {
             this.target.x = Math.max(-1, Math.min(1, e.gamma / 28));
             this.target.y = Math.max(-1, Math.min(1, (e.beta - 45) / 28));
@@ -1139,7 +1157,11 @@ V * ============================================================================
 
       document.addEventListener('visibilitychange', () => {
         this.isPaused = document.hidden;
-        if (!this.isPaused) this.wakeUp();
+        if (this.isPaused) {
+          if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
+        } else if (!this.isReducedMotion && !isInAppScreen()) {
+          this.wakeUp();
+        }
       });
 
       if (document.documentElement.dataset.splashOpen !== 'true') {
@@ -1331,6 +1353,10 @@ V * ============================================================================
     }
 
     wakeUp() {
+      const inApp = document.documentElement.getAttribute('data-screen') === 'app' ||
+                    (document.body && document.body.classList.contains('logged-in')) ||
+                    (document.getElementById('app-interface') && !document.getElementById('app-interface').classList.contains('hidden'));
+      if (inApp || this.isPaused || this.isReducedMotion) return;
       if (this.stage) this.stage.style.display = '';
       if (this.waterRipple && this.waterRipple.isSleeping) {
         this.waterRipple.wakeUp();
@@ -1365,8 +1391,12 @@ V * ============================================================================
         }
       }
 
+      // T09.12: verifica isPaused / isReducedMotion ANTES de agendar novo requestAnimationFrame
+      if (this.isPaused || this.isReducedMotion) {
+        this.rafId = null;
+        return;
+      }
       this.rafId = requestAnimationFrame(() => this.loop());
-      if (this.isPaused || this.isReducedMotion) return;
 
       this.current.x += (this.target.x - this.current.x) * CONFIG_PARALLAX.LERP_SPEED;
       this.current.y += (this.target.y - this.current.y) * CONFIG_PARALLAX.LERP_SPEED;

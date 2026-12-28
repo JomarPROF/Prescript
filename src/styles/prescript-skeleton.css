@@ -706,7 +706,8 @@ html[data-motion="reduced"] .ps-bone {
     display: none !important;
     visibility: hidden !important;
   }
-  [data-ps-skeleton] > * {
+  /* T10.6: não revela elementos .hidden internos na impressão */
+  [data-ps-skeleton] > *:not(.hidden) {
     opacity: 1 !important;
     visibility: visible !important;
   }

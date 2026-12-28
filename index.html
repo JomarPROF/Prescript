@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex, nofollow, noarchive">
     <title>Prescript — Prontuário & Prescrição Inteligente</title>
     <script src="src/scripts/security-sanitize.js?v=20261222_sec1"></script>
-    <link rel="preload" as="script" href="src/scripts/prescript-intro.js?v=20261225_weakpc1" fetchpriority="high">
+    <link rel="preload" as="script" href="src/scripts/prescript-intro.js?v=20261225_lowspec1" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/prescript-logo-mark.png" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/layer-p.png" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/layer-pen.png" fetchpriority="high">
@@ -142,14 +142,28 @@
                     return autoLow ? 'low' : 'high';
                 };
                 var resolvedGpu = resolveGpuTier(gpuPref);
+                var isLowSpec = gpuPref === 'turbo';
                 root.setAttribute('data-gpu-tier', resolvedGpu);
                 root.setAttribute('data-gpu-mode', gpuPref);
+                if (isLowSpec) root.setAttribute('data-low-spec', 'true');
+                else root.removeAttribute('data-low-spec');
                 if (isSoftGpu) root.setAttribute('data-gpu-software', 'true');
                 var gpuListeners = [];
+                var syncLoginLowSpecBtn = function() {
+                    try {
+                        var btn = document.getElementById('btn-login-low-spec');
+                        if (!btn) return;
+                        btn.classList.toggle('is-active', isLowSpec);
+                        btn.setAttribute('aria-pressed', isLowSpec ? 'true' : 'false');
+                        var lbl = btn.querySelector('.portal-low-spec-label');
+                        if (lbl) lbl.textContent = isLowSpec ? 'Modo PC Fraco: ON' : 'Modo PC Fraco';
+                    } catch (e) {}
+                };
                 window.PrescriptGraphics = {
                     getMode: function() { return gpuPref; },
                     getTier: function() { return resolvedGpu; },
                     isLowTier: function() { return resolvedGpu === 'low'; },
+                    isLowSpec: function() { return isLowSpec; },
                     isSoftwareGpu: function() { return isSoftGpu && gpuPref !== 'high'; },
                     getRenderer: function() { return gpuRendererStr; },
                     setMode: function(nextMode) {
@@ -157,17 +171,35 @@
                         gpuPref = valid;
                         try { localStorage.setItem('prescript_gpu_mode', valid); } catch (e) {}
                         resolvedGpu = resolveGpuTier(valid);
+                        isLowSpec = valid === 'turbo';
                         root.setAttribute('data-gpu-tier', resolvedGpu);
                         root.setAttribute('data-gpu-mode', valid);
+                        if (isLowSpec) root.setAttribute('data-low-spec', 'true');
+                        else root.removeAttribute('data-low-spec');
                         if (isSoftGpu && valid !== 'high') root.setAttribute('data-gpu-software', 'true');
                         else root.removeAttribute('data-gpu-software');
-                        gpuListeners.forEach(function(fn) { try { fn(resolvedGpu, valid); } catch (e) {} });
+                        syncLoginLowSpecBtn();
+                        gpuListeners.forEach(function(fn) { try { fn(resolvedGpu, valid, isLowSpec); } catch (e) {} });
                         return resolvedGpu;
                     },
+                    toggleLowSpec: function() {
+                        return this.setMode(isLowSpec ? 'auto' : 'turbo');
+                    },
+                    syncButton: syncLoginLowSpecBtn,
                     onChange: function(fn) {
                         if (typeof fn === 'function') gpuListeners.push(fn);
                     }
                 };
+                document.addEventListener('DOMContentLoaded', function() {
+                    syncLoginLowSpecBtn();
+                    var btn = document.getElementById('btn-login-low-spec');
+                    if (btn && !btn.__lowSpecBound) {
+                        btn.__lowSpecBound = true;
+                        btn.addEventListener('click', function() {
+                            if (window.PrescriptGraphics) window.PrescriptGraphics.toggleLowSpec();
+                        });
+                    }
+                }, { once: true });
             } catch (e) {}
         })();
     </script>
@@ -292,12 +324,6 @@
                     } else if (finalScreen === 'app') {
                         const appInterface = document.getElementById('app-interface');
                         if (appInterface) appInterface.classList.remove('hidden');
-                        const floating = document.getElementById('floating-actions-container');
-                        if (floating) {
-                            floating.style.display = 'flex';
-                            floating.style.opacity = '1';
-                            floating.style.visibility = 'visible';
-                        }
                     }
 
                     const layers = [
@@ -387,7 +413,6 @@
         html[data-boot="loading"][data-screen="app"] body > *:not(#boot):not(noscript),
         html[data-boot="loading"] #app-interface,
         html[data-boot="loading"] #app-root,
-        html[data-boot="loading"] #floating-actions-container,
         html[data-boot="loading"] .sidebar,
         html[data-boot="loading"] .pro-sidebar,
         html[data-boot="loading"] .settings-sidebar,
@@ -426,7 +451,6 @@
 
         /* 🔒 2. REGRAS ESTRUTURAIS DE TELA (NÃO DEPENDEM DE JS TARDIO PARA OCULTAR) */
         html[data-screen="login"] body:not(.logged-in) #app-interface,
-        html[data-screen="login"] body:not(.logged-in) #floating-actions-container,
         html[data-screen="login"] body:not(.logged-in) #chatMinimizedBubble,
         html[data-screen="login"] body:not(.logged-in) .chat-minimized-bubble,
         html[data-screen="login"] body:not(.logged-in) #chatWindow,
@@ -463,10 +487,11 @@
             pointer-events: none !important;
         }
 
+        /* T10.3: sem z-index nem transform persistente no #app-interface para não aprisionar os 8 modais clínicos */
         #app-interface {
             background: transparent !important;
             position: relative !important;
-            z-index: 20 !important;
+            z-index: auto !important;
         }
 
         html[data-screen="app"] #login-screen {
@@ -545,15 +570,7 @@
             display: flex !important;
             visibility: visible !important;
             opacity: 1 !important;
-            animation: bootScreenCascade 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-
-        html[data-screen="app"][data-boot="ready"] #floating-actions-container,
-        body.logged-in #floating-actions-container {
-            display: flex !important;
-            visibility: visible !important;
-            opacity: 1 !important;
-            animation: bootScreenCascade 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation: bootScreenCascade 280ms cubic-bezier(0.16, 1, 0.3, 1);
         }
 
         @keyframes bootScreenCascade {
@@ -563,7 +580,7 @@
             }
             100% {
                 opacity: 1;
-                transform: translateY(0);
+                transform: none;
             }
         }
 
@@ -576,9 +593,7 @@
             #prescript-ripple-canvas,
             html[data-screen="login"][data-boot="ready"] #login-screen,
             html[data-screen="app"][data-boot="ready"] #app-interface,
-            html[data-screen="app"][data-boot="ready"] #floating-actions-container,
-            body.logged-in #app-interface,
-            body.logged-in #floating-actions-container {
+            body.logged-in #app-interface {
                 transition: none !important;
                 animation: none !important;
                 transform: none !important;
@@ -592,48 +607,49 @@
             }
         }
     </style>
-    <link rel="icon" href="assets/img/favicon-64.png?v=20261225_perf2" type="image/png">
-    <link rel="stylesheet" href="src/styles/prescript-intro.css?v=20261225_weakpc1">
-    <link rel="stylesheet" href="src/styles/styles.css?v=20261225_perf2">
-    <link rel="stylesheet" href="src/styles/enterprise.css?v=20261214_cinematic_load_v3">
-    <link rel="stylesheet" href="src/styles/liquid-glass.css?v=20261225_perf2">
-    <link rel="stylesheet" href="src/styles/preview-zoom.css?v=20261215_lme_inline_v1">
-    <link rel="stylesheet" href="src/styles/settings-pro.css?v=20261122_themes_v1">
-    <link rel="stylesheet" href="src/styles/prontuario-panel.css?v=20261220_lgpd_silh2">
-    <link rel="stylesheet" href="src/styles/prescription-liquid-glass.css?v=20261220_lgpd_v1">
-    <link rel="stylesheet" href="src/styles/print-confirmation.css?v=20261218_feedback_v4">
-    <link rel="stylesheet" href="src/styles/lme-studio.css?v=20261220_vt1">
-    <link rel="stylesheet" href="src/styles/agenda.css?v=20261212_redesign_v4">
-    <link rel="stylesheet" href="src/styles/theme-system.css?v=20261215_profile_pop_v2">
-    <link rel="stylesheet" href="src/styles/liquid-glass-apple.css?v=20261215_profile_pop_v1">
-    <link rel="stylesheet" href="src/styles/design-theory-refine.css?v=20261225_perf2">
-    <link rel="stylesheet" href="src/styles/manual-medicamentos.css?v=20261122_v3">
-    <link rel="stylesheet" href="src/styles/custom-meds-studio.css?v=20261221_polish3">
-    <link rel="stylesheet" href="src/styles/med-autocomplete.css?v=20261220_hdr_fix1">
-    <link rel="stylesheet" href="src/styles/admin-security.css?v=20261123_v2">
-    <link rel="stylesheet" href="src/styles/residencia-terapeutica.css?v=20261201_no_reset">
-    <link rel="stylesheet" href="src/styles/liquid-lens.css?v=20261225_weakpc1">
-    <link rel="stylesheet" href="src/styles/workspace-liquid-lens.css?v=20261225_weakpc1">
-    <link rel="stylesheet" href="src/styles/rx-reorder.css?v=20261225_perf2">
-    <link rel="stylesheet" href="src/styles/visual-schedule-guide.css?v=20261219_previa1">
-    <link rel="stylesheet" href="src/styles/internamento-pro.css?v=20261214_crisp_v1">
-    <link rel="stylesheet" href="src/styles/sidebar-sections.css?v=20261220_sb_polish1">
-    <link rel="stylesheet" href="src/styles/sidebar-motion-fx.css?v=20261220_chipglow1_usolivre">
-    <link rel="stylesheet" href="src/styles/state-b-motion.css?v=20261214_blue_v7">
-    <link rel="stylesheet" href="src/styles/rx-swipe-item.css?v=20261225_perf2">
-    <link rel="stylesheet" href="src/lib/liquid-glass/liquid-glass.css?v=20261220_lg1">
-    <link rel="stylesheet" href="src/styles/rx-top-edit.css?v=20261220_v1">
-    <link rel="stylesheet" href="src/styles/pz-page-nav-lg.css?v=20261220_lg4">
-    <link rel="stylesheet" href="src/styles/radial-utility-wheel.css?v=20261216_notify_v1">
-    <link rel="stylesheet" href="src/styles/print-hub-pro.css?v=20261217_ph_pro_v2">
+    <link rel="icon" href="assets/img/favicon-64.png?v=20261227_auditfix1" type="image/png">
+    <link rel="stylesheet" href="src/styles/prescript-intro.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/styles.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/enterprise.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/liquid-glass.css?v=20261227_chatdrag1">
+    <link rel="stylesheet" href="src/styles/preview-zoom.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/settings-pro.css?v=20261227_hdrmin1">
+    <link rel="stylesheet" href="src/styles/prontuario-panel.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/prescription-liquid-glass.css?v=20261227_searchbar1">
+    <link rel="stylesheet" href="src/styles/print-confirmation.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/lme-studio.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/agenda.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/theme-system.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/liquid-glass-apple.css?v=20261227_posobtn1">
+    <link rel="stylesheet" href="src/styles/design-theory-refine.css?v=20261227_glowfix1">
+    <link rel="stylesheet" href="src/styles/manual-medicamentos.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/custom-meds-studio.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/med-autocomplete.css?v=20261227_searchbar1">
+    <link rel="stylesheet" href="src/styles/admin-security.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/residencia-terapeutica.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/liquid-lens.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/workspace-liquid-lens.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/rx-reorder.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/visual-schedule-guide.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/internamento-pro.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/sidebar-sections.css?v=20261227_toolsrail2">
+    <link rel="stylesheet" href="src/styles/sidebar-motion-fx.css?v=20261227_posobtn1">
+    <link rel="stylesheet" href="src/styles/state-b-motion.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/rx-swipe-item.css?v=20261227_ringfix1">
+    <link rel="stylesheet" href="src/lib/liquid-glass/liquid-glass.css?v=20261227_chatdrag1">
+    <link rel="stylesheet" href="src/styles/rx-top-edit.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/pz-page-nav-lg.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/radial-utility-wheel.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/print-hub-pro.css?v=20261227_auditfix1">
    <link rel="preload" as="image" href="assets/splash/topography-576.webp?v=5" media="(orientation: portrait)" fetchpriority="low">
-    <link rel="stylesheet" href="src/styles/loading-design-system.css?v=20261214_cinematic_load_v3">
-    <script defer src="src/scripts/loading-topography.js?v=20261225_weakpc1"></script>
-    <link rel="stylesheet" href="src/styles/prescript-console.css?v=20261220_1">
-    <link rel="stylesheet" href="src/styles/prescript-skeleton.css?v=20261221_shimmer_v3">
-    <link rel="stylesheet" href="src/styles/lgpd-compliance.css?v=20261222_pin4b">
-    <link rel="stylesheet" href="src/styles/notificacao-b-card.css?v=20261221_nb4">
-    <link rel="stylesheet" href="src/styles/realtime-sync.css?v=20261222_rt1">
+    <link rel="stylesheet" href="src/styles/loading-design-system.css?v=20261227_auditfix1">
+    <script defer src="src/scripts/loading-topography.js?v=20261227_auditfix1"></script>
+    <link rel="stylesheet" href="src/styles/prescript-console.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/prescript-skeleton.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/lgpd-compliance.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/notificacao-b-card.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/realtime-sync.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/overdose-alert-pro.css?v=20261227_auditfix1">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -725,23 +741,24 @@
             text-align: center;
         }
 
-        .btn-cancel,
-        button[onclick*="close"]:not(.btn-exit-local):not(#btn-exit-local):not(.popover-action-item),
-        button[onclick*="cancel"]:not(.btn-exit-local):not(#btn-exit-local):not(.popover-action-item) {
-            background: #1E293B !important;
-            color: #F8FAFC !important;
-            border: 1px solid #334155 !important;
-            border-radius: 8px !important;
-            transition: all 0.2s ease !important;
-            cursor: pointer !important;
+        /* T10.18: baixa especificidade (:where) para não sobrescrever botões modernos de fechar/cancelar */
+        :where(.btn-cancel,
+        button[onclick*="close"]:not(.btn-exit-local):not(.popover-action-item):not(.cm-btn-cancel):not(.cm-close-btn):not(.stats-btn-close):not(.stats-btn-secondary):not(.ph-btn-cancel):not(.ph-close-btn):not(.btn-close-ocr):not(.close-btn-modern),
+        button[onclick*="cancel"]:not(.btn-exit-local):not(.popover-action-item):not(.cm-btn-cancel):not(.ph-btn-cancel)) {
+            background: #1E293B;
+            color: #F8FAFC;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            cursor: pointer;
         }
 
-        .btn-cancel:hover,
-        button[onclick*="close"]:not(.btn-exit-local):not(#btn-exit-local):not(.popover-action-item):hover,
-        button[onclick*="cancel"]:not(.btn-exit-local):not(#btn-exit-local):not(.popover-action-item):hover {
-            background: #27354A !important;
-            border-color: #EF4444 !important;
-            color: #EF4444 !important;
+        :where(.btn-cancel:hover,
+        button[onclick*="close"]:not(.btn-exit-local):not(.popover-action-item):not(.cm-btn-cancel):not(.cm-close-btn):not(.stats-btn-close):not(.stats-btn-secondary):not(.ph-btn-cancel):not(.ph-close-btn):not(.btn-close-ocr):not(.close-btn-modern):hover,
+        button[onclick*="cancel"]:not(.btn-exit-local):not(.popover-action-item):not(.cm-btn-cancel):not(.ph-btn-cancel):hover) {
+            background: #27354A;
+            border-color: #EF4444;
+            color: #EF4444;
         }
 
         /* 3. CHAT SUPORTE IA: Estilizado via liquid-glass.css (Material Liquid Glass Oficial & Draggable) */
@@ -1198,7 +1215,6 @@
             position: static !important;
             inset: auto !important;
             width: 100% !important;
-            padding: 16px 24px 24px 24px !important;
             margin: 0 !important;
             box-sizing: border-box !important;
             background: transparent !important;
@@ -1868,7 +1884,9 @@
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
         }
     </style>
-    <link rel="stylesheet" href="src/styles/ui-scale-compact.css?v=20261225_perf2">
+    <link rel="stylesheet" href="src/styles/ui-scale-compact.css?v=20261227_toolsrail2">
+    <link rel="stylesheet" href="src/styles/animated-list.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/low-spec-mode.css?v=20261227_auditfix1">
 </head>
 
 <body class="theme-modern">
@@ -2141,7 +2159,7 @@
         <div class="layer-vignette"></div>
     </div>
     <!-- Inicia a Splash Screen imediatamente após #boot e #prescript-parallax-stage (zero espera por DOMContentLoaded) -->
-    <script src="src/scripts/prescript-intro.js?v=20261225_weakpc1"></script>
+    <script src="src/scripts/prescript-intro.js?v=20261225_lowspec1"></script>
 
     <section id="login-screen" inert style="opacity: 0;">
         <!-- Granulado SVG Analógico ~4% -->
@@ -2160,6 +2178,14 @@
             <span class="portal-topbar-sep"></span>
             <span class="portal-live-clock" id="portal-live-clock">--:--</span>
         </div>
+        <button type="button" id="btn-login-low-spec" class="portal-low-spec-btn" aria-pressed="false"
+            title="Ativar ou desativar o Modo PC Fraco (desliga efeitos pesados de GPU para maior fluidez)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+            <span class="portal-low-spec-label">Modo PC Fraco</span>
+            <span class="portal-low-spec-dot" aria-hidden="true"></span>
+        </button>
 
         <!-- FILTRO SVG DE LENTE ÓPTICA LIQUID GLASS CRISTALINA (SEM BLUR INTERNO, SDF + RGB SPLIT 76/56/36) -->
         <svg id="liquid-lens-svg" style="position: absolute; width: 0; height: 0; pointer-events: none;" aria-hidden="true">
@@ -2325,6 +2351,7 @@
                         </svg>
                         <span>Seus dados protegidos na nuvem</span>
                     </p>
+                    <div id="lgpd-login-institutional-note" class="lgpd-login-institutional-note morph-item-a">Acesso institucional restrito a profissionais autorizados pela coordenação do CAPS III (sem cadastro público aberto).</div>
 
                 </div>
 
@@ -2335,9 +2362,6 @@
             </div>
 
             <div id="transicao-live-region" class="sr-only" aria-live="polite"></div>
-        </div>
-        <script defer src="src/scripts/liquid-lens.js?v=20261225_weakpc1"></script>
-        <script defer src="src/scripts/prescript-cursor-fx.js?v=20261225_weakpc1"></script>
 
             <div id="app-profiles-section" class="hidden" style="width: 100%; margin-top: 10px;">
                 <p
@@ -2355,19 +2379,19 @@
                         <p style="color: #94a3b8; font-size: 0.9rem; margin-top: 5px; font-weight: 500;">Preencha os
                             dados</p>
                     </div>
-                    <label class="form-label">NOME COMPLETO *</label><input type="text" id="new-doc-name"
+                    <label class="form-label" for="new-doc-name">NOME COMPLETO *</label><input type="text" id="new-doc-name"
                         placeholder="Ex: Dr. João" class="login-input custom-input" autocomplete="off" required>
-                    <label class="form-label">CARGO / FUNÇÃO</label><select id="new-doc-role"
+                    <label class="form-label" for="new-doc-role">CARGO / FUNÇÃO</label><select id="new-doc-role"
                         class="login-input custom-input" required onchange="App.handleRoleChange()">
                         <option value="medico">👨‍⚕️ Médico(a)</option>
                         <option value="assistente">📋 Assistente</option>
                         <option value="admin">⚙️ Administrador</option>
                     </select>
                     <div style="display: flex; gap: 15px;" id="docs-container">
-                        <div style="flex: 1;" id="crm-container"><label class="form-label">CRM *</label><input
+                        <div style="flex: 1;" id="crm-container"><label class="form-label" for="new-doc-crm">CRM *</label><input
                                 type="text" id="new-doc-crm" placeholder="Registro" class="login-input custom-input"
                                 autocomplete="off" required></div>
-                        <div style="flex: 1;" id="cns-container"><label class="form-label">CNS</label><input type="text"
+                        <div style="flex: 1;" id="cns-container"><label class="form-label" for="new-doc-cns">CNS</label><input type="text"
                                 id="new-doc-cns" placeholder="Cartão SUS" class="login-input custom-input" autocomplete="off"></div>
                     </div>
                     <div class="login-actions" style="display: flex; gap: 10px; margin-top: 20px;"><button type="button"
@@ -2661,7 +2685,7 @@
                 </div>
                 <div class="logout-emblem-tile">
                     <div class="logout-tile-shimmer" aria-hidden="true"></div>
-                    <img src="assets/img/logo-prescript.png" alt="Prescript" class="logout-emblem-img" width="32" height="42">
+                    <img src="assets/splash/prescript-logo-mark.png" alt="Prescript" class="logout-emblem-img" width="32" height="32">
                     <div class="logout-lock-badge" id="logout-lock-badge" aria-hidden="true">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
@@ -2701,12 +2725,10 @@
             </div>
         </div>
     </div>
-        
-    </div>
 
-    <div class="modal-overlay" id="auth-modal" style="display: none;">
+    <div class="modal-overlay" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" style="display: none;">
         <div class="modal-content small-modal">
-            <div class="modal-title warning-text">🔒 Acesso Restrito</div>
+            <div class="modal-title warning-text" id="auth-modal-title">🔒 Acesso Restrito</div>
             <div class="modal-text">Esta ação requer autorização administrativa.</div><input type="password"
                 id="auth-pass" placeholder="Senha Administrativa" class="login-input custom-input" autocomplete="off"
                 style="text-align: center; margin-top: 15px;">
@@ -2717,9 +2739,9 @@
         </div>
     </div>
 
-    <div class="modal-overlay" id="import-agenda-modal" style="display: none;">
+    <div class="modal-overlay" id="import-agenda-modal" role="dialog" aria-modal="true" aria-labelledby="import-agenda-modal-title" style="display: none;">
         <div class="modal-content medium-modal">
-            <div class="modal-title" style="color: var(--primary);">📥 Importar Lista de Pacientes</div>
+            <div class="modal-title" id="import-agenda-modal-title" style="color: var(--primary);">📥 Importar Lista de Pacientes</div>
             <div class="modal-text text-left mb-10" style="font-size: 0.9em;">Cole o texto gerado pelo sistema de
                 regulação.<br><span class="warning-text">Formato lido: ID - NOME DO PACIENTE - CNS</span></div><textarea
                 id="import-agenda-text" rows="8"
@@ -2733,24 +2755,24 @@
 
     <input type="file" id="profile-upload-input" accept="image/*" class="hidden"
         onchange="App.handleProfilePhotoChange(event)">
-    <div id="profile-ctx-menu" class="ctx-menu" style="display: none;">
-        <div class="ctx-item" onclick="App.triggerProfileUpload()">📷 Alterar Foto</div>
-        <div class="ctx-item" onclick="App.removeProfilePhotoFromCtx()">🖼️ Remover Foto</div>
-        <div class="ctx-item" onclick="App.editProfileFromCtx()">✏️ Editar Dados</div>
-        <div class="ctx-divider"></div>
-        <div class="ctx-item danger-text" onclick="App.deleteProfileFromCtx()">🗑️ Excluir Perfil</div>
+    <div id="profile-ctx-menu" class="ctx-menu" role="menu" style="display: none;">
+        <div class="ctx-item" role="menuitem" tabindex="0" onclick="App.triggerProfileUpload()">📷 Alterar Foto</div>
+        <div class="ctx-item" role="menuitem" tabindex="0" onclick="App.removeProfilePhotoFromCtx()">🖼️ Remover Foto</div>
+        <div class="ctx-item" role="menuitem" tabindex="0" onclick="App.editProfileFromCtx()">✏️ Editar Dados</div>
+        <div class="ctx-divider" role="separator"></div>
+        <div class="ctx-item danger-text" role="menuitem" tabindex="0" onclick="App.deleteProfileFromCtx()">🗑️ Excluir Perfil</div>
     </div>
-    <div id="context-menu" class="ctx-menu" style="display: none;">
-        <div class="ctx-item" onclick="App.ctxEdit()">✏️ Editar Item</div>
-        <div class="ctx-divider"></div>
-        <div class="ctx-item danger-text" id="rx-context-remove" role="button" tabindex="0">🗑️ Segure para remover</div>
+    <div id="context-menu" class="ctx-menu" role="menu" style="display: none;">
+        <div class="ctx-item" role="menuitem" tabindex="0" onclick="App.ctxEdit()">✏️ Editar Item</div>
+        <div class="ctx-divider" role="separator"></div>
+        <div class="ctx-item danger-text" id="rx-context-remove" role="menuitem" tabindex="0">🗑️ Segure para remover</div>
     </div>
-    <div id="agenda-ctx-menu" class="ctx-menu" style="display: none;">
-        <div class="ctx-item" onclick="App.agendaAttend()">📄 Atender Paciente</div>
-        <div class="ctx-item" id="ctx-history-option" onclick="App.agendaHistory()" style="color: var(--primary);">📜
+    <div id="agenda-ctx-menu" class="ctx-menu" role="menu" style="display: none;">
+        <div class="ctx-item" role="menuitem" tabindex="0" onclick="App.agendaAttend()">📄 Atender Paciente</div>
+        <div class="ctx-item" id="ctx-history-option" role="menuitem" tabindex="0" onclick="App.agendaHistory()" style="color: var(--primary);">📜
             Ver Histórico Clínico</div>
-        <div class="ctx-divider"></div>
-        <div class="ctx-item danger-text" onclick="App.agendaCancel()">❌ Cancelar Consulta</div>
+        <div class="ctx-divider" role="separator"></div>
+        <div class="ctx-item danger-text" role="menuitem" tabindex="0" onclick="App.agendaCancel()">❌ Cancelar Consulta</div>
     </div>
 
     <main id="app-interface" class="hidden">
@@ -2789,9 +2811,9 @@
             </div>
         </div>
 
-        <div class="modal-overlay" id="load-recipe-modal" style="display: none;">
+        <div class="modal-overlay" id="load-recipe-modal" role="dialog" aria-modal="true" aria-labelledby="load-recipe-modal-title" style="display: none;">
             <div class="modal-content small-modal">
-                <div class="modal-title" style="color: var(--primary);">📋 Histórico Encontrado</div>
+                <div class="modal-title" id="load-recipe-modal-title" style="color: var(--primary);">📋 Histórico Encontrado</div>
                 <div class="modal-text" id="load-recipe-text"
                     style="line-height: 1.5; font-size: 1.05em; margin-bottom: 25px;">Este paciente possui uma receita
                     anterior. Deseja carregar as medicações?</div>
@@ -2804,19 +2826,19 @@
             </div>
         </div>
 
-        <div class="modal-overlay" id="timeline-modal" style="display: none;">
+        <div class="modal-overlay" id="timeline-modal" role="dialog" aria-modal="true" aria-labelledby="timeline-modal-title" style="display: none;">
             <div class="modal-content large-modal"
                 style="width: 850px; max-width: 95vw; padding: 0; overflow: hidden; border-radius: 20px;">
                 <header class="lme-header-modern"
                     style="padding: 25px 40px; border-bottom: 1px solid rgba(128,128,128,0.2);">
                     <div class="lme-icon">📜</div>
                     <div class="text-left">
-                        <div class="lme-title-text" style="font-size: 1.5em;">Prontuário Eletrônico (PEP)</div>
+                        <div class="lme-title-text" id="timeline-modal-title" style="font-size: 1.5em;">Prontuário Eletrônico (PEP)</div>
                         <div class="lme-subtitle-text" id="timeline-patient-name"
                             style="font-size: 1.1em; color: var(--primary); font-weight: 800; margin-top: 5px;">Nome do
                             Paciente</div>
                     </div>
-                    <button onclick="App.closeTimeline()" class="close-btn-modern"
+                    <button onclick="App.closeTimeline()" class="close-btn-modern" aria-label="Fechar prontuário"
                         style="background: none; border:none; font-size:2em; color:#fff; cursor:pointer;">×</button>
                 </header>
                 <div style="display: flex; flex-direction: column; height: 68vh;">
@@ -2841,53 +2863,47 @@
 
         <!-- Modal Alto Custo & LME — montado pelo LmeStudio (lme-studio.js / lme-studio.css) -->
         <div class="modal-overlay lme-studio-overlay" id="lme-modal" role="dialog" aria-modal="true"
-            aria-labelledby="lme-studio-title" aria-describedby="lme-studio-subtitle" style="display: none;"></div>
+            aria-label="Laudo LME (Alto Custo)" style="display: none;"></div>
 
-        <div class="modal-overlay" id="settings-modal" style="display: none;">
+        <div class="modal-overlay" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="legacy-settings-title" style="display: none;">
             <div class="settings-remastered">
                 <aside class="settings-sidebar">
                     <div class="settings-header">
                         <span class="s-icon">⚙️</span>
-                        <h2>Ajustes</h2>
+                        <h2 id="legacy-settings-title">Ajustes</h2>
                     </div>
                     <nav class="settings-menu">
-                        <button class="settings-tab-btn active" onclick="App.switchSettingsTab('tab-unidade')"><span
+                        <button type="button" class="settings-tab-btn active" onclick="App.switchSettingsTab('tab-unidade')"><span
                                 style="font-size:1.2em;">🏥</span> Dados da Unidade</button>
-                        <button class="settings-tab-btn" onclick="App.switchSettingsTab('tab-visual')"><span
+                        <button type="button" class="settings-tab-btn" onclick="App.switchSettingsTab('tab-visual')"><span
                                 style="font-size:1.2em;">🎨</span> Tema e Impressão</button>
-                        <button class="settings-tab-btn" onclick="App.switchSettingsTab('tab-atalhos')"><span
-                                style="font-size:1.2em;">⌨️</span> Teclas de Atalho</button>
-                        <button class="settings-tab-btn" onclick="App.switchSettingsTab('tab-novos')"><span
-                                style="font-size:1.2em;">💊</span> Personalizados</button>
-                        <button class="settings-tab-btn" onclick="App.switchSettingsTab('tab-favoritos')"><span
-                                style="font-size:1.2em;">⭐</span> Meus Favoritos</button>
                     </nav>
                 </aside>
 
-                <main class="settings-main-area">
+                <div class="settings-main-area">
                     <div class="settings-content-scroll">
 
                         <div id="tab-unidade" class="settings-tab-content">
                             <h3 class="s-tab-title">Identificação do Serviço</h3>
                             <div class="s-group">
-                                <label>Nome da Instituição (Título Principal)</label><input type="text" id="conf-title"
+                                <label for="conf-title">Nome da Instituição (Título Principal)</label><input type="text" id="conf-title"
                                     class="custom-input" autocomplete="off" placeholder="Ex: CAPS III Dr. João...">
                                 <div class="s-grid-2">
-                                    <div><label>Subtítulo / Secretaria</label><input type="text" id="conf-sub"
+                                    <div><label for="conf-sub">Subtítulo / Secretaria</label><input type="text" id="conf-sub"
                                             class="custom-input" autocomplete="off" placeholder="Ex: Secretaria Municipal de Saúde"></div>
-                                    <div><label>Código CNES</label><input type="text" id="conf-cnes"
+                                    <div><label for="conf-cnes">Código CNES</label><input type="text" id="conf-cnes"
                                             class="custom-input" autocomplete="off" placeholder="0000000"></div>
                                 </div>
-                                <label>Endereço e Contato</label><textarea id="conf-addr" rows="2" class="custom-input"
+                                <label for="conf-addr">Endereço e Contato</label><textarea id="conf-addr" rows="2" class="custom-input"
                                     autocomplete="off" placeholder="Rua, Número, Telefone..."></textarea>
-                                <label>Cidade / Estado (Para a Data)</label><input type="text" id="conf-city"
+                                <label for="conf-city">Cidade / Estado (Para a Data)</label><input type="text" id="conf-city"
                                     class="custom-input" autocomplete="off" placeholder="Ex: Feira de Santana">
                                 <div
                                     style="margin-top: 25px; padding: 20px; background: rgba(0,0,0,0.2); border: 1px dashed rgba(56, 189, 248, 0.3); border-radius: 12px; text-align: center;">
-                                    <label class="form-label"
+                                    <label class="form-label" for="signature-upload-input"
                                         style="color: #38bdf8; font-size: 0.9em; text-transform: uppercase; font-weight: bold; display: block; margin-bottom: 5px;">✍️
                                         Assinatura Digital</label>
-                                    <img id="preview-signature" src=""
+                                    <img id="preview-signature" alt="Assinatura digital"
                                         style="max-width: 100%; max-height: 100px; object-fit: contain; margin-bottom: 15px; display: none; mix-blend-mode: multiply; background: white; padding: 10px; border-radius: 8px; margin-left: auto; margin-right: auto;">
                                     <div>
                                         <input type="file" id="signature-upload-input" accept="image/*"
@@ -2906,18 +2922,10 @@
                         <div id="tab-visual" class="settings-tab-content" style="display: none;">
                             <h3 class="s-tab-title">Opções de Impressão</h3>
                             <div
-                                style="margin-top: 15px; padding: 15px; background: rgba(255,255,255,0.05); border-radius: 8px;">
-                                <label
-                                    style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: white; font-weight: bold;">
-                                    <input type="checkbox" id="conf-only-first-date" style="width: 20px; height: 20px;">
-                                    Deixar data em branco a partir da 2ª Via
-                                </label>
-                            </div>
-                            <div
                                 style="margin-top: 15px; padding: 15px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;">
                                 <label
                                     style="display: flex; align-items: center; gap: 12px; cursor: pointer; font-weight: 600; color: #f4f4f5; font-family: 'Inter', sans-serif;">
-                                    <input type="checkbox" id="config-smart-date"
+                                    <input type="checkbox" id="conf-only-first-date"
                                         style="width: 20px; height: 20px; cursor: pointer; accent-color: #38bdf8;">
                                     <span>Deixar a data em branco a partir da 2ª via <br><small
                                             style="color: #94A3B8; font-weight: 400;">Ex: Feira de Santana,
@@ -2948,7 +2956,7 @@
                                 </label>
                                 <div id="conf-copy-header-container"
                                     style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px;">
-                                    <label style="font-size: 0.85em; color: #bae6fd; font-weight: 600;">Texto Inicial /
+                                    <label for="conf-copy-header-text" style="font-size: 0.85em; color: #bae6fd; font-weight: 600;">Texto Inicial /
                                         Cabeçalho da Cópia:</label>
                                     <textarea id="conf-copy-header-text" class="custom-input" rows="2"
                                         placeholder="Ex: Paciente solicita renovação de receituário."
@@ -2964,13 +2972,13 @@
                         <button class="btn-save" style="padding: 12px 25px; margin:0; width:auto;"
                             onclick="App.saveSettings()">💾 Salvar Modificações</button>
                     </footer>
-                </main>
+                </div>
                 <input type="hidden" id="conf-docname"><input type="hidden" id="conf-doccns">
             </div>
         </div>
 
         <!-- 📊 CENTRO DE INTELIGÊNCIA EPIDEMIOLÓGICA & ESTATÍSTICAS DE DISPENSAÇÃO -->
-        <div class="modal-overlay stats-pro-overlay" id="stats-modal" style="display: none;">
+        <div class="modal-overlay stats-pro-overlay" id="stats-modal" role="dialog" aria-modal="true" aria-labelledby="stats-modal-title" style="display: none;">
             <div class="stats-pro-container" id="stats-pro-container">
                 <!-- HEADER EXECUTIVO -->
                 <header class="stats-pro-header">
@@ -2985,7 +2993,7 @@
                         </div>
                         <div>
                             <div class="stats-title-row">
-                                <h2 class="stats-title">Inteligência Clínica & Dispensação</h2>
+                                <h2 class="stats-title" id="stats-modal-title">Inteligência Clínica & Dispensação</h2>
                                 <span class="stats-version-pill">Estatística Epidemiológica Pro</span>
                             </div>
                             <p class="stats-subtitle">Incidência diagnóstica, prevalência de condições clínicas e fluxo
@@ -3067,7 +3075,7 @@
         </div>
 
         <!-- 🖨️ CENTRAL DE IMPRESSÃO & EXPORTAÇÃO (APPLE MINIMALIST DESIGN) -->
-        <div class="modal-overlay" id="print-hub-modal" style="display: none;">
+        <div class="modal-overlay" id="print-hub-modal" role="dialog" aria-modal="true" aria-labelledby="ph-legacy-title" style="display: none;">
             <div class="print-hub-container ph-horizontal-mode">
                 <!-- TOPO / CABEÇALHO TOOLBAR UNIFICADO NÍVEL APPLE -->
                 <header class="ph-header">
@@ -3082,7 +3090,7 @@
                             </svg>
                         </div>
                         <div class="ph-title-group">
-                            <div class="ph-title">Central de Impressão & Exportação</div>
+                            <div class="ph-title" id="ph-legacy-title">Central de Impressão & Exportação</div>
                             <div class="ph-subtitle" id="ph-patient-meta">Navegue pelas folhas e ajuste quais deseja
                                 emitir</div>
                         </div>
@@ -3188,18 +3196,18 @@
         </div>
 
         <!-- 🧠 MODAL DE LEITURA INTELIGENTE DE RECEITAS (OCR IA) -->
-        <div class="modal-overlay" id="ocr-scan-modal" style="display: none;">
+        <div class="modal-overlay" id="ocr-scan-modal" role="dialog" aria-modal="true" aria-labelledby="ocr-modal-title" style="display: none;">
             <div class="modal-content glass-panel ocr-modal-container">
                 <header class="ocr-modal-header">
                     <div class="ocr-header-title">
                         <div class="ocr-badge-icon">📸</div>
                         <div>
-                            <h3>Leitura Inteligente de Receita</h3>
+                            <h3 id="ocr-modal-title">Leitura Inteligente de Receita</h3>
                             <p>Extração automática de posologia e medicamentos via IA</p>
                         </div>
                     </div>
                     <button type="button" class="btn-close-ocr" onclick="OcrScanner.closeModal()"
-                        title="Fechar (Esc)">&times;</button>
+                        title="Fechar (Esc)" aria-label="Fechar janela">&times;</button>
                 </header>
 
                 <div class="ocr-modal-body">
@@ -3222,7 +3230,7 @@
 
                     <div class="ocr-processing-area hidden" id="ocr-processing-view">
                         <div class="scanner-preview-wrapper">
-                            <img id="ocr-preview-thumbnail" src="" alt="Receita em análise">
+                            <img id="ocr-preview-thumbnail" alt="Receita em análise">
                             <div class="scanner-laser-line"></div>
                         </div>
                         <div class="ocr-status-box">
@@ -3644,7 +3652,7 @@
 
                         <div id="panel-inject" class="pro-grid hidden" data-row="doses-inject">
                             <div class="pro-col">
-                                <label class="pro-label">Qtd. ampolas</label>
+                                <label class="pro-label" for="inj-qty">Qtd. ampolas</label>
                                 <div class="custom-spin-wrapper dose-control-wrapper">
                                     <button type="button" class="spin-btn-circle spin-btn-minus" onclick="App.spin(this, -1)" title="Diminuir quantidade" aria-label="Diminuir quantidade">
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -3657,7 +3665,7 @@
                                 </div>
                             </div>
                             <div class="pro-col">
-                                <label class="pro-label">Intervalo (dias)</label>
+                                <label class="pro-label" for="inj-days">Intervalo (dias)</label>
                                 <div class="custom-spin-wrapper dose-control-wrapper">
                                     <button type="button" class="spin-btn-circle spin-btn-minus" onclick="App.spin(this, -1)" title="Diminuir intervalo" aria-label="Diminuir intervalo">
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -3773,8 +3781,8 @@
                                 <div id="custom-poso-switch-bar" class="custom-poso-switch-bar hidden">
                                     <button type="button" id="custom-poso-toggle-link"
                                         onclick="App.toggleCustomPoso(!App.isCustomPosoActive())" class="custom-poso-link"
-                                        style="background: none; border: none; font: inherit; cursor: pointer; position: static !important; white-space: nowrap !important; padding: 4px 10px !important; font-size: 12px !important; line-height: 1.2 !important; margin: 0 !important;"
-                                        title="Digitar forma de uso própria / livre">
+                                        title="Digitar forma de uso própria / livre"
+                                        aria-label="Forma de uso livre">
                                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <path d="M12 20h9"></path>
                                             <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
@@ -3971,7 +3979,7 @@
                 </div>
 
                 <div class="pro-section collapsed" id="card-obs">
-                    <div class="pro-section-title" style="cursor: pointer; justify-content: space-between;"
+                    <div class="pro-section-title" role="button" tabindex="0" aria-expanded="false" style="cursor: pointer; justify-content: space-between;"
                         onclick="window.toggleSectionSeguro('card-obs')">
                         <span style="display:flex; align-items:center; gap:8px;">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -4022,7 +4030,7 @@
         </aside>
 
         <aside id="scheduling-sidebar" class="right-sidebar" style="display: none !important;">
-            <div class="rs-indicator-bar" onclick="App.toggleScheduling()">
+            <div class="rs-indicator-bar" role="button" tabindex="0" aria-label="Alternar agenda" onclick="App.toggleScheduling()">
                 <div class="rs-icon-indicator">📅</div>
                 <div class="rs-vertical-text">AGENDA</div>
             </div>
@@ -4040,7 +4048,7 @@
                                 title="Fechar Agenda (Tab)">✕</button>
                         </div>
 
-                        <div class="modern-date-wrapper" style="width: 160px;"
+                        <div class="modern-date-wrapper" role="button" tabindex="0" style="width: 160px;"
                             onclick="document.getElementById('filter-date').click()">
                             <div class="m-date-icon">🔍</div>
                             <input type="text" id="filter-date" readonly class="m-date-input"
@@ -4088,7 +4096,7 @@
 
                         <div
                             style="display: flex; gap: 10px; align-items: center; margin-bottom: 12px; height: 45px; width: 100%;">
-                            <div class="modern-date-wrapper" style="width: 160px; height: 100%;"
+                            <div class="modern-date-wrapper" role="button" tabindex="0" style="width: 160px; height: 100%;"
                                 onclick="document.getElementById('sched-date').click()">
                                 <div class="m-date-icon">📆</div>
                                 <input type="text" id="sched-date" readonly class="m-date-input" placeholder="Data"
@@ -4159,7 +4167,7 @@
         <div class="chat-header" tabindex="0" role="button" aria-label="Mover janela de suporte; use Alt + setas ou duplo clique para redefinir">
             <div class="chat-header-brand">
                 <div class="chat-header-logo-tile" aria-hidden="true" title="Prescript">
-                    <img src="assets/img/logo-prescript.png" alt="" class="chat-header-logo-img" width="15" height="20">
+                    <img src="assets/splash/prescript-logo-mark.png" alt="" class="chat-header-logo-img" width="28" height="28">
                 </div>
                 <div class="chat-header-info">
                     <p class="chat-titulo" id="chatTitulo">Suporte inteligente</p>
@@ -4273,56 +4281,59 @@
 
     <!-- NOTA: A antiga barra flutuante (floating-actions-container) foi substituída em definitivo pela prescript-nav-sidebar -->
 
-    <script src="src/scripts/dados.js?v=20261122_lmebg_v1"></script>
-    <script src="src/scripts/voz.js"></script>
-    <script src="src/scripts/admin-security.js?v=20261123_v1"></script>
-    <script src="src/scripts/db-paths.js?v=20261222_rt1"></script>
-    <script src="src/scripts/realtime-sync.js?v=20261222_rt1"></script>
-    <script defer src="src/lib/gsap/gsap.min.js"></script>
-    <script defer src="src/lib/gsap/DrawSVGPlugin.min.js"></script>
-    <script defer src="src/lib/gsap/MotionPathPlugin.min.js"></script>
-    <script defer src="src/scripts/print-confirmation.js?v=20261218_feedback_v4"></script>
-    <script type="module" src="src/scripts/script.js?v=20261225_perf2"></script>
-    <script type="module" src="src/scripts/state-b-motion.js?v=20261214_load_v1"></script>
-    <script defer src="src/scripts/notifications-center.js?v=20261201_v2"></script>
-    <script defer src="src/scripts/unified-notifications.js?v=20261216_notify_v1"></script>
-    <script defer src="src/scripts/lme-studio.js?v=20261220_clean3"></script>
-    <script defer src="src/lib/liquid-glass/liquid-glass.js?v=20261220_lg1" data-manual></script>
-    <script defer src="src/scripts/pz-page-nav-lg.js?v=20261225_perf2"></script>
-    <script defer src="src/scripts/preview-zoom.js?v=20261225_perf2"></script>
-    <script defer src="src/scripts/lote-pro.js?v=20261216_cm_fix_v1"></script>
-    <script defer src="src/scripts/theme-engine.js?v=20261122_lg_v2"></script>
-    <script defer src="src/scripts/liquid-glass-engine.js?v=20261225_perf2"></script>
-    <script defer src="src/scripts/settings-pro.js?v=20261225_weakpc1"></script>
-    <script defer src="src/scripts/prescript-parallax-bg.js?v=20261225_weakpc1"></script>
-    <script defer src="src/scripts/suporte-chat.js?v=20261223_auth2"></script>
-    <script defer src="src/scripts/rx-swipe-item.js?v=rx_effects_20261219"></script>
-    <script defer src="src/scripts/prontuario-panel.js?v=20261225_perf2"></script>
-    <script defer src="src/scripts/agenda-core.js?v=20261121_v3"></script>
-    <script defer src="src/scripts/agenda-components.js?v=20261121_v3"></script>
-    <script defer src="src/scripts/agenda-ui.js?v=20261225_perf2"></script>
-    <script defer src="src/scripts/design-theory-refine.js?v=20261225_perf2"></script>
-    <script defer src="src/scripts/manual-medicamentos-data.js?v=20261122_v1"></script>
-    <script defer src="src/scripts/manual-medicamentos.js?v=20261123_v2"></script>
-    <script defer src="src/scripts/custom-meds-studio.js?v=20261221_polish2"></script>
-    <script defer src="src/scripts/med-autocomplete.js?v=20261219_menu1"></script>
-    <script defer src="src/scripts/residencia-terapeutica.js?v=20261220_rt_fix1"></script>
-    <script defer src="src/scripts/prescript-skeleton.js?v=20261221_shimmer_v2"></script>
-    <script defer src="src/scripts/workspace-liquid-lens.js?v=20261225_weakpc1"></script>
-    <script defer src="src/scripts/rx-reorder.js?v=20261203_rx_item_v2"></script>
-    <script defer src="src/scripts/visual-plan.js?v=20261219_intervalo1"></script>
-    <script defer src="src/scripts/visual-library.js?v=20261218_visual1"></script>
-    <script defer src="src/scripts/visual-qr.js?v=20261218_visual1"></script>
-    <script defer src="src/scripts/visual-schedule-guide.js?v=20261219_sidebar1"></script>
-    <script defer src="src/scripts/sidebar-sections.js?v=20261220_sb_polish1"></script>
-    <script defer src="src/scripts/internamento-pro.js?v=20261220_clean2"></script>
-    <script defer src="src/scripts/radial-utility-wheel.js?v=20261216_suggest_layer_v1"></script>
-    <script defer src="src/scripts/sidebar-motion-fx.js?v=20261225_perf2"></script>
-    <script defer src="src/scripts/print-hub-pro.js?v=20261217_ph_pro_v2"></script>
-    <script defer src="src/scripts/rx-top-edit.js?v=20261220_v1"></script>
-    <script defer src="src/scripts/audit-logger.js?v=20261222_pin4b"></script>
-    <script defer src="src/scripts/lgpd-compliance.js?v=20261225_perf2"></script>
-    <script defer src="src/scripts/notificacao-b-card.js?v=20261221_nb4"></script>
+    <script src="src/scripts/dados.js?v=20261227_auditfix1"></script>
+    <script src="src/scripts/voz.js?v=20261227_auditfix1"></script>
+    <script src="src/scripts/admin-security.js?v=20261227_auditfix1"></script>
+    <script src="src/scripts/db-paths.js?v=20261227_auditfix1"></script>
+    <script src="src/scripts/realtime-sync.js?v=20261227_auditfix1"></script>
+    <script defer src="src/lib/gsap/gsap.min.js?v=20261227_auditfix1"></script>
+    <script defer src="src/lib/gsap/DrawSVGPlugin.min.js?v=20261227_auditfix1"></script>
+    <script defer src="src/lib/gsap/MotionPathPlugin.min.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/print-confirmation.js?v=20261227_auditfix1"></script>
+    <script type="module" src="src/scripts/script.js?v=20261227_patac1"></script>
+    <script type="module" src="src/scripts/state-b-motion.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/liquid-lens.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/prescript-cursor-fx.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/animated-list.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/notifications-center.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/unified-notifications.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/lme-studio.js?v=20261227_auditfix1"></script>
+    <script defer src="src/lib/liquid-glass/liquid-glass.js?v=20261227_auditfix1" data-manual></script>
+    <script defer src="src/scripts/pz-page-nav-lg.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/preview-zoom.js?v=20261227_hdrpicker1"></script>
+    <script defer src="src/scripts/lote-pro.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/theme-engine.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/liquid-glass-engine.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/settings-pro.js?v=20261227_hdrmin1"></script></script>
+    <script defer src="src/scripts/prescript-parallax-bg.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/suporte-chat.js?v=20261227_chatdrag1"></script>
+    <script defer src="src/scripts/rx-swipe-item.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/prontuario-panel.js?v=20261227_patac1"></script>
+    <script defer src="src/scripts/agenda-core.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/agenda-components.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/agenda-ui.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/design-theory-refine.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/manual-medicamentos-data.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/manual-medicamentos.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/custom-meds-studio.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/med-autocomplete.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/residencia-terapeutica.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/prescript-skeleton.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/workspace-liquid-lens.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/rx-reorder.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/visual-plan.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/visual-library.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/visual-qr.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/visual-schedule-guide.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/sidebar-sections.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/internamento-pro.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/radial-utility-wheel.js?v=20261227_hdrpicker1"></script>
+    <script defer src="src/scripts/sidebar-motion-fx.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/print-hub-pro.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/rx-top-edit.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/audit-logger.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/lgpd-compliance.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/notificacao-b-card.js?v=20261227_auditfix1"></script>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
@@ -4383,9 +4394,23 @@
         window.toggleSectionSeguro = function (id) {
             const section = document.getElementById(id);
             if (section) {
-                section.classList.toggle('collapsed');
+                const collapsed = section.classList.toggle('collapsed');
+                const titleBtn = section.querySelector('.pro-section-title[role="button"]');
+                if (titleBtn) titleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
             }
         };
+
+        // T10.19: ativação por teclado (Enter / Space) para elementos interativos com role="button" ou role="menuitem"
+        document.addEventListener('keydown', function (ev) {
+            if (ev.key !== 'Enter' && ev.key !== ' ') return;
+            const target = ev.target;
+            if (!target || target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return;
+            const role = target.getAttribute && target.getAttribute('role');
+            if ((role === 'button' || role === 'menuitem') && target.id !== 'rx-context-remove') {
+                ev.preventDefault();
+                target.click();
+            }
+        });
     </script>
     <!-- Context Menu Liquid Glass para Perfis -->
     <div id="profile-glass-context-menu" class="profile-glass-context-menu hidden" style="display: none;"></div>

@@ -2596,7 +2596,7 @@ body.sidebar-collapsed #agenda-workspace {
   display: flex !important;
   flex-direction: column !important;
   gap: 10px !important;
-  z-index: 999999 !important;
+  z-index: 999990 !important;
   animation: agPopIn 160ms var(--ag-ease) forwards !important;
 }
 
@@ -2647,23 +2647,39 @@ body.sidebar-collapsed #agenda-workspace {
   .ag-title span { display: none !important; }
 }
 
-/* 14. IMPRESSÃO A4 LIMPA (PDF DA SEMANA / MÊS / LISTA) */
+/* 14. IMPRESSÃO A4 LIMPA (PDF DA SEMANA / MÊS / LISTA — T10.9) */
 @media print {
-  body.agenda-mode-active #prescript-nav-sidebar,
+  html[data-theme] body.agenda-mode-active #prescript-nav-sidebar,
+  html[data-theme] body.agenda-mode-active #app-interface .preview-pane,
   body.agenda-mode-active .ag-header-right,
   body.agenda-mode-active .ag-segmented,
   body.agenda-mode-active .ag-col-left,
   body.agenda-mode-active .ag-col-right,
-  body.agenda-mode-active .ag-selection-bar {
+  body.agenda-mode-active .ag-selection-bar,
+  .ag-modal-overlay,
+  .ag-quick-v3,
+  .ag-ctx-menu,
+  .ag-popover,
+  .ag-reminder-toast,
+  .ag-dp-popover,
+  .ag-tp-popover,
+  .ag-cselect-menu,
+  .ag-drag-tooltip {
     display: none !important;
+    visibility: hidden !important;
   }
+  html[data-theme] body.agenda-mode-active #app-interface #agenda-workspace,
   body.agenda-mode-active #agenda-workspace {
+    display: block !important;
     position: static !important;
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
     height: auto !important;
     max-height: none !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    overflow: visible !important;
     background: #ffffff !important;
     color: #0f172a !important;
     border: none !important;
@@ -4133,7 +4149,7 @@ html[data-theme="classic-light"] .ag-portal-scope {
 }
 
 #agenda-workspace .ag-list-date-header {
-  background: rgba(9, 16, 34, 0.90) !important;
+  background: var(--ag-bg-popover, rgba(9, 16, 34, 0.90)) !important;
   backdrop-filter: blur(10px) !important;
   -webkit-backdrop-filter: blur(10px) !important;
   padding: 8px 4px !important;
@@ -4143,6 +4159,11 @@ html[data-theme="classic-light"] .ag-portal-scope {
   font-size: 13px !important;
   font-weight: 600 !important;
   color: var(--ag-text-primary) !important;
+}
+
+html[data-theme="classic-light"] #agenda-workspace .ag-list-date-header {
+  background: rgba(248, 250, 252, 0.96) !important;
+  color: #0f172a !important;
 }
 
 #agenda-workspace .ag-list-row {
@@ -4221,11 +4242,15 @@ html[data-theme="classic-light"] .ag-portal-scope {
     bottom: 0 !important;
     right: 0 !important;
     margin-right: 0 !important;
-    background: rgba(11, 18, 36, 0.96) !important;
+    background: var(--ag-bg-popover, rgba(11, 18, 36, 0.96)) !important;
     backdrop-filter: blur(24px) saturate(160%) !important;
     -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
     box-shadow: -16px 0 44px rgba(0, 0, 0, 0.55) !important;
     transform: translateX(0) !important;
+  }
+  html[data-theme="classic-light"] #agenda-workspace .ag-col-right {
+    background: rgba(248, 250, 252, 0.98) !important;
+    box-shadow: -12px 0 32px rgba(15, 23, 42, 0.14) !important;
   }
   #agenda-workspace .ag-col-right.is-collapsed {
     transform: translateX(100%) !important;
@@ -4240,15 +4265,29 @@ html[data-theme="classic-light"] .ag-portal-scope {
     bottom: 0 !important;
     left: 0 !important;
     margin-left: 0 !important;
-    background: rgba(11, 18, 36, 0.96) !important;
+    background: var(--ag-bg-popover, rgba(11, 18, 36, 0.96)) !important;
     backdrop-filter: blur(24px) saturate(160%) !important;
     -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
     box-shadow: 16px 0 44px rgba(0, 0, 0, 0.55) !important;
     transform: translateX(0) !important;
   }
+  html[data-theme="classic-light"] #agenda-workspace .ag-col-left {
+    background: rgba(248, 250, 252, 0.98) !important;
+    box-shadow: 12px 0 32px rgba(15, 23, 42, 0.14) !important;
+  }
   #agenda-workspace .ag-col-left.is-collapsed {
     transform: translateX(-100%) !important;
     margin-left: 0 !important;
+  }
+}
+
+/* T10.27: entre 769px e 900px remove margem fantasma de 296px e respeita header recolhido */
+@media (max-width: 900px) and (min-width: 769px) {
+  #agenda-workspace {
+    left: 8px !important;
+    right: 8px !important;
+    top: 64px !important;
+    bottom: 8px !important;
   }
 }
 

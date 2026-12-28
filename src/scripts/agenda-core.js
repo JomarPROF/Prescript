@@ -352,28 +352,70 @@
   });
   function config() { return state.config || (state.config = DEFAULT_CONFIG()); }
 
+  const AGENDA_PREFS_KEY = 'prescript_agenda_prefs_v1';
+
+  function isProtectedLocalStorageMode() {
+    if (window.PrescriptRealtimeSync?.isCloudActive?.()) return true;
+    if (window.App && !window.App.isLoggedIn) return true;
+    return false;
+  }
+
+  function loadNonPiiPrefs() {
+    try {
+      const prefs = JSON.parse(localStorage.getItem(AGENDA_PREFS_KEY) || 'null');
+      if (prefs && typeof prefs === 'object') {
+        if (Array.isArray(prefs.tiposCustom)) state.tiposCustom = prefs.tiposCustom;
+        if (Array.isArray(prefs.modelos)) state.modelos = prefs.modelos;
+        if (prefs.config && typeof prefs.config === 'object') {
+          state.config = Object.assign(DEFAULT_CONFIG(), prefs.config);
+          state.config.expediente = Object.assign(DEFAULT_CONFIG().expediente, prefs.config.expediente || {});
+          state.config.camadas = Object.assign(DEFAULT_CONFIG().camadas, prefs.config.camadas || {});
+        }
+      }
+    } catch (_) {}
+  }
+
+  function saveNonPiiPrefs() {
+    try {
+      localStorage.setItem(AGENDA_PREFS_KEY, JSON.stringify({
+        v: 1,
+        tiposCustom: state.tiposCustom || [],
+        modelos: state.modelos || [],
+        config: state.config || DEFAULT_CONFIG()
+      }));
+    } catch (_) {}
+  }
+
   function load() {
+    state.config = DEFAULT_CONFIG();
+    loadNonPiiPrefs();
     if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
-      state.config = DEFAULT_CONFIG();
       state.events = (window.PrescriptRealtimeSync.getAgendaEvents?.() || []).filter((e) => e && !e.arquivado && !e.excluidoEm);
+      return;
+    }
+    if (isProtectedLocalStorageMode()) {
+      state.events = [];
       return;
     }
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (raw) {
         state.events = Array.isArray(raw.events) ? raw.events : [];
-        state.tiposCustom = raw.tiposCustom || [];
-        state.modelos = raw.modelos || [];
-        state.config = Object.assign(DEFAULT_CONFIG(), raw.config || {});
-        state.config.expediente = Object.assign(DEFAULT_CONFIG().expediente, (raw.config || {}).expediente || {});
-        state.config.camadas = Object.assign(DEFAULT_CONFIG().camadas, (raw.config || {}).camadas || {});
+        if (!state.tiposCustom.length && Array.isArray(raw.tiposCustom)) state.tiposCustom = raw.tiposCustom;
+        if (!state.modelos.length && Array.isArray(raw.modelos)) state.modelos = raw.modelos;
+        if (raw.config) {
+          state.config = Object.assign(DEFAULT_CONFIG(), raw.config || {});
+          state.config.expediente = Object.assign(DEFAULT_CONFIG().expediente, (raw.config || {}).expediente || {});
+          state.config.camadas = Object.assign(DEFAULT_CONFIG().camadas, (raw.config || {}).camadas || {});
+        }
         state.sync.pending = !!raw.pendingSync;
-      } else { state.config = DEFAULT_CONFIG(); }
+      }
     } catch (e) { state.config = DEFAULT_CONFIG(); }
     if (window.__agendaCloud) mergeCloud(window.__agendaCloud);
   }
   const persistLocal = debounce(() => {
-    if (window.PrescriptRealtimeSync?.isCloudActive?.()) return;
+    saveNonPiiPrefs();
+    if (isProtectedLocalStorageMode()) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, events: state.events, tiposCustom: state.tiposCustom, modelos: state.modelos, config: state.config, pendingSync: state.sync.pending }));
     } catch (e) { setSync('erro'); }
@@ -534,18 +576,18 @@
   const canUndo = () => undoStack.length > 0;
   const canRedo = () => redoStack.length > 0;
 
-  /* Rascunho automático do formulário (somente em modo local; RAM apenas no modo nuvem) */
+  /* Rascunho automático do formulário (RAM apenas em modo nuvem ou sessão anônima — LGPD T07.4) */
   let memDraft = null;
   function saveDraft(data) {
     const wrapped = Object.assign({ savedAt: Date.now() }, data);
-    if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
+    if (isProtectedLocalStorageMode()) {
       memDraft = wrapped;
       return;
     }
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(wrapped)); } catch (e) {}
   }
   function loadDraft() {
-    if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
+    if (isProtectedLocalStorageMode()) {
       if (!memDraft || (Date.now() - (memDraft.savedAt || 0)) > 24 * 3600000) return null;
       return memDraft;
     }
@@ -558,6 +600,22 @@
   function clearDraft() {
     memDraft = null;
     try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  }
+  function resetForLogout() {
+    state.events = [];
+    memo.clear();
+    undoStack.length = 0;
+    redoStack.length = 0;
+    pendingLocalArchives.clear();
+    memDraft = null;
+    state.rev++;
+    state.sync.pending = false;
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(DRAFT_KEY);
+    } catch (_) {}
+    try { window.PrescriptAgenda?.ui?.close?.(); } catch (_) {}
+    emit('change');
   }
 
   function getEvent(id, includeDeleted) { const e = state.events.find((x) => x.id === id); return e && (includeDeleted || !e.excluidoEm) ? e : null; }
@@ -602,6 +660,8 @@
     if (!(opts && opts.noUndo)) pushUndo(opts && opts.label || 'Alteração desfeita', [id]);
     Object.assign(ev, patch);
     stamp(ev, Object.keys(patch));
+    if (patch && patch.excluidoEm) pendingLocalArchives.add(id);
+    else pendingLocalArchives.delete(id);
     memo.delete(id);
     commit(opts && opts.silent);
     if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
@@ -630,6 +690,8 @@
       if (ev) {
         Object.assign(ev, patch);
         stamp(ev, Object.keys(patch));
+        if (patch && patch.excluidoEm) pendingLocalArchives.add(id);
+        else pendingLocalArchives.delete(id);
         memo.delete(id);
         updated.push(ev);
       }
@@ -664,11 +726,12 @@
   }
   function moveEventToDate(occ, targetDateStr, escopo) {
     const target = parseYmd(targetDateStr);
-    if (!target || !occ) return null;
-    const dur = occ.end.getTime() - occ.start.getTime();
+    if (!target || isNaN(target.getTime()) || !occ || !(occ.start instanceof Date) || isNaN(occ.start.getTime())) return null;
+    const validEnd = (occ.end instanceof Date && !isNaN(occ.end.getTime())) ? occ.end : addMin(occ.start, AJUSTES.DURACAO_PADRAO_MIN);
+    const dur = Math.max(15 * 60000, validEnd.getTime() - occ.start.getTime());
     const ns = new Date(target.getFullYear(), target.getMonth(), target.getDate(), occ.start.getHours(), occ.start.getMinutes());
     const ne = occ.data.diaInteiro
-      ? addDays(startOfDay(ns), Math.max(0, diffDays(occ.start, occ.end)))
+      ? addDays(startOfDay(ns), Math.max(0, diffDays(occ.start, validEnd)))
       : new Date(ns.getTime() + dur);
     return applyToOccurrence(occ, {
       inicio: toIso(ns),
@@ -768,7 +831,9 @@
   }
   function expandRaw(ev, rs, re) {
     const s0 = parseIso(ev.inicio);
+    if (!s0 || isNaN(s0.getTime())) return [];
     let e0 = parseIso(ev.fim);
+    if (e0 && isNaN(e0.getTime())) e0 = null;
     if (ev.diaInteiro) { e0 = e0 ? endOfDay(e0) : endOfDay(s0); }
     if (!e0 || e0 <= s0) e0 = addMin(s0, AJUSTES.DURACAO_PADRAO_MIN);
     const dur = e0 - s0;
@@ -777,7 +842,8 @@
     if (!r || !r.freq) return overlaps(s0, e0) ? [mkOcc(ev, s0, s0, e0, null)] : [];
     const out = [];
     const step = Math.max(1, parseInt(r.intervalo, 10) || 1);
-    const until = r.ate ? endOfDay(parseYmd(r.ate)) : null;
+    const untilRaw = r.ate ? parseYmd(r.ate) : null;
+    const until = (untilRaw && !isNaN(untilRaw.getTime())) ? endOfDay(untilRaw) : null;
     const maxN = r.quantidade ? parseInt(r.quantidade, 10) : Infinity;
     const exc = new Set(r.excecoes || []);
     const ocs = r.ocorrencias || {};
@@ -792,7 +858,15 @@
       if (!exc.has(key)) {
         const patch = ocs[key];
         let st = cand, en = new Date(cand.getTime() + dur);
-        if (patch && patch.inicio) { st = parseIso(patch.inicio); en = parseIso(patch.fim) || new Date(st.getTime() + dur); if (patch.diaInteiro || (patch.diaInteiro == null && ev.diaInteiro)) en = endOfDay(en); }
+        if (patch && patch.inicio) {
+          const parsedPatchStart = parseIso(patch.inicio);
+          if (parsedPatchStart && !isNaN(parsedPatchStart.getTime())) {
+            st = parsedPatchStart;
+            const parsedPatchEnd = parseIso(patch.fim);
+            en = (parsedPatchEnd && !isNaN(parsedPatchEnd.getTime())) ? parsedPatchEnd : new Date(st.getTime() + dur);
+            if (patch.diaInteiro || (patch.diaInteiro == null && ev.diaInteiro)) en = endOfDay(en);
+          }
+        }
         if (overlaps(st, en)) out.push(mkOcc(ev, cand, st, en, patch || null));
       }
       return cand.getTime() - dur < re.getTime() + 86400000 * 2;
@@ -884,16 +958,30 @@
       r.ocorrencias[occ.orig] = Object.assign({}, r.ocorrencias[occ.orig] || {}, patch);
       return updateEvent(ev.id, { recorrencia: r });
     }
-    // 'seguintes': encerra a regra antiga na véspera e cria uma nova série
+    // 'seguintes': encerra a regra antiga na véspera e cria uma nova série sincronizada com a nuvem (T07.3)
+    if (window.PrescriptRealtimeSync?.isCloudActive?.() && !window.PrescriptRealtimeSync.assertOnlineForWrite().ok) {
+      return null;
+    }
     pushUndo('Alteração desfeita', [ev.id]);
-    const origDate = parseYmd(occ.orig);
+    const origDate = parseYmd(occ.orig) || startOfDay(occ.start);
     const r = clone(ev.recorrencia);
     let anteriores = 0;
-    if (r.quantidade) anteriores = expandRaw(Object.assign({}, ev, { recorrencia: Object.assign({}, r, { ocorrencias: {}, excecoes: [] }) }), parseIso(ev.inicio), origDate).length;
-    const novaR = clone(r);
-    novaR.excecoes = (r.excecoes || []).filter((d) => d >= occ.orig);
-    novaR.ocorrencias = {}; Object.keys(r.ocorrencias || {}).forEach((d) => { if (d > occ.orig) novaR.ocorrencias[d] = r.ocorrencias[d]; });
-    if (r.quantidade) novaR.quantidade = Math.max(1, r.quantidade - anteriores);
+    const evStartParsed = parseIso(ev.inicio);
+    if (r.quantidade && evStartParsed) {
+      anteriores = expandRaw(Object.assign({}, ev, { recorrencia: Object.assign({}, r, { ocorrencias: {}, excecoes: [] }) }), evStartParsed, origDate).length;
+    }
+    // Preserva alterações explícitas em patch.recorrencia (incluindo remover recorrência com null)
+    const hasRecInPatch = Object.prototype.hasOwnProperty.call(patch, 'recorrencia');
+    let novaR;
+    if (hasRecInPatch && patch.recorrencia === null) {
+      novaR = null;
+    } else {
+      novaR = clone(hasRecInPatch && patch.recorrencia ? patch.recorrencia : r);
+      novaR.excecoes = (r.excecoes || []).filter((d) => d >= occ.orig);
+      novaR.ocorrencias = {};
+      Object.keys(r.ocorrencias || {}).forEach((d) => { if (d > occ.orig) novaR.ocorrencias[d] = r.ocorrencias[d]; });
+      if (!hasRecInPatch && r.quantidade) novaR.quantidade = Math.max(1, r.quantidade - anteriores);
+    }
     const velha = Object.assign({}, r, { ate: ymd(addDays(origDate, -1)) });
     if (r.quantidade) velha.quantidade = anteriores;
     Object.assign(ev, { recorrencia: velha }); stamp(ev, ['recorrencia']); memo.delete(ev.id);
@@ -901,13 +989,18 @@
     delete base._f; delete base.id;
     const ini = patch.inicio || toIso(occ.start), fim = patch.fim || toIso(occ.end);
     const nova = novoEvento(Object.assign(base, patch, { inicio: ini, fim, recorrencia: novaR }));
-    if (novaR.freq === 'semanal' && patch.inicio) {
-      const dayShift = Math.round((startOfDay(parseIso(ini)) - startOfDay(occ.start)) / 86400000);
-      if (dayShift) novaR.diasSemana = (novaR.diasSemana || [occ.start.getDay()]).map((d) => ((d + dayShift) % 7 + 7) % 7);
+    if (novaR && novaR.freq === 'semanal' && patch.inicio) {
+      const iniParsed = parseIso(ini);
+      const dayShift = iniParsed ? Math.round((startOfDay(iniParsed) - startOfDay(occ.start)) / 86400000) : 0;
+      if (dayShift && !hasRecInPatch) novaR.diasSemana = (novaR.diasSemana || [occ.start.getDay()]).map((d) => ((d + dayShift) % 7 + 7) % 7);
     }
     undoStack[undoStack.length - 1].snap.push({ id: nova.id, __novo: true });
     state.events.push(nova);
     memo.clear(); commit();
+    if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
+      window.PrescriptRealtimeSync.saveAgendaEvent(ev, true);
+      window.PrescriptRealtimeSync.saveAgendaEvent(nova, false);
+    }
     return nova;
   }
   function deleteOccurrence(occ, escopo) {
@@ -1125,6 +1218,7 @@
     }
     const e = ESCALAS[padrao] || ESCALAS['12x36'];
     const s = parseIso(`${dataInicio}T${horaInicio}`);
+    if (!s || isNaN(s.getTime())) return null;
     const dur = (horas || e.horas) * 60;
     const rec = { freq: e.freq, intervalo: e.intervalo, diasSemana: [], ate: null, quantidade: null, excecoes: [], ocorrencias: {} };
     if (padrao === '6x1') { const d0 = s.getDay(); rec.diasSemana = [0, 1, 2, 3, 4, 5].map((i) => (d0 + i) % 7); rec.quantidade = ciclos * 6; }
@@ -1161,18 +1255,46 @@
   /* ---------------------------- ICS (fase 2) ----------------------------- */
   function icsEscape(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
   const icsDate = (d, allDay) => allDay ? `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}` : `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+  const icsDateUtc = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+  const escapeRx = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function redactPatientName(text, fullName) {
+    let out = String(text || '');
+    const cleanName = String(fullName || '').trim();
+    if (!out || !cleanName) return out;
+    const ini = initials(cleanName);
+    out = out.replace(new RegExp(escapeRx(cleanName), 'gi'), ini);
+    const stopWords = new Set(['da', 'de', 'do', 'dos', 'das', 'e']);
+    cleanName.split(/\s+/).forEach((tok) => {
+      if (tok.length >= 2 && !stopWords.has(tok.toLowerCase())) {
+        out = out.replace(new RegExp(`\\b${escapeRx(tok)}\\b`, 'gi'), ini);
+      }
+    });
+    return out;
+  }
   function exportICS(events, anonimizar) {
     const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Prescript//Agenda//PT-BR', 'CALSCALE:GREGORIAN'];
     events.filter((e) => e.inicio && !e.excluidoEm).forEach((e) => {
-      const s = parseIso(e.inicio), f = parseIso(e.fim) || addMin(s, 30);
+      const s = parseIso(e.inicio);
+      if (!s || isNaN(s.getTime())) return;
+      const f = parseIso(e.fim) || addMin(s, 30);
       let titulo = e.titulo || getTipo(e.tipo).nome;
-      if (anonimizar && e.pacienteNome) titulo = titulo.split(e.pacienteNome).join(initials(e.pacienteNome)).replace(new RegExp(e.pacienteNome.split(' ')[0], 'g'), initials(e.pacienteNome));
-      L.push('BEGIN:VEVENT', `UID:${e.id}@prescript`, `DTSTAMP:${icsDate(new Date())}Z`.replace('ZZ', 'Z'));
+      let localStr = e.local || '';
+      let notasStr = e.notas || '';
+      if (anonimizar && e.pacienteNome) {
+        titulo = redactPatientName(titulo, e.pacienteNome);
+        localStr = redactPatientName(localStr, e.pacienteNome);
+        notasStr = redactPatientName(notasStr, e.pacienteNome);
+      }
+      if (anonimizar) {
+        // Evita vazamento de endereço residencial do paciente na exportação anonimizada
+        if (e.endereco && localStr && localStr.includes(e.endereco)) localStr = '';
+      }
+      L.push('BEGIN:VEVENT', `UID:${e.id}@prescript`, `DTSTAMP:${icsDateUtc(new Date())}`);
       if (e.diaInteiro) { L.push(`DTSTART;VALUE=DATE:${icsDate(s, true)}`, `DTEND;VALUE=DATE:${icsDate(addDays(f, 1), true)}`); }
       else L.push(`DTSTART;TZID=${TZ}:${icsDate(s)}`, `DTEND;TZID=${TZ}:${icsDate(f)}`);
       L.push(`SUMMARY:${icsEscape(titulo)}`);
-      if (e.local) L.push(`LOCATION:${icsEscape(e.local)}`);
-      const desc = [getTipo(e.tipo).nome, e.pacienteNome ? 'Paciente: ' + (anonimizar ? initials(e.pacienteNome) : e.pacienteNome) : '', e.notas || ''].filter(Boolean).join('\n');
+      if (localStr) L.push(`LOCATION:${icsEscape(localStr)}`);
+      const desc = [getTipo(e.tipo).nome, e.pacienteNome ? 'Paciente: ' + (anonimizar ? initials(e.pacienteNome) : e.pacienteNome) : '', notasStr].filter(Boolean).join('\n');
       L.push(`DESCRIPTION:${icsEscape(desc)}`);
       if (e.recorrencia) {
         const r = e.recorrencia; const fr = { diaria: 'DAILY', semanal: 'WEEKLY', mensal: 'MONTHLY' }[r.freq];
@@ -1180,7 +1302,15 @@
         if (r.freq === 'semanal' && r.diasSemana && r.diasSemana.length) rr += ';BYDAY=' + r.diasSemana.map((d) => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][d]).join(',');
         if (r.quantidade) rr += `;COUNT=${r.quantidade}`; else if (r.ate) rr += `;UNTIL=${r.ate.replace(/-/g, '')}T235959`;
         L.push(rr);
-        (r.excecoes || []).forEach((x) => L.push(`EXDATE;TZID=${TZ}:${icsDate(parseIso(x + 'T' + hm(s)))}`));
+        (r.excecoes || []).forEach((x) => {
+          if (e.diaInteiro) {
+            const xd = parseYmd(x);
+            if (xd && !isNaN(xd.getTime())) L.push(`EXDATE;VALUE=DATE:${icsDate(xd, true)}`);
+          } else {
+            const xs = parseIso(x + 'T' + hm(s));
+            if (xs && !isNaN(xs.getTime())) L.push(`EXDATE;TZID=${TZ}:${icsDate(xs)}`);
+          }
+        });
       }
       (e.lembretes || []).forEach((l) => L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Lembrete', `TRIGGER:-PT${l.minutosAntes}M`, 'END:VALARM'));
       L.push('END:VEVENT');
@@ -1271,8 +1401,14 @@
     const d0 = startOfWeek(ref || new Date());
     const dias = Array.from({ length: 7 }, (_, i) => addDays(d0, i));
     return pacientes().filter((p) => p.birthDate).map((p) => {
-      const m = /(\d{1,2})\/(\d{1,2})/.exec(p.birthDate); if (!m) return null;
-      const dia = dias.find((x) => x.getDate() === +m[1] && x.getMonth() === +m[2] - 1);
+      const raw = String(p.birthDate || '').trim();
+      let dd = 0, mm = 0;
+      const isoM = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(raw);
+      const brM = /(\d{1,2})\/(\d{1,2})/.exec(raw);
+      if (isoM) { mm = +isoM[2]; dd = +isoM[3]; }
+      else if (brM) { dd = +brM[1]; mm = +brM[2]; }
+      else return null;
+      const dia = dias.find((x) => x.getDate() === dd && x.getMonth() === mm - 1);
       return dia ? { nome: p.nome, id: p.id, dia } : null;
     }).filter(Boolean);
   }
@@ -1281,13 +1417,14 @@
   load();
   window.PrescriptAgenda = window.PrescriptAgenda || {};
   window.PrescriptAgenda.applyRemoteEvents = applyRemoteEvents;
+  window.PrescriptAgenda.resetForLogout = resetForLogout;
   window.PrescriptAgenda.core = {
     AJUSTES, FLAGS, STATUS, CORES, MODELOS_PADRAO, ESCALAS, UI_KEY, DRAFT_KEY,
     svg, esc, norm, initials, titleCase, debounce, clone, uid,
     pad, ymd, hm, toIso, parseIso, parseYmd, addDays, addMin, startOfDay, endOfDay, sameDay, startOfWeek, startOfMonth, minutesOfDay, hmToMin,
     diffDays, daysBetween, fmtDuration,
     fmt, fmtDataLonga, fmtRange, fmtRelativo, fmtLembrete, MESES, MESES_CURTOS, DIAS, DIAS_CURTOS, TZ,
-    state, config, on, emit, commit, load, cloudPayload, mergeCloud, applyRemoteEvents, syncNow, online, setSync,
+    state, config, on, emit, commit, load, cloudPayload, mergeCloud, applyRemoteEvents, resetForLogout, syncNow, online, setSync,
     getEvent, novoEvento, addEvent, updateEvent, deleteEvent, batchUpdateEvents, batchDeleteEvents, duplicateEvent, moveEventToDate,
     undo, redo, canUndo, canRedo, pushUndo, undoStack, redoStack,
     saveDraft, loadDraft, clearDraft,

@@ -21,7 +21,16 @@
     const TRAIL_TTL_MS = 400;
     const MAX_MOTES = 40;
 
+    function isReducedMotionActive() {
+        if (window.PrescriptMotion && typeof window.PrescriptMotion.isReduced === 'function') {
+            return window.PrescriptMotion.isReduced();
+        }
+        return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
     function isMenuActive() {
+        if (window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec()) return false;
+        if (isReducedMotionActive()) return false;
         const root = document.documentElement;
         if (root.getAttribute('data-boot') === 'loading') return false;
         if (root.getAttribute('data-screen') === 'app') return false;
@@ -37,8 +46,12 @@
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
-        const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (reducedMotion) return;
+        // T09.28: respeita dinamicamente window.PrescriptMotion (não trava em init único)
+        window.PrescriptMotion?.onChange?.((reduced) => {
+            if (reduced) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        });
 
         let width = 0;
         let height = 0;

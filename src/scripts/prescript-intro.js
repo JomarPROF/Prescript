@@ -158,6 +158,7 @@
         const allowed = new Set(['full', 'return', 'refresh', 'reduced']);
         if (options.mode && allowed.has(options.mode)) return options.mode;
         if (reducedMatches) return 'reduced';
+        if (window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec()) return 'return';
         if (options.replay) return 'full';
 
         // Suporte a ?intro=full|return|refresh|reduced para inspeção e QA
@@ -473,6 +474,9 @@
     // ATMOSFERA ÓPTICA MODERADA EM CANVAS (Seções 5, 8 e 18)
     // =========================================================================
     function createWaves(canvas, mark) {
+        if (window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec()) {
+            return { draw() {}, resize() {} };
+        }
         const ctx = canvas?.getContext('2d');
         if (!ctx) return { draw() {}, resize() {} };
 

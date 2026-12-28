@@ -447,19 +447,63 @@
       document.body.classList.remove('lgpd-global-locked');
     },
 
+    resetForLogout() {
+      this.clearPinTimersAndMemory();
+      this.isLocked = false;
+      this.lockLevel = 0;
+      this.failedAttempts = 0;
+      this.termsModalOpen = false;
+      this.releaseBackgroundInert();
+      if (this._lockGlassThemeObs) {
+        try { this._lockGlassThemeObs.disconnect(); } catch (_) {}
+        this._lockGlassThemeObs = null;
+      }
+      if (this._termsCleanup) {
+        try { this._termsCleanup(); } catch (_) {}
+        this._termsCleanup = null;
+      }
+      document.getElementById('prescript-terms-modal')?.remove();
+      document.getElementById('prescript-terms-scrim')?.remove();
+      const overlay = document.getElementById('prescript-global-lgpd-lock');
+      if (overlay) {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('is-open', 'is-exiting', 'pin-state--error', 'pin-state--success');
+      }
+    },
+
     lock(level = 2, reason = 'manual') {
       if (!isWorkspaceActive()) return;
       this.ensureGlobalLockOverlay();
       const overlay = document.getElementById('prescript-global-lgpd-lock');
       if (!overlay) return;
 
-      this._prevFocusEl = document.activeElement;
       const wasLocked = this.isLocked;
       const prevLevel = this.lockLevel;
+      const nextLevel = level >= 2 ? 2 : 1;
+
+      // Fecha overlays interativos que poderiam ficar no Top Layer ou acima do bloqueio LGPD
+      try {
+        const term = document.getElementById('spotlight-terminal');
+        if (term?.open) term.close();
+      } catch (_) {}
+      try { global.PrescriptRadialWheel?.close?.(false); } catch (_) {}
+      try { document.getElementById('prescript-admin-gate')?.remove(); } catch (_) {}
+
+      // Se já estiver bloqueado no Nível 2, NÃO reseta failedAttempts (evita bypass brute-force via Alt+L)
+      if (wasLocked && prevLevel >= 2 && nextLevel >= 2) {
+        if (!this.isValidatingPin) {
+          requestAnimationFrame(() => this.focusNextPinSlot());
+        }
+        return;
+      }
+
+      this._prevFocusEl = document.activeElement;
       this.clearPinTimersAndMemory();
       this.isLocked = true;
-      this.lockLevel = level >= 2 ? 2 : 1;
-      this.failedAttempts = 0;
+      this.lockLevel = nextLevel;
+      if (!wasLocked || prevLevel < 2) {
+        this.failedAttempts = 0;
+      }
 
       const profName = global.App?.currentProfile?.name || (global.App?.isAnonymous ? 'Modo Temporário' : 'Profissional');
       const crm = global.App?.currentProfile?.crm ? ` · CRM ${global.App.currentProfile.crm}` : '';
@@ -689,11 +733,13 @@
         if (isAltL) {
           e.preventDefault();
           e.stopPropagation();
+          if (this.isLocked && this.lockLevel >= 2) return;
           this.lock(2, 'manual');
         }
       }, true);
 
       // Verificação periódica de inatividade (Nível 1: 5m -> Nível 2: 15m -> Auto-logout: 60m)
+      if (this.idleTicker) clearInterval(this.idleTicker);
       this.idleTicker = setInterval(() => {
         if (!isWorkspaceActive() || this.termsModalOpen) return;
         const idleMs = Date.now() - this.lastActivityAt;
@@ -1040,7 +1086,7 @@
             <div>
               <div class="lgpd-modal-badge">Segurança & Privacidade LGPD</div>
               <h2 class="lgpd-modal-title">PIN de desbloqueio e Encarregado (DPO)</h2>
-              <p class="lgpd-modal-sub">O PIN é salvo exclusivamente como hash criptográfico SHA-256 + salt.${hasPin ? '' : ' Enquanto não personalizado, o PIN inicial padrão é 1308.'}</p>
+              <p class="lgpd-modal-sub">O PIN é salvo exclusivamente como hash criptográfico PBKDF2-SHA256 + salt.${hasPin ? '' : ' Defina um PIN pessoal de 4 dígitos para substituir o PIN inicial da unidade.'}</p>
             </div>
             <button type="button" class="lgpd-modal-close" id="lgpd-sec-close" aria-label="Fechar">${ICO.close}</button>
           </div>
@@ -1110,7 +1156,7 @@
       if (!target) return;
       const note = document.createElement('div');
       note.id = 'lgpd-login-institutional-note';
-      note.className = 'lgpd-login-institutional-note';
+      note.className = 'lgpd-login-institutional-note morph-item-a';
       note.textContent = 'Acesso institucional restrito a profissionais autorizados pela coordenação do CAPS III (sem cadastro público aberto).';
       target.insertAdjacentElement('afterend', note);
     },

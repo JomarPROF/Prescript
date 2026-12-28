@@ -172,6 +172,24 @@
     hasOpenedOnce: false,
     stateMode: 'normal', // normal | loading | error
     selectedMeta: null,
+    _selectSeq: 0,
+
+    focusActivePosologyField() {
+      const customPanel = document.getElementById('panel-custom-poso');
+      const injectPanel = document.getElementById('panel-inject');
+      let target = null;
+      if (customPanel && !customPanel.classList.contains('hidden')) {
+        target = document.getElementById('custom-poso-text');
+      } else if (injectPanel && !injectPanel.classList.contains('hidden')) {
+        target = document.getElementById('inj-qty') || document.getElementById('inj-days');
+      } else {
+        target = document.getElementById('dose-m');
+      }
+      if (target) {
+        target.focus();
+        if (typeof target.select === 'function' && target.tagName === 'INPUT') target.select();
+      }
+    },
 
     getRecents() {
       try {
@@ -253,6 +271,23 @@
           if (mainIn) mainIn.value = sheetIn.value;
           this.scheduleSearch(sheetIn.value);
         });
+        sheetIn.addEventListener('keydown', (e) => {
+          const len = this.flatOptions.length;
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            this.close();
+          } else if (e.key === 'ArrowDown' && len) {
+            e.preventDefault();
+            this.setActiveIndex((this.activeIndex + 1) % len, true);
+          } else if (e.key === 'ArrowUp' && len) {
+            e.preventDefault();
+            this.setActiveIndex((this.activeIndex - 1 + len) % len, true);
+          } else if (e.key === 'Enter' && this.activeIndex >= 0) {
+            e.preventDefault();
+            this.selectByIndex(this.activeIndex);
+          }
+        });
 
         const customStudioBtn = pop.querySelector('#mac-open-custom-studio');
         if (customStudioBtn) {
@@ -323,6 +358,7 @@
     },
 
     clearSelectedChip(refocusSearch = false) {
+      this._selectSeq = (this._selectSeq || 0) + 1;
       const field = document.getElementById('med-search-field');
       const chip = document.getElementById('mac-selected-chip');
       const input = document.getElementById('med-search');
@@ -568,8 +604,9 @@
         listbox.querySelector('#mac-add-free-btn')?.addEventListener('click', () => {
           const input = document.getElementById('med-search');
           if (input) input.value = qClean;
+          if (global.App && typeof App.checkCategory === 'function') App.checkCategory(qClean);
           this.close();
-          document.getElementById('dose-m')?.focus();
+          this.focusActivePosologyField();
           if (global.PrescriptDesignRefine) PrescriptDesignRefine.syncAddButtonState();
         });
         if (countEl) countEl.textContent = '0 resultados';
@@ -744,14 +781,14 @@
 
       this.pushRecent(item.raw);
 
+      const seq = ++this._selectSeq;
       setTimeout(() => {
+        if (seq !== this._selectSeq) return;
+        const curVal = document.getElementById('med-search')?.value?.trim() || '';
+        if (!curVal) return;
         this.close();
         this.showSelectedChip(item);
-        const doseM = document.getElementById('dose-m');
-        if (doseM) {
-          doseM.focus();
-          if (typeof doseM.select === 'function') doseM.select();
-        }
+        this.focusActivePosologyField();
       }, 160);
     },
 
@@ -786,6 +823,9 @@
       document.getElementById('med-search-field')?.classList.add('is-mac-open');
       document.getElementById('apple-search-master-wrap')?.classList.add('is-mac-open');
       this.syncComboboxAria();
+      if (window.innerWidth < 600 && sheetIn) {
+        setTimeout(() => { try { sheetIn.focus(); } catch (_) {} }, 40);
+      }
     },
 
     close() {
@@ -830,16 +870,17 @@
         };
 
         if (!App.__macHookedAdd) {
-          ['handleSave', 'addItem', 'addMed'].forEach((fnName) => {
+          ['handleSave', 'addItem', 'addMed', 'resetInputs'].forEach((fnName) => {
             if (typeof App[fnName] === 'function') {
               const origFn = App[fnName].bind(App);
               App[fnName] = function (...args) {
+                PrescriptMedAutocomplete._selectSeq = (PrescriptMedAutocomplete._selectSeq || 0) + 1;
                 const prev = Array.isArray(App.items) ? App.items.length : 0;
                 const res = origFn(...args);
                 const checkClear = () => {
                   const next = Array.isArray(App.items) ? App.items.length : 0;
                   const val = document.getElementById('med-search')?.value || '';
-                  if (next > prev || !val.trim()) PrescriptMedAutocomplete.clearSelectedChip(false);
+                  if (fnName === 'resetInputs' || next > prev || !val.trim()) PrescriptMedAutocomplete.clearSelectedChip(false);
                 };
                 if (res && typeof res.then === 'function') res.then(() => setTimeout(checkClear, 40));
                 else setTimeout(checkClear, 40);

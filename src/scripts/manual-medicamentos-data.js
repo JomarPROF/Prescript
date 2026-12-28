@@ -119,29 +119,85 @@
         return { valid: false, publishable: false, exemplosFicticios: 0, camposSemFonte: 1, issues: ['Dataset inválido'] };
       }
 
-      const subs = Array.isArray(dataset.substancias) ? dataset.substancias : [];
+      const isSafeHttpUrl = (u) => {
+        if (!u || typeof u !== 'string') return false;
+        try {
+          const parsed = new URL(u.trim());
+          return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+        } catch (_) {
+          return false;
+        }
+      };
+
+      if (!Array.isArray(dataset.substancias) || dataset.substancias.length === 0) {
+        return {
+          valid: false,
+          publishable: false,
+          exemplosFicticios: 0,
+          camposSemFonte: 1,
+          camposValidados: 0,
+          issues: ['Dataset vazio: "substancias" deve ser uma lista não vazia.']
+        };
+      }
+
+      const subs = dataset.substancias;
+      const subIds = new Set(subs.map((s) => s && s.id).filter(Boolean));
+      const meds = Array.isArray(dataset.medicamentos) ? dataset.medicamentos : [];
       const monos = dataset.monografias || {};
 
       for (const s of subs) {
+        if (!s || !s.id || !s.nomeDCB) {
+          camposSemFonte++;
+          issues.push('Substância sem id ou nomeDCB obrigatório.');
+          continue;
+        }
         if (s.isExemploFicticio) exemplosFicticios++;
         if (s.mecanismoAcao) {
           camposValidados++;
-          if (!s.mecanismoAcao.fonte?.nome || !s.mecanismoAcao.fonte?.url || !s.mecanismoAcao.data) {
+          if (!s.mecanismoAcao.fonte?.nome || !isSafeHttpUrl(s.mecanismoAcao.fonte?.url) || !s.mecanismoAcao.data) {
             camposSemFonte++;
-            issues.push(`Substância ${s.id}: mecanismoAcao sem fonte completa.`);
+            issues.push(`Substância ${s.id}: mecanismoAcao sem fonte/URL HTTP(S) completa.`);
+          }
+        }
+        if (s.flags && typeof s.flags === 'object') {
+          for (const fk of ['mppFonte', 'controladoFonte']) {
+            const fo = s.flags[fk];
+            if (fo && (!fo.nome || (fo.url && !isSafeHttpUrl(fo.url)))) {
+              camposSemFonte++;
+              issues.push(`Substância ${s.id}: flags.${fk} com fonte ou URL inválida.`);
+            }
           }
         }
       }
 
+      for (const m of meds) {
+        if (!m || typeof m !== 'object') continue;
+        camposValidados++;
+        const linked = Array.isArray(m.substanciaId) ? m.substanciaId : [m.substanciaId];
+        if (!linked.length || !linked.some((id) => subIds.has(id))) {
+          camposSemFonte++;
+          issues.push(`Medicamento "${m.nome || 'sem nome'}": substanciaId inválido ou inexistente.`);
+        }
+        if (!m.fonte?.nome || !isSafeHttpUrl(m.fonte?.url)) {
+          camposSemFonte++;
+          issues.push(`Medicamento "${m.nome || 'sem nome'}": fonte oficial ou URL HTTP(S) ausente/inválida.`);
+        }
+        if (m.linkBula && !isSafeHttpUrl(m.linkBula)) {
+          camposSemFonte++;
+          issues.push(`Medicamento "${m.nome || 'sem nome'}": linkBula deve usar protocolo http:// ou https://.`);
+        }
+      }
+
       for (const [subId, m] of Object.entries(monos)) {
+        if (!m || typeof m !== 'object') continue;
         if (m.isExemploFicticio) exemplosFicticios++;
         for (const key of this.CLINICAL_FIELDS) {
           const v = m[key];
           if (v === undefined || v === null) continue;
           camposValidados++;
-          if (!v.fonte?.nome || !v.fonte?.url || !v.versao || !v.data) {
+          if (!v.fonte?.nome || !isSafeHttpUrl(v.fonte?.url) || !v.versao || !v.data) {
             camposSemFonte++;
-            issues.push(`Monografia ${subId}.${key}: campo clínico sem fonte/versão/data.`);
+            issues.push(`Monografia ${subId}.${key}: campo clínico sem fonte/URL HTTP(S)/versão/data.`);
           }
         }
       }

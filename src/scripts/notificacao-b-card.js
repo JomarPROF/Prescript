@@ -72,10 +72,10 @@
 
   const LISTA_B1_SUBS = [
     'ALPRAZOLAM', 'CLONAZEPAM', 'DIAZEPAM', 'ZOLPIDEM', 'BROMAZEPAM',
-    'LORAZEPAM', 'CLOBAZAM', 'MIDAZOLAM', 'NITRAZEPAM', 'FLUNITRAZEPAM',
+    'LORAZEPAM', 'CLOBAZAM', 'CLOXAZOLAM', 'FLURAZEPAM', 'MIDAZOLAM', 'NITRAZEPAM', 'FLUNITRAZEPAM',
     'CLORDIAZEPOXIDO', 'TEMAZEPAM', 'TRIAZOLAM', 'ZOPICLONA', 'ZALEPLONA', 'ESZOPICLONA',
     'RIVOTRIL', 'FRONTAL', 'VALIUM', 'PATZ', 'STILNOX', 'ROHYPNOL',
-    'LEXOTAN', 'SOMALIUM', 'URBADAN', 'DORMONID', 'DALMADORM'
+    'LEXOTAN', 'SOMALIUM', 'URBADAN', 'DORMONID', 'DALMADORM', 'OLCADIL', 'ELUM'
   ];
 
   /**
@@ -172,6 +172,21 @@
         plural: 'adesivos',
         shortForm: 'Adesivo',
         shortPlural: 'ades.'
+      };
+    }
+
+    const isInject = typeStr === 'INJECT' ||
+      /\b(ampola|ampolas|injet[aá]vel|intramuscular|intravenosa|subcut[aâ]nea|depot|decanoato)\b/i.test(joined) ||
+      (/\b(?:10\s*mg\/2\s*ml|15\s*mg\/3\s*ml|5\s*mg\/5\s*ml|50\s*mg\/10\s*ml|0[.,]05\s*mg\/ml)\b/i.test(medStr) && !/\bgotas?\b/i.test(joined));
+
+    if (isInject) {
+      return {
+        kind: 'inject',
+        singular: 'ampola',
+        plural: 'ampolas',
+        shortForm: 'Amp.',
+        shortPlural: 'amp.',
+        suffix: 'Solução injetável'
       };
     }
 
@@ -323,6 +338,17 @@
     const form = detectFormInfo(item);
     const doseDiaria = extractDailyDose(item, form);
 
+    if (form.kind === 'inject') {
+      const d = item?.data && typeof item.data === 'object' ? item.data : {};
+      const qtd = parseNumericToken(d.m) || 1;
+      const intervalDays = parseNumericToken(d.intervalDays || d.t);
+      const ampolas = intervalDays > 0
+        ? Math.min(Math.max(Math.ceil((60 / intervalDays) * qtd), 1), 5)
+        : Math.min(Math.max(Math.ceil(qtd), 1), 5);
+      const ampStr = String(ampolas).padStart(2, '0');
+      return `${ampStr} ${ampolas === 1 ? 'ampola' : 'ampolas'} — ${form.suffix}`;
+    }
+
     if (form.kind === 'liquid') {
       if (!Number.isFinite(doseDiaria) || doseDiaria <= 0) {
         return `01 frasco — ${form.suffix}`;
@@ -346,8 +372,10 @@
       : 30;
 
     const necessario = Math.ceil(doseDiaria * 60);
-    const totalCaixas = Math.min(Math.max(Math.ceil(Math.min(necessario, 90) / unidadesPorCaixa), 1), 3);
-    const totalUnidades = Math.min(totalCaixas * unidadesPorCaixa, 90);
+    const maxUnidades = Math.max(90, unidadesPorCaixa * 3);
+    const limitado = Math.min(necessario, maxUnidades);
+    const totalCaixas = Math.min(Math.max(Math.ceil(limitado / unidadesPorCaixa), 1), 3);
+    const totalUnidades = totalCaixas * unidadesPorCaixa;
 
     const cxStr = String(totalCaixas).padStart(2, '0');
     const cxWord = totalCaixas === 1 ? 'caixa' : 'caixas';
@@ -364,6 +392,17 @@
   function calcularQuantidadeReceitaAmarela(item) {
     const form = detectFormInfo(item);
     const doseDiaria = extractDailyDose(item, form);
+
+    if (form.kind === 'inject') {
+      const d = item?.data && typeof item.data === 'object' ? item.data : {};
+      const qtd = parseNumericToken(d.m) || 1;
+      const intervalDays = parseNumericToken(d.intervalDays || d.t);
+      const ampolas = intervalDays > 0
+        ? Math.min(Math.max(Math.ceil((30 / intervalDays) * qtd), 1), 5)
+        : Math.min(Math.max(Math.ceil(qtd), 1), 5);
+      const ampStr = String(ampolas).padStart(2, '0');
+      return `${ampStr} ${ampolas === 1 ? 'ampola' : 'ampolas'} — ${form.suffix}`;
+    }
 
     if (form.kind === 'patch') {
       if (!Number.isFinite(doseDiaria) || doseDiaria <= 0) {

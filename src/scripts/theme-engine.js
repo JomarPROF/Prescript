@@ -111,7 +111,10 @@
     }
 
     function triggerCrossFade() {
-        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const isReduced = (window.PrescriptMotion && typeof window.PrescriptMotion.isReduced === 'function')
+            ? window.PrescriptMotion.isReduced()
+            : Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        if (isReduced) return;
         const root = document.documentElement;
         root.classList.add('theme-transitioning');
         clearTimeout(transitionTimer);

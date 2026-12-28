@@ -222,9 +222,9 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #section-patient-
 html[data-theme] body #app-interface #prescription-pro-sidebar #section-patient-id:hover {
   display: flex !important;
   flex-direction: column !important;
-  gap: 8px !important;
-  padding: 0 0 9px 0 !important;
-  margin: 0 0 9px 0 !important;
+  gap: 12px !important;
+  padding: 0 0 13px 0 !important;
+  margin: 0 0 13px 0 !important;
   border: none !important;
   border-bottom: 1px solid var(--hairline) !important;
   border-radius: 0 !important;
@@ -237,7 +237,10 @@ html[data-theme] body #app-interface #prescription-pro-sidebar .pro-patient-titl
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  margin: 0 0 4px 0 !important;
+  margin: 0 0 6px 0 !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-patient-title-row .pro-title-main {
+  margin: 0 !important;
 }
 
 /* Validação em linha (erro de paciente) */
@@ -263,7 +266,7 @@ html[data-theme] body #app-interface #prescription-pro-sidebar .patient-inline-e
 html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main,
 html[data-theme] body #app-interface #prescription-pro-sidebar #section-prescription-main:hover {
   margin: 0 !important;
-  padding: 0 0 8px 0 !important;
+  padding: 0 0 12px 0 !important;
   border: none !important;
   border-bottom: 1px solid var(--hairline) !important;
   border-radius: 0 !important;
@@ -276,8 +279,8 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #region-medicatio
 html[data-theme] body #app-interface #prescription-pro-sidebar #region-medication-box.region-medication-box:hover {
   display: flex !important;
   flex-direction: column !important;
-  gap: 7px !important;
-  padding: 9px 11px !important;
+  gap: 11px !important;
+  padding: 13px 13px !important;
   border-radius: var(--r-4) !important;
   background: var(--glass-1) !important;
   border: 1px solid rgba(255, 255, 255, 0.07) !important;
@@ -288,7 +291,10 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #region-medicatio
 html[data-theme] body #app-interface #prescription-pro-sidebar #manual-ui:not(.hidden) {
   display: flex !important;
   flex-direction: column !important;
-  gap: 7px !important;
+  gap: 11px !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar .pro-pack-obs-row {
+  margin: 0 !important;
 }
 html[data-theme] body #app-interface #prescription-pro-sidebar #manual-ui.hidden,
 html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui.hidden,
@@ -300,7 +306,7 @@ html[data-theme] body #app-interface #prescription-pro-sidebar .pro-pack-obs-row
 html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui:not(.hidden) {
   display: flex !important;
   flex-direction: column !important;
-  gap: 7px !important;
+  gap: 10px !important;
   margin: 0 !important;
   padding: 0 !important;
   width: 100% !important;
@@ -418,18 +424,18 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #fast-ui .lote-ap
   color: var(--ink-92) !important;
 }
 
-/* Região C — Itens (cabeçalho contido sem overflow + lista flexível com máximo espaço) */
+/* Região C — Itens (cabeçalho com respiro para glows/bordas + lista flexível com máximo espaço) */
 html[data-theme] body #app-interface #prescription-pro-sidebar #card-items {
   display: flex !important;
   flex-direction: column !important;
   flex: 1 1 0% !important;
   min-height: 150px !important;
-  margin-top: 8px !important;
+  margin-top: 10px !important;
   padding: 0 !important;
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
-  overflow: hidden !important;
+  overflow: visible !important;
 }
 
 html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card-items-header {
@@ -437,15 +443,15 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card
   align-items: center !important;
   justify-content: space-between !important;
   gap: 6px !important;
-  height: 28px !important;
-  min-height: 28px !important;
+  height: auto !important;
+  min-height: 30px !important;
   margin: 0 0 6px 0 !important;
-  padding: 0 !important;
+  padding: 2px 0 !important;
   width: 100% !important;
   max-width: 100% !important;
   min-width: 0 !important;
   box-sizing: border-box !important;
-  overflow: hidden !important;
+  overflow: visible !important;
 }
 html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card-items-header::before {
   display: none !important;
@@ -457,9 +463,10 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card
   gap: 6px !important;
   min-width: 0 !important;
   flex-shrink: 1 !important;
-  overflow: hidden !important;
+  overflow: visible !important;
 }
 html[data-theme] body #app-interface #prescription-pro-sidebar #card-items #items-section-title {
+  min-width: 0 !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
@@ -474,9 +481,10 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card
 html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .items-header-actions {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 4px !important;
+  gap: 5px !important;
   flex-shrink: 0 !important;
   margin-left: auto !important;
+  overflow: visible !important;
 }
 
 html[data-theme] body #app-interface #prescription-pro-sidebar #btn-batch-lme.items-header-lme-chip {
@@ -488,6 +496,7 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #btn-batch-lme.it
   font-size: 11px !important;
   line-height: 1 !important;
   white-space: nowrap !important;
+  box-sizing: border-box !important;
   flex-shrink: 0 !important;
 }
 html[data-theme] body #app-interface #prescription-pro-sidebar #btn-batch-lme.items-header-lme-chip svg {
@@ -507,6 +516,7 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #items-header-act
   padding: 0 8px !important;
   gap: 4px !important;
   font-size: 11px !important;
+  box-sizing: border-box !important;
   flex-shrink: 0 !important;
 }
 
@@ -526,10 +536,10 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #items-count-badg
 
 html[data-theme] body #app-interface #prescription-pro-sidebar #card-items .card-content {
   flex: 1 1 0% !important;
-  min-height: 110px !important;
+  min-height: 0 !important;
   display: flex !important;
   flex-direction: column !important;
-  overflow: hidden !important;
+  overflow: visible !important;
 }
 
 html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list.scrollable-list {
@@ -540,7 +550,7 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list.sc
   gap: 5px !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
-  padding: 2px 2px 6px 2px !important;
+  padding: 4px 2px 8px 2px !important;
   margin: 0 !important;
   width: 100% !important;
   box-sizing: border-box !important;
@@ -598,10 +608,15 @@ html[data-theme] body #app-interface #prescription-pro-sidebar .pro-title-main {
   align-items: center !important;
   gap: 6px !important;
   font: var(--t-label) !important;
+  line-height: 16px !important;
   color: var(--ink-65) !important;
-  margin: 0 0 8px 0 !important;
+  margin: 0 0 6px 0 !important;
   letter-spacing: 0 !important;
   text-transform: none !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #obs-inline-wrapper .obs-label-row {
+  margin: 0 0 6px 0 !important;
+  min-height: 16px !important;
 }
 
 /* Ícones de turno (Manhã, Tarde, Noite) — 14px em rgba(124,200,255,.8), texto 100% neutro */
@@ -696,9 +711,12 @@ html[data-theme] body #app-interface #prescription-pro-sidebar [data-field] inpu
 html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field {
   display: flex !important;
   align-items: center !important;
-  gap: var(--s-2) !important;
+  gap: 6px !important;
   padding: 0 6px 0 12px !important;
   margin: 0 !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field.has-selected-chip {
+  padding: 0 6px 0 4px !important;
 }
 html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field #apple-search-master-wrap,
 html[data-theme] body #app-interface #prescription-pro-sidebar #apple-search-master-wrap {
@@ -712,7 +730,10 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #apple-search-mas
   margin: 0 !important;
   height: 100% !important;
   min-height: 0 !important;
+  min-width: 0 !important;
   flex: 1 1 0% !important;
+  display: flex !important;
+  align-items: center !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -722,10 +743,10 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #apple-search-mas
   outline: none !important;
 }
 html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .pro-search-icon-svg {
-  width: 18px !important;
-  height: 18px !important;
+  width: 16px !important;
+  height: 16px !important;
   color: var(--ink-55) !important;
-  stroke-width: 1.6 !important;
+  stroke-width: 1.75 !important;
   flex-shrink: 0 !important;
 }
 html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field input#med-search,
@@ -737,6 +758,7 @@ html[data-theme] body #app-interface #prescription-pro-sidebar input#med-search 
   box-shadow: none !important;
   height: 100% !important;
   min-height: 0 !important;
+  min-width: 0 !important;
   padding: 0 !important;
   font: var(--t-value) !important;
   color: var(--ink-92) !important;
@@ -750,23 +772,64 @@ html[data-theme] body #app-interface #prescription-pro-sidebar .dose-control-wra
   box-shadow: none !important;
   border: none !important;
 }
-html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .pro-icon-btn {
-  width: 32px !important;
-  height: 32px !important;
-  min-width: 32px !important;
-  min-height: 32px !important;
-  border-radius: var(--r-1) !important;
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .apple-actions-group-v3 {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  margin-left: 6px !important;
+  padding-left: 6px !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.08) !important;
+  flex-shrink: 0 !important;
+}
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar #med-search-field .apple-actions-group-v3 {
+  border-left-color: rgba(15, 23, 42, 0.10) !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .pro-icon-btn,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field button#btn-voice-prescribe,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field button#btn-fav-filter,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field button#btn-open-custom-meds {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  max-width: 28px !important;
+  max-height: 28px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
   background: transparent !important;
   border: 1px solid transparent !important;
   box-shadow: none !important;
   color: var(--ink-65) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transform: none !important;
+  flex-shrink: 0 !important;
 }
-html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .pro-icon-btn:hover {
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .pro-icon-btn > svg,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field button#btn-voice-prescribe > svg,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field button#btn-fav-filter > svg,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field button#btn-open-custom-meds > svg {
+  width: 15px !important;
+  height: 15px !important;
+  stroke-width: 1.75 !important;
+  display: block !important;
+  flex-shrink: 0 !important;
+}
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .pro-icon-btn:hover,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field button#btn-voice-prescribe:hover,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field button#btn-fav-filter:hover,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field button#btn-open-custom-meds:hover {
   background: var(--glass-3) !important;
   border-color: var(--hairline) !important;
   color: var(--ink-92) !important;
+  transform: none !important;
+  box-shadow: none !important;
 }
-html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .pro-icon-btn.active {
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field .pro-icon-btn.active,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field button#btn-voice-prescribe.active,
+html[data-theme] body #app-interface #prescription-pro-sidebar #med-search-field button#btn-fav-filter.active {
   background: rgba(124, 200, 255, 0.14) !important;
   border-color: rgba(124, 200, 255, 0.30) !important;
   color: var(--acc-cyan) !important;
@@ -1020,7 +1083,10 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #pro-mode-segment
    7. BOTÕES & HIERARQUIA POR ESTADO ("ADICIONAR" AZUL TONAL + "IMPRIMIR" ACENDE)
    ========================================================================== */
 html[data-theme] body #app-interface #prescription-pro-sidebar .add-btn-container {
-  margin: 4px 0 0 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
   padding: 0 !important;
 }
 
@@ -1071,6 +1137,7 @@ html[data-theme] body #app-interface #prescription-pro-sidebar .items-header-ico
   height: 28px !important;
   min-width: 28px !important;
   min-height: 28px !important;
+  box-sizing: border-box !important;
   flex-shrink: 0 !important;
   border-radius: var(--r-1) !important;
   background: transparent !important;
@@ -1812,7 +1879,7 @@ html[data-theme] body #app-interface textarea:focus-visible {
   }
 
   /* Oculta barra lateral, formulário de prescrição, prontuário, agenda, manual e qualquer outro irmão */
-  html[data-theme] body #app-interface > *:not(.preview-pane),
+  html[data-theme] body:not(.manual-printing-monograph):not(.agenda-mode-active) #app-interface > *:not(.preview-pane),
   html[data-theme] body #app-interface #prescript-nav-sidebar,
   html[data-theme] body #app-interface #prescript-nav-sidebar.glass,
   html[data-theme] body #app-interface #prescription-pro-sidebar,
@@ -1821,8 +1888,9 @@ html[data-theme] body #app-interface textarea:focus-visible {
   html[data-theme] body #app-interface .sidebar,
   html[data-theme] body #app-interface .right-sidebar,
   html[data-theme] body #app-interface #prontuario-panel,
-  html[data-theme] body #app-interface #agenda-workspace,
-  html[data-theme] body #app-interface #manual-med-view,
+  html[data-theme] body:not(.agenda-mode-active) #app-interface #agenda-workspace,
+  html[data-theme] body:not(.manual-printing-monograph) #app-interface #manual-workspace,
+  html[data-theme] body:not(.manual-printing-monograph) #app-interface #manual-med-view,
   html[data-theme] body #app-interface #rt-workspace {
     display: none !important;
     visibility: hidden !important;
@@ -1830,6 +1898,23 @@ html[data-theme] body #app-interface textarea:focus-visible {
     width: 0 !important;
     height: 0 !important;
     overflow: hidden !important;
+  }
+
+  /* T10.8 & T10.9: ao imprimir monografia do Manual ou Agenda, oculta a folha de receita de fundo */
+  html[data-theme] body.manual-printing-monograph #app-interface .preview-pane,
+  html[data-theme] body.agenda-mode-active #app-interface .preview-pane {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+
+  /* T10.6: libera largura paisagem quando imprimindo folha de internamento */
+  html[data-theme] body.ward-printing-landscape,
+  html[data-theme] body.ward-printing-landscape #app-interface,
+  html[data-theme] body.ward-printing-landscape #app-interface .preview-pane,
+  html[data-theme] body.ward-printing-landscape #app-interface #preview-container {
+    width: auto !important;
+    min-width: 0 !important;
   }
 
   /* Superfície da pré-visualização vira a folha limpa */
@@ -1884,7 +1969,7 @@ html[data-theme] body #app-interface textarea:focus-visible {
     box-shadow: none !important;
   }
 
-  /* Folhas A4 limpas, sem sombra nem bordas arredondadas */
+  /* Folhas A4 limpas, sem sombra nem bordas arredondadas (inclui internamento .ward-print-wrapper — T10.6) */
   html[data-theme] body #app-interface #preview-container > .a4-page,
   html[data-theme] body #app-interface #preview-container > .lme-bg-page,
   html[data-theme] body #app-interface #preview-container > .a4-page-pro {
@@ -1905,6 +1990,20 @@ html[data-theme] body #app-interface textarea:focus-visible {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
     overflow: hidden !important;
+  }
+
+  html[data-theme] body #app-interface #preview-container > .ward-print-wrapper,
+  html[data-theme] body #app-interface #preview-container > .ward-print-wrapper > .ward-landscape-page {
+    display: block !important;
+    position: relative !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
   }
 
   html[data-theme] body #app-interface #preview-container > .a4-page:last-of-type,

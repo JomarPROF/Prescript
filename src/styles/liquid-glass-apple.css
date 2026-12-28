@@ -871,23 +871,23 @@ html[data-theme] body #app-interface #prescription-pro-sidebar .custom-spin-wrap
 }
 
 /* Link "Forma de uso livre" — alto contraste em TODOS os temas (corrige azul lavado no Classic Light!) */
-html[data-theme] body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link {
+html[data-theme] body #app-interface #prescription-pro-sidebar #custom-poso-toggle-link.custom-poso-link {
   color: var(--accent) !important;
   font-weight: 600 !important;
   border-radius: var(--lg-r-pill) !important;
-  padding: 0 10px !important;
+  padding: 0 8px !important;
 }
-html[data-theme] body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link:hover {
+html[data-theme] body #app-interface #prescription-pro-sidebar #custom-poso-toggle-link.custom-poso-link:hover {
   background: var(--accent-soft) !important;
   border-color: var(--accent-border) !important;
   color: var(--text-1) !important;
 }
-html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link {
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar #custom-poso-toggle-link.custom-poso-link {
   color: var(--accent) !important;
   background: rgba(var(--accent-rgb), 0.08) !important;
   border: 1px solid rgba(var(--accent-rgb), 0.22) !important;
 }
-html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link:hover {
+html[data-theme="classic-light"] body #app-interface #prescription-pro-sidebar #custom-poso-toggle-link.custom-poso-link:hover {
   background: rgba(var(--accent-rgb), 0.16) !important;
   border-color: rgba(var(--accent-rgb), 0.42) !important;
   color: var(--p-cl-text-1) !important;

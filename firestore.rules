@@ -44,6 +44,10 @@ service cloud.firestore {
       return isActiveUser() && currentUser().role == 'admin_unidade';
     }
 
+    function validRole(r) {
+      return r in ['medico', 'equipe_apoio', 'admin_unidade'];
+    }
+
     // Impede que o próprio usuário altere privilégios (role, ativo, unitId)
     function onlySelfSafeFieldsChanged() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
@@ -61,8 +65,28 @@ service cloud.firestore {
       return request.resource.data.status in ['ativo', 'arquivado'];
     }
 
-    function validPrescriptionStatus() {
-      return request.resource.data.status in ['ativa', 'ativo', 'cancelada', 'cancelado', 'arquivado'];
+    // Imutabilidade clínica de prescrição emitida: permite APENAS cancelamento (Soft Delete)
+    function validPrescriptionCancellation() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return resource.data.status in ['ativa', 'ativo']
+        && request.resource.data.status in ['cancelada', 'cancelado']
+        && changed.hasOnly([
+          'unitId', 'status', 'canceladoPor', 'canceladoPorNome',
+          'canceladoEm', 'atualizadoEm', 'motivoCancelamento'
+        ])
+        && request.resource.data.medicoUid == resource.data.medicoUid
+        && request.resource.data.pacienteId == resource.data.pacienteId
+        && request.resource.data.itens == resource.data.itens
+        && request.resource.data.criadoEm == resource.data.criadoEm
+        && request.resource.data.canceladoPor == request.auth.uid;
+    }
+
+    // Imutabilidade de autoria e vínculo em LME (preserva medicoUid/criadoEm/pacienteId)
+    function preservesLmeAuthorship() {
+      return request.resource.data.medicoUid == resource.data.medicoUid
+        && request.resource.data.pacienteId == resource.data.pacienteId
+        && request.resource.data.criadoEm == resource.data.criadoEm
+        && (resource.data.medicoUid == request.auth.uid || isUnitAdmin());
     }
 
     // ========================================================================
@@ -81,12 +105,12 @@ service cloud.firestore {
       // Criação restrita à coordenação da unidade (sem cadastro público aberto)
       allow create: if isUnitAdmin()
         && request.resource.data.unitId == currentUser().unitId
-        && request.resource.data.role in ['medico', 'equipe_apoio', 'admin_unidade']
+        && validRole(request.resource.data.role)
         && request.resource.data.ativo is bool;
 
       // Atualização:
       // - Próprio usuário ativo: apenas campos seguros (JAMAIS role, ativo ou unitId)
-      // - Admin da unidade: gestão dos profissionais da própria unidade
+      // - Admin da unidade: gestão de role/ativo da própria unidade, SEM sobrescrever pinHash/termoAceito de terceiros
       allow update: if (
         isActiveUser()
         && request.auth.uid == uid
@@ -98,6 +122,9 @@ service cloud.firestore {
         isUnitAdmin()
         && resource.data.unitId == currentUser().unitId
         && request.resource.data.unitId == currentUser().unitId
+        && validRole(request.resource.data.role)
+        && request.resource.data.ativo is bool
+        && (request.auth.uid == uid || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pinHash', 'termoAceito']))
       );
 
       allow delete: if false;
@@ -131,7 +158,8 @@ service cloud.firestore {
     // ========================================================================
     match /units/{unitId} {
       allow read: if sameUnit(unitId);
-      allow write: if isUnitAdmin() && sameUnit(unitId);
+      // Nunca usar `allow write` com `allow delete: if false` (write concederia delete!)
+      allow create, update: if isUnitAdmin() && sameUnit(unitId);
       allow delete: if false;
 
       // Pacientes — compartilhados em tempo real entre todos os terminais da unidade
@@ -139,39 +167,47 @@ service cloud.firestore {
         allow read: if sameUnit(unitId);
         allow create: if sameUnit(unitId)
           && request.resource.data.unitId == unitId
+          && request.resource.data.nome is string
+          && request.resource.data.nome.size() > 0
           && validActiveOrArchivedStatus();
         allow update: if sameUnit(unitId)
           && request.resource.data.unitId == unitId
+          && request.resource.data.nome is string
+          && request.resource.data.nome.size() > 0
           && validActiveOrArchivedStatus();
         allow delete: if false;
       }
 
-      // Prescrições e evoluções — criação/cancelamento apenas por médico ou admin_unidade
+      // Prescrições e evoluções — criação apenas por prescritor; update restrito a Soft Delete imutável
       match /prescricoes/{prescricaoId} {
         allow read: if sameUnit(unitId);
         allow create: if isPrescriber()
           && sameUnit(unitId)
           && request.resource.data.unitId == unitId
           && request.resource.data.medicoUid == request.auth.uid
-          && request.resource.data.status in ['ativa', 'ativo'];
+          && request.resource.data.status == 'ativa'
+          && request.resource.data.criadoEm == request.time;
         allow update: if isPrescriber()
           && sameUnit(unitId)
           && request.resource.data.unitId == unitId
-          && validPrescriptionStatus();
+          && (resource.data.medicoUid == request.auth.uid || isUnitAdmin())
+          && validPrescriptionCancellation();
         allow delete: if false;
       }
 
-      // LMEs (Alto-Custo) — compartilhados na unidade; criação/edição apenas prescritores
+      // LMEs (Alto-Custo) — compartilhados na unidade; autoria imutável após criação
       match /lmes/{lmeId} {
         allow read: if sameUnit(unitId);
         allow create: if isPrescriber()
           && sameUnit(unitId)
           && request.resource.data.unitId == unitId
           && request.resource.data.medicoUid == request.auth.uid
+          && request.resource.data.criadoEm == request.time
           && validActiveOrArchivedStatus();
         allow update: if isPrescriber()
           && sameUnit(unitId)
           && request.resource.data.unitId == unitId
+          && preservesLmeAuthorship()
           && validActiveOrArchivedStatus();
         allow delete: if false;
       }
@@ -186,13 +222,15 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Residências Terapêuticas vinculadas à unidade
+      // Residências Terapêuticas vinculadas à unidade (alterações clínicas de prescrição restritas a prescritores)
       match /residencias/{residenciaId} {
         allow read: if sameUnit(unitId);
-        allow create: if sameUnit(unitId)
+        allow create: if isPrescriber()
+          && sameUnit(unitId)
           && request.resource.data.unitId == unitId
           && validActiveOrArchivedStatus();
-        allow update: if sameUnit(unitId)
+        allow update: if isPrescriber()
+          && sameUnit(unitId)
           && request.resource.data.unitId == unitId
           && validActiveOrArchivedStatus();
         allow delete: if false;
@@ -212,15 +250,22 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Trilha de Auditoria Imutável (LGPD / CFM) — SOMENTE CREATE; UPDATE/DELETE PROIBIDOS
+      // Trilha de Auditoria Imutável (LGPD / CFM) — SOMENTE CREATE com schema estrito; UPDATE/DELETE PROIBIDOS
       match /audit_logs/{logId} {
         allow read: if isUnitAdmin() && sameUnit(unitId);
         allow create: if sameUnit(unitId)
+          && request.resource.data.keys().hasOnly([
+            'uid', 'nomeProfissional', 'crm', 'unitId', 'acao',
+            'entidade', 'entidadeId', 'detalhesResumidos', 'criadoEm'
+          ])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.unitId == unitId
           && request.resource.data.acao is string
           && request.resource.data.acao.size() > 0
           && request.resource.data.acao.size() <= 64
+          && (!('detalhesResumidos' in request.resource.data) || (request.resource.data.detalhesResumidos is string && request.resource.data.detalhesResumidos.size() <= 240))
+          && (!('entidade' in request.resource.data) || (request.resource.data.entidade is string && request.resource.data.entidade.size() <= 64))
+          && (!('entidadeId' in request.resource.data) || (request.resource.data.entidadeId is string && request.resource.data.entidadeId.size() <= 100))
           && request.resource.data.criadoEm == request.time;
         allow update, delete: if false;
       }

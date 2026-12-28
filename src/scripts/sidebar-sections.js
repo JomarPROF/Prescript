@@ -77,7 +77,7 @@
   // Mede apenas nas extremidades da mudança de grade.
   const below = [...rail.querySelectorAll('#ps-tools ~ :is(.ps-section,button)')];
   function moveGroup(change, animate) {
-    if (!animate) return change();
+    if (!animate || below.length === 0) return change();
     const tops = below.map(el=>el.getBoundingClientRect().top);
     change();
     below.forEach(el=>el.shift?.cancel());
@@ -234,8 +234,8 @@
     }).observe(navListEl, { subtree: true, attributes: true, attributeFilter: ['class'] });
   }
   syncActiveChildCue();
-  document.getElementById('nav-item-guide').addEventListener('click', () => {
+  document.getElementById('nav-item-guide')?.addEventListener('click', () => {
     window.PrescriptSidebar?.closeDrawer?.();
-    window.PrescriptVisualGuide.openMenu();
+    window.PrescriptVisualGuide?.openMenu?.();
   });
 })();

@@ -134,10 +134,11 @@ html body #logout-glass-screen .logout-emblem-tile {
 
 html body #loading-screen .logout-emblem-img,
 html body #logout-glass-screen .logout-emblem-img {
-  width: 22px !important;
-  height: 28px !important;
-  filter: none !important;
-  opacity: 0.94 !important;
+  width: 30px !important;
+  height: 30px !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 0 8px rgba(80, 160, 232, 0.55)) !important;
+  opacity: 0.96 !important;
 }
 
 /* 2. Uma única linha de título discreta */

@@ -1,0 +1,74 @@
+/* ============================================================================
+   PRESCRIPT — ANIMATED LIST (Magic UI Spring + FLIP Engine)
+   Apenas utilidades leves GPU-composited para:
+     1) Itens da receita (#ui-items-list)
+     2) Toasts empilhados (#cyber-toast-container) e Central de Notificações (#notif-list-container)
+     3) Histórico de prescrições (#pront-timeline-list)
+   ============================================================================ */
+
+@media screen {
+  /* Origem no topo (originY: 0), igual ao AnimatedListItem do Magic UI */
+  .ps-anim-list-item {
+    transform-origin: 50% 0%;
+  }
+
+  /* Toasts empilhados dirigidos pelo motor AnimatedList (evita conflito com keyframes antigos) */
+  html[data-theme] body #cyber-toast-container .cyber-toast.ps-al-managed,
+  body #cyber-toast-container .cyber-toast.ps-al-managed {
+    animation: none !important;
+    transform-origin: 50% 0% !important;
+  }
+
+  /* Destaque clínico sutil de entrada no item recém-adicionado na receita */
+  #ui-items-list > .item-row.ps-al-fresh .rx-item-card {
+    animation: psAlFreshHighlight 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes psAlFreshHighlight {
+    0% {
+      border-color: rgba(124, 200, 255, 0.58);
+      box-shadow: 0 0 0 1px rgba(124, 200, 255, 0.28), 0 8px 22px -10px rgba(56, 189, 248, 0.38);
+    }
+    100% {
+      border-color: transparent;
+      box-shadow: none;
+    }
+  }
+
+  html[data-theme="classic-light"] #ui-items-list > .item-row.ps-al-fresh .rx-item-card {
+    animation-name: psAlFreshHighlightLight;
+  }
+
+  @keyframes psAlFreshHighlightLight {
+    0% {
+      border-color: rgba(37, 99, 235, 0.45);
+      box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.20), 0 8px 20px -10px rgba(37, 99, 235, 0.24);
+    }
+    100% {
+      border-color: transparent;
+      box-shadow: none;
+    }
+  }
+
+  /* Desativa destaque secundário em movimento reduzido ou Modo PC Fraco */
+  html[data-motion="reduced"] #ui-items-list > .item-row.ps-al-fresh .rx-item-card,
+  html[data-low-spec="true"] #ui-items-list > .item-row.ps-al-fresh .rx-item-card {
+    animation: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ui-items-list > .item-row.ps-al-fresh .rx-item-card {
+    animation: none !important;
+  }
+}
+
+@media print {
+  .ps-anim-list-item,
+  .ps-al-fresh {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

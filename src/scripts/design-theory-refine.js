@@ -268,7 +268,7 @@
             let text = target?.getAttribute('data-lg-tooltip');
             if (compact) {
                 if (target.matches('.sidebar-search-box')) text = 'Buscar (Ctrl K)';
-                else if (target.matches('.sidebar-unit-btn')) text = document.getElementById('sidebar-current-unit').textContent;
+                else if (target.matches('.sidebar-unit-btn')) text = document.getElementById('sidebar-current-unit')?.textContent || '';
                 else if (target.matches('.sidebar-nav-item')) {
                     const shortcut = text?.match(/\((Ctrl|Alt|Shift)\+(\w+)\)$/i);
                     text = target.querySelector('.sidebar-nav-text')?.textContent || text;
@@ -333,23 +333,35 @@
     function hookAppMethods() {
         if (!window.App) return;
 
-        if (!App.__dtRefinedPrint && typeof App.printAndSave === 'function') {
+        if (typeof App.printAndSave === 'function' && !App.printAndSave.__dtRefinedPrintFn) {
             const origPrint = App.printAndSave.bind(App);
-            App.printAndSave = function () {
+            const dtPrintWrapper = function () {
                 const patientInput = document.getElementById('patient-name');
                 if (!patientInput || !patientInput.value.trim()) {
                     showPatientInlineError('Informe o paciente para imprimir');
                     return;
                 }
                 clearPatientInlineError();
+                const inWard = Boolean(
+                    App.includeWardSheet ||
+                    document.body.classList.contains('ward-mode-active') ||
+                    window.PrescriptInternamento?.isActive?.()
+                );
+                const inLme = Boolean(
+                    App.lmeData?.active ||
+                    window.LmeStudio?.isOpen ||
+                    document.body.classList.contains('lme-mode-active')
+                );
                 const hasItems = (Array.isArray(App.items) && App.items.length > 0) ||
-                    (App.selectedExams && App.selectedExams.size > 0);
+                    (App.selectedExams && App.selectedExams.size > 0) ||
+                    inLme ||
+                    inWard;
                 if (!hasItems) {
                     const search = document.getElementById('med-search');
                     if (search) search.focus();
                     return;
                 }
-                if (typeof App.findIncompletePrescriptionItem === 'function') {
+                if (!inLme && !inWard && typeof App.findIncompletePrescriptionItem === 'function') {
                     const incomplete = App.findIncompletePrescriptionItem();
                     if (incomplete) {
                         if (typeof App.showNotification === 'function') {
@@ -360,12 +372,19 @@
                 }
                 return origPrint();
             };
+            dtPrintWrapper.__dtRefinedPrintFn = true;
+            App.printAndSave = dtPrintWrapper;
             App.__dtRefinedPrint = true;
+            if (!window.__dtPrintRehookScheduled) {
+                window.__dtPrintRehookScheduled = true;
+                setTimeout(() => { try { hookAppMethods(); } catch (_) {} }, 10200);
+            }
         }
 
         if (!App.__dtRefinedSave && typeof App.handleSave === 'function') {
-            const origSave = App.handleSave.bind(App);
-            App.handleSave = async function () {
+            const rawSave = App.handleSave;
+            const origSave = rawSave.bind(App);
+            const wrappedSave = async function () {
                 const prevCount = Array.isArray(App.items) ? App.items.length : 0;
                 const res = await origSave();
                 setTimeout(() => {
@@ -381,6 +400,8 @@
                 }, 40);
                 return res;
             };
+            if (rawSave._isCanonicalSave) wrappedSave._isCanonicalSave = true;
+            App.handleSave = wrappedSave;
             App.__dtRefinedSave = true;
         }
 

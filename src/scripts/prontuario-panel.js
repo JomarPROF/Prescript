@@ -811,8 +811,16 @@
         const profName = (App.currentProfile && App.currentProfile.name) || (App.config && App.config.docname) || 'Profissional';
         const profId = (App.currentProfile && (App.currentProfile.crm || App.currentProfile.id || App.currentProfile.name)) || 'default';
 
-        // Preserva CNS se o paciente já tinha no histórico ou LME
-        let existingCns = this._pendingLoadedCns || (App.lmeData && App.lmeData.cns) || '';
+        // Preserva CNS se o paciente já tinha no histórico ou LME (somente se o paciente coincidir — T06.4)
+        const pendingCnsValid = this._pendingLoadedCns && (
+          !this._pendingLoadedPatientKey ||
+          normalizeText(this._pendingLoadedPatientKey) === normalizeText(nameKey)
+        );
+        const lmeCnsValid = App.lmeData && App.lmeData.cns && (
+          !App.lmeData.patientName ||
+          normalizeText(App.lmeData.patientName) === normalizeText(nameKey)
+        );
+        let existingCns = (pendingCnsValid ? this._pendingLoadedCns : '') || (lmeCnsValid ? App.lmeData.cns : '') || '';
         if (!existingCns && App.db && App.db[nameKey]) {
           const withCns = App.db[nameKey].find((r) => r && r.cns);
           if (withCns) existingCns = withCns.cns;
@@ -1029,6 +1037,17 @@
       );
 
       if (uiList && !canSkipRebuild) {
+        const AL = window.PrescriptAnimatedList;
+        const useAL = Boolean(AL && !AL.isDisabled() && !uiList.classList.contains('rx-dragging'));
+        const rxRowKeyFn = (el, fallbackIdx) => {
+          const name = (el.querySelector('.rx-item-name')?.textContent || '').trim();
+          const poso = (el.querySelector('.rx-item-poso')?.textContent || '').trim();
+          return `${fallbackIdx}::${name}\u0001${poso}`;
+        };
+        const prevRxRects = (useAL && !animateCascade && count > prevCount)
+          ? AL.capturePositions(uiList, ':scope > .item-row[data-item]', rxRowKeyFn)
+          : null;
+
         this._lastRenderedItemsSig = itemsSig;
         if (window.RxSwipeItem && typeof window.RxSwipeItem.closeOpenRow === 'function') {
           window.RxSwipeItem.closeOpenRow(null, true);
@@ -1045,10 +1064,10 @@
         } else {
           uiList.innerHTML = visibleEntries.map(({ it, idx }, visualPos) => {
             const isNewItem = shouldAnimateEnter && visualPos >= prevCount;
-            const animClass = animateCascade
-              ? ' pront-cascade-in'
-              : (isNewItem ? ' is-just-added' : '');
-            const delayStyle = animateCascade ? ` style="animation-delay:${Math.min(visualPos, 12) * 40}ms"` : '';
+            const animClass = useAL
+              ? ''
+              : (animateCascade ? ' pront-cascade-in' : (isNewItem ? ' is-just-added' : ''));
+            const delayStyle = (!useAL && animateCascade) ? ` style="animation-delay:${Math.min(visualPos, 12) * 40}ms"` : '';
             if (window.RxSwipeItem && typeof window.RxSwipeItem.renderItemHTML === 'function') {
               return window.RxSwipeItem.renderItemHTML(it, idx, count, animClass, delayStyle);
             }
@@ -1068,6 +1087,35 @@
         }
         if (window.RxSwipeItem && typeof window.RxSwipeItem.afterListRendered === 'function') {
           window.RxSwipeItem.afterListRendered();
+        }
+
+        // AnimatedList (Magic UI spring 350/40 + FLIP) ao adicionar novos medicamentos ou carregar em cascata
+        if (useAL && count > 0) {
+          if (animateCascade) {
+            AL.revealSequence(uiList, ':scope > .item-row[data-item]', {
+              delay: 58,
+              maxTotalMs: 480,
+              fromScale: 0.32,
+              maxAnimated: 10
+            });
+          } else if (shouldAnimateEnter && count > prevCount) {
+            const rows = Array.from(uiList.querySelectorAll(':scope > .item-row[data-item]'));
+            const enterKeys = new Set();
+            rows.forEach((row, visualPos) => {
+              if (visualPos >= prevCount) enterKeys.add(rxRowKeyFn(row, visualPos));
+            });
+            AL.playFlip(uiList, prevRxRects || new Map(), ':scope > .item-row[data-item]', rxRowKeyFn, {
+              enterKeys,
+              staggerMs: 62,
+              maxTotalMs: 460,
+              fromScale: 0.28,
+              markFresh: true
+            });
+            const newestRow = rows[rows.length - 1];
+            if (newestRow && uiList.scrollHeight > uiList.clientHeight + 4) {
+              try { newestRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+            }
+          }
         }
       }
 
@@ -1128,12 +1176,23 @@
       if (actions) actions.classList.remove('hidden');
     },
 
-    confirmClearListInline({silent=false}={}) {
+    confirmClearListInline({silent=false, clearPatient=true}={}) {
       this.cancelClearListInline();
+      this._pendingLoadedCns = '';
+      this._pendingLoadedPatientKey = '';
+      this.clearLoadedHistoryLink();
       if (window.App && Array.isArray(window.App.items)) {
         window.App.items = [];
         window.App.lmeData = null;
         window.App.lmeTempItems = [];
+      }
+      if (clearPatient) {
+        const patInput = window.App?.DOM?.patientInput || document.getElementById('patient-name');
+        if (patInput) patInput.value = '';
+        document.querySelectorAll('.ward-prontuario-input').forEach((inp) => { inp.value = ''; });
+        if (typeof window.App?.updatePatientLiveBadge === 'function') {
+          window.App.updatePatientLiveBadge('');
+        }
       }
       if (window.LmeStudio && typeof window.LmeStudio.clearFromExternalReset === 'function') {
         window.LmeStudio.clearFromExternalReset({ ignoreCurrentPatientInput: true });
@@ -1210,11 +1269,18 @@
        ---------------------------------------------------------------------- */
     loadPinnedFromStorage() {
       if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
-        this.pinnedSet = new Set(
-          (window.PrescriptRealtimeSync.getPatients() || [])
-            .filter((p) => p && p.fixado === true && p.nome)
-            .map((p) => String(p.nome).trim().toUpperCase())
-        );
+        const nextSet = new Set();
+        (window.PrescriptRealtimeSync.getPatients() || []).forEach((p) => {
+          if (p && p.fixado === true) {
+            if (p.id) nextSet.add(String(p.id));
+            if (p.nome) nextSet.add(String(p.nome).trim().toUpperCase());
+          }
+        });
+        this.pinnedSet = nextSet;
+        return;
+      }
+      if (window.App && !window.App.isLoggedIn) {
+        this.pinnedSet = new Set();
         return;
       }
       try {
@@ -1228,16 +1294,24 @@
       }
     },
 
-    savePinnedToStorage(changedPatientName, nextPinned) {
+    savePinnedToStorage(patientOrKey, nextPinned) {
+      const patientObj = (patientOrKey && typeof patientOrKey === 'object')
+        ? patientOrKey
+        : this.patientsCache.find((p) => p.dbKey === patientOrKey || p.id === patientOrKey);
+      const dbKey = patientObj ? patientObj.dbKey : (typeof patientOrKey === 'string' ? patientOrKey : '');
+
       if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
-        if (changedPatientName) {
+        if (patientObj || dbKey) {
           window.PrescriptRealtimeSync.upsertPatient({
-            nome: changedPatientName,
+            id: patientObj?.pacienteId || undefined,
+            nome: patientObj?.name || dbKey,
+            prontuario: patientObj?.prontuario || undefined,
             pinned: Boolean(nextPinned)
           });
         }
         return;
       }
+      if (window.App && !window.App.isLoggedIn) return;
       try {
         localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify(Array.from(this.pinnedSet)));
       } catch (e) {}
@@ -1312,17 +1386,24 @@
         if (!cleanName) return;
 
         const cloudPat = window.PrescriptRealtimeSync?.isCloudActive?.()
-          ? window.PrescriptRealtimeSync.getPatientByName(cleanName)
+          ? (window.PrescriptRealtimeSync.getPatientByName(cleanName) ||
+             window.PrescriptRealtimeSync.getPatientByName(cleanName.replace(/\s*\[PRONT\.[^\]]*\]\s*$/i, '').trim()))
           : null;
         let cns = cloudPat?.cns ? String(cloudPat.cns) : '';
-        let birthDate = '';
+        let prontuario = cloudPat?.prontuario ? String(cloudPat.prontuario) : '';
+        const prontKeyMatch = cleanName.match(/\[PRONT\.\s*([^\]]+)\]/i);
+        if (!prontuario && prontKeyMatch) prontuario = prontKeyMatch[1].trim();
+        let pacienteId = cloudPat?.id ? String(cloudPat.id) : '';
+        let birthDate = cloudPat?.dataNascimento ? String(cloudPat.dataNascimento) : '';
         const recipes = [];
 
         records.forEach((rec, rawIdx) => {
           if (!rec || typeof rec !== 'object') return;
-          if (rec.status === 'cancelado' || rec.status === 'arquivado') return;
+          if (rec.status === 'cancelado' || rec.status === 'cancelada' || rec.status === 'arquivado') return;
           if (!this.canUserViewRecord(rec)) return;
           if (!cns && rec.cns) cns = String(rec.cns);
+          if (!prontuario && rec.prontuario) prontuario = String(rec.prontuario);
+          if (!pacienteId && rec.pacienteId) pacienteId = String(rec.pacienteId);
           if (!birthDate && (rec.birthDate || rec.nascimento)) birthDate = String(rec.birthDate || rec.nascimento);
 
           if (Array.isArray(rec.items) && rec.items.length > 0) {
@@ -1331,8 +1412,9 @@
             const unitLabel = rec.unitName
               ? String(rec.unitName).split(' Dr.')[0].split(' -')[0]
               : defaultUnitShort;
-            const docLabel = rec.doctorName
-              ? `Dr(a). ${toTitleCase(rec.doctorName).split(' ')[0]}`
+            const rawDoctor = rec.doctor || rec.doctorName || rec.medicoNome || '';
+            const docLabel = rawDoctor
+              ? (/^Dr/i.test(String(rawDoctor).trim()) ? String(rawDoctor).trim() : `Dr(a). ${toTitleCase(rawDoctor).split(' ')[0]}`)
               : defaultDoc;
 
             recipes.push({
@@ -1354,7 +1436,7 @@
         });
 
         const hasOnlyInactiveRecords = records.length > 0 && recipes.length === 0 &&
-          records.every((rec) => !rec || rec.status === 'cancelado' || rec.status === 'arquivado');
+          records.every((rec) => !rec || rec.status === 'cancelado' || rec.status === 'cancelada' || rec.status === 'arquivado');
         if (hasOnlyInactiveRecords) return;
 
         recipes.sort((a, b) => b.timestamp - a.timestamp);
@@ -1362,23 +1444,28 @@
         const firstRecipe = recipes[recipes.length - 1] || null;
         const id = `pat_${hashName(cleanName)}_${cleanName.length}`;
 
-        // Nome base sem sufixo de desambiguação se existir
-        const baseName = cleanName.replace(/\s*\(CNS[^)]*\)\s*$/i, '').trim();
+        // Nome base sem sufixos de desambiguação (CNS / PRONT.)
+        const baseName = cleanName
+          .replace(/\s*\(CNS[^)]*\)\s*$/i, '')
+          .replace(/\s*\[PRONT\.[^\]]*\]\s*$/i, '')
+          .trim();
         const displayName = toTitleCase(baseName);
 
         list.push({
           id,
+          pacienteId: pacienteId || '',
           dbKey,
           name: baseName,
           displayName,
           normalizedName: normalizeText(baseName),
           cns,
+          prontuario,
           birthDate,
           lastRecipeAt: lastRecipe ? lastRecipe.dateObj : null,
           lastTimestamp: lastRecipe ? lastRecipe.timestamp : 0,
           firstRecipeAt: firstRecipe ? firstRecipe.dateObj : null,
           totalRecipes: recipes.length,
-          pinned: this.pinnedSet.has(dbKey),
+          pinned: this.pinnedSet.has(dbKey) || (pacienteId && this.pinnedSet.has(pacienteId)) || Boolean(cloudPat?.fixado),
           recipes
         });
       });
@@ -1392,7 +1479,9 @@
         p.isHomonym = (nameCounts.get(p.normalizedName) || 0) > 1;
         if (p.isHomonym) {
           const digits = String(p.cns || '').replace(/\D/g, '');
-          if (digits.length >= 4) {
+          if (p.prontuario) {
+            p.disambigLabel = `Pront. ${p.prontuario}`;
+          } else if (digits.length >= 4) {
             p.disambigLabel = `CNS ••${digits.slice(-4)}`;
           } else if (p.birthDate) {
             p.disambigLabel = `Nasc. ${p.birthDate}`;
@@ -1471,6 +1560,56 @@
           this.setSearchQuery(options.patientName);
         }
       }
+    },
+
+    // T06.1: método close() explícito para módulos irmãos (ex.: Residências Terapêuticas)
+    close() {
+      if (this.activeView !== 'prescricao') {
+        this.isRenderingHistoryA4 = false;
+        this.switchView('prescricao');
+      } else {
+        document.querySelector('.preview-pane')?.classList.remove('is-history-preview', 'is-history-empty', 'is-mobile-fullscreen-preview');
+      }
+    },
+
+    // T06.6: limpeza integral de RAM, DOM e timers no logout (LGPD)
+    resetForLogout() {
+      clearTimeout(this.inactivityTimer);
+      clearTimeout(this.cnsRemaskTimer);
+      clearInterval(this.privacyElapsedTimer);
+      clearTimeout(this.searchTimer);
+      clearTimeout(this.scrollHideTimer);
+      clearTimeout(this.detailScrollTimer);
+      clearInterval(this._typeTimer);
+      this.inactivityTimer = null;
+      this.cnsRemaskTimer = null;
+      this.privacyElapsedTimer = null;
+      this._typeTimer = null;
+      this.isPrivacyLocked = false;
+      this.isRenderingHistoryA4 = false;
+      this.patientsCache = [];
+      this.filteredPatients = [];
+      this.flatRenderRows = [];
+      this.rowMemo?.clear?.();
+      this.pinnedSet?.clear?.();
+      this.undoSnapshot = null;
+      this.savedLivePrescription = null;
+      this.loadedHistoryMeta = null;
+      this._pendingLoadedCns = '';
+      this._pendingLoadedPatientKey = '';
+      this.selectedPatientId = null;
+      this.selectedRecipeId = null;
+      this.subView = 'patients';
+      this.searchQuery = '';
+      this.detailMedQuery = '';
+      this.clearLoadedHistoryLink();
+      ['pront-patients-listbox', 'pront-patient-card', 'pront-timeline-list'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = '';
+      });
+      document.body.classList.remove('pront-privacy-locked', 'prontuario-mobile-open');
+      this.close();
+      try { localStorage.removeItem(PINNED_STORAGE_KEY); } catch (_) {}
     },
 
     switchView(targetView) {
@@ -1985,6 +2124,11 @@
       viewport.style.height = `${totalHeight}px`;
 
       const renderWindow = () => {
+        const activeRow = document.activeElement && viewport.contains(document.activeElement)
+          ? document.activeElement.closest('.pront-patient-row[data-patient-id]')
+          : null;
+        const focusedPid = activeRow ? activeRow.dataset.patientId : null;
+
         const scrollTop = container.scrollTop;
         const viewH = container.clientHeight || 520;
         const overscan = 240;
@@ -2005,13 +2149,18 @@
           }
         }
         viewport.innerHTML = visibleHtml.join('');
+
+        if (focusedPid) {
+          const restored = viewport.querySelector(`.pront-patient-row[data-patient-id="${CSS.escape(focusedPid)}"]`);
+          if (restored) restored.focus({ preventScroll: true });
+        }
       };
 
       this._virtualRenderFn = renderWindow;
       renderWindow();
     },
 
-    /* Atualiza seleção de linha SEM re-renderizar a lista inteira */
+    /* Atualiza seleção de linha SEM re-renderizar a lista inteira (compatível com lista virtualizada > 100) */
     updateRowSelectionInPlace(newIdx) {
       const container = document.getElementById('pront-patients-listbox');
       if (!container) return;
@@ -2019,6 +2168,23 @@
       const p = this.filteredPatients[this.focusedPatientIndex];
       if (!p) return;
       this.selectedPatientId = p.id;
+
+      // Se a lista está virtualizada e a linha-alvo saiu do overscan, rola até ela e remonta a janela antes de focar
+      if (this.filteredPatients.length > VIRTUALIZAR_ACIMA_DE && Array.isArray(this.flatRenderRows)) {
+        let targetRow = container.querySelector(`.pront-patient-row[data-patient-id="${CSS.escape(p.id)}"]`);
+        if (!targetRow) {
+          const flatEntry = this.flatRenderRows.find((it) => it.type === 'row' && it.patient && it.patient.id === p.id);
+          if (flatEntry) {
+            const viewH = container.clientHeight || 520;
+            if (flatEntry.top < container.scrollTop) {
+              container.scrollTop = flatEntry.top;
+            } else if (flatEntry.top + flatEntry.height > container.scrollTop + viewH) {
+              container.scrollTop = Math.max(0, flatEntry.top + flatEntry.height - viewH);
+            }
+            if (typeof this._virtualRenderFn === 'function') this._virtualRenderFn();
+          }
+        }
+      }
 
       container.querySelectorAll('.pront-patient-row').forEach((row) => {
         const match = row.dataset.patientId === p.id;
@@ -2042,7 +2208,7 @@
       this.selectedPatientId = patient.id;
       this.subView = 'detail';
       if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
-        window.PrescriptRealtimeSync.subscribePatientPrescriptions(patient.dbKey, { pageSize: 50 });
+        window.PrescriptRealtimeSync.subscribePatientPrescriptions(patient.pacienteId || patient.dbKey, { pageSize: 50 });
       }
       if (window.PrescriptAudit && typeof window.PrescriptAudit.log === 'function') {
         window.PrescriptAudit.log('visualizou_prontuario', {
@@ -2194,10 +2360,16 @@
           }
         });
         cardEl.querySelector('#pront-card-pin-btn')?.addEventListener('click', () => {
-          const nextPinned = !this.pinnedSet.has(patient.dbKey);
-          if (nextPinned) this.pinnedSet.add(patient.dbKey);
-          else this.pinnedSet.delete(patient.dbKey);
-          this.savePinnedToStorage(patient.dbKey, nextPinned);
+          const pinKey = patient.pacienteId || patient.dbKey;
+          const nextPinned = !(this.pinnedSet.has(patient.dbKey) || (patient.pacienteId && this.pinnedSet.has(patient.pacienteId)));
+          if (nextPinned) {
+            this.pinnedSet.add(patient.dbKey);
+            if (patient.pacienteId) this.pinnedSet.add(patient.pacienteId);
+          } else {
+            this.pinnedSet.delete(patient.dbKey);
+            if (patient.pacienteId) this.pinnedSet.delete(patient.pacienteId);
+          }
+          this.savePinnedToStorage(patient, nextPinned);
           this.rebuildIndex();
           this.renderPatientDetail();
           this.renderPatientsList(false);
@@ -2242,6 +2414,14 @@
     renderRecipesTimeline(patient, withStagger = false) {
       const listEl = document.getElementById('pront-timeline-list');
       if (!listEl) return;
+
+      const AL = window.PrescriptAnimatedList;
+      const useAL = Boolean(AL && !AL.isDisabled());
+      const samePatient = this._lastTimelinePatientKey === patient.dbKey;
+      const prevTimelineRects = (useAL && !withStagger && samePatient)
+        ? AL.capturePositions(listEl, ':scope > .pront-recipe-card', (el) => el.getAttribute('data-recipe-id'))
+        : null;
+      this._lastTimelinePatientKey = patient.dbKey;
 
       const recipes = this.getFilteredPatientRecipes(patient);
       if (recipes.length === 0) {
@@ -2386,8 +2566,9 @@
       }).join('');
 
       // Paginação sob demanda Firestore (limit(50) + startAfter) para prontuários extensos
+      const cloudPatientRef = patient.pacienteId || patient.dbKey;
       const histMeta = window.PrescriptRealtimeSync?.isCloudActive?.()
-        ? window.PrescriptRealtimeSync.getPatientHistoryMeta(patient.dbKey)
+        ? window.PrescriptRealtimeSync.getPatientHistoryMeta(cloudPatientRef)
         : null;
       if (histMeta && histMeta.hasMore) {
         const loadMoreBtn = document.createElement('button');
@@ -2398,12 +2579,29 @@
         loadMoreBtn.addEventListener('click', async () => {
           loadMoreBtn.disabled = true;
           loadMoreBtn.textContent = 'Carregando prescrições…';
-          await window.PrescriptRealtimeSync.loadMorePatientPrescriptions(patient.dbKey, 50);
+          await window.PrescriptRealtimeSync.loadMorePatientPrescriptions(cloudPatientRef, 50);
         });
         listEl.appendChild(loadMoreBtn);
       }
 
-      if (withStagger && !prefersReducedMotion()) {
+      if (useAL) {
+        if (withStagger) {
+          AL.revealSequence(listEl, ':scope > .pront-recipe-card', {
+            delay: 55,
+            maxTotalMs: 460,
+            fromScale: 0.34,
+            maxAnimated: 8
+          });
+        } else if (prevTimelineRects && prevTimelineRects.size > 0) {
+          AL.playFlip(
+            listEl,
+            prevTimelineRects,
+            ':scope > .pront-recipe-card',
+            (el) => el.getAttribute('data-recipe-id'),
+            { staggerMs: 55, maxTotalMs: 420, fromScale: 0.28 }
+          );
+        }
+      } else if (withStagger && !prefersReducedMotion()) {
         listEl.querySelectorAll('.pront-recipe-card.is-stagger-in').forEach((card, i) => {
           let done = false;
           const finish = () => {
@@ -2525,6 +2723,10 @@
       const prevLastCount = App._lastItemCount;
       const prevPatient = App.DOM && App.DOM.patientInput ? App.DOM.patientInput.value : '';
       const prevObs = App.DOM && App.DOM.obsInput ? App.DOM.obsInput.value : '';
+      const prevExams = App.selectedExams;
+      const prevExamJust = App.examJustification;
+      const prevLmeData = App.lmeData;
+      const prevIncludeWard = App.includeWardSheet;
       const prevPage = App.currentPage;
 
       this.isRenderingHistoryA4 = true;
@@ -2540,6 +2742,10 @@
         ));
         App.items = normals;
         App._lastItemCount = normals.length;
+        App.selectedExams = new Set();
+        App.examJustification = '';
+        App.lmeData = null;
+        App.includeWardSheet = false;
         if (App.DOM && App.DOM.patientInput) App.DOM.patientInput.value = patient.displayName;
         if (App.DOM && App.DOM.obsInput) App.DOM.obsInput.value = recipe.obs || '';
         App.currentPage = 0;
@@ -2575,6 +2781,10 @@
         // Restaura imediatamente os dados da prescrição ativa em memória!
         App.items = prevItems;
         App._lastItemCount = prevLastCount;
+        App.selectedExams = prevExams;
+        App.examJustification = prevExamJust;
+        App.lmeData = prevLmeData;
+        App.includeWardSheet = prevIncludeWard;
         if (App.DOM && App.DOM.patientInput) App.DOM.patientInput.value = prevPatient;
         if (App.DOM && App.DOM.obsInput) App.DOM.obsInput.value = prevObs;
         App.currentPage = prevPage;
@@ -2646,6 +2856,7 @@
       const applyLoadedState = () => {
         App.items = nextItems;
         this._pendingLoadedCns = recipe.cns || patient.cns || '';
+        this._pendingLoadedPatientKey = patient.displayName || patient.name || '';
 
         if (App.DOM && App.DOM.obsInput) {
           if (strategy === 'adicionar' && App.DOM.obsInput.value.trim() && recipe.obs) {
@@ -2800,6 +3011,8 @@
 
     clearLoadedHistoryLink() {
       this.loadedHistoryMeta = null;
+      this._pendingLoadedCns = '';
+      this._pendingLoadedPatientKey = '';
       document.getElementById('prontuario-loaded-banner')?.classList.add('hidden');
     },
 
@@ -2875,9 +3088,11 @@
           records[recipe.rawIdx].status = 'cancelado';
           records[recipe.rawIdx].canceladoEm = new Date().toISOString();
         }
-        try {
-          localStorage.setItem('caps_pro_master_db', JSON.stringify(App.db));
-        } catch (e) {}
+        if (!window.PrescriptRealtimeSync?.isCloudActive?.() && !(window.App && !window.App.isLoggedIn)) {
+          try {
+            localStorage.setItem('caps_pro_master_db', JSON.stringify(App.db));
+          } catch (e) {}
+        }
         if (typeof App.syncToCloud === 'function') App.syncToCloud();
         window.PrescriptAudit?.log('cancelou_receita', {
           entidade: 'prescricao',
@@ -2885,18 +3100,20 @@
           detalhesResumidos: 'Receita cancelada via Soft Delete no painel de pacientes'
         });
 
-        // Log de auditoria LGPD (quem excluiu e quando — sem registrar nome do paciente)
-        try {
-          const auditRaw = localStorage.getItem(AUDIT_STORAGE_KEY);
-          const audit = auditRaw ? JSON.parse(auditRaw) : [];
-          audit.unshift({
-            recipeId: recipe.id,
-            patientHash: patient.id,
-            deletedBy: (App.currentProfile && (App.currentProfile.crm || App.currentProfile.name)) || 'local',
-            deletedAt: new Date().toISOString()
-          });
-          localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(audit.slice(0, 200)));
-        } catch (e) {}
+        // Log de auditoria LGPD (quem excluiu e quando — sem registrar nome do paciente, apenas em modo local autenticado)
+        if (!window.PrescriptRealtimeSync?.isCloudActive?.() && !(window.App && !window.App.isLoggedIn)) {
+          try {
+            const auditRaw = localStorage.getItem(AUDIT_STORAGE_KEY);
+            const audit = auditRaw ? JSON.parse(auditRaw) : [];
+            audit.unshift({
+              recipeId: recipe.id,
+              patientHash: patient.id,
+              deletedBy: (App.currentProfile && (App.currentProfile.crm || App.currentProfile.name)) || 'local',
+              deletedAt: new Date().toISOString()
+            });
+            localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(audit.slice(0, 200)));
+          } catch (e) {}
+        }
       }
 
       this.inlineConfirmRecipeId = null;
@@ -3418,6 +3635,8 @@
 
       // Rodapé "Novo paciente"
       document.getElementById('pront-btn-new-patient')?.addEventListener('click', () => {
+        this._pendingLoadedCns = '';
+        this._pendingLoadedPatientKey = '';
         this.clearLoadedHistoryLink();
         if (window.App) {
           window.App.items = [];
@@ -3429,18 +3648,35 @@
         setTimeout(() => document.getElementById('patient-name')?.focus(), 80);
       });
 
+      // Limpa _pendingLoadedCns sempre que o médico digitar/trocar manualmente o nome do paciente (T06.4)
+      const mainPatInput = document.getElementById('patient-name');
+      if (mainPatInput && !mainPatInput.__prontCnsClearBound) {
+        mainPatInput.__prontCnsClearBound = true;
+        const onPatManualEdit = () => {
+          if (this.isRenderingHistoryA4) return;
+          if (this._pendingLoadedPatientKey && normalizeText(mainPatInput.value) !== normalizeText(this._pendingLoadedPatientKey)) {
+            this._pendingLoadedCns = '';
+            this._pendingLoadedPatientKey = '';
+          }
+        };
+        mainPatInput.addEventListener('input', onPatManualEdit);
+        mainPatInput.addEventListener('change', onPatManualEdit);
+      }
+
       // Tela do paciente: voltar e fixar
       document.getElementById('pront-detail-back-btn')?.addEventListener('click', () => this.backToPatientsList());
       document.getElementById('pront-detail-pin-btn')?.addEventListener('click', () => {
         const patient = this.patientsCache.find((p) => p.id === this.selectedPatientId);
         if (!patient) return;
-        const nextPinned = !this.pinnedSet.has(patient.dbKey);
+        const nextPinned = !(this.pinnedSet.has(patient.dbKey) || (patient.pacienteId && this.pinnedSet.has(patient.pacienteId)));
         if (nextPinned) {
           this.pinnedSet.add(patient.dbKey);
+          if (patient.pacienteId) this.pinnedSet.add(patient.pacienteId);
         } else {
           this.pinnedSet.delete(patient.dbKey);
+          if (patient.pacienteId) this.pinnedSet.delete(patient.pacienteId);
         }
-        this.savePinnedToStorage(patient.dbKey, nextPinned);
+        this.savePinnedToStorage(patient, nextPinned);
         this.rebuildIndex();
         this.renderPatientDetail();
         this.renderPatientsList(false);
@@ -3798,6 +4034,8 @@
   function installPatientSuggestGuard() {
     const App = window.App;
     if (!App || typeof App.handleAutocomplete !== 'function') return;
+    // Só envolve após V2100 (#portal-suggestions-box) estar instalado — nunca carimba isPortalV2100 na função legada #suggestions-box
+    if (!App.handleAutocomplete.isPortalV2100) return;
     if (App.handleAutocomplete.__patientPortalGuarded) return;
 
     const orig = App.handleAutocomplete;

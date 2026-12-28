@@ -848,47 +848,53 @@ html body #app-interface #prescription-pro-sidebar #apple-search-master-wrap inp
 }
 
 html body #app-interface #prescription-pro-sidebar .apple-actions-group-v3 {
-  display: flex !important;
+  display: inline-flex !important;
   align-items: center !important;
-  gap: var(--s-2) !important;
-  margin-left: var(--s-2) !important;
+  gap: 2px !important;
+  margin-left: 6px !important;
+  flex-shrink: 0 !important;
 }
 
 html body #app-interface #prescription-pro-sidebar button#btn-voice-prescribe,
-html body #app-interface #prescription-pro-sidebar button#btn-fav-filter {
-  width: 32px !important;
-  min-width: 32px !important;
-  max-width: 32px !important;
-  height: 32px !important;
-  min-height: 32px !important;
-  max-height: 32px !important;
-  border-radius: 10px !important;
+html body #app-interface #prescription-pro-sidebar button#btn-fav-filter,
+html body #app-interface #prescription-pro-sidebar button#btn-open-custom-meds {
+  width: 28px !important;
+  min-width: 28px !important;
+  max-width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
+  border-radius: 8px !important;
   background: transparent !important;
-  border: 1px solid var(--border-rest) !important;
+  border: 1px solid transparent !important;
   box-shadow: none !important;
   color: var(--ink-secondary) !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   padding: 0 !important;
+  margin: 0 !important;
   transform: none !important;
   transition: all var(--dur-ui) var(--ease-spring) !important;
 }
 
 html body #app-interface #prescription-pro-sidebar button#btn-voice-prescribe:hover,
-html body #app-interface #prescription-pro-sidebar button#btn-fav-filter:hover {
+html body #app-interface #prescription-pro-sidebar button#btn-fav-filter:hover,
+html body #app-interface #prescription-pro-sidebar button#btn-open-custom-meds:hover {
   background: rgba(124,200,255,.12) !important;
-  border-color: rgba(124,200,255,.36) !important;
+  border-color: rgba(124,200,255,.32) !important;
   color: #ffffff !important;
 }
 
 html body #app-interface #prescription-pro-sidebar button#btn-voice-prescribe:active,
-html body #app-interface #prescription-pro-sidebar button#btn-fav-filter:active {
-  transform: scale(0.98) !important;
+html body #app-interface #prescription-pro-sidebar button#btn-fav-filter:active,
+html body #app-interface #prescription-pro-sidebar button#btn-open-custom-meds:active {
+  transform: scale(0.96) !important;
 }
 
 html body #app-interface #prescription-pro-sidebar button#btn-voice-prescribe:focus-visible,
-html body #app-interface #prescription-pro-sidebar button#btn-fav-filter:focus-visible {
+html body #app-interface #prescription-pro-sidebar button#btn-fav-filter:focus-visible,
+html body #app-interface #prescription-pro-sidebar button#btn-open-custom-meds:focus-visible {
   outline: none !important;
   box-shadow: var(--focus-glow) !important;
 }
@@ -3187,22 +3193,22 @@ html body #app-interface #prescription-pro-sidebar #custom-poso-switch-bar.custo
   display: none !important;
 }
 
-html body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link {
+html body #app-interface #prescription-pro-sidebar #custom-poso-toggle-link.custom-poso-link {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 6px !important;
-  height: 24px !important;
-  min-height: 24px !important;
+  gap: 5px !important;
+  height: 20px !important;
+  min-height: 20px !important;
   padding: 0 var(--s-2) !important;
   margin: 0 !important;
-  border-radius: 8px !important;
+  border-radius: 999px !important;
   background: transparent !important;
   border: 1px solid transparent !important;
   box-shadow: none !important;
   color: rgba(124, 200, 255, 0.78) !important;
   font-family: inherit !important;
-  font-size: 12px !important;
+  font-size: 11px !important;
   line-height: 16px !important;
   font-weight: 500 !important;
   letter-spacing: 0 !important;
@@ -3212,13 +3218,13 @@ html body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.cus
   transition: all var(--dur-ui) var(--ease-spring) !important;
 }
 
-html body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link svg {
+html body #app-interface #prescription-pro-sidebar #custom-poso-toggle-link.custom-poso-link svg {
   display: block !important;
   flex-shrink: 0 !important;
   opacity: 0.85 !important;
 }
 
-html body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link:hover {
+html body #app-interface #prescription-pro-sidebar #custom-poso-toggle-link.custom-poso-link:hover {
   background: rgba(124, 200, 255, 0.10) !important;
   border-color: rgba(124, 200, 255, 0.24) !important;
   color: var(--ink-strong) !important;
@@ -3226,15 +3232,15 @@ html body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.cus
   transform: none !important;
 }
 
-html body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link:hover svg {
+html body #app-interface #prescription-pro-sidebar #custom-poso-toggle-link.custom-poso-link:hover svg {
   opacity: 1 !important;
 }
 
-html body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link:active {
+html body #app-interface #prescription-pro-sidebar #custom-poso-toggle-link.custom-poso-link:active {
   transform: scale(0.98) !important;
 }
 
-html body #app-interface #prescription-pro-sidebar a#custom-poso-toggle-link.custom-poso-link:focus-visible {
+html body #app-interface #prescription-pro-sidebar #custom-poso-toggle-link.custom-poso-link:focus-visible {
   outline: none !important;
   box-shadow: var(--focus-glow) !important;
 }

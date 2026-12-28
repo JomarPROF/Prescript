@@ -35,6 +35,12 @@
     try { return win.matchMedia(q); } catch (e) { return { matches: false, addEventListener: function () {} }; }
   }
   var mqReduceMotion = media('(prefers-reduced-motion: reduce)');
+  function isReducedMotionNow() {
+    if (win.PrescriptMotion && typeof win.PrescriptMotion.isReduced === 'function') {
+      return win.PrescriptMotion.isReduced();
+    }
+    return mqReduceMotion.matches;
+  }
   var mqReduceTransparency = media('(prefers-reduced-transparency: reduce)');
   var mqMoreContrast = media('(prefers-contrast: more)');
   var mqDark = media('(prefers-color-scheme: dark)');
@@ -176,7 +182,7 @@
     this.stiffness = cfg.stiffness || 300; this.damping = cfg.damping || 26; this.mass = cfg.mass || 1;
     this.precision = cfg.precision || 0.001;
   }
-  Spring.prototype.to = function (t) { this.target = t; if (mqReduceMotion.matches) this.set(t); return this; };
+  Spring.prototype.to = function (t) { this.target = t; if (isReducedMotionNow()) this.set(t); return this; };
   Spring.prototype.set = function (v) { this.value = this.target = v; this.velocity = 0; return this; };
   Spring.prototype.step = function (dt) {
     var n = Math.ceil(dt * 240), h = dt / n;
@@ -576,11 +582,11 @@
   Glass.prototype.decideMode = function () {
     var m = this.opts.mode;
     if (this.el.parentElement && this.el.parentElement.closest(GROUP_SELECTOR)) return 'member';
-    if (m === 'backdrop') return supports.backdropRefraction ? 'backdrop' : 'fallback';
+    // T09.13: respeita prefers-reduced-transparency / prefers-contrast ANTES do modo backdrop
     if (mqReduceTransparency.matches || mqMoreContrast.matches) return 'fallback';
+    if (m === 'fallback') return 'fallback';
     var sceneEl = this.el.parentElement && this.el.parentElement.closest('.lg-scene, [data-glass-scene]');
     var canScene = !!(sceneEl && findBackdrop(sceneEl));
-    if (m === 'fallback') return 'fallback';
     if (m === 'backdrop') return supports.backdropRefraction ? 'backdrop' : (canScene ? 'scene' : 'fallback');
     if (m === 'scene') return canScene ? 'scene' : (supports.backdropRefraction ? 'backdrop' : 'fallback');
     if (supports.backdropRefraction) return 'backdrop';
@@ -719,7 +725,7 @@
     this._move = function (e) {
       if (!start) return;
       glowAt(e);
-      if (mqReduceMotion.matches || node.classList.contains('lg-draggable')) return;
+      if (isReducedMotionNow() || node.classList.contains('lg-draggable')) return;
       sp.x.to(soft(e.clientX - start.x)); sp.y.to(soft(e.clientY - start.y));
     };
     this._up = function () {
@@ -728,12 +734,14 @@
       sp.s.to(1); sp.p.to(0); sp.x.to(0); sp.y.to(0);
       animate(tick);
     };
+    this._keydown = function (e) { if (e.key === ' ' || e.key === 'Enter') { sp.s.to(1.04); sp.p.to(0.6); animate(tick); } };
+    this._keyup = function () { sp.s.to(1); sp.p.to(0); animate(tick); };
     node.addEventListener('pointerdown', this._down);
     win.addEventListener('pointermove', this._move, { passive: true });
     win.addEventListener('pointerup', this._up);
     win.addEventListener('pointercancel', this._up);
-    node.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { sp.s.to(1.04); sp.p.to(0.6); animate(tick); } });
-    node.addEventListener('keyup', function () { sp.s.to(1); sp.p.to(0); animate(tick); });
+    node.addEventListener('keydown', this._keydown);
+    node.addEventListener('keyup', this._keyup);
   };
 
   Glass.prototype.destroy = function () {
@@ -747,6 +755,8 @@
       win.removeEventListener('pointermove', this._move);
       win.removeEventListener('pointerup', this._up);
       win.removeEventListener('pointercancel', this._up);
+      if (this._keydown) this.el.removeEventListener('keydown', this._keydown);
+      if (this._keyup) this.el.removeEventListener('keyup', this._keyup);
     }
     this.el.classList.remove('lg-ready', 'lg-interactive');
     this.el.removeAttribute('data-lg-mode');

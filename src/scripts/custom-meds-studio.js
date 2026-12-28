@@ -457,7 +457,7 @@
         if (!wordTokens.every((w) => cNorm.includes(w))) continue;
         let score = 10;
         if (numTokens.length > 0) {
-          if (!numTokens.every((n) => new RegExp(`\\b${n}\\b`).test(cNorm))) continue;
+          if (!numTokens.every((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(cNorm))) continue;
           score += 20;
         }
         if (cNorm.startsWith(wordTokens[0])) score += 5;
@@ -572,15 +572,28 @@
       }
     },
 
+    getProfileStorageKey() {
+      const prof = global.App?.currentProfile;
+      const uid = global.App?.userUID || (prof && (prof.id || prof.crm || prof.name));
+      if (!uid) return STORAGE_KEY;
+      const safeId = String(uid).toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 48);
+      return `${STORAGE_KEY}_${safeId}`;
+    },
+
     loadAll() {
       if (global.PrescriptRealtimeSync?.isCloudActive?.()) {
         this.applyRemoteItems(global.PrescriptRealtimeSync.getMyMedications() || []);
         return;
       }
+      if (global.App && !global.App.isLoggedIn) {
+        this.items = [];
+        return;
+      }
       const merged = new Map();
+      const profKey = this.getProfileStorageKey();
       let hasLocalStudioKey = false;
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(profKey) ?? (profKey !== STORAGE_KEY ? localStorage.getItem(STORAGE_KEY) : null);
         if (raw !== null) {
           hasLocalStudioKey = true;
           const arr = JSON.parse(raw);
@@ -588,23 +601,21 @@
             arr.forEach((m) => {
               if (m && (m.displayName || m.name)) {
                 const rec = this.normalizeRecord(m);
-                merged.set(norm(rec.name), rec);
+                // T08.4: indexa por id para preservar duplicatas intencionais (_allowDuplicate) no reload offline
+                merged.set(rec.id, rec);
               }
             });
           }
         }
       } catch (e) {}
 
-      // Só importa de App.config.customMeds na primeira migração (ou itens novos criados em Configurações) sem ressuscitar itens excluídos
+      // Só importa de App.config.customMeds na primeira migração sem ressuscitar itens excluídos
       const appMeds = global.App?.config?.customMeds;
       if (!hasLocalStudioKey && Array.isArray(appMeds)) {
         appMeds.forEach((m) => {
           if (m && (m.displayName || m.name)) {
-            const key = norm(m.name || m.displayName);
-            const ex = merged.get(key);
-            if (!ex || (m.usageMode && (!ex.updatedAt || (m.updatedAt || 0) >= ex.updatedAt))) {
-              merged.set(key, this.normalizeRecord(m));
-            }
+            const rec = this.normalizeRecord(m);
+            if (!merged.has(rec.id)) merged.set(rec.id, rec);
           }
         });
       }
@@ -622,8 +633,8 @@
       if (this.items.length !== before) {
         if (global.PrescriptRealtimeSync?.isCloudActive?.()) {
           global.PrescriptRealtimeSync.archiveMyMedication(removedItem.id);
-        } else {
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.items)); } catch (e) {}
+        } else if (!(global.App && !global.App.isLoggedIn)) {
+          try { localStorage.setItem(this.getProfileStorageKey(), JSON.stringify(this.items)); } catch (e) {}
         }
         this.updateSidebarCounter();
         if (this.isOpen) {
@@ -690,7 +701,9 @@
         this.updateSidebarCounter();
         return;
       }
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.items)); } catch (e) {}
+      if (!(global.App && !global.App.isLoggedIn)) {
+        try { localStorage.setItem(this.getProfileStorageKey(), JSON.stringify(this.items)); } catch (e) {}
+      }
       this.syncToAppConfig(true);
       this.updateSidebarCounter();
     },
@@ -779,11 +792,35 @@
       return true;
     },
 
-    addDirectlyToPrescription(medRecord) {
-      if (!medRecord || !global.App) return;
+    async addDirectlyToPrescription(medRecord) {
+      if (!medRecord || !global.App) return false;
       const poso = buildPrescriptionPoso(medRecord);
       const usage = buildPackDisplay(medRecord);
       const form = getFormMeta(medRecord.formKey, medRecord.type);
+
+      // Verificação de sobredosagem com o motor farmacotécnico canônico (respeitando gotas, mL, ampolas e intervalos)
+      if (typeof App.checkOverdose === 'function' && (medRecord.usageMode === 'mtn' || medRecord.usageMode === 'interval')) {
+        const unitNorm = form.unitSing ? String(form.unitSing).toLowerCase() : '';
+        let odM = 0, odT = 0, odN = 0;
+        const odMeta = { unit: unitNorm };
+        if (medRecord.usageMode === 'mtn') {
+          odM = Number(medRecord.m) || 0;
+          odT = Number(medRecord.t) || 0;
+          odN = Number(medRecord.n) || 0;
+        } else if (medRecord.usageMode === 'interval') {
+          odM = Number(medRecord.dose) || 0;
+          const iv = Number(medRecord.intervalValue) || 0;
+          if (medRecord.intervalUnit === 'dias') {
+            odT = iv;
+            odMeta.intervalDays = iv;
+          } else if (iv > 0) {
+            odMeta.freq = iv;
+          }
+        }
+        const isSafe = await App.checkOverdose(medRecord.name, odM, odT, odN, form.type, odMeta);
+        if (!isSafe) return false;
+      }
+
       const rawData = {
         qty: medRecord.packType === 'Uso contínuo' ? 0 : (medRecord.packQty || 1),
         type: medRecord.usageMode === 'mtn' ? form.type : 'CUSTOM_POSO',
@@ -797,7 +834,8 @@
       const stored = this.items.find((x) => x.id === medRecord.id);
       if (stored) {
         stored.useCount = (stored.useCount || 0) + 1;
-        this.persist();
+        // T08.7: passa stored para persistir useCount também no Firestore
+        this.persist(stored);
       }
 
       if (typeof App.addItem === 'function') {
@@ -808,6 +846,7 @@
           if (prescPane && prescPane.hidden) App.focusPrescription();
         }
       }
+      return true;
     },
 
     /* ---------------- DENSIDADE ADAPTATIVA POR ALTURA DO EDITOR ---------------- */
@@ -1524,7 +1563,8 @@
       if (idx === -1) return;
       if (global.PrescriptRealtimeSync?.isCloudActive?.() && !global.PrescriptRealtimeSync.assertOnlineForWrite().ok) return;
       const removed = this.items[idx];
-      this.lastDeleted = { item: removed, index: idx };
+      const deletedEntry = { item: removed, index: idx };
+      this.lastDeleted = deletedEntry;
       this.items.splice(idx, 1);
 
       // Remove dos favoritos do App caso estivesse marcada
@@ -1557,25 +1597,31 @@
         this.renderPreviewLens(false);
       }
       this.renderFooter();
-      this.showUndoToast(removed.displayName);
+      this.showUndoToast(deletedEntry);
     },
 
-    showUndoToast(name) {
+    showUndoToast(deletedEntry) {
+      const entry = (deletedEntry && deletedEntry.item) ? deletedEntry : this.lastDeleted;
+      if (!entry || !entry.item) return;
+      const name = entry.item.displayName || entry.item.name || 'Medicação';
       const notify = global.PrescriptNotify || global.App?.showNotification;
       if (typeof notify === 'function') {
         notify(`"${name}" removida.`, 'info', {
           actionLabel: 'Desfazer',
           duration: 6000,
           onAction: () => {
-            if (this.lastDeleted) {
-              const restored = this.lastDeleted.item;
-              this.items.splice(this.lastDeleted.index, 0, restored);
-              this.lastDeleted = null;
-              this.persist(restored);
-              this.renderHeader();
-              this.renderLibrary();
-              this.renderFooter();
+            if (global.PrescriptRealtimeSync?.isCloudActive?.() && !global.PrescriptRealtimeSync.assertOnlineForWrite('Sem conexão para desfazer a exclusão.').ok) {
+              return;
             }
+            const restored = entry.item;
+            if (this.items.some((x) => x.id === restored.id)) return;
+            const insertAt = Math.min(Math.max(0, entry.index), this.items.length);
+            this.items.splice(insertAt, 0, restored);
+            if (this.lastDeleted === entry) this.lastDeleted = null;
+            this.persist(restored);
+            this.renderHeader();
+            this.renderLibrary();
+            this.renderFooter();
           }
         });
       }
@@ -2816,24 +2862,43 @@
       anim.onfinish = () => { flyer.remove(); if (onDone) onDone(); };
     },
 
-    useWithArcFlight(record, sourceRowEl) {
+    async useWithArcFlight(record, sourceRowEl) {
       const targetList = document.getElementById('ui-items-list') || document.getElementById('card-items');
       const src = sourceRowEl || document.getElementById('cm-paper-strip');
-      this.addDirectlyToPrescription(record);
+      const added = await this.addDirectlyToPrescription(record);
+      if (!added) return;
       this.close(false);
       this.flyArcFromLens(src, targetList, record.displayName, 360, () => {
         document.getElementById('med-search')?.focus();
       });
     },
 
-    handleSave(andUseNow) {
+    async handleSave(andUseNow) {
       const displayName = (this.draft.displayName || '').trim();
       if (!displayName) {
         this.triggerNameError('Informe o nome do medicamento para salvar');
         return;
       }
       if (this.draft.usageMode === 'custom' && !(this.draft.customText || '').trim()) {
+        this.triggerNameError('Informe o texto da posologia antes de salvar');
         document.getElementById('cm-custom-text')?.focus();
+        return;
+      }
+      // T08.4: impede salvar/prescrever medicação sem posologia no modo Pelo dia (0-0-0) ou Intervalo zerado
+      if (this.draft.usageMode === 'mtn') {
+        const totalMtn = (Number(this.draft.m) || 0) + (Number(this.draft.t) || 0) + (Number(this.draft.n) || 0);
+        if (totalMtn <= 0) {
+          this.triggerNameError('Defina ao menos uma dose (Manhã, Tarde ou Noite) antes de salvar');
+          return;
+        }
+      } else if (this.draft.usageMode === 'interval') {
+        if ((Number(this.draft.dose) || 0) <= 0 || (Number(this.draft.intervalValue) || 0) <= 0) {
+          this.triggerNameError('Informe a dose e o intervalo válidos antes de salvar');
+          return;
+        }
+      }
+      if (!buildPrescriptionPoso(this.draft).trim()) {
+        this.triggerNameError('Posologia incompleta. Preencha a forma de uso antes de salvar.');
         return;
       }
 
@@ -2875,10 +2940,11 @@
       const lensEl = document.getElementById('cm-paper-strip') || document.getElementById('cm-preview-lens');
 
       if (andUseNow) {
+        const added = await this.addDirectlyToPrescription(record);
+        if (!added) return;
         this.editingId = '';
         this.draft = createEmptyDraft('');
         this.takeSnapshot();
-        this.addDirectlyToPrescription(record);
         const targetList = document.getElementById('ui-items-list') || document.getElementById('card-items');
         this.close(false);
         this.flyArcFromLens(lensEl, targetList, record.displayName, 380, () => {

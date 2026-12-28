@@ -2920,3 +2920,15 @@ html[data-theme="classic-light"] .cm-hdr-btn { color: #475569 !important; }
   .cm-footer-right { width: 100% !important; min-width: 0 !important; }
   .cm-footer .cm-btn-primary { width: 100% !important; }
 }
+
+/* T10.25: bloqueio explícito na impressão para overlays/popovers/toasts do estúdio */
+@media print {
+  #custom-meds-backdrop,
+  #custom-meds-modal,
+  .cm-popover,
+  .cm-arc-flyer,
+  .cm-undo-toast {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}

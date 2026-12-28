@@ -247,3 +247,99 @@ test('Regressão: escala compacta 90% fluida multi-resolução sem distorção d
   assert.match(css, /--pane-left-exp:\s*calc\(/, 'Margem da prévia deve ser derivada das variáveis dos painéis');
   assert.match(pz, /data-ui-scale.*compact/);
 });
+
+test('Regressão: Modo PC Fraco (low-spec) desativa efeitos pesados sem afetar impressão', () => {
+  const html = readSrc('index.html');
+  const css = readSrc('src/styles/low-spec-mode.css');
+  const settings = readSrc('src/scripts/settings-pro.js');
+
+  assert.match(html, /window\.PrescriptGraphics\s*=\s*\{/);
+  assert.match(html, /id="btn-login-low-spec"/);
+  assert.match(html, /low-spec-mode\.css/);
+  assert.match(css, /@media screen\s*\{/);
+  assert.ok(!/@media\s+print\s*\{/.test(css), 'Modo PC Fraco não deve alterar @media print');
+  assert.match(css, /html\[data-low-spec="true"\]\s*\*/);
+  assert.match(css, /backdrop-filter:\s*none\s*!important/);
+  assert.match(settings, /sp-seg-gpu-mode/);
+});
+
+test('Regressão: card de login mantém altura fixa (0px de salto) no retorno ao menu inicial', () => {
+  const html = readSrc('index.html');
+  const introCss = readSrc('src/styles/prescript-intro.css');
+  const skelJs = readSrc('src/scripts/prescript-skeleton.js');
+
+  assert.match(html, /id="lgpd-login-institutional-note"[^>]*class="lgpd-login-institutional-note morph-item-a"/);
+  assert.match(introCss, /aspect-ratio:\s*500\s*\/\s*164/);
+  assert.match(skelJs, /m\.addEl\('#lgpd-login-institutional-note'/);
+});
+
+test('Regressão: Configurações enxutas sem controles placebo e com todas as opções conectadas', () => {
+  const settings = readSrc('src/scripts/settings-pro.js');
+  const script = readSrc('src/scripts/script.js');
+  const lote = readSrc('src/scripts/lote-pro.js');
+  const dados = readSrc('src/scripts/dados.js');
+  const styles = readSrc('src/styles/styles.css');
+  const pz = readSrc('src/scripts/preview-zoom.js');
+
+  // Controles mortos/redundantes removidos
+  for (const deadId of ['sp-cfg-blur', 'sp-cfg-sounds', 'sp-cfg-doctel', 'sp-cfg-docfooter', 'sp-sig-blend-mode', 'sp-cfg-dividerlines', 'sp-cfg-pagenums', 'sp-cfg-lockhidden', 'pane-tab-interacao', 'pane-tab-lme', 'pane-tab-custom-meds', 'pane-tab-backup']) {
+    assert.ok(!settings.includes(deadId), `Controle/aba obsoleta ainda presente em settings-pro.js: ${deadId}`);
+  }
+  // Nova aba Segurança, PIN & LGPD + aliases de compatibilidade
+  assert.match(settings, /id:\s*'tab-seguranca'/);
+  assert.match(settings, /sp-btn-open-lgpd-pin/);
+  assert.match(settings, /sp-btn-open-lgpd-terms/);
+  assert.match(settings, /sp-btn-lock-now/);
+  assert.match(settings, /LEGACY_TAB_ALIASES/);
+  assert.match(settings, /app\.syncToCloud\(\)/);
+  assert.match(settings, /function getPendingCriticalSections\(\)/);
+  assert.match(settings, /if \(criticalSections\.length > 0 && window\.PrescriptAdminGuard\)/);
+
+  // Correções reais nos módulos de destino
+  assert.match(dados, /"shortcutLote":\s*"B"/);
+  assert.match(script, /rawLoteKey === 'l' \? 'b' : rawLoteKey/);
+  assert.match(lote, /cerebrum_lote_autoclean/);
+  assert.match(script, /cerebrum_sig_size/);
+  assert.match(script, /cerebrum_sig_opacity/);
+  assert.match(script, /cerebrum_sig_align/);
+  assert.match(script, /cerebrum_copy_format/);
+  assert.match(script, /cerebrum_copy_datetime/);
+  assert.match(script, /cerebrum_post_print/);
+  assert.match(styles, /body\.sp-hide-header-print \.header-mini/);
+  assert.match(styles, /body\.sp-hide-footer-print \.footer-mini/);
+  assert.match(pz, /pz_unlock_default/);
+});
+
+test('Regressão: AnimatedList (spring 350/40 + FLIP) integrado em Receita, Notificações/Toasts e Histórico', () => {
+  const html = readSrc('index.html');
+  const alJs = readSrc('src/scripts/animated-list.js');
+  const alCss = readSrc('src/styles/animated-list.css');
+  const toastJs = readSrc('src/scripts/unified-notifications.js');
+  const notifJs = readSrc('src/scripts/notifications-center.js');
+  const prontJs = readSrc('src/scripts/prontuario-panel.js');
+
+  assert.match(html, /animated-list\.css/);
+  assert.match(html, /animated-list\.js/);
+  assert.match(alJs, /SPRING_STIFFNESS\s*=\s*350/);
+  assert.match(alJs, /SPRING_DAMPING\s*=\s*40/);
+  assert.match(alJs, /isLowSpec/);
+  assert.match(alJs, /prefers-reduced-motion:\s*reduce/);
+  assert.match(alCss, /@media print/);
+  assert.match(toastJs, /PrescriptAnimatedList/);
+  assert.match(toastJs, /AL\.flipElements/);
+  assert.match(notifJs, /PrescriptAnimatedList/);
+  assert.match(notifJs, /AL\.revealSequence/);
+  assert.match(prontJs, /PrescriptAnimatedList/);
+  assert.match(prontJs, /prevTimelineRects/);
+});
+
+test('Regressão: remover item individual da receita nunca apaga #patient-name (apenas Excluir tudo limpa paciente)', () => {
+  const script = readSrc('src/scripts/script.js');
+  const prontJs = readSrc('src/scripts/prontuario-panel.js');
+  const swipeJs = readSrc('src/scripts/rx-swipe-item.js');
+
+  assert.doesNotMatch(script, /if \(this\._lastItemCount > 0 && currentCount === 0[\s\S]{0,420}getElementById\('patient-name'\)/);
+  assert.match(prontJs, /confirmClearListInline\(\{silent=false,\s*clearPatient=true\}=\{\}\)/);
+  assert.match(swipeJs, /clearedPatient:true/);
+  assert.doesNotMatch(swipeJs, /toast\.className\s*=\s*['"]rx-undo['"]/);
+});

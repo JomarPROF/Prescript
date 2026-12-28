@@ -3527,6 +3527,15 @@ body.theme-light .ios-slider {
         visibility: hidden !important;
     }
 
+    /* Ocultar cabeçalho / rodapé na impressão (papel já pré-timbrado, preserva margens) */
+    body.sp-hide-header-print .header-mini {
+        visibility: hidden !important;
+    }
+
+    body.sp-hide-footer-print .footer-mini {
+        visibility: hidden !important;
+    }
+
     #app-interface>*:not(.preview-pane) {
         display: none !important;
     }
@@ -3573,7 +3582,11 @@ body.theme-light .ios-slider {
         visibility: visible !important;
     }
 
-    #preview-container .hidden,
+    /* T10.6: restringe revelação na impressão apenas às folhas diretas de #preview-container */
+    #preview-container > .a4-page.hidden,
+    #preview-container > .lme-bg-page.hidden,
+    #preview-container > .a4-page-pro.hidden,
+    #preview-container > .ward-print-wrapper.hidden,
     .a4-page.hidden,
     .lme-bg-page.hidden,
     .a4-page-pro.hidden,
@@ -6099,12 +6112,11 @@ body.theme-pro-blue .dose-grid-inj input[type="number"]:focus {
    🚀 AJUSTE FINO: ALINHANDO MICROFONE E A ESTRELA (LADO A LADO)
    ========================================================================== */
 
-/* Pega o microfone E o elemento que está colado logo depois dele (A Estrela) */
+/* Pega o microfone E o elemento que está colado logo depois dele (A Estrela) — T10.21: alinhado em top: 0 */
 #btn-voice-prescribe,
 #btn-voice-prescribe+* {
     position: relative !important;
-    top: -10px !important;
-    /* 👈 Ajuste aqui para subir ou descer os dois juntos */
+    top: 0 !important;
 
     height: 56px !important;
     width: 56px !important;
@@ -10510,6 +10522,15 @@ body.theme-oled .pro-section-patient {
     .pz-frame {
         display: none !important;
         opacity: 0 !important;
+        visibility: hidden !important;
+    }
+
+    /* Ocultar cabeçalho / rodapé na impressão (papel já pré-timbrado, preserva margens) */
+    body.sp-hide-header-print .header-mini {
+        visibility: hidden !important;
+    }
+
+    body.sp-hide-footer-print .footer-mini {
         visibility: hidden !important;
     }
 

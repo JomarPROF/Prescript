@@ -1602,9 +1602,9 @@ function sync() {
     return;
   }
   if (attempted || screen.matches('.is-closing, .rx-quick')) return;
-  // Em renderização puramente por software (SwiftShader/Microsoft Basic Render), usa o fundo topográfico CSS 60fps
-  // para evitar congelar a transição de login por 2–3 segundos
-  if ((window.PrescriptGraphics && window.PrescriptGraphics.isSoftwareGpu()) ||
+  // Em Modo PC Fraco ou renderização puramente por software (SwiftShader/Microsoft Basic Render),
+  // pula o WebGL2 3D e usa o fundo topográfico CSS leve para manter 60fps sem congelar
+  if ((window.PrescriptGraphics && (window.PrescriptGraphics.isLowSpec() || window.PrescriptGraphics.isSoftwareGpu())) ||
       (navigator.hardwareConcurrency && navigator.hardwareConcurrency < 2) ||
       (navigator.deviceMemory && navigator.deviceMemory < 2) ||
       navigator.connection?.saveData) return;

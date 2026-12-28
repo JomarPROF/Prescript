@@ -27,8 +27,9 @@ function loadLocalEnvFile(fileName) {
     });
   } catch {}
 }
-loadLocalEnvFile('.env');
+// Carrega .env.local ANTES de .env para que overrides locais prevaleçam sobre valores vazios/padrão de .env
 loadLocalEnvFile('.env.local');
+loadLocalEnvFile('.env');
 
 const firebaseConfigHandler = require('./api/firebase-config.js');
 const aiGeminiHandler = require('./api/ai-gemini.js');
@@ -55,6 +56,10 @@ const BLOCKED_STATIC = new Set([
   'package.json',
   'package-lock.json',
   'firestore.rules',
+  'firestore.indexes.json',
+  'firebase.json',
+  'vercel.json',
+  'auditoria-funcional.cjs',
   '.env',
   '.env.local',
   '.env.example',
@@ -74,11 +79,19 @@ const CSP_VALUE = [
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "object-src 'none'",
-  "base-uri 'self'"
+  "base-uri 'self'",
+  "form-action 'self'"
 ].join('; ');
 
 const server = http.createServer((req, res) => {
-  const cleanPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  let cleanPath;
+  try {
+    cleanPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.end('400 Bad Request');
+    return;
+  }
 
   if (cleanPath === '/api/firebase-config') {
     firebaseConfigHandler(req, res);
@@ -120,13 +133,16 @@ const server = http.createServer((req, res) => {
   // Bloqueia path traversal, dotfiles, diretórios restritos e arquivos sensíveis
   const baseName = path.basename(filePath).toLowerCase();
   const ext = path.extname(filePath).toLowerCase();
-  const blockedDir = /^(?:api|docs|scripts|scratch|_quarentena_revisao|\.git|\.agents|\.restore_points)(?:\/|$)/i.test(relFromRoot);
+  const blockedDir = /^(?:api|docs|scripts|scratch|tests|freefall|node_modules|_quarentena_revisao|\.git|\.agents|\.restore_points)(?:\/|$)/i.test(relFromRoot);
+  const hasHiddenSegment = relFromRoot.split('/').some((seg) => seg.startsWith('.'));
+  const isCredentialJson = /serviceaccount|firebase-adminsdk/i.test(baseName) && ext === '.json';
   if (
     !filePath.startsWith(ROOT_DIR) ||
     relFromRoot.startsWith('..') ||
-    baseName.startsWith('.') ||
+    hasHiddenSegment ||
     BLOCKED_STATIC.has(baseName) ||
     BLOCKED_EXT.has(ext) ||
+    isCredentialJson ||
     blockedDir
   ) {
     res.writeHead(403, { 'Content-Type': 'text/plain', 'X-Robots-Tag': 'noindex, nofollow, noarchive' });
@@ -149,12 +165,31 @@ const server = http.createServer((req, res) => {
     }
 
     const finalPath = stats.isDirectory() ? path.join(filePath, 'index.html') : filePath;
+    const pipeSafe = (stream) => {
+      stream.on('error', () => {
+        if (!res.headersSent) {
+          res.writeHead(500, { 'Content-Type': 'text/plain' });
+        }
+        res.end('500 Read Error');
+      });
+      stream.pipe(res);
+    };
 
     const range = req.headers.range;
     if (range && (ext === '.mp4' || ext === '.webm')) {
-      const parts = range.replace(/bytes=/, '').split('-');
-      const start = parseInt(parts[0], 10);
-      const end = parts[1] ? parseInt(parts[1], 10) : stats.size - 1;
+      const mRange = /^bytes=(\d+)-(\d*)$/.exec(String(range).trim());
+      if (!mRange) {
+        res.writeHead(416, { 'Content-Range': `bytes */${stats.size}` });
+        res.end();
+        return;
+      }
+      const start = parseInt(mRange[1], 10);
+      const end = mRange[2] ? parseInt(mRange[2], 10) : stats.size - 1;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end >= stats.size || start > end) {
+        res.writeHead(416, { 'Content-Range': `bytes */${stats.size}` });
+        res.end();
+        return;
+      }
       const chunkSize = (end - start) + 1;
       const stream = fs.createReadStream(finalPath, { start, end });
       res.writeHead(206, {
@@ -163,7 +198,7 @@ const server = http.createServer((req, res) => {
         'Content-Length': chunkSize,
         'Content-Type': contentType
       });
-      stream.pipe(res);
+      pipeSafe(stream);
     } else {
       const headers = {
         'Content-Type': contentType,
@@ -180,11 +215,12 @@ const server = http.createServer((req, res) => {
         headers['Content-Security-Policy'] = CSP_VALUE;
       }
       res.writeHead(200, headers);
-      fs.createReadStream(finalPath).pipe(res);
+      pipeSafe(fs.createReadStream(finalPath));
     }
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Prescript rodando em http://localhost:${PORT}/`);
+const HOST = process.env.HOST || '127.0.0.1';
+server.listen(PORT, HOST, () => {
+  console.log(`Prescript rodando em http://${HOST}:${PORT}/`);
 });

@@ -39,6 +39,7 @@
     }
 
     function isSvgRefractionActive() {
+        if (window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec()) return false;
         return browserCapable && !isReducedTransparency() && !isBlurDisabled();
     }
     const mapCache = new Map();       // key -> { dataUrl, filterId, scaleNodes }
@@ -480,16 +481,39 @@
         syncOverPaperTone();
     }
 
+    function unregisterElement(el) {
+        if (!el) return;
+        pointerTargets.delete(el);
+        elementFilters.delete(el);
+        if (resizeObs) {
+            try { resizeObs.unobserve(el); } catch (_) {}
+        }
+    }
+
+    function unregisterTree(node) {
+        if (!node || node.nodeType !== 1) return;
+        if (pointerTargets.has(node)) unregisterElement(node);
+        if (typeof node.querySelectorAll === 'function') {
+            node.querySelectorAll('.cyber-toast, [data-lg-surface], #pz-hud').forEach((child) => {
+                if (pointerTargets.has(child)) unregisterElement(child);
+            });
+        }
+    }
+
     function refreshAll() {
         const active = isSvgRefractionActive();
         document.documentElement.classList.toggle('lg-fallback', !active);
         document.documentElement.classList.toggle('supports-svg-backdrop', active);
 
-        pointerTargets.forEach(el => {
-            if (el.isConnected && el.dataset.lgMaterial) {
+        for (const el of Array.from(pointerTargets)) {
+            if (!el || !el.isConnected) {
+                unregisterElement(el);
+                continue;
+            }
+            if (el.dataset.lgMaterial) {
                 applyFilterToElement(el);
             }
-        });
+        }
         syncOverPaperTone();
     }
 
@@ -528,10 +552,13 @@
         bindLiquidLensMotion();
         registerCoreSurfaces();
 
-        // React cleanly to theme/accent/blur changes
+        // React cleanly to theme/accent/blur/gpu changes
         window.addEventListener('prescript:themechange', () => setTimeout(refreshAll, 20));
         window.addEventListener('prescript:accentchange', () => setTimeout(refreshAll, 20));
         window.addEventListener('prescript:blurchange', () => setTimeout(refreshAll, 20));
+        if (window.PrescriptGraphics && typeof window.PrescriptGraphics.onChange === 'function') {
+            window.PrescriptGraphics.onChange(() => setTimeout(refreshAll, 20));
+        }
         let winResizeToneTimer = null;
         window.addEventListener('resize', () => {
             if (winResizeToneTimer) clearTimeout(winResizeToneTimer);
@@ -549,11 +576,14 @@
             }, 140);
         }, { passive: true });
 
-        // Observe dynamic HUD or toast additions (escopado a filhos diretos, sem subtree no body inteiro)
+        // Observe dynamic HUD or toast additions and removals (T09.4: evita vazamento de memória em pointerTargets/ResizeObserver)
         if (typeof MutationObserver !== 'undefined' && document.body) {
-            const handleAdded = (mutations) => {
+            const handleMutations = (mutations) => {
                 let needsOverPaper = false;
                 for (const m of mutations) {
+                    for (const node of m.removedNodes) {
+                        if (node.nodeType === 1) unregisterTree(node);
+                    }
                     for (const node of m.addedNodes) {
                         if (node.nodeType !== 1) continue;
                         if (node.id === 'pz-hud') {
@@ -574,10 +604,12 @@
                 }
                 if (needsOverPaper) syncOverPaperTone();
             };
-            const mo = new MutationObserver(handleAdded);
+            const mo = new MutationObserver(handleMutations);
             mo.observe(document.body, { childList: true });
             const pane = document.querySelector('#app-interface > .preview-pane');
             if (pane) mo.observe(pane, { childList: true });
+            const toastHost = document.getElementById('cyber-toast-container');
+            if (toastHost) mo.observe(toastHost, { childList: true });
         }
     }
 
@@ -590,6 +622,7 @@
     window.PrescriptLiquidGlass = {
         get supportsSvgRefraction() { return isSvgRefractionActive(); },
         registerElement,
+        unregisterElement,
         registerCoreSurfaces,
         refreshAll,
         syncOverPaperTone,

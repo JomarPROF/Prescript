@@ -171,13 +171,78 @@
     return el;
   }
 
-  /* Destaca termos de busca no texto */
+  /* Destaca termos de busca no texto sem corromper entidades HTML (&amp;, &lt;, etc. — T07.12) */
   function highlightText(raw) {
-    const safe = esc(raw || '');
+    const str = String(raw || '');
     const q = uiState.searchQuery.trim();
-    if (!q || q.length < 2) return safe;
+    if (!q || q.length < 2) return esc(str);
     const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return safe.replace(new RegExp(`(${escapedQ})`, 'gi'), '<mark class="ag-search-mark">$1</mark>');
+    const re = new RegExp(escapedQ, 'gi');
+    let out = '';
+    let last = 0;
+    let m;
+    while ((m = re.exec(str)) !== null) {
+      if (m.index > last) out += esc(str.slice(last, m.index));
+      out += `<mark class="ag-search-mark">${esc(m[0])}</mark>`;
+      last = m.index + m[0].length;
+      if (m[0].length === 0) re.lastIndex++;
+    }
+    if (last < str.length) out += esc(str.slice(last));
+    return out;
+  }
+
+  function safeColor(c) {
+    const s = String(c || '').trim();
+    if (/^#[0-9a-f]{3,8}$/i.test(s)) return s;
+    if (/^(?:rgb|rgba|hsl|hsla)\([0-9.,%\s/]+\)$/i.test(s)) return s;
+    if (/^var\(--[a-z0-9-]+\)$/i.test(s)) return s;
+    return '#38bdf8';
+  }
+
+  function getTimezoneLabel() {
+    try {
+      const offsetMin = -new Date().getTimezoneOffset();
+      const sign = offsetMin >= 0 ? '+' : '-';
+      const absMin = Math.abs(offsetMin);
+      const hrs = Math.floor(absMin / 60);
+      const mins = absMin % 60;
+      return mins ? `GMT${sign}${hrs}:${String(mins).padStart(2, '0')}` : `GMT${sign}${hrs}`;
+    } catch (_) {
+      return 'GMT-3';
+    }
+  }
+
+  // Classifica eventos que cruzam a meia-noite (< 24h, ex.: plantão 19h–07h) como segmentos horários na grade (T07.6)
+  function isOvernightTimed(o) {
+    if (!o || o.data?.diaInteiro) return false;
+    const durMs = o.end.getTime() - o.start.getTime();
+    return diffDays(o.start, o.end) === 1 && durMs > 0 && durMs < 24 * 3600000;
+  }
+
+  function isBannerAllDayOrMulti(o) {
+    if (!o) return false;
+    if (o.data?.diaInteiro) return true;
+    if (isOvernightTimed(o)) return false;
+    return diffDays(o.start, o.end) >= 1;
+  }
+
+  function getTimedSegmentsForDay(occs, dayDate) {
+    const out = [];
+    const dayStart = startOfDay(dayDate);
+    const dayEnd = endOfDay(dayDate);
+    occs.forEach((o) => {
+      if (o.data?.diaInteiro) return;
+      if (diffDays(o.start, o.end) === 0 && sameDay(o.start, dayDate)) {
+        out.push(o);
+      } else if (isOvernightTimed(o)) {
+        if (sameDay(o.start, dayDate)) {
+          out.push(Object.assign({}, o, { end: dayEnd, _segPart: 'start' }));
+        } else if (sameDay(o.end, dayDate) && (o.end.getHours() > 0 || o.end.getMinutes() > 0)) {
+          out.push(Object.assign({}, o, { start: dayStart, _segPart: 'end' }));
+        }
+      }
+    });
+    return out;
   }
 
   /* --------------------------------------------------------------------------
@@ -657,11 +722,11 @@
     const hourH = getHourHeight();
 
     const allOccs = occurrences(startOfDay(ws), endOfDay(addDays(ws, 6)), filterMatch);
-    const hasAllDay = allOccs.some(o => o.data.diaInteiro || diffDays(o.start, o.end) >= 1);
+    const hasAllDay = allOccs.some(isBannerAllDayOrMulti);
 
     return `
       <div class="ag-week-header">
-        <div class="ag-time-gutter-header">GMT-3</div>
+        <div class="ag-time-gutter-header" title="${esc(core.TZ || '')}">${esc(getTimezoneLabel())}</div>
         <div class="ag-week-cols-header">
           ${days.map(d => {
             const isTod = sameDay(d, today) ? 'is-today' : '';
@@ -681,11 +746,11 @@
           <div class="ag-allday-label">Dia todo</div>
           <div class="ag-allday-cols">
             ${days.map(d => {
-              const adOccs = allOccs.filter(o => (o.data.diaInteiro || diffDays(o.start, o.end) >= 1) && startOfDay(o.start) <= startOfDay(d) && startOfDay(o.end) >= startOfDay(d));
+              const adOccs = allOccs.filter(o => isBannerAllDayOrMulti(o) && startOfDay(o.start) <= startOfDay(d) && startOfDay(o.end) >= startOfDay(d));
               return `
                 <div class="ag-allday-cell" data-date="${ymd(d)}">
                   ${adOccs.map(o => `
-                    <div class="ag-month-event-chip is-${o.data.status} ${uiState.selectedEventIds.has(o.id) ? 'is-event-selected' : ''}" style="--ev-color:${corDe(o.data)};" data-occ-key="${o.key}" data-event-id="${o.id}">
+                    <div class="ag-month-event-chip is-${esc(o.data.status)} ${uiState.selectedEventIds.has(o.id) ? 'is-event-selected' : ''}" style="--ev-color:${safeColor(corDe(o.data))};" data-occ-key="${esc(o.key)}" data-event-id="${esc(o.id)}">
                       <span class="ag-chip-title">${highlightText(o.data.titulo || getTipo(o.data.tipo).nome)}</span>
                     </div>
                   `).join('')}
@@ -706,7 +771,7 @@
             const k = ymd(d);
             const isTod = sameDay(d, today) ? 'is-today' : '';
             const isWk = (d.getDay() === 0 || d.getDay() === 6) ? 'is-weekend' : '';
-            const dayOccs = allOccs.filter(o => sameDay(o.start, d) && !o.data.diaInteiro && diffDays(o.start, o.end) === 0);
+            const dayOccs = getTimedSegmentsForDay(allOccs, d);
 
             return `
               <div class="ag-grid-day-col ${isTod} ${isWk}" data-date="${k}" id="ag-col-${k}" style="height:${totalHours * hourH}px;" role="gridcell">
@@ -733,12 +798,12 @@
     const totalHours = hEnd - hStart;
     const hourH = getHourHeight();
     const allDayOccs = occurrences(startOfDay(cur), endOfDay(cur), filterMatch);
-    const timedOccs = allDayOccs.filter(o => !o.data.diaInteiro && diffDays(o.start, o.end) === 0);
-    const bannerOccs = allDayOccs.filter(o => o.data.diaInteiro || diffDays(o.start, o.end) >= 1);
+    const timedOccs = getTimedSegmentsForDay(allDayOccs, cur);
+    const bannerOccs = allDayOccs.filter(isBannerAllDayOrMulti);
 
     return `
       <div class="ag-week-header">
-        <div class="ag-time-gutter-header">Dia</div>
+        <div class="ag-time-gutter-header" title="${esc(core.TZ || '')}">${esc(getTimezoneLabel())}</div>
         <div class="ag-week-cols-header">
           <div class="ag-day-col-header ${isTod}" data-date="${ymd(cur)}" style="text-align:left; padding:10px 16px;">
             <span class="ag-day-name" style="font-size:13px;">${fmtDataLonga(cur)}</span>
@@ -752,7 +817,7 @@
           <div class="ag-allday-cols">
             <div class="ag-allday-cell" data-date="${ymd(cur)}">
               ${bannerOccs.map(o => `
-                <div class="ag-month-event-chip is-${o.data.status} ${uiState.selectedEventIds.has(o.id) ? 'is-event-selected' : ''}" style="--ev-color:${corDe(o.data)};" data-occ-key="${o.key}" data-event-id="${o.id}">
+                <div class="ag-month-event-chip is-${esc(o.data.status)} ${uiState.selectedEventIds.has(o.id) ? 'is-event-selected' : ''}" style="--ev-color:${safeColor(corDe(o.data))};" data-occ-key="${esc(o.key)}" data-event-id="${esc(o.id)}">
                   <span class="ag-chip-title">${highlightText(o.data.titulo || getTipo(o.data.tipo).nome)}</span>
                 </div>
               `).join('')}
@@ -853,11 +918,11 @@
           const span = seg.colEnd - seg.colStart + 1;
           const selCls = uiState.selectedEventIds.has(o.id) ? 'is-event-selected' : '';
           barsHtml += `
-            <div class="ag-multiday-bar is-${o.data.status} ${seg.contL ? 'is-cont-left' : ''} ${seg.contR ? 'is-cont-right' : ''} ${selCls}"
-                 style="grid-column:${seg.colStart + 1} / span ${span}; grid-row:${laneIdx + 1}; --ev-color:${corDe(o.data)};"
+            <div class="ag-multiday-bar is-${esc(o.data.status)} ${seg.contL ? 'is-cont-left' : ''} ${seg.contR ? 'is-cont-right' : ''} ${selCls}"
+                 style="grid-column:${seg.colStart + 1} / span ${span}; grid-row:${laneIdx + 1}; --ev-color:${safeColor(corDe(o.data))};"
                  draggable="true"
-                 data-occ-key="${o.key}"
-                 data-event-id="${o.id}"
+                 data-occ-key="${esc(o.key)}"
+                 data-event-id="${esc(o.id)}"
                  title="${esc(o.data.titulo || getTipo(o.data.tipo).nome)}">
               ${!seg.contL ? '<span class="ag-bar-resize-l" data-resize="start" title="Arraste para alterar início"></span>' : ''}
               <span class="ag-multiday-bar-title">${!seg.contL && !o.data.diaInteiro ? `${hm(o.start)} ` : ''}${highlightText(o.data.titulo || getTipo(o.data.tipo).nome)}</span>
@@ -898,11 +963,11 @@
             </div>
             <div class="ag-month-events-stack" style="margin-top:${spacerPx}px;">
               ${shownSingles.map(o => `
-                <div class="ag-month-event-chip is-${o.data.status} ${uiState.selectedEventIds.has(o.id) ? 'is-event-selected' : ''}"
-                     style="--ev-color:${corDe(o.data)};"
+                <div class="ag-month-event-chip is-${esc(o.data.status)} ${uiState.selectedEventIds.has(o.id) ? 'is-event-selected' : ''}"
+                     style="--ev-color:${safeColor(corDe(o.data))};"
                      draggable="true"
-                     data-occ-key="${o.key}"
-                     data-event-id="${o.id}"
+                     data-occ-key="${esc(o.key)}"
+                     data-event-id="${esc(o.id)}"
                      title="${hm(o.start)} ${esc(o.data.titulo || getTipo(o.data.tipo).nome)}">
                   <span class="ag-chip-time">${hm(o.start)}</span>
                   <span class="ag-chip-title">${highlightText(o.data.titulo || getTipo(o.data.tipo).nome)}</span>
@@ -986,31 +1051,46 @@
       `;
     }
 
+    // T07.13: quando ordenado por tipo, agrupa por tipo (em vez de embaralhar cabeçalhos de data); em agrupamento por data, ancora multi-dia dentro do período
     const groups = new Map();
+    const isGroupedByType = uiState.listSort === 'type';
+    const periodStartYmd = ymd(start);
     occs.forEach(o => {
-      const k = ymd(o.start);
+      let k;
+      if (isGroupedByType) {
+        k = getTipo(o.data.tipo).nome;
+      } else {
+        const rawStartYmd = ymd(o.start);
+        k = (rawStartYmd < periodStartYmd && o.end >= start) ? periodStartYmd : rawStartYmd;
+      }
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(o);
     });
 
     let rowsHtml = '';
-    groups.forEach((dayOccs, dateStr) => {
-      const d = parseYmd(dateStr);
+    groups.forEach((groupOccs, groupKey) => {
+      const headerTitle = isGroupedByType ? esc(groupKey) : esc(capFirst(fmtDataLonga(parseYmd(groupKey))));
       rowsHtml += `
         <div class="ag-list-group">
           <div class="ag-list-date-header">
-            <span>${capFirst(fmtDataLonga(d))}</span>
-            <span style="font-size:11px; opacity:0.75;">${dayOccs.length} ${dayOccs.length === 1 ? 'item' : 'itens'}</span>
+            <span>${headerTitle}</span>
+            <span style="font-size:11px; opacity:0.75;">${groupOccs.length} ${groupOccs.length === 1 ? 'item' : 'itens'}</span>
           </div>
-          ${dayOccs.map(o => {
+          ${groupOccs.map(o => {
             const st = core.STATUS.find(s => s.id === o.data.status) || core.STATUS[0];
             const durText = fmtDuration(o.start, o.end, o.data.diaInteiro);
+            const startedBefore = !isGroupedByType && ymd(o.start) < periodStartYmd;
+            const timeLabel = isGroupedByType
+              ? `${fmt(o.start, { day: '2-digit', month: '2-digit' })} ${o.data.diaInteiro ? 'Dia' : hm(o.start)}`
+              : (startedBefore
+                ? `Desde ${fmt(o.start, { day: '2-digit', month: '2-digit' })}`
+                : (o.data.diaInteiro ? 'Dia inteiro' : `${hm(o.start)}–${hm(o.end)}`));
             return `
-              <div class="ag-list-row is-${o.data.status} ${uiState.selectedEventIds.has(o.id) ? 'is-event-selected' : ''}"
-                   data-occ-key="${o.key}"
-                   data-event-id="${o.id}"
-                   style="--ev-color:${corDe(o.data)};">
-                <span class="ag-list-time">${o.data.diaInteiro ? 'Dia inteiro' : `${hm(o.start)}–${hm(o.end)}`}</span>
+              <div class="ag-list-row is-${esc(o.data.status)} ${uiState.selectedEventIds.has(o.id) ? 'is-event-selected' : ''}"
+                   data-occ-key="${esc(o.key)}"
+                   data-event-id="${esc(o.id)}"
+                   style="--ev-color:${safeColor(corDe(o.data))};">
+                <span class="ag-list-time">${esc(timeLabel)}</span>
                 <div class="ag-list-title-group">
                   <span class="ag-list-title">
                     ${o.data.favorito ? svg('star', 12) : ''}
@@ -1024,7 +1104,7 @@
                     ${o.data.local || o.data.endereco ? `<span class="ag-meta-sep" aria-hidden="true">·</span><span>${esc(o.data.local || o.data.endereco)}</span>` : ''}
                   </div>
                 </div>
-                <span class="ag-status-pill" style="--st-color:${st.cor || '#7cc8ff'};">
+                <span class="ag-status-pill" style="--st-color:${safeColor(st.cor || '#7cc8ff')};">
                   <span class="ag-status-dot" aria-hidden="true"></span>
                   <span>${esc(st.nome)}</span>
                 </span>
@@ -1054,11 +1134,11 @@
       const isCompactBlock = height < 42;
 
       return `
-        <div class="ag-event-block ${isCompactBlock ? 'is-compact-block' : ''} ${atrasadoCls} is-${o.data.status} ${selCls}"
-             id="ag-event-${o.key}"
-             data-occ-key="${o.key}"
-             data-event-id="${o.id}"
-             style="top:${top}px; height:${height}px; left:${leftPct}%; width:calc(${widthPct}% - 4px); --ev-color:${corDe(o.data)};"
+        <div class="ag-event-block ${isCompactBlock ? 'is-compact-block' : ''} ${atrasadoCls} is-${esc(o.data.status)} ${selCls}"
+             id="ag-event-${esc(o.key)}"
+             data-occ-key="${esc(o.key)}"
+             data-event-id="${esc(o.id)}"
+             style="top:${top}px; height:${height}px; left:${leftPct}%; width:calc(${widthPct}% - 4px); --ev-color:${safeColor(corDe(o.data))};"
              title="${esc(o.data.titulo || getTipo(o.data.tipo).nome)} · ${hm(o.start)}–${hm(o.end)}${o.data.pacienteNome ? ` · ${esc(o.data.pacienteNome)}` : ''}">
           <div class="ag-event-resize-handle-top" data-resize="top"></div>
           ${isCompactBlock ? `
@@ -1153,8 +1233,8 @@
               ${prox.data.pacienteNome ? `<strong class="ag-hero-patient">${esc(prox.data.pacienteNome)}</strong>` : ''}
             </div>
             <div class="ag-hero-actions">
-              <button type="button" class="ag-btn-secondary ag-hero-btn" data-hero-done="${prox.key}">Concluir</button>
-              ${prox.data.pacienteNome ? `<button type="button" class="ag-btn-cta ag-hero-btn" data-hero-pront="${prox.data.pacienteId || ''}" data-hero-patname="${esc(prox.data.pacienteNome)}">Prontuário</button>` : ''}
+              <button type="button" class="ag-btn-secondary ag-hero-btn" data-hero-done="${esc(prox.key)}">Concluir</button>
+              ${prox.data.pacienteNome ? `<button type="button" class="ag-btn-cta ag-hero-btn" data-hero-pront="${esc(prox.data.pacienteId || '')}" data-hero-patname="${esc(prox.data.pacienteNome)}">Prontuário</button>` : ''}
             </div>
           </div>
         ` : ''}
@@ -1166,7 +1246,7 @@
           ${todayUpcoming.length ? `
             <div class="ag-today-list">
               ${todayUpcoming.map(o => `
-                <div class="ag-today-item" data-occ-key="${o.key}" style="--ev-color:${corDe(o.data)};">
+                <div class="ag-today-item" data-occ-key="${esc(o.key)}" style="--ev-color:${safeColor(corDe(o.data))};">
                   <span class="ag-today-time">${o.data.diaInteiro ? 'Dia' : hm(o.start)}</span>
                   <div class="ag-today-info">
                     <div class="ag-today-title">${esc(o.data.titulo || getTipo(o.data.tipo).nome)}</div>
@@ -1724,11 +1804,21 @@
           }
         };
 
-        const onUp = (ue) => {
+        const cleanupMonthDrag = () => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancel);
           uiState.isSelectingDays = false;
           hideDragTooltip();
+        };
+
+        const onCancel = () => {
+          cleanupMonthDrag();
+          renderSelectionBar();
+        };
+
+        const onUp = (ue) => {
+          cleanupMonthDrag();
           renderSelectionBar();
 
           const sorted = Array.from(uiState.selectedDays).sort();
@@ -1747,6 +1837,7 @@
 
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onCancel);
       });
 
       // Drop de eventos/pendências para mover para outro dia
@@ -1817,9 +1908,18 @@
           }
         };
 
+        const onCancelResize = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancelResize);
+          hideDragTooltip();
+          uiState.isDragging = false;
+        };
+
         const onUp = () => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancelResize);
           hideDragTooltip();
           setTimeout(() => { uiState.isDragging = false; }, 50);
 
@@ -1838,6 +1938,7 @@
 
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onCancelResize);
       });
     });
   }
@@ -1891,9 +1992,17 @@
           updateGhost();
         };
 
+        const onCancelGhost = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancelGhost);
+          ghost.remove();
+        };
+
         const onUp = (ue) => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancelGhost);
           ghost.remove();
 
           const a = moved ? Math.min(startMin, endMin) : startMin;
@@ -1911,6 +2020,7 @@
 
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onCancelGhost);
       });
 
       // Drop de pendência na coluna de dia/hora
@@ -1965,9 +2075,19 @@
           }
         };
 
+        const onCancelBlock = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancelBlock);
+          block.classList.remove('is-dragging');
+          uiState.isDragging = false;
+          render();
+        };
+
         const onUp = (ue) => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancelBlock);
           block.classList.remove('is-dragging');
           if (!hasMoved) return;
           setTimeout(() => { uiState.isDragging = false; }, 50);
@@ -1996,6 +2116,7 @@
 
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onCancelBlock);
       });
     });
   }
@@ -2013,24 +2134,39 @@
     const ev = core.getEvent(id);
     if (!ev) return null;
     if (!dateStr && ev.inicio) dateStr = ev.inicio.slice(0, 10);
-    const d = dateStr ? parseYmd(dateStr) : new Date();
-    const occs = core.expand(ev, startOfDay(d), endOfDay(d));
-    return occs.find(o => o.key === occKey || o.key.startsWith(id + '@')) || {
-      key: `${id}@${ymd(d)}`,
+    // T07.5: se a ocorrência recorrente foi realocada ("só este"), expande pela data realocada do patch
+    const relocatedPatch = dateStr && ev.recorrencia && ev.recorrencia.ocorrencias ? ev.recorrencia.ocorrencias[dateStr] : null;
+    let lookupDate = dateStr ? parseYmd(dateStr) : new Date();
+    if (relocatedPatch && relocatedPatch.inicio) {
+      const relStart = parseIso(relocatedPatch.inicio);
+      if (relStart && !isNaN(relStart.getTime())) lookupDate = relStart;
+    }
+    if (!lookupDate || isNaN(lookupDate.getTime())) lookupDate = new Date();
+    const occs = core.expand(ev, startOfDay(lookupDate), endOfDay(lookupDate));
+    const exact = occs.find(o => o.key === occKey) || occs.find(o => o.key.startsWith(id + '@'));
+    if (exact) return exact;
+    const baseData = relocatedPatch ? Object.assign({}, ev, relocatedPatch) : ev;
+    const fbStart = (relocatedPatch && parseIso(relocatedPatch.inicio)) || (ev.inicio ? parseIso(ev.inicio) : lookupDate) || lookupDate;
+    const fbEnd = (relocatedPatch && parseIso(relocatedPatch.fim)) || (ev.fim ? parseIso(ev.fim) : addMin(fbStart, 30)) || addMin(fbStart, 30);
+    return {
+      key: `${id}@${dateStr || ymd(lookupDate)}`,
       id,
       eventId: id,
-      orig: ymd(d),
-      start: ev.inicio ? parseIso(ev.inicio) : d,
-      end: ev.fim ? parseIso(ev.fim) : addMin(d, 30),
+      orig: dateStr || ymd(lookupDate),
+      start: fbStart,
+      end: fbEnd,
       recorrente: !!ev.recorrencia,
-      data: ev
+      temPatch: !!relocatedPatch,
+      data: baseData
     };
   }
 
   /* --------------------------------------------------------------------------
      5. MENU DE CLIQUE DIREITO CONTEXTUAL (SEÇÃO 3 — TECLADO + SUBMENUS)
      -------------------------------------------------------------------------- */
+  let ctxBindTimer = null;
   function closeContextMenu() {
+    if (ctxBindTimer) { clearTimeout(ctxBindTimer); ctxBindTimer = null; }
     document.getElementById('ag-ctx-menu')?.remove();
     document.removeEventListener('pointerdown', onOutsideCtxClick);
     document.removeEventListener('keydown', onCtxKeydown);
@@ -2291,9 +2427,18 @@
       : new Date(targetStart.getTime() + dur);
 
     if (uiState.clipboard.mode === 'cut') {
-      updateEvent(orig.id, { inicio: toIso(targetStart), fim: toIso(targetEnd) });
-      uiState.clipboard = null;
-      showToast('Evento movido.', () => core.undo());
+      const clipOcc = uiState.clipboard.occKey ? findOccByKey(uiState.clipboard.occKey) : findOccByKey(orig.id);
+      if (orig.recorrencia && clipOcc) {
+        uiState.clipboard = null;
+        promptRecurringScope((scope) => {
+          moveEventToDate(clipOcc, dateStr, scope);
+          showToast('Evento movido.', () => core.undo());
+        });
+      } else {
+        updateEvent(orig.id, { inicio: toIso(targetStart), fim: toIso(targetEnd) });
+        uiState.clipboard = null;
+        showToast('Evento movido.', () => core.undo());
+      }
     } else {
       duplicateEvent(orig.id, { inicio: toIso(targetStart), fim: toIso(targetEnd), keepTitle: true });
       showToast('Evento colado.', () => core.undo());
@@ -2355,7 +2500,10 @@
       menu.querySelectorAll('.ag-ctx-submenu').forEach(s => s.classList.add('flip-left'));
     }
 
-    setTimeout(() => {
+    if (ctxBindTimer) { clearTimeout(ctxBindTimer); ctxBindTimer = null; }
+    ctxBindTimer = setTimeout(() => {
+      ctxBindTimer = null;
+      if (!menu.isConnected) return;
       document.addEventListener('pointerdown', onOutsideCtxClick);
       document.addEventListener('keydown', onCtxKeydown);
       menu.querySelector('.ag-ctx-item')?.focus();
@@ -2391,7 +2539,12 @@
      TELA A: "NOVO COMPROMISSO RÁPIDO" (POPOVER ~364px COM CARET, ZERO NATIVOS)
      ========================================================================== */
   let outsideQuickHandler = null;
+  let quickOutsideTimer = null;
   function detachQuickOutside() {
+    if (quickOutsideTimer) {
+      clearTimeout(quickOutsideTimer);
+      quickOutsideTimer = null;
+    }
     if (outsideQuickHandler) {
       document.removeEventListener('pointerdown', outsideQuickHandler);
       outsideQuickHandler = null;
@@ -2594,8 +2747,19 @@
       openFullEditor(null, data);
     });
     const saveQuick = () => {
+      // T07.10: bloqueia salvamento se data digitada manualmente estiver inválida
+      if (sDateComp.isInvalid?.() || eDateComp.isInvalid?.()) {
+        showToast('Corrija a data inválida antes de salvar.');
+        if (sDateComp.isInvalid?.()) sDateComp.focusInput?.();
+        else eDateComp.focusInput?.();
+        return;
+      }
       const data = readForm();
-      addEvent(Object.assign(data, { titulo: data.titulo || getTipo(data.tipo).nome }));
+      const created = addEvent(Object.assign(data, { titulo: data.titulo || getTipo(data.tipo).nome }));
+      if (!created) {
+        showToast('Sem conexão com a nuvem — evento não salvo.');
+        return;
+      }
       clearSelection();
       closeAllModals();
       showToast('Compromisso agendado!', () => core.undo());
@@ -2609,7 +2773,9 @@
     });
 
     // Fecha ao clicar fora (ignorando popups filhos de AgSelect/AgDatePicker/AgTimePicker)
-    setTimeout(() => {
+    quickOutsideTimer = setTimeout(() => {
+      quickOutsideTimer = null;
+      if (!pop.isConnected) return;
       outsideQuickHandler = (ev) => {
         if (pop.contains(ev.target)) return;
         if (ev.target.closest('.ag-cselect-menu, .ag-dp-popover, .ag-tp-popover, #ag-selection-bar')) return;
@@ -2896,22 +3062,40 @@
     modal.querySelector('#ag-mv-close')?.addEventListener('click', closeMv);
     modal.querySelector('#ag-mv-cancel')?.addEventListener('click', closeMv);
     modal.querySelector('#ag-mv-confirm')?.addEventListener('click', () => {
+      if (mvDate.isInvalid?.()) {
+        showToast('Informe uma data válida.');
+        mvDate.focusInput?.();
+        return;
+      }
       const target = mvDate.getValue();
       if (!target) return;
-      if (singleOcc) {
-        moveEventToDate(singleOcc, target);
-      } else {
-        ids.forEach(id => {
-          const ev = core.getEvent(id);
-          if (ev && ev.inicio) {
-            const occ = findOccByKey(id);
-            if (occ) moveEventToDate(occ, target);
-          }
-        });
-        clearSelection();
-      }
       closeMv();
-      showToast('Evento(s) movido(s).', () => core.undo());
+      if (singleOcc) {
+        if (singleOcc.recorrente) {
+          promptRecurringScope((scope) => {
+            moveEventToDate(singleOcc, target, scope);
+            showToast('Evento movido.', () => core.undo());
+          });
+        } else {
+          moveEventToDate(singleOcc, target);
+          showToast('Evento movido.', () => core.undo());
+        }
+      } else {
+        const hasRecurring = ids.some(id => Boolean(core.getEvent(id)?.recorrencia));
+        const runMoveBatch = (scope) => {
+          ids.forEach(id => {
+            const ev = core.getEvent(id);
+            if (ev && ev.inicio) {
+              const occ = findOccByKey(id);
+              if (occ) moveEventToDate(occ, target, ev.recorrencia ? scope : undefined);
+            }
+          });
+          clearSelection();
+          showToast('Evento(s) movido(s).', () => core.undo());
+        };
+        if (hasRecurring) promptRecurringScope(runMoveBatch);
+        else runMoveBatch();
+      }
     });
   }
 
@@ -3540,6 +3724,14 @@
       titleInput.classList.remove('is-invalid');
       titleErr.style.display = 'none';
 
+      // T07.10: bloqueia submit se data digitada manualmente no AgDatePicker estiver inválida
+      if (sDateComp.isInvalid?.() || eDateComp.isInvalid?.()) {
+        showToast('Corrija a data inválida antes de salvar.');
+        if (sDateComp.isInvalid?.()) sDateComp.focusInput?.();
+        else eDateComp.focusInput?.();
+        return;
+      }
+
       const sd = sDateComp.getValue();
       const ed = eDateComp.getValue() || sd;
       const st = sTimeComp.getValue() || '09:00';
@@ -3570,8 +3762,26 @@
       };
 
       if (isEdit) {
+        // T07.1: para eventos recorrentes, fecha apenas o editor antes de abrir #ag-scope-modal (nunca destrói o modal de escopo)
+        if (occ.recorrente) {
+          overlay.remove();
+          handleRecurrenceUpdate(occ, patch, (updatedRes) => {
+            if (!updatedRes) {
+              showToast('Não foi possível salvar a alteração (verifique sua conexão). Rascunho mantido.');
+              return;
+            }
+            clearSelection();
+            if (createAnother) {
+              showToast('Evento salvo! Pronto para o próximo.');
+              openFullEditor(null, { tipo: selType, inicio: patch.inicio, fim: patch.fim });
+            } else {
+              showToast('Evento atualizado!', () => core.undo());
+            }
+          });
+          return;
+        }
         const updated = handleRecurrenceUpdate(occ, patch);
-        if (updated === null) {
+        if (!updated) {
           showToast('Não foi possível salvar a alteração (verifique sua conexão). Rascunho mantido.');
           return;
         }
@@ -3609,8 +3819,9 @@
         setTimeout(() => { deleteArmed = false; }, 4000);
         return;
       }
+      // T07.2: fecha apenas o editor para não destruir #ag-scope-modal em eventos recorrentes
+      overlay.remove();
       handleRecurrenceDelete(occ);
-      closeAllModals();
     });
 
     overlay.addEventListener('keydown', (e) => {
@@ -3622,29 +3833,35 @@
     handleRecurrenceDelete(occ);
   }
 
-  function handleRecurrenceUpdate(occ, patch) {
+  function handleRecurrenceUpdate(occ, patch, onDone) {
     if (occ.recorrente) {
-      promptRecurringScope((scope) => applyToOccurrence(occ, patch, scope));
-    } else {
-      updateEvent(occ.id, patch);
+      promptRecurringScope((scope) => {
+        const res = applyToOccurrence(occ, patch, scope);
+        if (typeof onDone === 'function') onDone(res);
+      });
+      return 'prompting';
     }
+    const res = updateEvent(occ.id, patch);
+    if (typeof onDone === 'function') onDone(res);
+    return res;
   }
 
   function handleRecurrenceDelete(occ) {
     const doDelete = () => {
       if (occ.recorrente) {
         promptRecurringScope((scope) => {
-          deleteOccurrence(occ, scope);
-          showToast('Evento excluído.', () => core.undo());
+          const res = deleteOccurrence(occ, scope);
+          if (res !== null) showToast('Evento excluído.', () => core.undo());
         });
       } else {
-        deleteEvent(occ.id);
-        showToast('Evento excluído.', () => core.undo());
+        const res = deleteEvent(occ.id);
+        if (res !== null) showToast('Evento excluído.', () => core.undo());
       }
     };
+    const evTitle = (occ && occ.data && occ.data.titulo) || (occ && occ.titulo) || '';
     if (window.PrescriptAdminGuard && typeof window.PrescriptAdminGuard.requireAuth === 'function') {
       window.PrescriptAdminGuard.requireAuth(
-        `Excluir agendamento${occ && occ.titulo ? ` "${occ.titulo}"` : ''}`,
+        `Excluir agendamento${evTitle ? ` "${evTitle}"` : ''}`,
         doDelete
       );
     } else {
@@ -3828,6 +4045,11 @@
     modal.querySelector('#ag-pl-close')?.addEventListener('click', closePl);
     modal.querySelector('#ag-pl-cancel')?.addEventListener('click', closePl);
     modal.querySelector('#ag-pl-save')?.addEventListener('click', () => {
+      if (plDate.isInvalid?.() || !plDate.getValue()) {
+        showToast('Informe uma data de início válida para o plantão.');
+        plDate.focusInput?.();
+        return;
+      }
       const res = gerarEscala({
         tipoEscala: plTipo.getValue(),
         dataInicio: plDate.getValue(),
@@ -3962,7 +4184,9 @@
 
       if (!uiState.active) return;
 
-      const isTyping = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+      const activeEl = document.activeElement;
+      const isTyping = Boolean(activeEl && (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) || activeEl.isContentEditable));
+      const hasOpenOverlay = Boolean(document.querySelector('.ag-modal-overlay, .ag-quick-popover, .ag-popover, #ag-ctx-menu'));
 
       if (e.key === 'Escape') {
         if (document.getElementById('ag-ctx-menu')) { closeContextMenu(); return; }
@@ -3971,7 +4195,7 @@
         return;
       }
 
-      if (isTyping) return;
+      if (isTyping || hasOpenOverlay) return;
 
       // Undo / Redo global
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) {

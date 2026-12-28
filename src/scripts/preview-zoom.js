@@ -44,13 +44,17 @@
         var current = { s: 1, x: 0, y: 0 };
         var locked = true;
         try {
-            var savedLock = localStorage.getItem(LS_LOCK);
-            if (savedLock === '0') locked = false;
-            else if (savedLock === '1') locked = true;
-            else {
-                locked = true;
+            // Garante padrão "Edição travada" (limpa estado legado destravado uma única vez)
+            if (localStorage.getItem('pz_default_locked_v1') !== '1') {
+                localStorage.setItem('pz_default_locked_v1', '1');
+                localStorage.setItem('pz_unlock_default', '0');
                 localStorage.setItem(LS_LOCK, '1');
+                localStorage.setItem('cerebrum_lock_unlocked', 'false');
             }
+            // Inicia SEMPRE travado por padrão, exceto se o usuário ativar explicitamente "Destravado por padrão" nas Configurações
+            var unlockDefault = localStorage.getItem('pz_unlock_default') === '1';
+            locked = !unlockDefault;
+            localStorage.setItem(LS_LOCK, locked ? '1' : '0');
         } catch(e) {} 
         var rafId = null;
         var drag = null;
@@ -494,7 +498,20 @@
             setContainerTranslate(current.x, current.y, delta);
         }
 
+        function isReducedMotionZoom() {
+            if (window.PrescriptMotion && typeof window.PrescriptMotion.isReduced === 'function') {
+                return window.PrescriptMotion.isReduced();
+            }
+            return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        }
+
         function tick() {
+            if (isReducedMotionZoom()) {
+                current.s = target.s; current.x = target.x; current.y = target.y;
+                rafId = null;
+                commitCrisp();
+                return;
+            }
             var k = 0.24;
             current.s += (target.s - current.s) * k;
             current.x += (target.x - current.x) * k;
@@ -535,10 +552,10 @@
                 fillEl.style.width = (clamp(ratio, 0, 1) * 100).toFixed(1) + '%';
                 btnPct.classList.toggle('is-custom', pct !== 100);
             }
-            btnOut.disabled = target.s <= MIN_ZOOM + 1e-6;
-            btnIn.disabled = target.s >= MAX_ZOOM - 1e-6;
-            btnFit.disabled = false;
-            btnPct.disabled = false;
+            btnOut.disabled = locked || target.s <= MIN_ZOOM + 1e-6;
+            btnIn.disabled = locked || target.s >= MAX_ZOOM - 1e-6;
+            btnFit.disabled = locked;
+            btnPct.disabled = locked;
         }
 
         function pulseActive() {
@@ -552,11 +569,11 @@
             hud.classList.toggle('is-locked', locked);
             if (lockBtn) {
                 var lockTitle = locked
-                    ? 'Edição travada — impede arrastar ou mover a folha A4. Clique para destravar.'
-                    : 'Edição livre — arraste a folha A4 livremente. Clique para travar.';
+                    ? 'Edição travada — impede movimentar e dar zoom na folha A4. Clique para destravar.'
+                    : 'Edição livre — arraste e ajuste o zoom da folha A4 livremente. Clique para travar.';
                 var lockAria = locked
-                    ? 'Edição travada — clique para destravar a movimentação da folha A4'
-                    : 'Edição livre — clique para travar a movimentação da folha A4';
+                    ? 'Edição travada — clique para destravar a movimentação e o zoom da folha A4'
+                    : 'Edição livre — clique para travar a movimentação e o zoom da folha A4';
                 lockBtn.title = lockTitle;
                 lockBtn.setAttribute('aria-label', lockAria);
                 var lbl = lockBtn.querySelector('.pz-lock-label');
@@ -590,17 +607,20 @@
         }
 
         function zoomBy(factor) {
+            if (locked) { nudgeLocked(); return; }
             if (pane.classList.contains('is-history-empty') || document.body.classList.contains('agenda-mode-active')) return;
             var c = paneCenter();
             zoomAt(target.s * factor, c.x, c.y, false);
         }
 
         function reset() {
+            if (locked) { nudgeLocked(); return; }
             target.s = 1; target.x = 0; target.y = 0;
             commit(false);
         }
 
         function fit() {
+            if (locked) { nudgeLocked(); return; }
             if (pane.classList.contains('is-history-empty') || document.body.classList.contains('agenda-mode-active')) return;
             var page = visiblePage();
             var p = pane.getBoundingClientRect();
@@ -669,6 +689,7 @@
         function isInteractive(t) {
             return !!(t.closest && t.closest(
                 'button, a, input, textarea, select, label, [contenteditable="true"], ' +
+                '.header-mini, #rx-header-unit-popover, .unit-context-menu, ' +
                 '.pz-hud, .pz-hint, .nav-controls, .preview-floating-bar, .lme-preview-switcher, #smart-lock-btn, #cerebrum-floating-toolbar'
             ));
         }
@@ -743,15 +764,20 @@
         // Botão do meio não abre o auto-scroll
         pane.addEventListener('auxclick', function (e) { if (e.button === 1) e.preventDefault(); });
 
-        // Duplo clique passa a página (se houver) ou volta para 100% (se fora da folha)
+        // Duplo clique passa a página (se houver >1 folha real) ou volta para 100% (se fora da folha)
         pane.addEventListener('dblclick', function (e) {
             if (isPatientsOrHiddenView()) return;
             if (isInteractive(e.target)) return;
             
-            var nav = document.getElementById('nav-controls');
-            var hasPages = nav && !nav.classList.contains('hidden');
-            
-            if (hasPages && window.App && window.App.changePage) {
+            var sheetPages = el ? el.querySelectorAll(':scope > .a4-page, :scope > .lme-bg-page, :scope > .ward-print-wrapper, :scope > .ward-landscape-page, :scope > .a4-page-pro') : [];
+            var hasMultiplePages = sheetPages.length > 1;
+            var clickedOutsideSheet = !e.target.closest('.a4-page, .lme-bg-page, .ward-print-wrapper, .ward-landscape-page, .a4-page-pro');
+
+            if (clickedOutsideSheet && !locked && Math.abs(target.s - 1) > 0.01) {
+                reset();
+                return;
+            }
+            if (hasMultiplePages && window.App && window.App.changePage) {
                 var rect = pane.getBoundingClientRect();
                 var mid = rect.left + rect.width / 2;
                 if (e.clientX < mid) {
@@ -759,10 +785,8 @@
                 } else {
                     window.App.changePage(1);
                 }
-            } else {
-                if (!e.target.closest('.a4-page, .lme-bg-page, .ward-print-wrapper, .ward-landscape-page, .a4-page-pro')) {
-                    reset();
-                }
+            } else if (clickedOutsideSheet) {
+                reset();
             }
         });
 
@@ -865,12 +889,17 @@
                 attributes: true,
                 attributeFilter: ['class']
             });
-            // Detecta troca de tipo de folha dentro de #preview-container (Receita <-> Internamento <-> LME <-> Guia)
+            // Detecta troca de tipo de folha dentro de #preview-container coalescido em rAF (T09.5: evita reflow síncrono)
+            var sheetKindRaf = 0;
             new MutationObserver(function () {
-                var m = getSheetMetrics();
-                if (m.kind !== lastSheetKind) {
-                    syncVisibleLayout(true);
-                }
+                if (sheetKindRaf) return;
+                sheetKindRaf = requestAnimationFrame(function () {
+                    sheetKindRaf = 0;
+                    var m = getSheetMetrics();
+                    if (m.kind !== lastSheetKind) {
+                        syncVisibleLayout(true);
+                    }
+                });
             }).observe(el, {
                 childList: true,
                 attributes: true,

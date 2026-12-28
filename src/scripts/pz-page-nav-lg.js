@@ -199,7 +199,21 @@
       this.applyLiquidGlass();
     },
 
+    destroyLiquidGlass() {
+      if (!this.el) return;
+      this.glassApplied = false;
+      try {
+        if (window.LiquidGlass && typeof window.LiquidGlass.destroy === 'function') {
+          window.LiquidGlass.destroy(this.el);
+        }
+      } catch (_) {}
+    },
+
     applyLiquidGlass() {
+      if (window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec()) {
+        this.destroyLiquidGlass();
+        return;
+      }
       if (!this.el || !window.LiquidGlass || typeof window.LiquidGlass.apply !== 'function') return;
       this.el.setAttribute('data-glass-appearance', isLightTheme() ? 'light' : 'dark');
       try {
@@ -216,6 +230,7 @@
     },
 
     refreshLiquidGlass(force) {
+      if (window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec()) return;
       if (!this.el) return;
       if (!this.glassApplied) {
         this.applyLiquidGlass();
@@ -296,13 +311,12 @@
       this.el.classList.toggle('is-collapsed', !next);
       this.el.classList.toggle('is-expanded', next);
 
-      // Re-alinha a pílula ativa durante e após a transição (260ms) e atualiza o mapa SVG
+      // Re-alinha a pílula ativa durante a transição e reconstrói o mapa SVG apenas 1x após assentar (T09.14)
       if (this.settlePillTimer) clearTimeout(this.settlePillTimer);
       requestAnimationFrame(() => {
         this.aimPillAtIndex(this.currentIdx, true);
         this.syncFadeMasks();
         this.syncOverPaperState();
-        this.refreshLiquidGlass();
       });
       this.settlePillTimer = setTimeout(() => {
         if (!this.el || this.totalPages <= 1) return;
@@ -310,7 +324,7 @@
         this.syncFadeMasks();
         this.syncOverPaperState();
         this.refreshLiquidGlass();
-      }, 270);
+      }, 275);
     },
 
     scheduleRetract() {
@@ -967,6 +981,12 @@
           this.refreshLiquidGlass();
         }
       }, { passive: true });
+
+      // T09.7: destrói/recria instância LiquidGlass dinamicamente ao alternar Modo PC Fraco
+      window.PrescriptGraphics?.onChange?.((_tier, _mode, lowSpec) => {
+        if (lowSpec) this.destroyLiquidGlass();
+        else this.applyLiquidGlass();
+      });
     }
   };
 

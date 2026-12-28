@@ -176,5 +176,5 @@ html body #after-print-modal[data-save-failed] .ap-modal-content { max-height: 9
     #test-print-success { gap: 8px; right: 8px; font-size: 12px; }
 }
 @media print {
-    #success-anim-overlay[open], #test-print-success { display: none !important; }
+    #success-anim-overlay[open], #after-print-modal, #test-print-success { display: none !important; }
 }

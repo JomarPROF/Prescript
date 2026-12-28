@@ -47,6 +47,11 @@
     const trimmed = rawUrl.replace(CONTROL_CHARS_RE, '').trim();
     if (!trimmed) return '';
 
+    // Bloqueia ofuscação por entidades HTML antes da validação de esquema
+    if (/&#|&(?:colon|tab|newline);/i.test(trimmed)) {
+      return '';
+    }
+
     const lowered = trimmed.toLowerCase();
     if (lowered.startsWith('javascript:') || lowered.startsWith('vbscript:') || lowered.startsWith('file:')) {
       return '';
@@ -63,8 +68,8 @@
       return options.allowBlob ? trimmed : '';
     }
 
-    // Bloqueia protocol-relative (//evil.com)
-    if (trimmed.startsWith('//')) {
+    // Bloqueia protocol-relative (//evil.com) e variações com barra invertida (/\evil.com, \\evil.com)
+    if (trimmed.startsWith('//') || trimmed.startsWith('\\') || trimmed.startsWith('/\\')) {
       return '';
     }
 
@@ -120,8 +125,11 @@
 
   function isLocalDevHost() {
     try {
-      const h = (global.location && global.location.hostname || '').toLowerCase();
-      return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '';
+      const loc = global.location;
+      if (!loc) return false;
+      if (loc.protocol === 'file:') return false;
+      const h = (loc.hostname || '').toLowerCase();
+      return h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
     } catch {
       return false;
     }
@@ -132,7 +140,10 @@
       .replace(/AIza[0-9A-Za-z_-]{35}/g, '[REDACTED_KEY]')
       .replace(/\b(?:sk|gsk|ghp|github_pat)_[A-Za-z0-9_-]{16,}\b/gi, '[REDACTED_TOKEN]')
       .replace(/Bearer\s+[A-Za-z0-9._-]{16,}/gi, 'Bearer [REDACTED]')
-      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]');
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
+      .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '[REDACTED_CPF]')
+      .replace(/\b[12789]\d{2}[\s.-]?\d{4}[\s.-]?\d{4}[\s.-]?\d{4}\b/g, '[REDACTED_CNS]')
+      .replace(/(?:\+?55\s?)?\(?\d{2}\)?\s?9?\d{4}-\d{4}\b/g, '[REDACTED_PHONE]');
   }
 
   // Higiene de console em produção (fora de localhost): evita vazamento de PII/PHI/tokens no DevTools
@@ -145,6 +156,9 @@
       global.console.debug = noop;
       global.console.dir = noop;
       global.console.table = noop;
+      global.console.trace = noop;
+      global.console.group = noop;
+      global.console.groupCollapsed = noop;
 
       const origError = typeof global.console.error === 'function' ? global.console.error.bind(global.console) : noop;
       const origWarn = typeof global.console.warn === 'function' ? global.console.warn.bind(global.console) : noop;

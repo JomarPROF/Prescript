@@ -55,9 +55,16 @@
     return s;
   }
 
+  function requireDocId(raw, label) {
+    const s = safeSegment(raw, '');
+    if (!s || s === '_') throw new Error(`ID inválido para documento Firestore (${label || 'doc'}).`);
+    return s;
+  }
+
   const paths = Object.freeze({
     DEFAULT_UNIT_ID,
     safeSegment,
+    requireDocId,
     normalizePatientId,
     normalizeTextKey,
     generateId,
@@ -70,37 +77,37 @@
       return ['units', resolveUnitId(unitId), 'pacientes'];
     },
     pacienteDoc(unitId, pacienteId) {
-      return ['units', resolveUnitId(unitId), 'pacientes', safeSegment(pacienteId)];
+      return ['units', resolveUnitId(unitId), 'pacientes', requireDocId(pacienteId, 'paciente')];
     },
     prescricoes(unitId) {
       return ['units', resolveUnitId(unitId), 'prescricoes'];
     },
     prescricaoDoc(unitId, prescricaoId) {
-      return ['units', resolveUnitId(unitId), 'prescricoes', safeSegment(prescricaoId)];
+      return ['units', resolveUnitId(unitId), 'prescricoes', requireDocId(prescricaoId, 'prescricao')];
     },
     lmes(unitId) {
       return ['units', resolveUnitId(unitId), 'lmes'];
     },
     lmeDoc(unitId, lmeId) {
-      return ['units', resolveUnitId(unitId), 'lmes', safeSegment(lmeId)];
+      return ['units', resolveUnitId(unitId), 'lmes', requireDocId(lmeId, 'lme')];
     },
     agenda(unitId) {
       return ['units', resolveUnitId(unitId), 'agenda'];
     },
     agendaDoc(unitId, eventoId) {
-      return ['units', resolveUnitId(unitId), 'agenda', safeSegment(eventoId)];
+      return ['units', resolveUnitId(unitId), 'agenda', requireDocId(eventoId, 'agenda')];
     },
     residencias(unitId) {
       return ['units', resolveUnitId(unitId), 'residencias'];
     },
     residenciaDoc(unitId, residenciaId) {
-      return ['units', resolveUnitId(unitId), 'residencias', safeSegment(residenciaId)];
+      return ['units', resolveUnitId(unitId), 'residencias', requireDocId(residenciaId, 'residencia')];
     },
     medicamentosCustom(unitId) {
       return ['units', resolveUnitId(unitId), 'medicamentos_custom'];
     },
     medicamentoCustomDoc(unitId, medId) {
-      return ['units', resolveUnitId(unitId), 'medicamentos_custom', safeSegment(medId)];
+      return ['units', resolveUnitId(unitId), 'medicamentos_custom', requireDocId(medId, 'medicamento_custom')];
     },
     auditLogs(unitId) {
       return ['units', resolveUnitId(unitId), 'audit_logs'];
@@ -114,7 +121,7 @@
       return ['usuarios', resolveUid(uid), 'minhas_medicacoes'];
     },
     minhaMedicacaoDoc(uid, medId) {
-      return ['usuarios', resolveUid(uid), 'minhas_medicacoes', safeSegment(medId)];
+      return ['usuarios', resolveUid(uid), 'minhas_medicacoes', requireDocId(medId, 'minha_medicacao')];
     },
     rascunhoPrescricaoAtual(uid) {
       return ['usuarios', resolveUid(uid), 'rascunhos', 'prescricao_atual'];

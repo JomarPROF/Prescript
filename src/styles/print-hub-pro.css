@@ -1113,3 +1113,12 @@ html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-toggle-all-btn {
     justify-content: flex-end !important;
   }
 }
+
+/* T10.25: bloqueio explícito na impressão para modal e lightbox */
+@media print {
+  #print-hub-modal.ph-pro-v2,
+  #ph-lightbox-modal.ph-pro-lightbox {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}

@@ -800,10 +800,17 @@
     }
     s.raf=requestAnimationFrame(()=>tickPress(performance.now()));
   }
+  function syncTopEditIndex(nextIdx) {
+    if (window.RxTopEdit && typeof window.RxTopEdit.syncEditingIndex === 'function') {
+      try { window.RxTopEdit.syncEditingIndex(typeof nextIdx === 'number' ? nextIdx : -1); } catch (_) {}
+    }
+  }
+
   function startPress(e,btn){
     if(press){cancelPress();return;}
     if(pending || btn.disabled || !isPrescription() || isReorderActive() || !App.items.length)return;
     const all=btn.id==='clear-all',row=btn.closest('[data-item]');
+    if(row?.classList.contains('is-being-edited'))return;
     if(!all && mode==='clicar')return;
     endFeedback();
     const ring=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -827,13 +834,14 @@
       try{btn.setPointerCapture(e.pointerId);}
       catch{ring.remove();wash.remove();return;}
     }
+    const nowTs = performance.now();
     const state=press=feedback={btn,row,all,box,ring,wash,caption,arc:ring.lastElementChild,
       index:Number(row?.dataset.index), items:App.items.slice(),patient:patientKey(),id:e.pointerId,
-      key:e.key,start:e.timeStamp || performance.now(),duration:all?HOLD_MS_LISTA:HOLD_MS,
+      key:e.key,start:nowTs,duration:all?HOLD_MS_LISTA:HOLD_MS,
       reduced:prefersReducedMotion(),value:0};
     btn.dataset.press='armando';
     if(row)row.dataset.deletePhase='armando';
-    tickPress(performance.now());
+    tickPress(nowTs);
   }
   function setupRecipeDeletion(){
     const help=document.createElement('span');
@@ -885,8 +893,9 @@
     },true);
     function release(e){
       if(!press || e.pointerId!==press.id || e.key!==press.key)return;
-      const dt=e.timeStamp-press.start;
-      if(dt>=press.duration)tickPress(e.timeStamp);
+      const nowTs = performance.now();
+      const dt = nowTs - press.start;
+      if(dt>=press.duration)tickPress(nowTs);
       else cancelPress(dt<ARMANDO_MS);
     }
     window.addEventListener('pointerup',release,true);
@@ -903,8 +912,9 @@
       if(!btn || !isPrescription())return;
       e.preventDefault();e.stopImmediatePropagation();
       if(btn.id==='clear-all')return;
+      const row=btn.closest('[data-item]');
+      if(row?.classList.contains('is-being-edited'))return;
       if(mode==='clicar' || (e.detail===0 && e.isTrusted)){
-        const row=btn.closest('[data-item]');
         commitDeleteAtIndex(Number(row.dataset.index),row);
       }
     },true);
@@ -913,6 +923,7 @@
       if(!isPrescription() || e.ctrlKey || e.altKey || e.metaKey)return;
       const btn=e.target.closest(deleteSelector);
       const row=e.target.closest('#ui-items-list [data-item]');
+      if(row?.classList.contains('is-being-edited'))return;
       const activate=btn && ['Enter',' '].includes(e.key);
       const del=row && (e.target===row || btn) && ['Delete','Backspace'].includes(e.key);
       if(!activate && !del)return;
@@ -930,17 +941,23 @@
       document.getElementById('sidebar-current-unit')?.textContent].join('|');
   }
   function dismissUndo(){
-    batch?.toast.remove();
-    batch?.clock.cancel();
-    batch=null;
+    const prev = batch;
+    batch = null;
+    if (!prev) return;
+    if (typeof prev.toast?._dismissToast === 'function') prev.toast._dismissToast(true, 'api');
+    else prev.toast?.remove();
+    prev.clock?.cancel?.();
   }
   function recipeContext(){
     return {key:patientKey(),patient:App.DOM.patientInput?.value,dates:App.pageDateStates,
       ward:App.includeWardSheet,page:App.currentPage};
   }
-  function restoreContext(ctx){
+  function restoreContext(ctx, restorePatient = false){
     if(!ctx)return;
-    if(App.DOM.patientInput)App.DOM.patientInput.value=ctx.patient || '';
+    if(restorePatient && App.DOM.patientInput){
+      App.DOM.patientInput.value=ctx.patient || '';
+      if(typeof App.updatePatientLiveBadge==='function')App.updatePatientLiveBadge(ctx.patient || '');
+    }
     App.pageDateStates=ctx.dates;App.includeWardSheet=ctx.ward;App.currentPage=ctx.page;
   }
   // A prévia reagrupa os mesmos objetos em um novo array a cada renderização.
@@ -956,22 +973,21 @@
     entries.push(entry);
     const n=entries.reduce((sum,part)=>sum+part.values.length,0);
     const label=n===1?formatMedName(entry.values[0].med||'Medicamento')+' removido':n+' itens removidos';
-    const toast=document.createElement('div');
-    toast.className='rx-undo';
-    toast.innerHTML='<span></span><button type="button">Desfazer</button><i aria-hidden="true"></i>';
-    toast.firstChild.textContent=label;
-    document.body.appendChild(toast);
-    const clock=toast.lastChild.animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],
-      {duration:TEMPO_DESFAZER_MS,fill:'forwards'});
+    const notify=window.PrescriptNotify || window.App?.showNotification;
+    let toast=null, clock=null;
+    if(typeof notify==='function'){
+      toast=notify(label,'info',{
+        title:n===1?'Item removido':'Itens removidos',
+        actionLabel:'Desfazer',
+        duration:TEMPO_DESFAZER_MS,
+        pauseOnHover:true,
+        onAction:()=>undoLastDelete(),
+        onDismiss:(reason)=>{
+          if(reason!=='action' && batch?.toast===toast) batch=null;
+        }
+      });
+    }
     batch={entries,toast,clock,patient:patientKey(),list:App.items.slice(),last:now};
-    clock.onfinish=()=>{if(batch?.toast===toast)dismissUndo();};
-    const pause=()=>clock.pause();
-    const resume=()=>{if(batch?.toast===toast && !toast.matches(':hover,:focus-within'))clock.play();};
-    toast.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')pause();});
-    toast.addEventListener('pointerleave',resume);
-    toast.addEventListener('focusin',pause);
-    toast.addEventListener('focusout',()=>requestAnimationFrame(resume));
-    toast.querySelector('button').onclick=()=>undoLastDelete();
     announce(label+'. Desfazer disponível por 6 segundos.');
   }
 
@@ -1001,14 +1017,15 @@
     if(!App.items.length || !isPrescription() || pending)return;
     suppressHover=true;
     const before=App.items, editing=App.editingIndex, lme=lmeSnapshot();
-    const entry={index:0,values:before.slice(),lme},ctx=recipeContext();
+    const entry={index:0,values:before.slice(),lme,clearedPatient:true},ctx=recipeContext();
     try {
       App.editingIndex=-1;
-      window.ProntuarioPanel.confirmClearListInline({silent:true});
+      syncTopEditIndex(-1);
+      window.ProntuarioPanel.confirmClearListInline({silent:true,clearPatient:true});
       recordUndo(entry,ctx,before);
       animateCount();
     }catch(err){
-      App.items=before;App.editingIndex=editing;restoreContext(ctx);restoreLme(lme);
+      App.items=before;App.editingIndex=editing;syncTopEditIndex(editing);restoreContext(ctx,true);restoreLme(lme);
       failedDelete(err);
     }
   }
@@ -1039,18 +1056,19 @@
         App.items.splice(i,0,...entry.values);
         if(App.editingIndex>=i)App.editingIndex+=entry.values.length;
         entry.values.forEach(it=>restored.add(it));
-        restoreContext(entry.emptyContext);restoreLme(entry.lme);
+        restoreContext(entry.emptyContext, Boolean(entry.clearedPatient));restoreLme(entry.lme);
         focusedIndex=i;
       }
       App.render({rxImmediate:true});
+      syncTopEditIndex(App.editingIndex);
     }catch(err){
-      App.items=snapshot;App.editingIndex=editing;restoreContext(ctx);
+      App.items=snapshot;App.editingIndex=editing;syncTopEditIndex(editing);restoreContext(ctx);
       restoreLme(prior);
       try{App.render();}catch{}
       announce('Não foi possível restaurar. Tente novamente.');
       return false;
     }
-    const returnFocus=batch.toast.contains(document.activeElement);
+    const returnFocus=Boolean(batch.toast?.contains?.(document.activeElement));
     dismissUndo();
     playFlipForSiblings(before,restored);
     if(returnFocus)getListEl()?.querySelector('[tabindex="0"]')?.focus({preventScroll:true});
@@ -1065,7 +1083,7 @@
     const fromRecipe=isPrescription();
     suppressHover=true;
     const row=rowEl || getListEl()?.querySelector('[data-item][data-index="'+index+'"]');
-    if(row?.dataset.deleting==='true')return;
+    if(row?.dataset.deleting==='true' || row?.classList.contains('is-being-edited'))return;
     const patient=patientKey(), list=app.items.slice();
     hideTip();closeRowMenu(false);
     if(openRow===row)openRow=null;
@@ -1111,8 +1129,8 @@
       if(prevEditing===index)app.editingIndex=-1;
       else if(prevEditing>index)app.editingIndex--;
       focusedIndex=clamp(index,0,Math.max(0,app.items.length-1));
-      try{app.render({rxImmediate:true});}catch(err){
-        app.items=list;app.editingIndex=prevEditing;restoreContext(ctx);
+      try{app.render({rxImmediate:true}); syncTopEditIndex(app.editingIndex);}catch(err){
+        app.items=list;app.editingIndex=prevEditing;syncTopEditIndex(prevEditing);restoreContext(ctx);
         if(row){row.getAnimations().forEach(a=>a.cancel());delete row.dataset.deleting;row.dataset.pose='repouso';row.dataset.animating='false';}
         failedDelete(err);return;
       }
@@ -1142,8 +1160,12 @@
     const copy = JSON.parse(JSON.stringify(window.App.items[index]));
     const insertIdx = index + 1;
     window.App.items.splice(insertIdx, 0, copy);
+    if (typeof window.App.editingIndex === 'number' && window.App.editingIndex >= insertIdx) {
+      window.App.editingIndex++;
+    }
     focusedIndex = insertIdx;
     if (typeof window.App.render === 'function') window.App.render();
+    syncTopEditIndex(window.App.editingIndex);
     playFlipForSiblings(beforeTops, copy);
     announce(`${formatMedName(copy.med)} duplicado na posição ${insertIdx + 1} de ${window.App.items.length}`);
   }
@@ -1156,13 +1178,20 @@
     if (target < 0 || target >= window.App.items.length) return false;
 
     const beforeTops = captureRowPositions();
+    const editedRef = (typeof window.App.editingIndex === 'number' && window.App.editingIndex >= 0)
+      ? window.App.items[window.App.editingIndex]
+      : null;
     const [moved] = window.App.items.splice(index, 1);
     window.App.items.splice(target, 0, moved);
+    if (editedRef) {
+      window.App.editingIndex = window.App.items.indexOf(editedRef);
+    }
     focusedIndex = target;
 
     if (typeof window.App.render === 'function') {
       window.App.render();
     }
+    syncTopEditIndex(window.App.editingIndex);
     playFlipForSiblings(beforeTops);
 
     const total = window.App.items.length;

@@ -387,8 +387,31 @@
       .replace(/\.$/, '');
   }
 
+  function isProtectedStorageMode() {
+    if (window.PrescriptRealtimeSync?.isCloudActive?.()) return true;
+    if (typeof window.App !== 'undefined' && window.App && !window.App.isLoggedIn) return true;
+    return false;
+  }
+
   function readJSON(key, fallback) {
-    if (window.PrescriptRealtimeSync?.isCloudActive?.() && (key === LS_DRAFT || key === LS_HISTORY || key === LS_PATIENT_CIDS)) {
+    if (isProtectedStorageMode() && (key === LS_DRAFT || key === LS_HISTORY || key === LS_PATIENT_CIDS || key === LS_TEMPLATES)) {
+      if (key === LS_DRAFT) return LmeStudio._memDraft || fallback;
+      if (key === LS_TEMPLATES) return Array.isArray(LmeStudio._memTemplates) ? LmeStudio._memTemplates : fallback;
+      if (key === LS_HISTORY) {
+        const lmes = window.PrescriptRealtimeSync?.getLmes?.() || [];
+        const map = {};
+        lmes.forEach((l) => {
+          if (!l || l.status === 'arquivado' || l.status === 'cancelado') return;
+          const norm = normalizeText(l.pacienteNome || l.patientName || '');
+          if (!norm || map[norm]) return;
+          map[norm] = {
+            ...l,
+            patientName: l.pacienteNome || l.patientName || '',
+            date: l.atualizadoEm || l.criadoEm || l.date || ''
+          };
+        });
+        return map;
+      }
       return fallback;
     }
     try {
@@ -400,7 +423,9 @@
   }
 
   function writeJSON(key, val) {
-    if (window.PrescriptRealtimeSync?.isCloudActive?.() && (key === LS_DRAFT || key === LS_HISTORY || key === LS_PATIENT_CIDS)) {
+    if (isProtectedStorageMode() && (key === LS_DRAFT || key === LS_HISTORY || key === LS_PATIENT_CIDS || key === LS_TEMPLATES)) {
+      if (key === LS_DRAFT) LmeStudio._memDraft = val ? JSON.parse(JSON.stringify(val)) : null;
+      if (key === LS_TEMPLATES) LmeStudio._memTemplates = Array.isArray(val) ? JSON.parse(JSON.stringify(val)) : [];
       return;
     }
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
@@ -1498,25 +1523,35 @@
       ) ? '' : rawMainPatient;
       const matchedPatient = this.findPatientInProntuario(activePatientName);
 
+      // Isola estado quando o paciente ativo mudou (evita vazamento de CNS/CID/ID de outro paciente)
+      const prevNormName = normalizeText(this.state?.patientName || '');
+      const nextNormName = normalizeText(activePatientName);
+      if (nextNormName && prevNormName && nextNormName !== prevNormName) {
+        this._activeLmeRecordId = null;
+        this._lastAutoCidPatient = null;
+        this._cidAutoFilledFromPatient = false;
+      }
+
       // 3. Restaura rascunho automático compatível
       const draft = readJSON(LS_DRAFT, null);
-      const useDraft = draft && (!activePatientName || normalizeText(draft.patientName) === normalizeText(activePatientName));
+      const useDraft = draft && (!activePatientName || normalizeText(draft.patientName) === nextNormName);
+      const appLmeSamePatient = !!(App?.lmeData && (!activePatientName || !App.lmeData.patientName || normalizeText(App.lmeData.patientName) === nextNormName));
 
-      const initialName = activePatientName || (useDraft ? draft.patientName : '') || (App?.lmeData?.patientName || '');
+      const initialName = activePatientName || (useDraft ? draft.patientName : '') || (appLmeSamePatient ? (App?.lmeData?.patientName || '') : '');
       const initialCns = formatCNS(
         (matchedPatient?.cns) ||
         (useDraft ? draft.cns : '') ||
-        (App?.lmeData?.cns || '')
+        (appLmeSamePatient ? (App?.lmeData?.cns || '') : '')
       );
       const initialTel = formatPhone(
         (matchedPatient?.tel || matchedPatient?.phone) ||
         (useDraft ? draft.tel : '') ||
-        (App?.lmeData?.tel || '')
+        (appLmeSamePatient ? (App?.lmeData?.tel || '') : '')
       );
 
       const savedLmeItems = (useDraft && Array.isArray(draft.items) && draft.items.length > 0)
         ? JSON.parse(JSON.stringify(draft.items))
-        : ((App?.lmeData?.items && Array.isArray(App.lmeData.items) && (!activePatientName || !App.lmeData.patientName || normalizeText(App.lmeData.patientName) === normalizeText(activePatientName)))
+        : ((appLmeSamePatient && App?.lmeData?.items && Array.isArray(App.lmeData.items))
             ? JSON.parse(JSON.stringify(App.lmeData.items))
             : []);
 
@@ -1540,16 +1575,16 @@
         tel: initialTel,
         linkedPatientId: matchedPatient ? matchedPatient.id : null,
         items: mergedItems,
-        cidCode: (useDraft ? draft.cidCode : '') || (App?.lmeData?.cidCode || ''),
-        cidDesc: (useDraft ? draft.cidDesc : '') || (App?.lmeData?.cidName || ''),
-        anamnese: (useDraft ? draft.anamnese : '') || (App?.lmeData?.anamnese || ''),
-        peso: (useDraft ? draft.peso : '') || (App?.lmeData?.peso || ''),
-        altura: (useDraft ? draft.altura : '') || (App?.lmeData?.altura || ''),
-        tratamentoPrevio: (useDraft ? draft.tratamentoPrevio : '') || (App?.lmeData?.tratamentoPrevio || 'nao'),
-        tratamentoPrevioDesc: (useDraft ? draft.tratamentoPrevioDesc : '') || (App?.lmeData?.tratamentoPrevioDesc || ''),
-        capacidadeIncapaz: (useDraft ? draft.capacidadeIncapaz : '') || (App?.lmeData?.capacidadeIncapaz || 'nao'),
-        capacidadeResponsavel: (useDraft ? draft.capacidadeResponsavel : '') || (App?.lmeData?.capacidadeResponsavel || ''),
-        observacoes: (useDraft ? draft.observacoes : '') || (App?.lmeData?.observacoes || '')
+        cidCode: (useDraft ? draft.cidCode : '') || (appLmeSamePatient ? (App?.lmeData?.cidCode || '') : ''),
+        cidDesc: (useDraft ? draft.cidDesc : '') || (appLmeSamePatient ? (App?.lmeData?.cidName || '') : ''),
+        anamnese: (useDraft ? draft.anamnese : '') || (appLmeSamePatient ? (App?.lmeData?.anamnese || '') : ''),
+        peso: (useDraft ? draft.peso : '') || (appLmeSamePatient ? (App?.lmeData?.peso || '') : ''),
+        altura: (useDraft ? draft.altura : '') || (appLmeSamePatient ? (App?.lmeData?.altura || '') : ''),
+        tratamentoPrevio: (useDraft ? draft.tratamentoPrevio : '') || (appLmeSamePatient ? (App?.lmeData?.tratamentoPrevio || 'nao') : 'nao'),
+        tratamentoPrevioDesc: (useDraft ? draft.tratamentoPrevioDesc : '') || (appLmeSamePatient ? (App?.lmeData?.tratamentoPrevioDesc || '') : ''),
+        capacidadeIncapaz: (useDraft ? draft.capacidadeIncapaz : '') || (appLmeSamePatient ? (App?.lmeData?.capacidadeIncapaz || 'nao') : 'nao'),
+        capacidadeResponsavel: (useDraft ? draft.capacidadeResponsavel : '') || (appLmeSamePatient ? (App?.lmeData?.capacidadeResponsavel || '') : ''),
+        observacoes: (useDraft ? draft.observacoes : '') || (appLmeSamePatient ? (App?.lmeData?.observacoes || '') : '')
       };
 
       this.state.items.forEach((it) => {
@@ -1760,6 +1795,18 @@
       }
     },
 
+    resetForLogout() {
+      this._memDraft = null;
+      this._memTemplates = [];
+      this.exitMode({ silent: true });
+      this.clearFromExternalReset();
+      try {
+        localStorage.removeItem(LS_DRAFT);
+        localStorage.removeItem(LS_HISTORY);
+        localStorage.removeItem(LS_PATIENT_CIDS);
+      } catch (_) {}
+    },
+
     resetForm() {
       const hasAnyData = !!(
         this.state.patientName.trim() ||
@@ -1881,22 +1928,26 @@
         const norm = normalizeText(name);
         if (!norm) return;
         const prevLme = history[norm] || null;
-        map.set(norm, {
+        // Chave inclui ID único (ou prontuário/CNS) para não colidir pacientes homônimos
+        const uniqKey = p.id ? `id:${p.id}` : (p.prontuario ? `pr:${p.prontuario}` : norm);
+        map.set(uniqKey, {
           id: p.id || norm,
           name,
           cns: p.cns || prevLme?.cns || '',
           tel: p.tel || p.phone || prevLme?.tel || '',
+          prontuario: p.prontuario || '',
           hasHistory: !!prevLme,
           historyCid: prevLme?.cidCode || '',
           fromProntuario: true
         });
       });
 
+      const existingNames = new Set(Array.from(map.values()).map((x) => normalizeText(x.name)));
       Object.keys(history).forEach((norm) => {
         const h = history[norm];
         const name = (h && h.patientName || '').trim();
-        if (!name || map.has(norm)) return;
-        map.set(norm, {
+        if (!name || existingNames.has(norm)) return;
+        map.set(`hist:${norm}`, {
           id: `hist-${norm}`,
           name,
           cns: h.cns || '',
@@ -2095,11 +2146,43 @@
     },
 
     applyPatientSuggestion(p) {
+      const switched = normalizeText(this.state.patientName) !== normalizeText(p.name || '') ||
+        (p.id && this.state.linkedPatientId && p.id !== this.state.linkedPatientId);
+      if (switched) {
+        this._activeLmeRecordId = null;
+        this._lastAutoCidPatient = null;
+        this._cidAutoFilledFromPatient = false;
+        this.autoAnamneseCid = null;
+        this.editingMedIdx = -1;
+        this.expandedMonths = new Set();
+        this.state.items = [];
+        this.state.cns = '';
+        this.state.tel = '';
+        this.state.cidCode = '';
+        this.state.cidDesc = '';
+        this.state.anamnese = '';
+        this.state.peso = '';
+        this.state.altura = '';
+        this.state.tratamentoPrevio = 'nao';
+        this.state.tratamentoPrevioDesc = '';
+        this.state.capacidadeIncapaz = 'nao';
+        this.state.capacidadeResponsavel = '';
+        this.state.observacoes = '';
+        this.addMedOpen = true;
+      }
       this.state.patientName = p.name || '';
+      this.state.linkedPatientId = p.fromProntuario ? (p.id || null) : null;
       if (p.cns) this.state.cns = formatCNS(p.cns);
       if (p.tel) this.state.tel = formatPhone(p.tel);
       this.closePatientDropdown();
-      const autoCid = this.applySavedPatientCidIfAny(this.state.patientName);
+      const autoCid = this.applySavedPatientCidIfAny(this.state.patientName, { force: switched });
+      if (switched) {
+        this.syncAppTempItems();
+        this.syncAddMedPanelVisibility();
+        this.renderMeds();
+        this.renderSelectedCidChip();
+        this.renderTratQuickMeds();
+      }
       this.syncInputsFromState();
       this.markDirty();
       this.checkPatientLinkAndRenewal();
@@ -2185,18 +2268,14 @@
         btn.addEventListener('click', () => {
           const p = this.getProntuarioPatients().find((x) => String(x.id) === btn.dataset.pid);
           if (!p) return;
-          this.state.patientName = p.displayName || p.name || '';
-          if (p.cns) this.state.cns = formatCNS(p.cns);
-          if (p.tel || p.phone) this.state.tel = formatPhone(p.tel || p.phone);
-          const autoCid = this.applySavedPatientCidIfAny(this.state.patientName);
-          this.syncInputsFromState();
-          this.markDirty();
-          this.checkPatientLinkAndRenewal();
-          this.validateAndRefresh(false);
           pop.classList.remove('is-open');
-          if (autoCid) {
-            this.showToast(`CID ${this.state.cidCode} preenchido automaticamente para este paciente.`);
-          }
+          this.applyPatientSuggestion({
+            id: p.id,
+            name: p.displayName || p.name || '',
+            cns: p.cns || '',
+            tel: p.tel || p.phone || '',
+            fromProntuario: true
+          });
         });
       });
       pop.classList.add('is-open');
@@ -2211,7 +2290,13 @@
       if (prev.tel) this.state.tel = formatPhone(prev.tel);
       if (Array.isArray(prev.items) && prev.items.length > 0 && this.state.items.length === 0) {
         this.state.items = JSON.parse(JSON.stringify(prev.items));
-        this.state.items.forEach((it) => { it.poso = stripLeadingUso(it.poso); });
+        this.state.items.forEach((it) => {
+          it.poso = stripLeadingUso(it.poso);
+          if (!Array.isArray(it.monthlyQtys) || it.monthlyQtys.length !== 6) {
+            const q = calcDefaultMonthlyQty(it);
+            it.monthlyQtys = [q, q, q, q, q, q];
+          }
+        });
         this.addMedOpen = false;
       }
       if (prev.cidCode) {
@@ -2420,22 +2505,39 @@
 
             ${isEditing ? `
               <div class="lme-med-inline-edit">
-                <div class="lme-pro-steppers-grid is-inline-edit" title="Use − / + ou role o mouse sobre a dose">
-                  ${[
-                    { key: 'm', label: 'Manhã', icon: ICONS.sunrise, val: d.m || 0 },
-                    { key: 't', label: 'Tarde', icon: ICONS.sun, val: d.t || 0 },
-                    { key: 'n', label: 'Noite', icon: ICONS.moon, val: d.n || 0 }
-                  ].map((p) => `
-                    <div class="lme-pro-stepper-col ${parseDoseNum(p.val) > 0 ? 'has-value' : ''}">
-                      <span class="lme-pro-stepper-lbl"><span class="lme-stepper-icon">${p.icon}</span><span>${p.label}</span></span>
-                      <div class="lme-pro-stepper-capsule is-compact ${parseDoseNum(p.val) > 0 ? 'is-dose-active' : ''}" data-inline-wheel="${p.key}" data-idx="${idx}">
-                        <button type="button" class="lme-pro-spin-btn" data-inline-op="${p.key}" data-delta="-1" data-idx="${idx}" aria-label="Diminuir ${p.label}">${ICONS.minus}</button>
-                        <input type="text" inputmode="decimal" class="lme-pro-stepper-input" data-edit-dose="${p.key}" data-idx="${idx}" value="${formatDoseNum(p.val)}">
-                        <button type="button" class="lme-pro-spin-btn" data-inline-op="${p.key}" data-delta="1" data-idx="${idx}" aria-label="Aumentar ${p.label}">${ICONS.plus}</button>
+                ${(d.type === 'INJECT' || d.intervalDays) ? `
+                  <div class="lme-pro-steppers-grid is-inline-edit" style="grid-template-columns:1fr 1fr;" title="Ajuste quantidade e intervalo em dias">
+                    <div class="lme-pro-stepper-col has-value">
+                      <span class="lme-pro-stepper-lbl"><span>Qtd. ampolas/frascos</span></span>
+                      <div class="lme-pro-stepper-capsule is-compact is-dose-active">
+                        <input type="number" min="0.5" step="0.5" class="lme-pro-stepper-input" data-edit-inj="qty" data-idx="${idx}" value="${parseFloat(d.m) || 1}">
                       </div>
                     </div>
-                  `).join('')}
-                </div>
+                    <div class="lme-pro-stepper-col has-value">
+                      <span class="lme-pro-stepper-lbl"><span>A cada (dias)</span></span>
+                      <div class="lme-pro-stepper-capsule is-compact is-dose-active">
+                        <input type="number" min="1" step="1" class="lme-pro-stepper-input" data-edit-inj="days" data-idx="${idx}" value="${parseInt(d.intervalDays || d.t, 10) || 30}">
+                      </div>
+                    </div>
+                  </div>
+                ` : `
+                  <div class="lme-pro-steppers-grid is-inline-edit" title="Use − / + ou role o mouse sobre a dose">
+                    ${[
+                      { key: 'm', label: 'Manhã', icon: ICONS.sunrise, val: d.m || 0 },
+                      { key: 't', label: 'Tarde', icon: ICONS.sun, val: d.t || 0 },
+                      { key: 'n', label: 'Noite', icon: ICONS.moon, val: d.n || 0 }
+                    ].map((p) => `
+                      <div class="lme-pro-stepper-col ${parseDoseNum(p.val) > 0 ? 'has-value' : ''}">
+                        <span class="lme-pro-stepper-lbl"><span class="lme-stepper-icon">${p.icon}</span><span>${p.label}</span></span>
+                        <div class="lme-pro-stepper-capsule is-compact ${parseDoseNum(p.val) > 0 ? 'is-dose-active' : ''}" data-inline-wheel="${p.key}" data-idx="${idx}">
+                          <button type="button" class="lme-pro-spin-btn" data-inline-op="${p.key}" data-delta="-1" data-idx="${idx}" aria-label="Diminuir ${p.label}">${ICONS.minus}</button>
+                          <input type="text" inputmode="decimal" class="lme-pro-stepper-input" data-edit-dose="${p.key}" data-idx="${idx}" value="${formatDoseNum(p.val)}">
+                          <button type="button" class="lme-pro-spin-btn" data-inline-op="${p.key}" data-delta="1" data-idx="${idx}" aria-label="Aumentar ${p.label}">${ICONS.plus}</button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                `}
                 <button type="button" class="lme-btn-include is-ready" data-action="apply-dose" data-idx="${idx}" style="height:34px !important;width:100% !important;">
                   ${ICONS.check}<span>Aplicar nova dose</span>
                 </button>
@@ -2554,14 +2656,26 @@
         btn.addEventListener('click', () => {
           const i = parseInt(btn.dataset.idx, 10);
           const card = container.querySelector(`.lme-med-card[data-med-idx="${i}"]`);
-          const m = parseDoseNum(card.querySelector('[data-edit-dose="m"]').value);
-          const t = parseDoseNum(card.querySelector('[data-edit-dose="t"]').value);
-          const n = parseDoseNum(card.querySelector('[data-edit-dose="n"]').value);
-          if (m + t + n <= 0) return;
           const item = this.state.items[i];
-          item.data = { ...(item.data || {}), m, t, n, type: item.data?.type || 'PILL' };
-          if (window.App && typeof window.App.calcPoso === 'function') {
-            item.poso = stripLeadingUso(window.App.calcPoso(m, t, n, item.med, item.data.type));
+          if (!card || !item) return;
+          const injQtyEl = card.querySelector('[data-edit-inj="qty"]');
+          const injDaysEl = card.querySelector('[data-edit-inj="days"]');
+          if (injQtyEl && injDaysEl) {
+            const qty = Math.max(0.5, parseFloat(String(injQtyEl.value).replace(',', '.')) || 1);
+            const days = Math.max(1, parseInt(injDaysEl.value, 10) || 30);
+            item.data = { ...(item.data || {}), m: qty, t: days, n: 0, intervalDays: days, type: 'INJECT' };
+            if (window.App && typeof window.App.calcPoso === 'function') {
+              item.poso = stripLeadingUso(window.App.calcPoso(qty, days, 0, item.med, 'INJECT', { intervalDays: days }));
+            }
+          } else {
+            const m = parseDoseNum(card.querySelector('[data-edit-dose="m"]').value);
+            const t = parseDoseNum(card.querySelector('[data-edit-dose="t"]').value);
+            const n = parseDoseNum(card.querySelector('[data-edit-dose="n"]').value);
+            if (m + t + n <= 0) return;
+            item.data = { ...(item.data || {}), m, t, n, q4: undefined, freq: undefined, dailyDose: undefined, type: item.data?.type || 'PILL' };
+            if (window.App && typeof window.App.calcPoso === 'function') {
+              item.poso = stripLeadingUso(window.App.calcPoso(m, t, n, item.med, item.data.type));
+            }
           }
           const q = calcDefaultMonthlyQty(item);
           item.monthlyQtys = [q, q, q, q, q, q];
@@ -2709,6 +2823,13 @@
       }
       if (m + t + n <= 0) {
         msgEl.textContent = 'Ajuste a posologia diária (use − / + ou role o mouse).';
+        return;
+      }
+      // Limite físico oficial do formulário SUS LME: máximo de 6 apresentações por folha do mesmo fármaco
+      const subst = extractActiveSubstance(medVal);
+      const sameGroupCount = this.state.items.filter((it) => extractActiveSubstance(it.med).key === subst.key).length;
+      if (sameGroupCount >= 6) {
+        msgEl.textContent = `O formulário oficial SUS LME comporta até 6 apresentações de ${subst.label} por folha.`;
         return;
       }
       msgEl.textContent = '';
@@ -3091,8 +3212,7 @@
           anamnese: this.state.anamnese,
           tratamentoPrevio: this.state.tratamentoPrevio,
           tratamentoPrevioDesc: this.state.tratamentoPrevioDesc,
-          capacidadeIncapaz: this.state.capacidadeIncapaz,
-          capacidadeResponsavel: this.state.capacidadeResponsavel
+          capacidadeIncapaz: this.state.capacidadeIncapaz
         });
         writeJSON(LS_TEMPLATES, list.slice(0, 12));
         this.renderTemplatesPopover();
@@ -3521,9 +3641,19 @@
         return `<div class="lme-overlay-field pos-med-${i + 1}">${escapeHtml(String(it.med || '').toUpperCase())}</div>` + cols;
       }).join('');
 
+      const safeUrl = (u) => {
+        if (!u) return '';
+        if (window.PrescriptSanitize && typeof window.PrescriptSanitize.safeUrl === 'function') {
+          return window.PrescriptSanitize.safeUrl(u, { allowDataImage: true });
+        }
+        const s = String(u).trim();
+        return (/^(?:https?:|data:image\/(?:png|jpeg|jpg|webp|gif);base64,|\/|assets\/)/i.test(s)) ? s : '';
+      };
+      const safeBgUrl = safeUrl(rawBg) || 'assets/img/lme-bg.jpg?v=20261216_official_v1';
+      const safeSigUrl = safeUrl(cfg.signature);
       const tratClass = tratSim ? 'pos-check-trat-sim' : 'pos-check-trat-nao';
       const capClass = capSim ? 'pos-check-cap-sim' : 'pos-check-cap-nao';
-      const sigOverlay = cfg.signature ? `<img src="${escapeHtml(cfg.signature)}" class="lme-signature-overlay" decoding="sync" loading="eager" alt="Assinatura">` : '';
+      const sigOverlay = safeSigUrl ? `<img src="${escapeHtml(safeSigUrl)}" class="lme-signature-overlay" decoding="sync" loading="eager" alt="Assinatura">` : '';
 
       const zPac = withMirror && this.mirrorZone === 'paciente' ? 'lme-mirror-active' : '';
       const zMed = withMirror && this.mirrorZone === 'medicamento' ? 'lme-mirror-active' : '';
@@ -3536,11 +3666,20 @@
         <div class="lme-mirror-zone lme-mz-diag ${zDiag}" data-lme-zone="diagnostico" aria-hidden="true"></div>
       ` : '';
 
+      const activeUnit = (window.App && window.App.UnitsDB && typeof window.App.UnitsDB.getActiveUnit === 'function')
+        ? window.App.UnitsDB.getActiveUnit()
+        : null;
+      const resolvedCnes = String(
+        (activeUnit && activeUnit.cnes) ||
+        cfg.cnes ||
+        (/^CAPS\s*III\b/i.test(String((activeUnit && activeUnit.title) || cfg.title || '')) ? '3427234' : '')
+      ).trim();
+
       return `
         <div class="lme-bg-page lme-live-vec-page lme-official-form-page ${hiddenCls}" aria-label="Formulário oficial SUS LME">
-          <img src="${escapeHtml(rawBg)}" class="lme-img-layer" decoding="sync" loading="eager" alt="Formulário oficial SUS LME">
+          <img src="${escapeHtml(safeBgUrl)}" class="lme-img-layer" decoding="sync" loading="eager" alt="Formulário oficial SUS LME">
           ${mirrorZonesHtml}
-          <div class="lme-overlay-field pos-cnes">${escapeHtml(cfg.cnes || '')}</div>
+          <div class="lme-overlay-field pos-cnes">${escapeHtml(resolvedCnes)}</div>
           <div class="lme-overlay-field pos-estab">${escapeHtml((cfg.title || '').toUpperCase())}</div>
           <div class="lme-overlay-field pos-paciente">${escapeHtml(safeName)}</div>
           ${peso ? `<div class="lme-overlay-field pos-peso">${escapeHtml(peso)}</div>` : ''}
@@ -3754,6 +3893,7 @@
         }
 
         // Só remove o rascunho e marca limpo APÓS confirmação real da gravação
+        this._memDraft = null;
         try { localStorage.removeItem(LS_DRAFT); } catch (_) {}
         this.dirty = false;
         return { ok: true, id: this._activeLmeRecordId };
@@ -3781,7 +3921,7 @@
         <div style="width:100%;max-width:420px;background:var(--bg-elevated,#0f172a);border:1px solid rgba(148,163,184,0.22);border-radius:16px;padding:20px;color:var(--text-primary,#f8fafc);box-shadow:0 24px 60px rgba(0,0,0,0.5);">
           <h3 style="margin:0 0 8px;font-size:16px;font-weight:600;">Confirmar impressão e registrar LME?</h3>
           <p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:var(--text-secondary,#94a3b8);">
-            ${esc(summary)} para <strong>${esc(this.state.patientName.trim().toUpperCase())}</strong>. O rascunho permanece preservado caso você tenha cancelado a impressão.
+            ${escapeHtml(summary)} para <strong>${escapeHtml(this.state.patientName.trim().toUpperCase())}</strong>. O rascunho permanece preservado caso você tenha cancelado a impressão.
           </p>
           <div style="display:flex;gap:10px;justify-content:flex-end;">
             <button type="button" id="lme-ap-cancel" style="padding:9px 14px;border-radius:10px;border:1px solid rgba(148,163,184,0.28);background:transparent;color:inherit;cursor:pointer;font-size:13px;">Manter rascunho</button>
@@ -3831,20 +3971,31 @@
       this.syncLmeDataToAppForPreview();
       this.renderLiveWorkspacePreview();
 
+      // Avisa se algum grupo exceder o limite físico de 6 linhas do formulário oficial SUS LME
+      const overflowGroup = this.getLmeGroups().find((g) => Array.isArray(g.items) && g.items.length > 6);
+      if (overflowGroup && window.App?.showNotification) {
+        window.App.showNotification(`⚠️ O formulário oficial LME comporta até 6 apresentações por folha ("${overflowGroup.label}" possui ${overflowGroup.items.length}). Revise antes de imprimir.`, 'warning');
+      }
+
       // Garante remoção temporária do destaque azul de espelho durante a impressão
       const mirrors = document.querySelectorAll('#preview-container .lme-mirror-active');
       mirrors.forEach((el) => el.classList.remove('lme-mirror-active'));
 
       let handled = false;
+      let fallbackTimer = null;
       const finishAfterPrint = () => {
         if (handled) return;
         handled = true;
-        this.applyMirrorHighlight();
+        if (fallbackTimer) clearTimeout(fallbackTimer);
         window.removeEventListener('afterprint', finishAfterPrint);
+        window.removeEventListener('focus', onReturnFocus);
+        this.applyMirrorHighlight();
         this.showLmeAfterPrintConfirm();
       };
+      const onReturnFocus = () => { setTimeout(finishAfterPrint, 250); };
       window.addEventListener('afterprint', finishAfterPrint);
-      setTimeout(finishAfterPrint, 1200);
+      window.addEventListener('focus', onReturnFocus);
+      fallbackTimer = setTimeout(finishAfterPrint, 30000);
 
       // 2. Envia à impressora; confirmação e gravação acontecem depois
       window.print();

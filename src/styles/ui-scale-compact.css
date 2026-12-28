@@ -15,7 +15,9 @@
     --app-radius: clamp(18px, 1.5vw, 24px);
     --rail-pad-x: clamp(8px, 0.68vw, 11px);
     --rail-exp-w: clamp(210px, 15.6vw, 256px);
-    --rail-col-w: clamp(60px, 4.4vw, 68px);
+    --rail-col-w: clamp(64px, 4.6vw, 72px);
+    --rail-col-pad-x: clamp(8px, 0.7vw, 12px);
+    --rail-col-btn: clamp(32px, 4.2dvh, 40px);
     --pro-panel-w: clamp(354px, 31.8vw, 520px);
 
     /* Coordenadas derivadas (fonte única de verdade — zero desalinhamento) */
@@ -34,16 +36,16 @@
     --pro-pad-x: clamp(12px, 1.15vw, 18px);
     --pro-pad-top: clamp(8px, 1.35dvh, 14px);
     --pro-pad-bot: clamp(8px, 1.15dvh, 14px);
-    --h-field-fluid: clamp(29px, 3.85dvh, 36px);
-    --h-stepper-fluid: clamp(30px, 4.05dvh, 38px);
-    --h-seg-fluid: clamp(26px, 3.45dvh, 32px);
-    --h-add-fluid: clamp(29px, 3.85dvh, 36px);
+    --h-field-fluid: clamp(34px, 4.4dvh, 40px);
+    --h-stepper-fluid: var(--h-field-fluid);
+    --h-seg-fluid: clamp(31px, 4.0dvh, 36px);
+    --h-add-fluid: clamp(34px, 4.4dvh, 40px);
     --h-print-fluid: clamp(38px, 4.85dvh, 46px);
-    --spin-fluid: clamp(20px, 2.75dvh, 26px);
+    --spin-fluid: clamp(22px, 2.8dvh, 26px);
     --ui-fs-input: clamp(11.5px, 0.84vw, 13px);
     --ui-fs-label: clamp(10.5px, 0.76vw, 11.8px);
-    --gap-fluid-sm: clamp(4px, 0.8dvh, 9px);
-    --gap-fluid-md: clamp(6px, 1.05dvh, 12px);
+    --gap-fluid-sm: clamp(6px, 0.9dvh, 10px);
+    --gap-fluid-md: clamp(8px, 1.15dvh, 12px);
   }
 
   /* Também garante proporcionalidade fluida em telas menores no modo Padrão (100%) */
@@ -52,7 +54,9 @@
     --app-radius: clamp(20px, 1.6vw, 26px);
     --rail-pad-x: clamp(9px, 0.78vw, 12px);
     --rail-exp-w: clamp(212px, 17.2vw, 272px);
-    --rail-col-w: clamp(64px, 4.6vw, 72px);
+    --rail-col-w: clamp(66px, 4.8vw, 72px);
+    --rail-col-pad-x: clamp(9px, 0.75vw, 12px);
+    --rail-col-btn: clamp(36px, 4.6dvh, 40px);
     --pro-panel-w: clamp(364px, 34.5vw, 550px);
 
     --pro-left-exp: calc(var(--app-gap) * 2 + var(--rail-exp-w));
@@ -71,14 +75,17 @@
       left: var(--app-gap) !important;
       height: calc(100dvh - var(--app-gap) * 2) !important;
       max-height: calc(100dvh - var(--app-gap) * 2) !important;
+      min-width: 0 !important;
+      max-width: none !important;
       border-radius: var(--app-radius) !important;
       padding: 0 var(--rail-pad-x) !important;
+      transition: width var(--rail-time, 280ms) var(--rail-ease, cubic-bezier(.22, 1, .36, 1)) !important;
     }
 
     html[data-ui-scale] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) {
       width: var(--rail-exp-w) !important;
-      min-width: var(--rail-exp-w) !important;
-      max-width: var(--rail-exp-w) !important;
+      min-width: 0 !important;
+      max-width: none !important;
     }
 
     html[data-ui-scale] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) :is(#prescript-sidebar-header, .sidebar-unit-wrapper, .sidebar-search-wrapper, .sidebar-footer-profile, #sidebar-nav-list) {
@@ -87,8 +94,101 @@
 
     html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) {
       width: var(--rail-col-w) !important;
-      min-width: var(--rail-col-w) !important;
-      max-width: var(--rail-col-w) !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      padding: 0 var(--rail-col-pad-x) !important;
+      align-items: center !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) :is(#prescript-sidebar-header, .sidebar-unit-wrapper, .sidebar-search-wrapper, .sidebar-footer-profile, #sidebar-nav-list) {
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      align-self: center !important;
+      align-items: center !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #prescript-sidebar-header {
+      padding: clamp(8px, 1.3dvh, 14px) 0 clamp(6px, 0.9dvh, 10px) 0 !important;
+      gap: clamp(4px, 0.65dvh, 8px) !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-logo-tile {
+      width: var(--rail-col-btn) !important;
+      height: var(--rail-col-btn) !important;
+      min-width: var(--rail-col-btn) !important;
+      min-height: var(--rail-col-btn) !important;
+      max-width: var(--rail-col-btn) !important;
+      max-height: var(--rail-col-btn) !important;
+      border-radius: 10px !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-logo-img {
+      width: clamp(22px, 3dvh, 30px) !important;
+      height: clamp(22px, 3dvh, 30px) !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-collapse-btn,
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #lgpd-sidebar-lock-btn {
+      width: clamp(28px, 3.6dvh, 32px) !important;
+      min-width: clamp(28px, 3.6dvh, 32px) !important;
+      height: clamp(24px, 3.1dvh, 28px) !important;
+      min-height: clamp(24px, 3.1dvh, 28px) !important;
+      flex: 0 0 clamp(24px, 3.1dvh, 28px) !important;
+      margin: 0 auto !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-unit-wrapper {
+      height: var(--rail-col-btn) !important;
+      flex: 0 0 var(--rail-col-btn) !important;
+      margin: clamp(5px, 0.85dvh, 10px) 0 0 0 !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-search-wrapper {
+      height: var(--rail-col-btn) !important;
+      flex: 0 0 var(--rail-col-btn) !important;
+      margin: clamp(4px, 0.6dvh, 6px) 0 0 0 !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-nav-list {
+      row-gap: clamp(2px, 0.4dvh, 5px) !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) :is(#sidebar-nav-list > .sidebar-nav-item, #sidebar-unit-btn, .sidebar-search-box, #sidebar-profile-card) {
+      width: var(--rail-col-btn) !important;
+      min-width: var(--rail-col-btn) !important;
+      max-width: var(--rail-col-btn) !important;
+      height: var(--rail-col-btn) !important;
+      min-height: var(--rail-col-btn) !important;
+      max-height: var(--rail-col-btn) !important;
+      flex: 0 0 var(--rail-col-btn) !important;
+      border-radius: 10px !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-active-indicator {
+      width: var(--rail-col-btn) !important;
+      border-radius: 10px !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-nav-list > .sidebar-nav-section-title {
+      margin: clamp(4px, 0.7dvh, 8px) auto !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-nav-list > .sidebar-nav-section-title:first-of-type {
+      margin: clamp(5px, 0.8dvh, 10px) auto clamp(3px, 0.55dvh, 6px) auto !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-footer-profile.sidebar-footer-profile {
+      padding: clamp(6px, 0.9dvh, 10px) 0 clamp(13px, 1.55dvh, 16px) 0 !important;
+      gap: clamp(6px, 0.85dvh, 8px) !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-profile-avatar {
+      width: clamp(30px, 3.9dvh, 36px) !important;
+      height: clamp(30px, 3.9dvh, 36px) !important;
+      min-width: clamp(30px, 3.9dvh, 36px) !important;
+      min-height: clamp(30px, 3.9dvh, 36px) !important;
+      font-size: clamp(10.5px, 1.35dvh, 12.5px) !important;
     }
 
     /* Ritmo vertical fluido no modo Compacta (90%) */
@@ -104,6 +204,7 @@
       --ps-row: var(--ps-row-fluid) !important;
       --ps-gap: clamp(0px, 0.14dvh, 2px) !important;
       --ps-section: clamp(3px, 0.6dvh, 6px) !important;
+      --ps-tree-x: calc(clamp(8px, 0.72vw, 12px) + var(--ui-ico-nav, 15px) / 2 + 0.25px) !important;
     }
 
     html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) #sidebar-nav-list > .sidebar-nav-item {
@@ -114,15 +215,24 @@
       gap: clamp(7px, 0.6vw, 10px) !important;
     }
 
-    html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools .sidebar-nav-item {
+    html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item {
       height: var(--ps-sub-row-fluid) !important;
       min-height: var(--ps-sub-row-fluid) !important;
-      padding-left: clamp(26px, 2.1vw, 34px) !important;
+      padding: 0 7px 0 calc(var(--ps-tree-x) + 16px) !important;
+      gap: clamp(7px, 0.55vw, 9px) !important;
       font-size: var(--ui-fs-sub) !important;
     }
 
+    html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item .sidebar-nav-icon {
+      width: clamp(13px, 0.98vw, 15px) !important;
+      height: clamp(13px, 0.98vw, 15px) !important;
+      min-width: clamp(13px, 0.98vw, 15px) !important;
+      min-height: clamp(13px, 0.98vw, 15px) !important;
+    }
+
     html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .ps-tools-body::before {
-      left: clamp(16px, 1.3vw, 21px) !important;
+      left: var(--ps-tree-x) !important;
+      bottom: calc(var(--ps-sub-row-fluid, 28px) * 0.36) !important;
     }
 
     html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar .sidebar-nav-item .sidebar-nav-icon,
@@ -198,8 +308,8 @@
     line-height: 1.28 !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-counter-pill,
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-badge {
+  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-counter-pill:not(.hidden),
+  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-badge:not(.hidden) {
     height: clamp(16px, 2dvh, 18px) !important;
     min-width: clamp(16px, 2dvh, 18px) !important;
     font-size: 10px !important;
@@ -266,15 +376,14 @@
     border-radius: var(--app-radius) !important;
   }
 
-  html[data-ui-scale] #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) ~ #prescription-pro-sidebar,
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) ~ #prescription-pro-sidebar.sidebar.pro-sidebar,
   html[data-ui-scale] body:not(.sidebar-collapsed) #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar {
     left: var(--pro-left-exp) !important;
   }
 
-  html[data-ui-scale] #prescript-nav-sidebar.is-collapsed ~ #prescription-pro-sidebar,
-  html[data-ui-scale] #prescript-nav-sidebar.collapsed ~ #prescription-pro-sidebar,
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) ~ #prescription-pro-sidebar.sidebar.pro-sidebar,
   html[data-ui-scale] body.sidebar-collapsed #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar,
-  html[data-ui-scale][data-sidebar="collapsed"] #prescription-pro-sidebar {
+  html[data-ui-scale][data-sidebar="collapsed"] body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar {
     left: var(--pro-left-col) !important;
   }
 
@@ -309,7 +418,7 @@
   }
 
   html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #pro-form-scrollable.form-container.pro-form-container {
-    padding: 4px var(--pro-pad-x) 4px var(--pro-pad-x) !important;
+    padding: 10px var(--pro-pad-x) 6px var(--pro-pad-x) !important;
   }
 
   html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .pro-field-label,
@@ -318,16 +427,32 @@
     font-size: var(--ui-fs-label) !important;
   }
 
+  /* Altura uniforme entre TODOS os campos do formulário (Paciente, Busca, Steppers, Embalagem, Observação) */
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar [data-field],
   html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar input[type="text"],
   html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar select,
-  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #patient-name,
-  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #med-search,
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar input#patient-name,
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #med-search-field,
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper,
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .apple-select-trigger,
   html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #pack-type,
-  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #med-obs {
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar input#med-obs {
     min-height: var(--h-field-fluid) !important;
     height: var(--h-field-fluid) !important;
+    max-height: var(--h-field-fluid) !important;
     font-size: var(--ui-fs-input) !important;
-    border-radius: clamp(8px, 0.65vw, 11px) !important;
+    border-radius: clamp(9px, 0.72vw, 11px) !important;
+  }
+
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #med-search-field input#med-search,
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper input.dose-input-liquid {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .apple-select-trigger > span {
+    font-size: var(--ui-fs-input) !important;
   }
 
   html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #pack-type {
@@ -337,45 +462,60 @@
 
   html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .pro-pack-obs-row {
     grid-template-columns: minmax(118px, 0.94fr) 1fr !important;
-    gap: clamp(6px, 0.7vw, 12px) !important;
+    gap: clamp(8px, 0.75vw, 12px) !important;
+    margin: 0 !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .pro-segment-label,
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item,
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item:hover,
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-item:has(input:checked),
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-label,
   html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .pro-segmented button {
     min-height: var(--h-seg-fluid) !important;
     height: var(--h-seg-fluid) !important;
+    max-height: var(--h-seg-fluid) !important;
     font-size: clamp(10.5px, 0.76vw, 12px) !important;
+  }
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #pro-mode-segmented .pro-segment-label {
     border-radius: 9px !important;
   }
 
   html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .med-builder-card,
   html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #med-composer-card {
-    padding: clamp(9px, 1.2dvh, 14px) clamp(10px, 0.9vw, 14px) !important;
+    padding: clamp(10px, 1.3dvh, 14px) clamp(11px, 0.95vw, 14px) !important;
     border-radius: clamp(12px, 1.05vw, 16px) !important;
   }
 
   html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .dose-grid-3 {
-    gap: clamp(5px, 0.6vw, 10px) !important;
+    gap: clamp(6px, 0.65vw, 10px) !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .dose-stepper,
-  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .stepper-box {
-    min-height: var(--h-stepper-fluid) !important;
-    height: var(--h-stepper-fluid) !important;
-    padding-inline: clamp(4px, 0.45vw, 8px) !important;
-    border-radius: clamp(8px, 0.72vw, 11px) !important;
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper {
+    grid-template-columns: var(--spin-fluid) minmax(0, 1fr) var(--spin-fluid) !important;
+    padding: 0 clamp(5px, 0.45vw, 7px) !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .spin-btn-circle {
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .custom-spin-wrapper.dose-control-wrapper .spin-btn-circle {
     width: var(--spin-fluid) !important;
     height: var(--spin-fluid) !important;
     min-width: var(--spin-fluid) !important;
     min-height: var(--spin-fluid) !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #add-btn {
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .add-btn-container {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar button#add-btn,
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar button#add-btn.lote-apple-hero-btn,
+  html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar button#cancel-edit.rx-te-cancel-btn {
     min-height: var(--h-add-fluid) !important;
     height: var(--h-add-fluid) !important;
+    max-height: var(--h-add-fluid) !important;
     font-size: var(--ui-fs-input) !important;
     border-radius: clamp(9px, 0.72vw, 11px) !important;
   }
@@ -392,36 +532,42 @@
     border-radius: clamp(11px, 0.9vw, 14px) !important;
   }
 
-  /* Compactação vertical extra em telas baixas (ex.: 1280x720 e 1366x768) para exibir 4+ Itens da Receita */
+  /* Ritmo compacto e simétrico em telas baixas (1280x720 / 1366x768) mantendo respiro entre seções e 4+ Itens da Receita */
   @media (max-height: 790px) {
     html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .pro-sidebar-header {
-      padding: 8px var(--pro-pad-x) 5px var(--pro-pad-x) !important;
+      padding: 9px var(--pro-pad-x) 7px var(--pro-pad-x) !important;
     }
-    html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #section-patient-id {
-      gap: 6px !important;
-      padding-bottom: 7px !important;
-      margin-bottom: 7px !important;
+    html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #pro-form-scrollable.form-container.pro-form-container {
+      padding: 8px var(--pro-pad-x) 4px var(--pro-pad-x) !important;
     }
-    html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #section-prescription-main {
-      padding-bottom: 7px !important;
+    html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #section-patient-id,
+    html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #section-patient-id:hover {
+      gap: 10px !important;
+      padding-bottom: 11px !important;
+      margin-bottom: 11px !important;
     }
-    html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #region-medication-box.region-medication-box {
-      padding: 8px 10px !important;
-      gap: 6px !important;
+    html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #section-prescription-main,
+    html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #section-prescription-main:hover {
+      padding-bottom: 10px !important;
+    }
+    html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #region-medication-box.region-medication-box,
+    html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #region-medication-box.region-medication-box:hover {
+      padding: 11px 11px !important;
+      gap: 9px !important;
     }
     html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #manual-ui:not(.hidden),
     html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #fast-ui:not(.hidden) {
-      gap: 6px !important;
+      gap: 9px !important;
     }
     html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #card-items {
-      margin-top: 6px !important;
+      margin-top: 8px !important;
     }
     html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #card-items .card-items-header {
-      margin-bottom: 4px !important;
+      margin-bottom: 6px !important;
     }
     html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar #pro-dock-container.pro-sidebar-footer,
     html[data-ui-scale="compact"] body #app-interface #prescription-pro-sidebar .pro-dock {
-      padding: 6px var(--pro-pad-x) 7px var(--pro-pad-x) !important;
+      padding: 7px var(--pro-pad-x) 8px var(--pro-pad-x) !important;
     }
   }
 
@@ -452,15 +598,14 @@
   /* --------------------------------------------------------------------------
      3. ÁREA DE PRÉ-VISUALIZAÇÃO (.preview-pane), WORKSPACES E HUD PROPORCIONAIS
      -------------------------------------------------------------------------- */
-  html[data-ui-scale] .prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) ~ .preview-pane,
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) ~ .preview-pane,
   html[data-ui-scale] body:not(.sidebar-collapsed) #app-interface .preview-pane {
     margin-left: var(--pane-left-exp) !important;
   }
 
-  html[data-ui-scale] .prescript-nav-sidebar.is-collapsed ~ .preview-pane,
-  html[data-ui-scale] .prescript-nav-sidebar.collapsed ~ .preview-pane,
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) ~ .preview-pane,
   html[data-ui-scale] body.sidebar-collapsed #app-interface .preview-pane,
-  html[data-ui-scale][data-sidebar="collapsed"] .preview-pane {
+  html[data-ui-scale][data-sidebar="collapsed"] body #app-interface .preview-pane {
     margin-left: var(--pane-left-col) !important;
   }
 
@@ -481,7 +626,10 @@
 
   html[data-ui-scale] body.sidebar-collapsed #app-interface #agenda-workspace,
   html[data-ui-scale] body.sidebar-collapsed #app-interface #rt-workspace,
-  html[data-ui-scale] body.sidebar-collapsed #app-interface #manual-workspace {
+  html[data-ui-scale] body.sidebar-collapsed #app-interface #manual-workspace,
+  html[data-ui-scale][data-sidebar="collapsed"] body #app-interface #agenda-workspace,
+  html[data-ui-scale][data-sidebar="collapsed"] body #app-interface #rt-workspace,
+  html[data-ui-scale][data-sidebar="collapsed"] body #app-interface #manual-workspace {
     left: var(--pro-left-col) !important;
     top: var(--app-gap) !important;
     bottom: var(--app-gap) !important;

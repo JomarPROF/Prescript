@@ -274,8 +274,15 @@
         setTimeout(() => searchInp.focus(), 20);
       }
 
-      activePopup = { close: closeMenu };
-      setTimeout(() => {
+      let bindTimer = null;
+      const closeMenuSafe = () => {
+        if (bindTimer) { clearTimeout(bindTimer); bindTimer = null; }
+        closeMenu();
+      };
+      activePopup = { close: closeMenuSafe };
+      bindTimer = setTimeout(() => {
+        bindTimer = null;
+        if (!popup || !popup.isConnected) return;
         document.addEventListener('pointerdown', onOutside);
         document.addEventListener('keydown', onKey);
       }, 0);
@@ -365,7 +372,11 @@
     wrap.appendChild(field);
 
     let popup = null;
-    let viewDate = currentVal ? parseYmd(currentVal) : new Date();
+    const safeDateFromYmd = (v) => {
+      const parsed = v ? parseYmd(v) : null;
+      return (parsed instanceof Date && !isNaN(parsed.getTime())) ? parsed : new Date();
+    };
+    let viewDate = safeDateFromYmd(currentVal);
     let mode = 'days'; // 'days' | 'months' | 'years'
 
     // Máscara dd/mm/aaaa ao digitar
@@ -414,7 +425,7 @@
       if (hidden.value !== currentVal) {
         currentVal = hidden.value;
         input.value = formatBrDate(currentVal);
-        if (currentVal) viewDate = parseYmd(currentVal);
+        if (currentVal) viewDate = safeDateFromYmd(currentVal);
       }
     });
 
@@ -585,7 +596,7 @@
       if (popup) { closeActivePopup(); return; }
       closeActivePopup();
       mode = 'days';
-      viewDate = currentVal ? parseYmd(currentVal) : new Date();
+      viewDate = safeDateFromYmd(currentVal);
       popup = makePortal('ag-dp-popover');
       popup.setAttribute('role', 'dialog');
       popup.setAttribute('aria-label', 'Seletor de data');
@@ -593,8 +604,15 @@
       placePopup(popup, field, { bottomSheetOnMobile: true, gap: 8 });
       field.classList.add('is-open');
 
-      activePopup = { close: closeCal };
-      setTimeout(() => {
+      let bindTimer = null;
+      const closeCalSafe = () => {
+        if (bindTimer) { clearTimeout(bindTimer); bindTimer = null; }
+        closeCal();
+      };
+      activePopup = { close: closeCalSafe };
+      bindTimer = setTimeout(() => {
+        bindTimer = null;
+        if (!popup || !popup.isConnected) return;
         document.addEventListener('pointerdown', onOutside);
         document.addEventListener('keydown', onKey);
       }, 0);
@@ -604,11 +622,13 @@
     input.addEventListener('click', (e) => { e.stopPropagation(); if (!popup) openCal(); });
 
     wrap.getValue = () => currentVal;
+    wrap.isInvalid = () => field.classList.contains('is-invalid') || (Boolean(input.value.trim()) && !parseBrDate(input.value));
+    wrap.focusInput = () => input.focus();
     wrap.setValue = (val, silent = true) => {
       currentVal = val || '';
       hidden.value = currentVal;
       input.value = formatBrDate(currentVal);
-      if (currentVal) viewDate = parseYmd(currentVal);
+      if (currentVal) viewDate = safeDateFromYmd(currentVal);
       field.classList.remove('is-invalid');
       if (!silent) onChange(currentVal);
     };
@@ -828,8 +848,15 @@
       const selEl = popup.querySelector('.ag-tp-opt.is-selected') || popup.querySelectorAll('.ag-tp-opt')[focusIdx];
       if (selEl) selEl.scrollIntoView({ block: 'center' });
 
-      activePopup = { close: closeList };
-      setTimeout(() => {
+      let bindTimer = null;
+      const closeListSafe = () => {
+        if (bindTimer) { clearTimeout(bindTimer); bindTimer = null; }
+        closeList();
+      };
+      activePopup = { close: closeListSafe };
+      bindTimer = setTimeout(() => {
+        bindTimer = null;
+        if (!popup || !popup.isConnected) return;
         document.addEventListener('pointerdown', onOutside);
         document.addEventListener('keydown', onKey);
       }, 0);
@@ -861,11 +888,19 @@
     const wrap = document.createElement('div');
     wrap.className = 'ag-crepeat';
 
+    const safeRefDate = () => {
+      try {
+        const d = typeof getRefDate === 'function' ? getRefDate() : null;
+        return (d instanceof Date && !isNaN(d.getTime())) ? d : new Date();
+      } catch (_) { return new Date(); }
+    };
+    const refD = safeRefDate();
+
     let mode = 'none'; // 'none' | 'diaria' | 'semanal' | 'mensal' | 'custom'
     let customState = {
       freq: initRec?.freq || 'semanal',
       intervalo: initRec?.intervalo || 1,
-      diasSemana: Array.isArray(initRec?.diasSemana) && initRec.diasSemana.length ? initRec.diasSemana.slice() : [getRefDate().getDay()],
+      diasSemana: Array.isArray(initRec?.diasSemana) && initRec.diasSemana.length ? initRec.diasSemana.slice() : [refD.getDay()],
       endMode: initRec?.ate ? 'date' : initRec?.quantidade ? 'count' : 'never',
       ate: initRec?.ate || '',
       quantidade: initRec?.quantidade || 10
@@ -877,7 +912,6 @@
       mode = isStandard ? initRec.freq : 'custom';
     }
 
-    const refD = getRefDate();
     const weekdayName = DIAS[refD.getDay()];
     const dayNum = refD.getDate();
 

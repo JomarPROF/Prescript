@@ -250,19 +250,32 @@
       active = null;
 
       if (!cancelled && fromIdx !== toIdx && window.App && Array.isArray(window.App.items)) {
-        const [moved] = window.App.items.splice(fromIdx, 1);
+        const actualFrom = state.movedItemRef ? window.App.items.indexOf(state.movedItemRef) : fromIdx;
+        if (actualFrom < 0 || actualFrom >= window.App.items.length) return;
+        const safeTo = clamp(toIdx, 0, window.App.items.length - 1);
+        if (actualFrom === safeTo) return;
+        const editedRef = (typeof window.App.editingIndex === 'number' && window.App.editingIndex >= 0)
+          ? window.App.items[window.App.editingIndex]
+          : state.editedItemRef;
+        const [moved] = window.App.items.splice(actualFrom, 1);
         if (moved) {
-          window.App.items.splice(toIdx, 0, moved);
+          window.App.items.splice(safeTo, 0, moved);
+          if (editedRef) {
+            window.App.editingIndex = window.App.items.indexOf(editedRef);
+          }
           if (typeof window.App.render === 'function') {
             window.App.render();
           }
+          if (window.RxTopEdit && typeof window.RxTopEdit.syncEditingIndex === 'function') {
+            try { window.RxTopEdit.syncEditingIndex(window.App.editingIndex); } catch (_) {}
+          }
           if (window.RxSwipeItem && typeof window.RxSwipeItem.announce === 'function') {
-            window.RxSwipeItem.announce(`Item movido para a posição ${toIdx + 1} de ${window.App.items.length}`);
+            window.RxSwipeItem.announce(`Item movido para a posição ${safeTo + 1} de ${window.App.items.length}`);
           }
           // Flash cristalino de confirmação na nova posição
           requestAnimationFrame(() => {
             const listEl = getListEl();
-            const landedRow = listEl ? listEl.querySelector(`.item-row[data-index="${toIdx}"]`) : null;
+            const landedRow = listEl ? listEl.querySelector(`.item-row[data-index="${safeTo}"]`) : null;
             if (landedRow) {
               landedRow.classList.add('rx-is-landed');
               setTimeout(() => landedRow.classList.remove('rx-is-landed'), 520);
@@ -374,6 +387,8 @@
       sourceRow: row,
       fromIdx,
       targetIdx: fromIdx,
+      movedItemRef: (window.App && Array.isArray(window.App.items)) ? window.App.items[fromIdx] : null,
+      editedItemRef: (window.App && Array.isArray(window.App.items) && window.App.editingIndex >= 0) ? window.App.items[window.App.editingIndex] : null,
       startX: e.clientX,
       startY: e.clientY,
       lastClientY: e.clientY,

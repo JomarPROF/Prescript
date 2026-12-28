@@ -256,13 +256,21 @@
     },
 
     /* ---------------- Persistência & Migração ---------------- */
+    isProtectedLocalStorageMode() {
+      if (global.PrescriptRealtimeSync?.isCloudActive?.()) return true;
+      if (global.App && !global.App.isLoggedIn) return true;
+      return false;
+    },
+
     loadStore() {
       if (this.store) return this.store;
       let parsed = null;
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) parsed = JSON.parse(raw);
-      } catch {}
+      if (!this.isProtectedLocalStorageMode()) {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) parsed = JSON.parse(raw);
+        } catch {}
+      }
 
       if (!parsed || !Array.isArray(parsed.moradores)) {
         parsed = {
@@ -279,46 +287,48 @@
           historico: {}
         };
 
-        // Migra dados da v1 caso já existam medicações salvas
-        try {
-          const legRaw = localStorage.getItem(LEGACY_KEY);
-          if (legRaw) {
-            const leg = JSON.parse(legRaw);
-            for (const [resId, list] of Object.entries(leg || {})) {
-              if (!Array.isArray(list)) continue;
-              parsed.planos[resId] = list.map((m) => {
-                const parts = parseMedParts(m.med);
-                const pos = {
-                  manha: parseFloat(m.m) || 0,
-                  tarde: parseFloat(m.t) || 0,
-                  noite: parseFloat(m.n) || 0,
-                  seNecessario: false,
-                  textoLivre: m.customPoso || ''
-                };
-                return {
-                  id: m.id || ('rti_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-                  pacienteId: resId,
-                  medicamentoId: String(m.med || '').toUpperCase(),
-                  nome: parts.nome,
-                  concentracao: parts.conc,
-                  apresentacao: '',
-                  tipo: m.category === 'psicotropica' ? 'psicotropica' : inferMedType(m.med),
-                  tipoOrigem: 'auto',
-                  posologia: pos,
-                  textoPosologia: buildPosologyText(m.med, pos, m.obs || ''),
-                  embalagem: m.usage || 'Uso contínuo',
-                  observacao: m.obs || '',
-                  status: 'ativo',
-                  motivoSuspensao: '',
-                  criadoPor: 'Migração local',
-                  criadoEm: new Date().toISOString(),
-                  atualizadoPor: 'Migração local',
-                  atualizadoEm: new Date().toISOString()
-                };
-              });
+        // Migra dados da v1 caso já existam medicações salvas (apenas em modo local autenticado)
+        if (!this.isProtectedLocalStorageMode()) {
+          try {
+            const legRaw = localStorage.getItem(LEGACY_KEY);
+            if (legRaw) {
+              const leg = JSON.parse(legRaw);
+              for (const [resId, list] of Object.entries(leg || {})) {
+                if (!Array.isArray(list)) continue;
+                parsed.planos[resId] = list.map((m) => {
+                  const parts = parseMedParts(m.med);
+                  const pos = {
+                    manha: parseFloat(m.m) || 0,
+                    tarde: parseFloat(m.t) || 0,
+                    noite: parseFloat(m.n) || 0,
+                    seNecessario: false,
+                    textoLivre: m.customPoso || ''
+                  };
+                  return {
+                    id: m.id || ('rti_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+                    pacienteId: resId,
+                    medicamentoId: String(m.med || '').toUpperCase(),
+                    nome: parts.nome,
+                    concentracao: parts.conc,
+                    apresentacao: '',
+                    tipo: m.category === 'psicotropica' ? 'psicotropica' : inferMedType(m.med),
+                    tipoOrigem: 'auto',
+                    posologia: pos,
+                    textoPosologia: buildPosologyText(m.med, pos, m.obs || ''),
+                    embalagem: m.usage || 'Uso contínuo',
+                    observacao: m.obs || '',
+                    status: 'ativo',
+                    motivoSuspensao: '',
+                    criadoPor: 'Migração local',
+                    criadoEm: new Date().toISOString(),
+                    atualizadoPor: 'Migração local',
+                    atualizadoEm: new Date().toISOString()
+                  };
+                });
+              }
             }
-          }
-        } catch {}
+          } catch {}
+        }
       }
 
       this.store = parsed;
@@ -329,15 +339,49 @@
 
     applyRemoteStore(residenciasList) {
       const list = Array.isArray(residenciasList) ? residenciasList : [];
-      const mainDoc = list.find((d) => d && d.id === 'store_main') || list[0] || null;
+      const mainDoc = list.find((d) => d && d.id === 'store_main') || list.find((d) => d && Array.isArray(d.moradores)) || null;
+      const perResDocs = list.filter((d) => d && d.id && d.id !== 'store_main' && d.resident && d.resident.id);
+
       if (mainDoc && Array.isArray(mainDoc.moradores)) {
-        this.store = {
+        const merged = {
           config: mainDoc.config || { cicloDias: CICLO_RENOVACAO_DIAS, casas: [...CASAS] },
-          moradores: mainDoc.moradores,
-          planos: mainDoc.planos || {},
-          impressoes: mainDoc.impressoes || {},
-          historico: mainDoc.historico || {}
+          moradores: Array.isArray(mainDoc.moradores) ? mainDoc.moradores.slice() : [],
+          planos: { ...(mainDoc.planos || {}) },
+          impressoes: { ...(mainDoc.impressoes || {}) },
+          historico: { ...(mainDoc.historico || {}) }
         };
+        // Mescla documentos granulares por morador (evita perda em edições concorrentes entre RT 01 e RT 02 — T06.3)
+        perResDocs.forEach((doc) => {
+          const rid = doc.resident.id;
+          const idx = merged.moradores.findIndex((m) => m && m.id === rid);
+          if (idx >= 0) {
+            const curTs = Date.parse(merged.moradores[idx].atualizadoEm || 0) || 0;
+            const docTs = Date.parse(doc.atualizadoEm || doc.resident.atualizadoEm || 0) || 0;
+            if (docTs >= curTs) merged.moradores[idx] = { ...merged.moradores[idx], ...doc.resident };
+          } else {
+            merged.moradores.push(doc.resident);
+          }
+          if (Array.isArray(doc.plano)) merged.planos[rid] = doc.plano;
+          if (Array.isArray(doc.impressoes)) merged.impressoes[rid] = doc.impressoes;
+          if (Array.isArray(doc.historico)) merged.historico[rid] = doc.historico;
+        });
+        this.store = merged;
+      } else if (perResDocs.length > 0) {
+        const merged = {
+          config: { cicloDias: CICLO_RENOVACAO_DIAS, casas: [...CASAS] },
+          moradores: [],
+          planos: {},
+          impressoes: {},
+          historico: {}
+        };
+        perResDocs.forEach((doc) => {
+          const rid = doc.resident.id;
+          merged.moradores.push(doc.resident);
+          if (Array.isArray(doc.plano)) merged.planos[rid] = doc.plano;
+          if (Array.isArray(doc.impressoes)) merged.impressoes[rid] = doc.impressoes;
+          if (Array.isArray(doc.historico)) merged.historico[rid] = doc.historico;
+        });
+        this.store = merged;
       } else if (list.length === 0) {
         this.store = {
           config: { cicloDias: CICLO_RENOVACAO_DIAS, casas: [...CASAS] },
@@ -353,16 +397,38 @@
           historico: {}
         };
       }
+      if (this.selectedResidentId && !this.getActiveResidents().some((r) => r.id === this.selectedResidentId)) {
+        this.selectedResidentId = this.getActiveResidents()[0]?.id || null;
+      }
       this.updateSidebarBadge();
-      if (this.isOpen && typeof this.render === 'function') {
-        try { this.render(); } catch {}
+      // T06.3: usa propriedades/métodos reais (this.active, renderLeftList, renderRightPlan)
+      if (this.active) {
+        try {
+          this.renderLeftList(false);
+          this.renderRightPlan();
+        } catch {}
       }
     },
 
-    saveStore(queueSync = true) {
+    saveStore(queueSync = true, changedResidentId = null) {
       if (!this.store) return;
       if (global.PrescriptRealtimeSync?.isCloudActive?.()) {
         if (queueSync) {
+          // Salva documento granular do morador alterado (merge concorrente seguro) + resumo store_main
+          const targetRid = changedResidentId || this.selectedResidentId;
+          const resObj = targetRid ? (this.store.moradores || []).find((m) => m && m.id === targetRid) : null;
+          if (resObj) {
+            const nowIso = new Date().toISOString();
+            resObj.atualizadoEm = nowIso;
+            global.PrescriptRealtimeSync.saveResidencia({
+              id: `res_${resObj.id}`,
+              resident: resObj,
+              plano: this.store.planos[resObj.id] || [],
+              impressoes: this.store.impressoes[resObj.id] || [],
+              historico: this.store.historico[resObj.id] || [],
+              atualizadoEm: nowIso
+            });
+          }
           global.PrescriptRealtimeSync.saveResidencia({
             id: 'store_main',
             config: this.store.config,
@@ -372,6 +438,10 @@
             historico: this.store.historico
           });
         }
+        this.updateSidebarBadge();
+        return;
+      }
+      if (this.isProtectedLocalStorageMode()) {
         this.updateSidebarBadge();
         return;
       }
@@ -386,6 +456,10 @@
       this.updateSidebarBadge();
     },
 
+    getActiveResidents() {
+      return (this.store?.moradores || []).filter((m) => m && m.status !== 'arquivado');
+    },
+
     getCycleDays() {
       return Number(this.store?.config?.cicloDias) || CICLO_RENOVACAO_DIAS;
     },
@@ -395,11 +469,16 @@
     },
 
     getResident(id) {
-      const list = this.store?.moradores || [];
+      const list = this.getActiveResidents();
       return list.find((m) => m.id === id) || list[0] || null;
     },
 
     getPlan(residentId) {
+      const list = this.store?.planos?.[residentId];
+      return Array.isArray(list) ? list.filter((it) => it && it.status !== 'cancelado' && it.status !== 'arquivado') : [];
+    },
+
+    getAllPlanWithHistory(residentId) {
       const list = this.store?.planos?.[residentId];
       return Array.isArray(list) ? list : [];
     },
@@ -428,13 +507,13 @@
 
     getPendingCount() {
       if (!this.store) this.loadStore();
-      return (this.store.moradores || []).filter((r) => this.getResidentStatus(r.id).pending).length;
+      return this.getActiveResidents().filter((r) => this.getResidentStatus(r.id).pending).length;
     },
 
     getPrintedInCycleCount() {
       const cycle = this.getCycleDays();
       const now = new Date();
-      return (this.store?.moradores || []).filter((r) => {
+      return this.getActiveResidents().filter((r) => {
         const last = this.getLastPrint(r.id);
         if (!last?.emitidaEm) return false;
         const d = daysBetween(last.emitidaEm, now);
@@ -455,24 +534,40 @@
       }
     },
 
-    /* ---------------- Diff desde a última receita impressa ---------------- */
+    /* ---------------- Diff desde a última receita impressa (inclui alterações de dose/posologia — T06.9) ---------------- */
     getChangesSinceLastPrint(residentId) {
       const last = this.getLastPrint(residentId);
       if (!last || !Array.isArray(last.itens)) return null;
+      const posoSig = (it) => {
+        if (!it) return '';
+        if (it.posoSig) return String(it.posoSig);
+        const p = it.posologia || {};
+        return norm(`${p.manha || 0}-${p.tarde || 0}-${p.noite || 0}|${p.seNecessario ? 1 : 0}|${p.textoLivre || ''}|${it.textoPosologia || ''}`);
+      };
       const prevKeys = new Map(last.itens.map((it) => [norm(`${it.nome} ${it.concentracao}`), it]));
       const currActive = this.getPlan(residentId).filter((i) => i.status === 'ativo');
       const currKeys = new Map(currActive.map((it) => [norm(`${it.nome} ${it.concentracao}`), it]));
 
       const added = [];
       const removed = [];
+      const changed = [];
       for (const [k, it] of currKeys.entries()) {
-        if (!prevKeys.has(k)) added.push(`${it.nome}${it.concentracao ? ' ' + it.concentracao : ''}`);
+        if (!prevKeys.has(k)) {
+          added.push(`${it.nome}${it.concentracao ? ' ' + it.concentracao : ''}`);
+        } else {
+          const prevIt = prevKeys.get(k);
+          if (prevIt && (prevIt.posoSig || prevIt.textoPosologia || prevIt.posologia)) {
+            if (posoSig(prevIt) !== posoSig(it)) {
+              changed.push(`${it.nome}${it.concentracao ? ' ' + it.concentracao : ''} (dose)`);
+            }
+          }
+        }
       }
       for (const [k, it] of prevKeys.entries()) {
         if (!currKeys.has(k)) removed.push(`${it.nome}${it.concentracao ? ' ' + it.concentracao : ''}`);
       }
-      if (!added.length && !removed.length) return null;
-      return { dateShort: fmtShortDate(last.emitidaEm), added, removed };
+      if (!added.length && !removed.length && !changed.length) return null;
+      return { dateShort: fmtShortDate(last.emitidaEm), added, removed, changed };
     },
 
     /* ---------------- Log de Alterações + Desfazer (6 s) ---------------- */
@@ -539,7 +634,7 @@
 
     getHouseFavorites(casa) {
       const freq = new Map();
-      for (const r of this.store.moradores || []) {
+      for (const r of this.getActiveResidents()) {
         if (casa && r.casa !== casa) continue;
         for (const it of this.getPlan(r.id)) {
           if (it.status !== 'ativo') continue;
@@ -553,12 +648,20 @@
     findProntuarioRecipes(resident) {
       if (!global.App?.db || !resident) return [];
       const target = norm(resident.nome);
+      const collected = [];
       for (const [k, recs] of Object.entries(App.db)) {
-        if (norm(k) === target && Array.isArray(recs)) {
-          return recs.filter((r) => Array.isArray(r.items) && r.items.length > 0);
+        const cleanK = String(k || '')
+          .replace(/\s*\(CNS[^)]*\)\s*$/i, '')
+          .replace(/\s*\[PRONT\.[^\]]*\]\s*$/i, '')
+          .trim();
+        if ((norm(k) === target || norm(cleanK) === target) && Array.isArray(recs)) {
+          recs.forEach((r) => {
+            if (!r || r.status === 'cancelado' || r.status === 'cancelada' || r.status === 'arquivado') return;
+            if (Array.isArray(r.items) && r.items.length > 0) collected.push(r);
+          });
         }
       }
-      return [];
+      return collected;
     },
 
     /* ---------------- Conversão para pipeline oficial A4 da Prescrição ---------------- */
@@ -582,33 +685,70 @@
       };
     },
 
-    registerPrintInDB(resident, items, dateBrOverride) {
+    /* ---------------- Isolamento seguro do estado da Prescrição principal (T06.2) ---------------- */
+    captureMainAppState() {
+      const patInput = document.getElementById('patient-name');
+      const obsInput = document.getElementById('obs-input') || global.App?.DOM?.obsInput;
+      return {
+        patInput,
+        obsInput,
+        patient: patInput ? patInput.value : '',
+        obs: obsInput ? obsInput.value : '',
+        items: Array.isArray(global.App?.items) ? [...global.App.items] : [],
+        selectedExams: global.App?.selectedExams instanceof Set ? new Set(global.App.selectedExams) : new Set(),
+        examJustification: global.App?.examJustification || '',
+        lmeData: global.App?.lmeData || null,
+        includeWardSheet: Boolean(global.App?.includeWardSheet),
+        currentPage: global.App?.currentPage || 0
+      };
+    },
+
+    applyIsolatedResidentState(snap, residentName, appItems) {
+      if (!global.App) return;
+      // NUNCA dispara 'input' em #patient-name para não sobrescrever o rascunho em nuvem do médico
+      if (snap.patInput) snap.patInput.value = residentName;
+      if (snap.obsInput) snap.obsInput.value = '';
+      global.App.items = appItems;
+      global.App.selectedExams = new Set();
+      global.App.examJustification = '';
+      global.App.lmeData = null;
+      global.App.includeWardSheet = false;
+      global.App.currentPage = 0;
+      if (typeof global.App.render === 'function') global.App.render();
+    },
+
+    restoreMainAppState(snap) {
+      if (!global.App || !snap) return;
+      if (snap.patInput) snap.patInput.value = snap.patient;
+      if (snap.obsInput) snap.obsInput.value = snap.obs;
+      global.App.items = snap.items;
+      global.App.selectedExams = snap.selectedExams;
+      global.App.examJustification = snap.examJustification;
+      global.App.lmeData = snap.lmeData;
+      global.App.includeWardSheet = snap.includeWardSheet;
+      global.App.currentPage = snap.currentPage;
+      if (typeof global.App.render === 'function') global.App.render();
+    },
+
+    async registerPrintInDB(resident, items, dateBrOverride) {
       const nowIso = new Date().toISOString();
       const dateStr = dateBrOverride || fmtDateBr(nowIso);
       const appItems = items.map((it) => this.toAppItem(it));
 
-      // Registra no ciclo de renovação da RT
-      if (!this.store.impressoes[resident.id]) this.store.impressoes[resident.id] = [];
-      this.store.impressoes[resident.id].unshift({
-        id: 'rtpr_' + Date.now(),
-        pacienteId: resident.id,
-        itens: items.map((it) => ({ id: it.id, nome: it.nome, concentracao: it.concentracao, tipo: it.tipo })),
-        emitidaEm: nowIso,
-        emitidaPor: this.currentAuthor(),
-        receitasGeradas: 1
-      });
-      this.store.impressoes[resident.id] = this.store.impressoes[resident.id].slice(0, 40);
-
-      // Registra no Prontuário (Firestore em nuvem ou App.db local) sem duplicar paciente
+      // Registra no Prontuário primeiro; em nuvem, valida retorno antes de avançar ciclo de 30 dias (T06.2)
       if (REGISTRAR_NO_PRONTUARIO && global.App) {
         const key = resident.pacienteKey || resident.nome.toUpperCase();
         if (global.PrescriptRealtimeSync?.isCloudActive?.()) {
-          global.PrescriptRealtimeSync.savePrescription({
+          const res = await global.PrescriptRealtimeSync.savePrescription({
             pacienteNome: key,
             itens: appItems,
             obs: `Residência Terapêutica — ${resident.casa || ''}`,
             tipo: 'residencia'
           });
+          if (res && res.ok === false) {
+            this.showToast('Falha ao registrar receita na nuvem. O ciclo de renovação não foi alterado.');
+            return { ok: false };
+          }
         } else {
           if (!App.db) App.db = {};
           if (!Array.isArray(App.db[key])) App.db[key] = [];
@@ -622,13 +762,70 @@
             residencia: resident.casa,
             items: appItems
           });
-          try { localStorage.setItem('caps_pro_master_db', JSON.stringify(App.db)); } catch {}
+          if (!this.isProtectedLocalStorageMode()) {
+            try { localStorage.setItem('caps_pro_master_db', JSON.stringify(App.db)); } catch {}
+          }
           if (global.ProntuarioPanel && typeof ProntuarioPanel.rebuildIndex === 'function') {
             try { ProntuarioPanel.rebuildIndex(); } catch {}
           }
         }
       }
-      this.saveStore();
+
+      // Registra no ciclo de renovação da RT com assinatura de posologia para diff preciso (T06.9)
+      if (!this.store.impressoes[resident.id]) this.store.impressoes[resident.id] = [];
+      this.store.impressoes[resident.id].unshift({
+        id: 'rtpr_' + Date.now(),
+        pacienteId: resident.id,
+        itens: items.map((it) => {
+          const p = it.posologia || {};
+          return {
+            id: it.id,
+            nome: it.nome,
+            concentracao: it.concentracao,
+            tipo: it.tipo,
+            textoPosologia: it.textoPosologia || '',
+            posoSig: norm(`${p.manha || 0}-${p.tarde || 0}-${p.noite || 0}|${p.seNecessario ? 1 : 0}|${p.textoLivre || ''}|${it.textoPosologia || ''}`)
+          };
+        }),
+        emitidaEm: nowIso,
+        emitidaPor: this.currentAuthor(),
+        receitasGeradas: 1
+      });
+      this.store.impressoes[resident.id] = this.store.impressoes[resident.id].slice(0, 40);
+      this.saveStore(true, resident.id);
+      return { ok: true };
+    },
+
+    confirmPostPrintRegistration(entries, dateBrOverride) {
+      const count = entries.length;
+      const summary = count === 1
+        ? `Registrar emissão da receita de ${toTitleCase(entries[0].resident.nome)} no prontuário e atualizar o ciclo de renovação?`
+        : `Registrar emissão das ${count} receitas do lote no prontuário e atualizar os ciclos de renovação?`;
+      this.openModal({
+        title: 'Confirmar conclusão da impressão',
+        bodyHtml: `<div style="font-size:13.5px;color:rgba(226,232,240,0.85);line-height:1.5;">${esc(summary)}</div><div style="font-size:12px;color:rgba(226,232,240,0.58);">Se você cancelou o diálogo de impressão, clique em "Não registrar" para manter o ciclo pendente.</div>`,
+        footerHtml: `
+          <button type="button" class="rt-btn rt-btn-ghost" data-close-modal>Não registrar</button>
+          <button type="button" class="rt-btn rt-btn-primary" id="rt-postprint-reg-btn">${ICO.check}<span>Confirmar e registrar</span></button>
+        `,
+        onMount: (modal, close) => {
+          const btn = modal.querySelector('#rt-postprint-reg-btn');
+          btn?.addEventListener('click', async () => {
+            btn.disabled = true;
+            let okCount = 0;
+            for (const ent of entries) {
+              const res = await this.registerPrintInDB(ent.resident, ent.items, dateBrOverride);
+              if (res && res.ok) okCount++;
+            }
+            close();
+            this.renderLeftList();
+            this.renderRightPlan();
+            if (okCount > 0) {
+              this.showToast(okCount === 1 ? 'Receita registrada e ciclo atualizado.' : `${okCount} receitas registradas e ciclos atualizados.`);
+            }
+          });
+        }
+      });
     },
 
     /* ---------------- IMPRESSÃO INDIVIDUAL (META A: 3 CLIQUES) ---------------- */
@@ -646,33 +843,30 @@
 
       if (!global.App) return;
 
-      // Salva estado atual da prescrição para restaurar depois se o usuário continuar na aba RT
-      const patInput = document.getElementById('patient-name');
-      const prevPatient = patInput ? patInput.value : '';
-      const prevItems = Array.isArray(App.items) ? [...App.items] : [];
+      // Garante que ProntuarioPanel não bloqueie App.render() (T06.1)
+      if (global.ProntuarioPanel?.close) global.ProntuarioPanel.close();
 
-      if (patInput) {
-        patInput.value = resident.nome;
-        patInput.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      App.items = selected.map((it) => this.toAppItem(it));
-      App.currentPage = 0;
-      if (typeof App.render === 'function') App.render();
+      // Isola completamente estado da receita principal (obs, exames, LME, sem disparar 'input' — T06.2)
+      const snap = this.captureMainAppState();
+      this.applyIsolatedResidentState(snap, resident.nome, selected.map((it) => this.toAppItem(it)));
 
-      if (opts.register !== false) {
-        this.registerPrintInDB(resident, selected, opts.dateBr);
-      }
-
-      this.renderLeftList();
-      this.renderRightPlan();
-
-      const restore = () => {
-        window.removeEventListener('afterprint', restore);
-        if (patInput) patInput.value = prevPatient;
-        App.items = prevItems;
-        if (typeof App.render === 'function') App.render();
+      let restored = false;
+      let fallbackTimer = null;
+      const finishPrint = () => {
+        if (restored) return;
+        restored = true;
+        if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+        window.removeEventListener('afterprint', finishPrint);
+        window.removeEventListener('focus', onFocusReturn);
+        this.restoreMainAppState(snap);
+        if (opts.register !== false) {
+          this.confirmPostPrintRegistration([{ resident, items: selected }], opts.dateBr);
+        }
       };
-      window.addEventListener('afterprint', restore);
+      const onFocusReturn = () => { setTimeout(finishPrint, 250); };
+      window.addEventListener('afterprint', finishPrint);
+      window.addEventListener('focus', onFocusReturn);
+      fallbackTimer = setTimeout(finishPrint, 30000);
       setTimeout(() => window.print(), 100);
     },
 
@@ -737,19 +931,15 @@
             if (progWrap) progWrap.style.display = 'flex';
 
             const previewCont = document.getElementById('preview-container');
-            const patInput = document.getElementById('patient-name');
-            const prevPatient = patInput ? patInput.value : '';
-            const prevItems = Array.isArray(App.items) ? [...App.items] : [];
+            if (global.ProntuarioPanel?.close) global.ProntuarioPanel.close();
+            const snap = this.captureMainAppState();
             const combinedFrag = document.createDocumentFragment();
 
             withPlan.forEach((entry, idx) => {
               if (progBar) progBar.style.width = `${Math.round(((idx + 1) / withPlan.length) * 100)}%`;
               if (progLbl) progLbl.textContent = `Gerando receita ${idx + 1} de ${withPlan.length}…`;
 
-              if (patInput) patInput.value = entry.resident.nome;
-              App.items = entry.items.map((it) => this.toAppItem(it));
-              App.currentPage = 0;
-              if (typeof App.render === 'function') App.render();
+              this.applyIsolatedResidentState(snap, entry.resident.nome, entry.items.map((it) => this.toAppItem(it)));
 
               if (previewCont) {
                 Array.from(previewCont.querySelectorAll('.a4-page, .a4-page-pro')).forEach((pg) => {
@@ -758,8 +948,6 @@
                   combinedFrag.appendChild(clone);
                 });
               }
-
-              if (shouldReg) this.registerPrintInDB(entry.resident, entry.items);
             });
 
             if (previewCont) {
@@ -773,13 +961,23 @@
             this.renderLeftList();
             this.renderRightPlan();
 
-            const restore = () => {
-              window.removeEventListener('afterprint', restore);
-              if (patInput) patInput.value = prevPatient;
-              App.items = prevItems;
-              if (typeof App.render === 'function') App.render();
+            let restored = false;
+            let fallbackTimer = null;
+            const finishBatchPrint = () => {
+              if (restored) return;
+              restored = true;
+              if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+              window.removeEventListener('afterprint', finishBatchPrint);
+              window.removeEventListener('focus', onFocusReturn);
+              this.restoreMainAppState(snap);
+              if (shouldReg) {
+                this.confirmPostPrintRegistration(withPlan);
+              }
             };
-            window.addEventListener('afterprint', restore);
+            const onFocusReturn = () => { setTimeout(finishBatchPrint, 250); };
+            window.addEventListener('afterprint', finishBatchPrint);
+            window.addEventListener('focus', onFocusReturn);
+            fallbackTimer = setTimeout(finishBatchPrint, 30000);
             setTimeout(() => window.print(), 140);
           });
         }
@@ -795,18 +993,11 @@
       const omittedCount = (this.getPlan(resident.id).length) - selected.length;
       if (!selected.length) return;
 
-      const patInput = document.getElementById('patient-name');
-      const prevPat = patInput ? patInput.value : '';
-      const prevItems = Array.isArray(App.items) ? [...App.items] : [];
-      if (patInput) patInput.value = resident.nome;
-      App.items = selected.map((it) => this.toAppItem(it));
-      App.currentPage = 0;
-      if (typeof App.render === 'function') App.render();
-
+      if (global.ProntuarioPanel?.close) global.ProntuarioPanel.close();
+      const snap = this.captureMainAppState();
+      this.applyIsolatedResidentState(snap, resident.nome, selected.map((it) => this.toAppItem(it)));
       const previewHtml = document.getElementById('preview-container')?.innerHTML || '';
-      if (patInput) patInput.value = prevPat;
-      App.items = prevItems;
-      if (typeof App.render === 'function') App.render();
+      this.restoreMainAppState(snap);
 
       const todayIso = new Date().toISOString().slice(0, 10);
       const hasControlled = selected.some((i) => isControlledMed(i.medicamentoId || i.nome));
@@ -961,7 +1152,7 @@
     openCopyPlanModal(direction = 'from') {
       const curr = this.getResident(this.selectedResidentId);
       if (!curr) return;
-      const others = (this.store.moradores || []).filter((r) => r.id !== curr.id);
+      const others = this.getActiveResidents().filter((r) => r.id !== curr.id);
       const candidates = direction === 'from'
         ? others.filter((r) => this.getPlan(r.id).some((i) => i.status === 'ativo'))
         : others;
@@ -1021,7 +1212,7 @@
     /* ---------------- APLICAR MEDICAÇÃO A VÁRIOS MORADORES ---------------- */
     openApplyToManyModal(item) {
       const curr = this.getResident(this.selectedResidentId);
-      const others = (this.store.moradores || []).filter((r) => r.id !== curr?.id);
+      const others = this.getActiveResidents().filter((r) => r.id !== curr?.id);
       this.openModal({
         title: `Aplicar "${item.nome}${item.concentracao ? ' ' + item.concentracao : ''}" a vários moradores`,
         bodyHtml: `
@@ -1117,7 +1308,7 @@
             <button type="button" class="rt-btn rt-btn-primary" id="rt-mgmt-add-btn" style="height:44px;">${ICO.plus}<span>Adicionar</span></button>
           </div>
           <div id="rt-mgmt-list" style="display:flex;flex-direction:column;gap:6px;max-height:360px;overflow-y:auto;margin-top:6px;">
-            ${(this.store.moradores || []).map((r) => `
+            ${this.getActiveResidents().map((r) => `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);">
                 <span style="font-size:13.5px;font-weight:500;">${esc(toTitleCase(r.nome))}</span>
                 <div style="display:flex;align-items:center;gap:6px;">
@@ -1171,18 +1362,30 @@
             b.addEventListener('click', () => {
               const rid = b.dataset.rmRes;
               const runRm = () => {
-                this.store.moradores = this.store.moradores.filter((x) => x.id !== rid);
-                if (this.selectedResidentId === rid) {
-                  this.selectedResidentId = this.store.moradores[0]?.id || null;
+                // Soft Delete obrigatório (LGPD/CFM — T06.9): preserva histórico de planos e impressões
+                const targetRes = (this.store.moradores || []).find((x) => x && x.id === rid);
+                if (targetRes) {
+                  targetRes.status = 'arquivado';
+                  targetRes.arquivadoEm = new Date().toISOString();
+                  targetRes.arquivadoPor = this.currentAuthor();
+                  this.recordAudit(rid, 'Arquivou morador', `Morador arquivado de ${targetRes.casa || 'RT'}`);
+                  global.PrescriptAudit?.log('arquivou_paciente', {
+                    entidade: 'residencia_morador',
+                    entidadeId: String(rid),
+                    detalhesResumidos: 'Morador arquivado via Soft Delete nas Residências Terapêuticas'
+                  });
                 }
-                this.saveStore();
+                if (this.selectedResidentId === rid) {
+                  this.selectedResidentId = this.getActiveResidents()[0]?.id || null;
+                }
+                this.saveStore(true, rid);
                 close();
                 this.renderLeftList();
                 this.renderRightPlan();
-                this.showToast('Morador removido da casa.');
+                this.showToast('Morador arquivado da casa (histórico preservado).');
               };
               if (global.PrescriptAdminGuard) {
-                PrescriptAdminGuard.requireAuth('Remover morador da residência terapêutica', runRm);
+                PrescriptAdminGuard.requireAuth('Arquivar morador da residência terapêutica', runRm);
               } else {
                 runRm();
               }
@@ -1506,7 +1709,9 @@
       this.editingItemId = null;
       this.inlineDraft = null;
       this.syncSelectionForResident(id);
-      try { localStorage.setItem(LAST_RES_KEY, id); } catch {}
+      if (!this.isProtectedLocalStorageMode()) {
+        try { localStorage.setItem(LAST_RES_KEY, id); } catch {}
+      }
 
       if (fromMobile) {
         document.getElementById('rt-workspace')?.classList.add('is-mobile-detail');
@@ -1555,7 +1760,7 @@
 
     getFilteredResidents() {
       const q = norm(this.searchQuery);
-      return (this.store?.moradores || []).filter((r) => {
+      return this.getActiveResidents().filter((r) => {
         if (this.houseFilter !== 'ALL' && r.casa !== this.houseFilter) return false;
         if (this.onlyRenewal && !this.getResidentStatus(r.id).pending) return false;
         if (!q) return true;
@@ -1591,11 +1796,11 @@
           <div id="rt-diff-slot"></div>
           <div class="rt-plan-body" id="rt-plan-body"></div>
           <div class="rt-bottom-bar" id="rt-bottom-bar" style="display:none;"></div>
-          <div class="rt-privacy-veil" id="rt-privacy-veil">
-            <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;">
-              <div style="font-size:15px;font-weight:600;color:#fff;">Tela protegida por inatividade (LGPD)</div>
-              <button type="button" class="rt-btn rt-btn-primary" id="rt-unlock-privacy">Retomar visualização</button>
-            </div>
+        </div>
+        <div class="rt-privacy-veil" id="rt-privacy-veil" role="dialog" aria-modal="true" aria-label="Tela protegida por inatividade" style="position:absolute;inset:0;z-index:40;">
+          <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;">
+            <div style="font-size:15px;font-weight:600;color:#fff;">Tela protegida por inatividade (LGPD)</div>
+            <button type="button" class="rt-btn rt-btn-primary" id="rt-unlock-privacy">Retomar visualização</button>
           </div>
         </div>
         <div id="rt-aria-live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;"></div>
@@ -1604,9 +1809,25 @@
       appInterface.appendChild(ws);
       this.mounted = true;
 
+      const setZonesInert = (locked) => {
+        ['rt-zone-left', 'rt-zone-right'].forEach((zid) => {
+          const z = document.getElementById(zid);
+          if (!z) return;
+          if (locked) {
+            z.setAttribute('inert', '');
+            z.setAttribute('aria-hidden', 'true');
+          } else {
+            z.removeAttribute('inert');
+            z.removeAttribute('aria-hidden');
+          }
+        });
+      };
+      this._setZonesInert = setZonesInert;
+
       ws.querySelector('#rt-unlock-privacy')?.addEventListener('click', () => {
         this.privacyLocked = false;
         ws.classList.remove('is-privacy-locked');
+        setZonesInert(false);
         this.resetInactivityTimer();
       });
 
@@ -1627,7 +1848,10 @@
       this.inactivityTimer = setTimeout(() => {
         if (this.active) {
           this.privacyLocked = true;
-          document.getElementById('rt-workspace')?.classList.add('is-privacy-locked');
+          const ws = document.getElementById('rt-workspace');
+          ws?.classList.add('is-privacy-locked');
+          if (typeof this._setZonesInert === 'function') this._setZonesInert(true);
+          document.getElementById('rt-unlock-privacy')?.focus({ preventScroll: true });
         }
       }, INATIVIDADE_MIN * 60000);
     },
@@ -1638,7 +1862,7 @@
       const batchBar = document.getElementById('rt-batch-bar');
       if (!head || !listEl) return;
 
-      const allRes = this.store.moradores || [];
+      const allRes = this.getActiveResidents();
       const houses = this.getHouses();
       const rt1Count = allRes.filter((r) => r.casa === houses[0]).length;
       const rt2Count = allRes.filter((r) => r.casa === houses[1]).length;
@@ -2123,11 +2347,12 @@
         this.openPopover(e.currentTarget, items);
       });
 
-      // Aviso condicional de alterações desde última receita
+      // Aviso condicional de alterações desde última receita (adições, remoções e mudanças de dose — T06.9)
       const diff = this.getChangesSinceLastPrint(resident.id);
       if (diff) {
         const summaryParts = [
           ...diff.added.slice(0, 2).map((n) => `+ ${n}`),
+          ...(diff.changed || []).slice(0, 2).map((n) => `~ ${n}`),
           ...diff.removed.slice(0, 2).map((n) => `- ${n}`)
         ];
         diffSlot.innerHTML = `
@@ -2360,13 +2585,26 @@
               onClick: () => {
                 const runDel = () => {
                   this.captureUndo(resident.id);
-                  this.store.planos[resident.id] = this.getPlan(resident.id).filter((x) => x.id !== item.id);
+                  // Soft Delete obrigatório (LGPD/CFM — T06.9): preserva item cancelado no plano com trilha de auditoria
+                  const allPlan = this.getAllPlanWithHistory(resident.id);
+                  const target = allPlan.find((x) => x && x.id === item.id);
+                  if (target) {
+                    target.status = 'cancelado';
+                    target.canceladoEm = new Date().toISOString();
+                    target.canceladoPor = this.currentAuthor();
+                  }
+                  this.store.planos[resident.id] = allPlan;
                   this.checkedPlanIds.delete(item.id);
-                  this.recordAudit(resident.id, 'Excluiu medicação', `${item.nome} ${item.concentracao}`.trim());
-                  this.saveStore();
+                  this.recordAudit(resident.id, 'Cancelou medicação do plano', `${item.nome} ${item.concentracao}`.trim());
+                  global.PrescriptAudit?.log('cancelou_receita', {
+                    entidade: 'residencia_item',
+                    entidadeId: String(item.id),
+                    detalhesResumidos: 'Medicação cancelada via Soft Delete no plano da Residência Terapêutica'
+                  });
+                  this.saveStore(true, resident.id);
                   this.renderLeftList();
                   this.renderRightPlan();
-                  this.showToast('Medicação excluída.', true);
+                  this.showToast('Medicação removida do plano ativo (histórico preservado).', true);
                 };
                 if (global.PrescriptAdminGuard) {
                   PrescriptAdminGuard.requireAuth(`Excluir "${item.nome}" do plano terapêutico`, runDel);
@@ -2497,8 +2735,8 @@
 
           ${d.showObs ? `
             <div class="rt-field-wrap">
-              <label class="rt-field-label" for="rt-inline-obs">Observação ou posologia livre</label>
-              <input type="text" id="rt-inline-obs" class="rt-field-input" data-field="rt-obs" value="${esc(d.observacao || d.textoLivre)}" placeholder="Ex: tomar após o jantar, 1 ampola IM a cada 30 dias…">
+              <label class="rt-field-label" for="rt-inline-obs">${(!d.manha && !d.tarde && !d.noite && d.textoLivre) ? 'Posologia livre' : 'Observação ou posologia livre'}</label>
+              <input type="text" id="rt-inline-obs" class="rt-field-input" data-field="rt-obs" value="${esc(d.textoLivre && d.observacao && d.textoLivre !== d.observacao ? `${d.textoLivre} — ${d.observacao}` : (d.textoLivre || d.observacao))}" placeholder="Ex: tomar após o jantar, 1 ampola IM a cada 30 dias…">
             </div>
           ` : ''}
 
@@ -2651,7 +2889,15 @@
 
       const obsIn = body.querySelector('#rt-inline-obs');
       obsIn?.addEventListener('input', () => {
-        this.inlineDraft.observacao = obsIn.value;
+        const hasStructuredDose = (this.inlineDraft.manha || 0) > 0 || (this.inlineDraft.tarde || 0) > 0 || (this.inlineDraft.noite || 0) > 0;
+        if (!hasStructuredDose) {
+          // Edição em modo texto livre: evita duplicação entre textoLivre e observacao (T06.8)
+          this.inlineDraft.textoLivre = obsIn.value;
+          this.inlineDraft.observacao = '';
+        } else {
+          this.inlineDraft.observacao = obsIn.value;
+          this.inlineDraft.textoLivre = '';
+        }
       });
       obsIn?.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); this.commitInlineDraft(); }
@@ -2682,8 +2928,8 @@
       }
 
       if (!this.selectedResidentId) {
-        const lastSaved = (() => { try { return localStorage.getItem(LAST_RES_KEY); } catch { return null; } })();
-        this.selectedResidentId = options.residentId || (this.getResident(lastSaved)?.id) || this.store.moradores[0]?.id || null;
+        const lastSaved = this.isProtectedLocalStorageMode() ? null : (() => { try { return localStorage.getItem(LAST_RES_KEY); } catch { return null; } })();
+        this.selectedResidentId = options.residentId || (this.getResident(lastSaved)?.id) || this.getActiveResidents()[0]?.id || null;
       } else if (options.residentId && this.getResident(options.residentId)) {
         this.selectedResidentId = options.residentId;
       }
@@ -2694,6 +2940,7 @@
       this.privacyLocked = false;
       document.body.classList.add('rt-mode-active');
       document.getElementById('rt-workspace')?.classList.remove('is-privacy-locked');
+      if (typeof this._setZonesInert === 'function') this._setZonesInert(false);
 
       document.querySelectorAll('#prescript-nav-sidebar .sidebar-nav-item').forEach((el) => el.classList.remove('active'));
       document.getElementById('nav-item-rt')?.classList.add('active');
@@ -2729,6 +2976,38 @@
         if (global.PrescriptSidebar?.expand) PrescriptSidebar.expand();
         else document.getElementById('prescript-nav-sidebar')?.classList.remove('is-collapsed');
       }
+    },
+
+    // T06.6: limpeza integral de RAM, DOM, timers e storage no logout (LGPD)
+    resetForLogout() {
+      clearTimeout(this.inactivityTimer);
+      clearTimeout(this.undoTimer);
+      this.inactivityTimer = null;
+      this.undoTimer = null;
+      this.closePopover();
+      document.querySelectorAll('.rt-modal-overlay').forEach((m) => m.remove());
+      this.close();
+      this.store = null;
+      this.selectedResidentId = null;
+      this.checkedPlanIds.clear();
+      this.batchSelectedIds.clear();
+      this.batchMode = false;
+      this.inlineOpen = false;
+      this.editingItemId = null;
+      this.inlineDraft = null;
+      this.lastUndoSnapshot = null;
+      this.privacyLocked = false;
+      this.searchQuery = '';
+      if (typeof this._setZonesInert === 'function') this._setZonesInert(false);
+      ['rt-residents-list', 'rt-plan-header', 'rt-plan-body', 'rt-diff-slot'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = '';
+      });
+      try {
+        localStorage.removeItem(LAST_RES_KEY);
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (_) {}
+      this.updateSidebarBadge();
     },
 
     bindNavigationAndShortcuts() {

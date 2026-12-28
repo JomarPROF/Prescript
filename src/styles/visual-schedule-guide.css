@@ -235,7 +235,8 @@ html body #app-interface .preview-pane > #vsg-preview-toolbar:not(.is-visible),
 }
 
 
-@media print)
+/* ----------------------------------------------------------------------------
+   Impressão do Guia (@media print)
    ---------------------------------------------------------------------------- */
 @media print {
   #vsg-preview-toolbar,

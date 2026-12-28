@@ -40,27 +40,13 @@
    ARQUIVO MESTRE: script.js (PARTE 1) - FIREBASE, EXAMES E AGENDA
    ========================================================================== */
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
-import {
-  initializeFirestore,
-  memoryLocalCache,
-  doc,
-  setDoc,
-  getDoc,
-  getDocs,
-  updateDoc,
-  addDoc,
-  collection,
-  query,
-  where,
-  orderBy,
-  limit,
-  startAfter,
-  onSnapshot,
-  serverTimestamp,
-  deleteField
-} from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+// T10.2: carregamento dinâmico dos módulos Firebase (garante modo offline 100% funcional mesmo sem acesso a gstatic.com)
+let initializeApp, getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence;
+let initializeFirestore, memoryLocalCache, doc, setDoc, getDoc, getDocs, updateDoc, addDoc, collection, query, where, orderBy, limit, startAfter, onSnapshot;
+let _serverTimestamp = () => new Date().toISOString();
+let _deleteField = () => undefined;
+function serverTimestamp() { return _serverTimestamp(); }
+function deleteField() { return _deleteField(); }
 
 // Inicialização segura em runtime via /api/firebase-config (zero chaves hardcoded no repositório)
 let appFirebase = null;
@@ -80,6 +66,33 @@ async function bootstrapFirebaseRuntime() {
     const payload = await resp.json().catch(() => null);
     const cfg = payload && payload.configured && payload.firebaseConfig;
     if (!cfg || !cfg.apiKey || !cfg.projectId || !cfg.appId) return false;
+
+    const [fbApp, fbAuth, fbFs] = await Promise.all([
+      import("https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js"),
+      import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js")
+    ]);
+    ({ initializeApp } = fbApp);
+    ({ getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence } = fbAuth);
+    ({
+      initializeFirestore,
+      memoryLocalCache,
+      doc,
+      setDoc,
+      getDoc,
+      getDocs,
+      updateDoc,
+      addDoc,
+      collection,
+      query,
+      where,
+      orderBy,
+      limit,
+      startAfter,
+      onSnapshot
+    } = fbFs);
+    _serverTimestamp = fbFs.serverTimestamp;
+    _deleteField = fbFs.deleteField;
 
     appFirebase = initializeApp(cfg);
     auth = getAuth(appFirebase);
@@ -171,6 +184,20 @@ window.__prescriptFirestoreBridge = {
     if (fields && typeof fields === "object") {
       if ("pinHash" in fields) safe.pinHash = fields.pinHash;
       if ("termoAceito" in fields) safe.termoAceito = fields.termoAceito;
+      if ("profiles" in fields && Array.isArray(fields.profiles)) {
+        // Nunca sincroniza senhas em texto plano para a nuvem
+        safe.profiles = fields.profiles.map((p) => {
+          if (!p || typeof p !== 'object') return p;
+          const clone = { ...p };
+          delete clone.pass;
+          delete clone.tempPhoto;
+          delete clone.tempCover;
+          delete clone.tempRemovePhoto;
+          delete clone.tempRemoveCover;
+          return clone;
+        });
+      }
+      if ("units" in fields && fields.units !== undefined) safe.units = fields.units;
       safe.ultimoAcessoEm = serverTimestamp();
     }
     try {
@@ -733,8 +760,14 @@ const App = {
             window.__prescriptOriginalSetItem = localStorage.setItem.bind(localStorage);
         }
         const originalSetItem = window.__prescriptOriginalSetItem;
+        const ANON_SAFE_UI_KEYS = new Set([
+            'prescript_theme', 'prescript_accent', 'prescript_sidebar_collapsed',
+            'prescript_tools_expanded', 'prescript_radial_wheel_enabled', 'prescript_ui_scale',
+            'prescript_low_spec_mode', 'prescript_motion_mode', 'pz_zoom', 'pz_unlock_default'
+        ]);
         localStorage.setItem = function(key, value) {
-            if (key.startsWith('caps_pro_')) return;
+            const k = String(key || '');
+            if (!ANON_SAFE_UI_KEYS.has(k) && /^(?:caps_pro_|prescript_|cerebrum_)/i.test(k)) return;
             originalSetItem(key, value);
         };
 
@@ -749,7 +782,7 @@ const App = {
             isAnonymous: true,
             config: {
                 title: "CAPS III Dr. João Carlos Lopes Cavalcante",
-                cnes: "",
+                cnes: "3427234",
                 docname: "Convidado",
                 doccns: "",
                 doccrm: "",
@@ -839,9 +872,10 @@ const App = {
         }, 8000);
 
         setPersistence(auth, browserSessionPersistence)
-            .then(() => {
+            .then(() => signInWithPopup(auth, googleProvider))
+            .then((result) => {
                 clearTimeout(popupFailsafe);
-                return signInWithPopup(auth, googleProvider);
+                return result;
             })
             .catch(err => {
                 clearTimeout(popupFailsafe);
@@ -855,16 +889,17 @@ const App = {
         const loginSec = document.getElementById('google-login-section');
         const profSec = document.getElementById('app-profiles-section');
         const wasCloudLoggedIn = !!this.userUID;
+        const isLocalDev = !!window.PrescriptSanitize?.isLocalDevHost?.();
         if (user) {
-            this.userUID = user.uid;
             const proceedAfterRbac = (userDoc) => {
+                this.userUID = user.uid;
                 if(loginSec) loginSec.classList.add('hidden');
                 if(profSec) profSec.classList.remove('hidden');
 
-                // Sessão em nuvem (PCs compartilhados CAPS III): limpa resíduos clínicos do localStorage
+                // Sessão em nuvem (PCs compartilhados CAPS III): limpa resíduos clínicos/perfis do localStorage
                 // e inicia listeners onSnapshot em tempo real nos 2 níveis (units/{unitId} + usuarios/{uid})
                 try {
-                    ['caps_pro_master_db', 'caps_pro_scheduling', 'prescript_lme_draft_v1', 'prescript_ward_prontuarios_v1', 'prescript_agenda_v1', 'prescript_agenda_draft_v1', 'prescript_rt_store_v2', 'prescript_custom_meds_studio_v1', 'prescript_pinned_patients_v1'].forEach((k) => localStorage.removeItem(k));
+                    ['caps_pro_master_db', 'caps_pro_scheduling', 'caps_pro_profiles', 'prescript_lme_draft_v1', 'prescript_ward_prontuarios_v1', 'prescript_agenda_v1', 'prescript_agenda_draft_v1', 'prescript_rt_store_v2', 'prescript_custom_meds_studio_v1', 'prescript_pinned_patients_v1', 'prescript_last_prescription_v1'].forEach((k) => localStorage.removeItem(k));
                 } catch (e) {}
                 this.db = {};
                 this.appointments = [];
@@ -879,16 +914,29 @@ const App = {
                         unitId,
                         nomeProfissional: userDoc?.nomeCompleto || user.displayName || '',
                         crm: userDoc?.crm || '',
-                        role: userDoc?.role || 'medico'
+                        role: userDoc?.role || 'equipe_apoio'
                     });
                 }
                 this.loadFromCloud(userDoc, user);
             };
             if (window.PrescriptSecurity && typeof window.PrescriptSecurity.verifyUserAccess === 'function') {
                 window.PrescriptSecurity.verifyUserAccess(user).then((res) => {
-                    if (res && res.allowed === false) return;
-                    proceedAfterRbac(res?.userDoc || null);
-                }).catch(() => proceedAfterRbac(null));
+                    if (!res || res.allowed === false) {
+                        this.userUID = null;
+                        return;
+                    }
+                    proceedAfterRbac(res.userDoc || null);
+                }).catch(() => {
+                    if (!isLocalDev) {
+                        this.userUID = null;
+                        window.PrescriptSecurity.showPendingApprovalScreen?.({ nomeCompleto: user.displayName || 'Profissional' });
+                        return;
+                    }
+                    proceedAfterRbac(null);
+                });
+            } else if (!isLocalDev) {
+                this.userUID = null;
+                this.showNotification?.('Módulo de segurança RBAC indisponível. Recarregue a página.', 'error');
             } else {
                 proceedAfterRbac(null);
             }
@@ -1135,8 +1183,12 @@ const App = {
 
         // Inicia o signOut no Firebase em paralelo para evitar espera extra após os 100%
         let signOutPromise = Promise.resolve();
-        if (!this.isAnonymous && typeof signOut === 'function' && typeof auth !== 'undefined') {
-            signOutPromise = signOut(auth).catch(() => {});
+        if (!this.isAnonymous && typeof signOut === 'function' && auth) {
+            try {
+                signOutPromise = Promise.resolve(signOut(auth)).catch(() => {});
+            } catch (_) {
+                signOutPromise = Promise.resolve();
+            }
         }
 
         // Estágio 1: Criptografia e salvamento dos dados locais (0% -> 45%)
@@ -1196,10 +1248,17 @@ const App = {
     },
 
     scrollCarousel(dir) {
-        const cards = document.querySelectorAll('.profile-card-wrapper'); if (!cards || cards.length === 0) return;
-        this.carouselIndex += dir;
-        if (this.carouselIndex < 0) this.carouselIndex = cards.length - 1; else if (this.carouselIndex >= cards.length) this.carouselIndex = 0;
-        this.updateCarouselPosition();
+        const cards = document.querySelectorAll('.profile-card-wrapper');
+        if (cards && cards.length > 0) {
+            this.carouselIndex += dir;
+            if (this.carouselIndex < 0) this.carouselIndex = cards.length - 1; else if (this.carouselIndex >= cards.length) this.carouselIndex = 0;
+            this.updateCarouselPosition();
+            return;
+        }
+        const total = (Array.isArray(this.profiles) ? this.profiles.length : 0) + 1;
+        if (total <= 1) return;
+        this.carouselIndex = (this.carouselIndex + dir + total) % total;
+        if (typeof this.renderGoogleProfileCard === 'function') this.renderGoogleProfileCard();
     },
 
     updateCarouselPosition() {
@@ -1639,15 +1698,20 @@ injectLoginStyles() {
             if(btn && !btn.classList.contains('float-action-btn')) btn.style.display = 'none'; 
         });
 
-        // 🔮 RASTREADOR DE LUZ (SPOTLIGHT TRACKING JS)
-        container.addEventListener('mousemove', (e) => {
-            const rect = container.getBoundingClientRect();
-            container.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
-            container.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
-        });
+        // 🔮 RASTREADOR DE LUZ (SPOTLIGHT TRACKING JS — sem acumular listeners entre logins)
+        if (!container._spotlightBound) {
+            container._spotlightBound = true;
+            container.addEventListener('mousemove', (e) => {
+                const rect = container.getBoundingClientRect();
+                container.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+                container.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+            });
+        }
 
         const btns = container.querySelectorAll('.float-action-btn');
         btns.forEach(btn => {
+            if (btn._spotlightBound) return;
+            btn._spotlightBound = true;
             btn.addEventListener('mousemove', (e) => {
                 const rect = btn.getBoundingClientRect();
                 btn.style.setProperty('--btn-x', `${e.clientX - rect.left}px`);
@@ -1826,7 +1890,11 @@ injectLoginStyles() {
         this.closeAfterPrintModal();
         
         try {
-            if (this.config && this.config.autoClearAfterPrint !== false) {
+            const postPrintPref = localStorage.getItem('cerebrum_post_print');
+            const shouldClearAfterPrint = postPrintPref
+                ? postPrintPref !== 'keep'
+                : (!this.config || this.config.autoClearAfterPrint !== false);
+            if (shouldClearAfterPrint) {
                 this.confirmNextPatient();
             } else {
                 const notifQueueKeep = this.getControlledNotificationItems(this.items);
@@ -1923,10 +1991,10 @@ injectLoginStyles() {
         const clean = (str) => String(str || '').replace(/\s+/g, '').toUpperCase(); 
         const AZUL = [
             "ALPRAZOLAM", "CLONAZEPAM", "DIAZEPAM", "ZOLPIDEM", "BROMAZEPAM", 
-            "LORAZEPAM", "CLOBAZAM", "MIDAZOLAM", "NITRAZEPAM", "FLUNITRAZEPAM", 
+            "LORAZEPAM", "CLOBAZAM", "CLOXAZOLAM", "FLURAZEPAM", "MIDAZOLAM", "NITRAZEPAM", "FLUNITRAZEPAM", 
             "CLORDIAZEPOXIDO", "TEMAZEPAM", "TRIAZOLAM", "ZOPICLONA", "ZALEPLONA", "ESZOPICLONA",
             "RIVOTRIL", "FRONTAL", "VALIUM", "PATZ", "STILNOX", "ROHYPNOL", 
-            "LEXOTAN", "SOMALIUM", "URBADAN", "DORMONID", "DALMADORM",
+            "LEXOTAN", "SOMALIUM", "URBADAN", "DORMONID", "DALMADORM", "OLCADIL", "ELUM",
             "SIBUTRAMINA", "ANFEPRAMONA", "DIETILPROPIONA", "FEMPROPOREX", "MAZINDOL", "FENTERMINA"
         ]; 
         return AZUL.some(ac => clean(medName).includes(clean(ac))); 
@@ -1952,26 +2020,35 @@ injectLoginStyles() {
         let examsToAdd = new Set();
         let medsTriggering = [];
 
-        const hasLithium = this.items.some(i => /L[IÍ]TIO|CARBOLITIUM/i.test(i.med));
+        const normMed = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+
+        const hasLithium = this.items.some(i => /\b(LITIO|CARBOLITIUM|CARBOLITIO)\b/.test(normMed(i.med)));
         if (hasLithium) {
             ["Litemia (Lítio Sérico)", "Creatinina", "Ureia", "TSH", "T4 Livre", "Sódio (Na)", "Exame Qualitativo de Urina (EAS)", "Eletrocardiograma (ECG)"].forEach(e => examsToAdd.add(e));
             medsTriggering.push("Lítio");
         }
 
-        const hasValproate = this.items.some(i => /VALPRO/i.test(i.med));
+        const hasValproate = this.items.some(i => /\b(VALPROATO|DIVALPROATO|ACIDO\s+VALPROICO|DEPAKENE|DEPAKOTE)\b/.test(normMed(i.med)));
         if (hasValproate) {
             ["TGO (AST)", "TGP (ALT)", "Bilirrubinas Totais e Frações", "Hemograma Completo", "Amilase", "Lipase", "Ácido Valpróico (Dosagem)"].forEach(e => examsToAdd.add(e));
-            medsTriggering.push("Valproato");
+            medsTriggering.push("Valproato/Divalproato");
         }
 
-        const hasCarba = this.items.some(i => /CARBAMAZEPINA|TEGRETOL/i.test(i.med));
+        const hasCarba = this.items.some(i => /\b(CARBAMAZEPINA|TEGRETOL)\b/.test(normMed(i.med)));
         if (hasCarba) {
             ["Hemograma Completo", "TGO (AST)", "TGP (ALT)", "Sódio (Na)", "Carbamazepina (Dosagem)", "Eletrocardiograma (ECG)", "Prolactina", "Glicemia de Jejum", "Colesterol Total e Frações", "Triglicerídeos"].forEach(e => examsToAdd.add(e));
             medsTriggering.push("Carbamazepina");
         }
 
-        const hasAtypical = this.items.some(i => /RISPERIDONA|OLANZAPINA|QUETIAPINA|CLOZAPINA|ARIPIPRAZOL/i.test(i.med));
-        if (hasAtypical) {
+        // Clozapina exige obrigatoriamente Hemograma Completo (monitoramento de agranulocitose — ANVISA/PCDT) + ECG + perfil metabólico
+        const hasClozapine = this.items.some(i => /\b(CLOZAPINA|LEPONEX)\b/.test(normMed(i.med)));
+        if (hasClozapine) {
+            ["Hemograma Completo", "Eletrocardiograma (ECG)", "Glicemia de Jejum", "Hemoglobina Glicada (HbA1c)", "Colesterol Total e Frações", "Triglicerídeos"].forEach(e => examsToAdd.add(e));
+            medsTriggering.push("Clozapina (Hemograma obrigatório)");
+        }
+
+        const hasOtherAtypical = this.items.some(i => /\b(RISPERIDONA|OLANZAPINA|QUETIAPINA|ARIPIPRAZOL|PALIPERIDONA|ZIPRASIDONA)\b/.test(normMed(i.med)));
+        if (hasOtherAtypical) {
             ["Glicemia de Jejum", "Hemoglobina Glicada (HbA1c)", "Colesterol Total e Frações", "Triglicerídeos"].forEach(e => examsToAdd.add(e));
             medsTriggering.push("Antipsicóticos Atípicos");
         }
@@ -2110,36 +2187,51 @@ injectLoginStyles() {
         let html = '';
         const q = filterQuery.toLowerCase().trim();
 
+        const esc = (v) => this.escapeHtml(v);
         for (const [category, exams] of Object.entries(EXAMES_CATEGORIZADOS)) {
             const filteredExams = exams.filter(ex => ex.toLowerCase().includes(q));
             
             if (filteredExams.length > 0) {
                 html += `
                 <div class="exam-category-card">
-                    <div class="exam-category-title">${category}</div>
+                    <div class="exam-category-title">${esc(category)}</div>
                     <div class="exam-grid">
-                        ${filteredExams.map(ex => `
-                            <div class="exam-item-btn ${this.selectedExams.has(ex) ? 'selected' : ''}" onclick="App.toggleExam('${ex}', this)" data-exam="${ex}">
+                        ${filteredExams.map(ex => {
+                            const safeJsEx = esc(String(ex).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+                            return `
+                            <div class="exam-item-btn ${this.selectedExams.has(ex) ? 'selected' : ''}" onclick="App.toggleExam('${safeJsEx}', this)" data-exam="${esc(ex)}">
                                 <div class="custom-checkbox"></div>
                                 <span style="flex: 1;">${this.highlightText(ex, q)}</span>
                             </div>
-                        `).join('')}
+                        `;
+                        }).join('')}
                     </div>
                 </div>`;
             }
         }
 
         if (html === '') {
-            html = `<div style="text-align:center; padding: 40px; color: var(--text-muted); font-size: 1.1em;">Nenhum exame encontrado para "${filterQuery}"</div>`;
+            html = `<div style="text-align:center; padding: 40px; color: var(--text-muted); font-size: 1.1em;">Nenhum exame encontrado para "${esc(filterQuery)}"</div>`;
         }
 
         container.innerHTML = html;
     },
 
     highlightText(text, query) {
-        if (!query) return text;
-        const regex = new RegExp(`(${query.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
-        return text.replace(regex, `<span style="color: #ef4444; font-weight: 900; background: rgba(239,68,68,0.15); padding: 0 2px; border-radius: 3px;">$1</span>`);
+        const raw = String(text ?? '');
+        const q = String(query ?? '').trim();
+        if (!q) return this.escapeHtml(raw);
+        const regex = new RegExp(`(${q.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
+        let out = '';
+        let lastIndex = 0;
+        raw.replace(regex, (match, _p1, offset) => {
+            out += this.escapeHtml(raw.slice(lastIndex, offset));
+            out += `<span style="color: #ef4444; font-weight: 900; background: rgba(239,68,68,0.15); padding: 0 2px; border-radius: 3px;">${this.escapeHtml(match)}</span>`;
+            lastIndex = offset + match.length;
+            return match;
+        });
+        out += this.escapeHtml(raw.slice(lastIndex));
+        return out;
     },
 
     filterExamsList(query) {
@@ -2195,11 +2287,12 @@ injectLoginStyles() {
         const monthName = dateRaw.toLocaleDateString('pt-BR', {month: 'long'});
         const monthCap = monthName.charAt(0).toUpperCase() + monthName.slice(1);
         const city = this.config && this.config.city ? this.config.city : "Feira de Santana";
-        const dataExtenso = `${city}, ${dateRaw.getDate()} de ${monthCap} de ${dateRaw.getFullYear()}`;
-        const safeName = (this.DOM.patientInput ? this.DOM.patientInput.value : "").toUpperCase();
+        const esc = (v) => this.escapeHtml(v);
+        const dataExtenso = esc(`${city}, ${dateRaw.getDate()} de ${monthCap} de ${dateRaw.getFullYear()}`);
+        const safeName = esc((this.DOM.patientInput ? this.DOM.patientInput.value : "").toUpperCase());
         
-        const examsHtml = Array.from(this.selectedExams).map(ex => `<li style="margin-bottom: 8px;">${ex}</li>`).join('');
-        const justHtml = this.examJustification ? `<div style="margin-top: 30px; font-size: 11pt; border-top: 1px dashed #ccc; padding-top: 15px;"><b>Justificativa Clínica:</b><br>${this.examJustification.replace(/\n/g, '<br>')}</div>` : '';
+        const examsHtml = Array.from(this.selectedExams).map(ex => `<li style="margin-bottom: 8px;">${esc(ex)}</li>`).join('');
+        const justHtml = this.examJustification ? `<div style="margin-top: 30px; font-size: 11pt; border-top: 1px dashed #ccc; padding-top: 15px;"><b>Justificativa Clínica:</b><br>${esc(this.examJustification).replace(/\n/g, '<br>')}</div>` : '';
 
         let content = `
         <div style="width: 100%; height: 100%; padding: 15mm 20mm; display: flex; flex-direction: column; box-sizing: border-box; background: white; color: black; font-family: Arial, sans-serif;">
@@ -2207,9 +2300,9 @@ injectLoginStyles() {
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #000; padding-bottom: 15px; flex-shrink: 0;">
                 <img src="assets/img/prefeitura.png" style="width: 3cm; height: 3cm; object-fit: contain;" onerror="if(this.src.includes('png')){this.src='assets/img/prefeitura.jpg';}else{this.style.opacity=0;}">
                 <div style="text-align: center; flex: 1; font-size: 11pt; line-height: 1.4; color: #000; padding: 0 15px;">
-                    <b style="font-size: 14pt;">${this.config.title}</b><br>
-                    ${this.config.sub}<br>
-                    ${this.config.addr.replace(/\n/g, '<br>')}
+                    <b style="font-size: 14pt;">${esc(this.config?.title || '')}</b><br>
+                    ${esc(this.config?.sub || '')}<br>
+                    ${esc(this.config?.addr || '').replace(/\n/g, '<br>')}
                 </div>
                 <img src="assets/img/farmacia.png" style="width: 3cm; height: 3cm; object-fit: contain;" onerror="if(this.src.includes('png')){this.src='assets/img/farmacia.jpg';}else{this.style.opacity=0;}">
             </div>
@@ -2456,11 +2549,14 @@ injectLoginStyles() {
         if(this.DOM.obsInput) this.DOM.obsInput.oninput = () => this.debouncedRender();
         if(this.DOM.patientInput) this.DOM.patientInput.oninput = (e) => { this.debouncedRender(); this.handleAutocomplete(e.target.value); if(typeof this.updatePatientLiveBadge === 'function') this.updatePatientLiveBadge(e.target.value); };
         
-        document.onclick = (e) => { 
-            if (this.DOM.patientInput && e.target !== this.DOM.patientInput) { const sbox = document.getElementById('suggestions-box'); if(sbox) sbox.style.display = 'none'; }
-            if (this.DOM.medDropdown && !e.target.closest('.search-container')) { if(this.DOM.medDropdown) this.DOM.medDropdown.style.display = 'none'; }
-            if(this.hideCtxMenus) this.hideCtxMenus();
-        };
+        if (!this._docClickBound) {
+            this._docClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (this.DOM.patientInput && e.target !== this.DOM.patientInput) { const sbox = document.getElementById('suggestions-box'); if(sbox) sbox.style.display = 'none'; }
+                if (this.DOM.medDropdown && !e.target.closest('.search-container')) { if(this.DOM.medDropdown) this.DOM.medDropdown.style.display = 'none'; }
+                if(this.hideCtxMenus) this.hideCtxMenus();
+            });
+        }
 
         if(this.DOM.drawer) { this.DOM.drawer.addEventListener('mouseleave', () => { if (this.DOM.drawer.classList.contains('open')) { this.DOM.drawer.classList.remove('open'); document.body.classList.remove('hide-floating-menu'); } }); }
         if(this.DOM.modeFast) { this.DOM.modeFast.onchange = (e) => { const mUi = document.getElementById('manual-ui'); const fUi = document.getElementById('fast-ui'); if(mUi) mUi.classList.toggle('hidden', e.target.checked); if(fUi) fUi.classList.toggle('hidden', !e.target.checked); if(e.target.checked && this.DOM.fastInput) setTimeout(() => this.DOM.fastInput.focus(), 100); }; }
@@ -2472,7 +2568,7 @@ injectLoginStyles() {
             this.DOM.uiList.addEventListener('dragstart', (e) => { const row = e.target.closest('.item-row'); if(row) { draggedItemIdx = parseInt(row.dataset.index); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => row.classList.add('invisible'), 0); } });
             this.DOM.uiList.addEventListener('dragend', (e) => { const row = e.target.closest('.item-row'); if(row) row.classList.remove('invisible'); draggedItemIdx = null; });
             this.DOM.uiList.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
-            this.DOM.uiList.addEventListener('drop', (e) => { e.preventDefault(); const dropTarget = e.target.closest('.item-row'); if (dropTarget && draggedItemIdx !== null) { const targetIdx = parseInt(dropTarget.dataset.index); if (draggedItemIdx !== targetIdx) { const item = this.items.splice(draggedItemIdx, 1)[0]; this.items.splice(targetIdx, 0, item); this.render(); } } });
+            this.DOM.uiList.addEventListener('drop', (e) => { e.preventDefault(); const dropTarget = e.target.closest('.item-row'); if (dropTarget && draggedItemIdx !== null) { const targetIdx = parseInt(dropTarget.dataset.index); if (draggedItemIdx !== targetIdx && Number.isFinite(targetIdx)) { const item = this.items.splice(draggedItemIdx, 1)[0]; this.items.splice(targetIdx, 0, item); if (this.editingIndex === draggedItemIdx) { this.editingIndex = targetIdx; } else if (this.editingIndex > draggedItemIdx && this.editingIndex <= targetIdx) { this.editingIndex -= 1; } else if (this.editingIndex < draggedItemIdx && this.editingIndex >= targetIdx) { this.editingIndex += 1; } window.RxTopEdit?.syncEditingIndex?.(this.editingIndex); this.render(); } } });
         }
 
         this.hoveredDoseInput = null;
@@ -2577,14 +2673,15 @@ injectLoginStyles() {
                 }
             }
 
-            // Tab percorre a navegação e os subitens sem abrir a agenda.
-            if (key === 'tab' && e.target.closest?.('#prescript-nav-sidebar')) return;
-            if (key === 'tab') { e.preventDefault(); if (this.DOM.schedulingSidebar && !this.DOM.schedulingSidebar.classList.contains('open')) { this.DOM.schedulingSidebar.classList.add('open'); this.setInitialScheduleDate(); this.renderSchedule(); } return; }
+            // Mantém a navegação padrão por Tab nos formulários, modais e barra lateral (WCAG)
+            if (key === 'tab') return;
             const drawerKey = (this.config && this.config.shortcutDrawer) ? this.config.shortcutDrawer.toLowerCase() : 'i';
             const clearKey = (this.config && this.config.shortcutClear) ? this.config.shortcutClear.toLowerCase() : 'x';
             const dateKey = (this.config && this.config.shortcutDate) ? this.config.shortcutDate.toLowerCase() : 'd';
             const fractionKey = (this.config && this.config.shortcutFraction) ? this.config.shortcutFraction.toLowerCase() : 'f';
-            const loteKey = (this.config && this.config.shortcutLote) ? this.config.shortcutLote.toLowerCase() : 'l';
+            const rawLoteKey = (this.config && this.config.shortcutLote) ? this.config.shortcutLote.toLowerCase() : 'b';
+            // Alt+L é reservado para bloqueio rápido LGPD (Nível 2); migra automaticamente para Alt+B
+            const loteKey = rawLoteKey === 'l' ? 'b' : rawLoteKey;
 
             const phModalActive = document.getElementById('print-hub-modal');
             if (phModalActive && phModalActive.style.display !== 'none') {
@@ -2631,7 +2728,6 @@ injectLoginStyles() {
             }
             if (key === 'enter' && document.getElementById('confirm-modal') && document.getElementById('confirm-modal').style.display === 'flex') { e.preventDefault(); this.confirmClear(); }
         });
-        document.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'tab') { e.preventDefault(); if(this.DOM.schedulingSidebar) this.DOM.schedulingSidebar.classList.remove('open'); } });
     },
 
     toggleVoice() { if (typeof window.VoiceModule !== 'undefined') { window.VoiceModule.toggle(); } else { this.showNotification("Módulo de voz não carregado. Verifique os arquivos.", "error"); } },
@@ -2640,13 +2736,25 @@ injectLoginStyles() {
 
     checkLastVisit(name) {
         if (!name || name.trim() === "") return;
-        if (this.db && this.db[name] && this.db[name].length > 0) {
-            let lastRecipeDate = null; for (let rec of this.db[name]) { if (rec.items && rec.items.length > 0) { lastRecipeDate = rec.d; break; } }
+        const dbObj = this.db || {};
+        const normTarget = name.trim().toUpperCase();
+        const matchedKey = Object.prototype.hasOwnProperty.call(dbObj, name)
+            ? name
+            : (Object.prototype.hasOwnProperty.call(dbObj, normTarget)
+                ? normTarget
+                : Object.keys(dbObj).find((k) => k.trim().toUpperCase() === normTarget));
+        if (matchedKey && Array.isArray(dbObj[matchedKey]) && dbObj[matchedKey].length > 0) {
+            let lastRecipeDate = null;
+            for (let rec of dbObj[matchedKey]) {
+                if (!this._isActiveRecord(rec)) continue;
+                if (rec.items && rec.items.length > 0) { lastRecipeDate = rec.d; break; }
+            }
             if (lastRecipeDate) {
                 try {
                     const datePart = lastRecipeDate.split(',')[0].trim(); const parts = datePart.split('/');
                     if (parts.length === 3) {
-                        const day = parseInt(parts[0], 10); const month = parseInt(parts[1], 10) - 1; const year = parseInt(parts[2], 10);
+                        const day = parseInt(parts[0], 10); const month = parseInt(parts[1], 10) - 1; let year = parseInt(parts[2], 10);
+                        if (year < 100) year += 2000;
                         const lastDateObj = new Date(year, month, day); const today = new Date(); today.setHours(0,0,0,0); lastDateObj.setHours(0,0,0,0);
                         const diffTime = today - lastDateObj; const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
                         if (diffDays >= 0 && diffDays <= 30) { this.showNotification(`⚠️ ALERTA: Paciente renovou receita há ${diffDays} dias (${datePart}).`, "warning"); }
@@ -2717,21 +2825,24 @@ injectLoginStyles() {
                 </div>
             `;
         } else {
+            const esc = (v) => this.escapeHtml(v);
             const p = this.profiles[this.carouselIndex];
-            const initials = p.photo ? '' : this.getInitials(p.name);
-            const color = p.color || '#38bdf8';
+            const safePhoto = p.photo && window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(p.photo, { allowDataImage: true }) : '';
+            const initials = safePhoto ? '' : esc(this.getInitials(p.name));
+            const rawColor = String(p.color || '#38bdf8');
+            const color = /^#[0-9a-fA-F]{3,8}$/.test(rawColor) ? rawColor : '#38bdf8';
             
             const role = p.role || 'medico'; let roleLabel = "Médico"; 
             if (role === 'assistente') { roleLabel = "Assistente"; } if (role === 'admin') { roleLabel = "Admin"; }
             
-            const photoStyle = p.photo ? `background: url('${p.photo}') center center / cover no-repeat !important; border: 1px solid rgba(255,255,255,0.2);` : `background: linear-gradient(135deg, ${color}90, ${color}); border: 1px solid rgba(255,255,255,0.2);`;
+            const photoStyle = safePhoto ? `background: url('${esc(safePhoto)}') center center / cover no-repeat !important; border: 1px solid rgba(255,255,255,0.2);` : `background: linear-gradient(135deg, ${color}90, ${color}); border: 1px solid rgba(255,255,255,0.2);`;
             
             container.innerHTML = `
                 <div class="apple-inner-card" onclick="App.selectProfile(${this.carouselIndex})" oncontextmenu="App.handleProfileContextMenu(event, ${this.carouselIndex})">
                     <div class="apple-avatar" style="${photoStyle}">${initials}</div>
-                    <div class="apple-name">${p.name}</div>
-                    <div class="apple-crm">${p.crm || 'Registro não informado'}</div>
-                    <div class="apple-role">${roleLabel}</div>
+                    <div class="apple-name">${esc(p.name)}</div>
+                    <div class="apple-crm">${esc(p.crm || 'Registro não informado')}</div>
+                    <div class="apple-role">${esc(roleLabel)}</div>
                     <div style="position: absolute; top: 10px; right: 15px; color: rgba(255,255,255,0.2); font-size: 0.75rem;">   </div>
                 </div>
             `;
@@ -2812,7 +2923,9 @@ injectLoginStyles() {
             targetIndex = this.profiles.length - 1; 
         }
         
-        localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles)); 
+        if (!window.PrescriptRealtimeSync?.isCloudActive?.() && !this.isAnonymous) {
+            try { localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles)); } catch (_) {}
+        }
         this.syncToCloud();
         this.cancelProfileEdit(); 
         this.renderLogin(); 
@@ -2843,7 +2956,7 @@ injectLoginStyles() {
                 selectDocAdd = document.createElement('select'); selectDocAdd.id = 'sched-doctor'; selectDocAdd.className = 'custom-input'; 
                 selectDocAdd.style.marginBottom = '12px'; selectDocAdd.style.width = '100%'; selectDocAdd.style.height = '48px'; selectDocAdd.style.padding = '0 12px'; selectDocAdd.style.borderRadius = '12px'; selectDocAdd.style.background = 'rgba(2, 6, 23, 0.6)'; selectDocAdd.style.color = 'white'; selectDocAdd.style.border = '1px solid rgba(255, 255, 255, 0.05)'; selectDocAdd.style.fontFamily = 'Inter, sans-serif'; selectDocAdd.style.fontSize = '1em'; selectDocAdd.style.outline = 'none'; docSelectContainer.appendChild(selectDocAdd);
             }
-            selectDocAdd.innerHTML = medicos.map(m => `<option value="${m.name}">👨‍⚕️ Dr(a). ${m.name}</option>`).join('');
+            selectDocAdd.innerHTML = medicos.map(m => `<option value="${this.escapeHtml(m.name)}">👨‍⚕️ Dr(a). ${this.escapeHtml(m.name)}</option>`).join('');
             if (medicos.length === 0) selectDocAdd.innerHTML = `<option value="">⚠️ Nenhum médico cadastrado</option>`;
         }
 
@@ -2856,7 +2969,7 @@ injectLoginStyles() {
                     selectDocFilter.style.marginTop = '0'; selectDocFilter.style.marginBottom = '15px'; selectDocFilter.style.width = '100%'; selectDocFilter.style.padding = '12px'; selectDocFilter.style.borderRadius = '8px'; selectDocFilter.style.background = 'rgba(15, 23, 42, 0.8)'; selectDocFilter.style.color = 'var(--primary)'; selectDocFilter.style.border = '1px solid rgba(56, 189, 248, 0.3)'; selectDocFilter.style.fontWeight = 'bold'; selectDocFilter.style.fontFamily = 'Inter, sans-serif'; selectDocFilter.style.outline = 'none'; selectDocFilter.style.cursor = 'pointer'; 
                     selectDocFilter.onchange = () => { this.renderSchedule(); if(this.DOM.schedulingSidebar && this.DOM.schedulingSidebar.classList.contains('open')) this.Calendar.render(); }; filterContainer.appendChild(selectDocFilter);
                 }
-                selectDocFilter.style.display = 'block'; selectDocFilter.innerHTML = `<option value="TODOS">📋 Ver Todos os Médicos</option>` + medicos.map(m => `<option value="${m.name}">👨‍⚕️ Dr(a). ${m.name}</option>`).join('');
+                selectDocFilter.style.display = 'block'; selectDocFilter.innerHTML = `<option value="TODOS">📋 Ver Todos os Médicos</option>` + medicos.map(m => `<option value="${this.escapeHtml(m.name)}">👨‍⚕️ Dr(a). ${this.escapeHtml(m.name)}</option>`).join('');
             } else { if (selectDocFilter) selectDocFilter.style.display = 'none'; }
         }
     },
@@ -2865,7 +2978,9 @@ injectLoginStyles() {
         if (index !== 0 && this.profiles[index]) {
             const selected = this.profiles.splice(index, 1)[0];
             this.profiles.unshift(selected);
-            localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles));
+            if (!window.PrescriptRealtimeSync?.isCloudActive?.() && !this.isAnonymous) {
+                try { localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles)); } catch (_) {}
+            }
             this.syncToCloud();
             index = 0;
         }
@@ -2969,14 +3084,41 @@ injectLoginStyles() {
         this.hideCtxMenus(); 
         if (this.profileCtxIndex > -1) { 
             this.profiles[this.profileCtxIndex].photo = null; 
-            localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles)); 
+            if (!window.PrescriptRealtimeSync?.isCloudActive?.() && !this.isAnonymous) {
+                try { localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles)); } catch (_) {}
+            }
             this.syncToCloud();
             this.renderLogin(); 
             this.showNotification("Foto do perfil removida.", "info"); 
         } 
     },
 
-    handleProfilePhotoChange(event) { const file = event.target.files[0]; if (file && this.profileCtxIndex > -1) { const reader = new FileReader(); reader.onload = (e) => { this.profiles[this.profileCtxIndex].photo = e.target.result; localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles)); this.syncToCloud(); this.renderLogin(); }; reader.readAsDataURL(file); } },
+    handleProfilePhotoChange(event) {
+        const file = event.target.files[0];
+        if (!file || this.profileCtxIndex <= -1) return;
+        if (!/^image\/(?:png|jpeg|jpg|webp|gif)$/i.test(file.type || '')) {
+            this.showNotification('Formato não suportado. Use PNG, JPG ou WebP.', 'error');
+            return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+            this.showNotification('Imagem muito grande (máximo 2 MB).', 'error');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const safeImg = window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(String(e.target.result || ''), { allowDataImage: true }) : String(e.target.result || '');
+            if (!safeImg) return this.showNotification('Imagem inválida.', 'error');
+            this.profiles[this.profileCtxIndex].photo = safeImg;
+            if (!window.PrescriptRealtimeSync?.isCloudActive?.() && !this.isAnonymous) {
+                try { localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles)); }
+                catch (_) { this.showNotification('Espaço local cheio ao salvar foto do perfil.', 'warning'); }
+            }
+            this.syncToCloud();
+            this.renderLogin();
+        };
+        reader.onerror = () => this.showNotification('Erro ao ler imagem do perfil.', 'error');
+        reader.readAsDataURL(file);
+    },
     deleteProfileFromCtx() {
         this.hideCtxMenus();
         const targetIdx = this.profileCtxIndex;
@@ -2985,7 +3127,9 @@ injectLoginStyles() {
             const label = p ? `Excluir perfil "${p.name}"` : 'Excluir perfil de usuário';
             this.requestAuth(() => {
                 this.profiles.splice(targetIdx, 1);
-                localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles));
+                if (!window.PrescriptRealtimeSync?.isCloudActive?.() && !this.isAnonymous) {
+                    try { localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles)); } catch (_) {}
+                }
                 this.syncToCloud();
                 this.renderLogin();
                 if (this.showNotification) this.showNotification("Perfil removido com sucesso.", "info");
@@ -3070,7 +3214,9 @@ injectLoginStyles() {
         const doctorSelect = document.getElementById('sched-doctor'); const docName = doctorSelect ? doctorSelect.value : "";
         if (doctorSelect && !docName) return this.showNotification("Selecione o médico responsável pela lista.", "error");
         const lines = text.split('\n'); const regex = /^\s*\d+\s*-\s*([^0-9]+?)\s*-\s*\d+\s*$/; let count = 0;
-        const dateInput = document.getElementById('sched-date'); const rawDate = dateInput ? (dateInput.value || new Date().toISOString().split('T')[0]) : new Date().toISOString().split('T')[0]; const [year, month, day] = rawDate.split('-'); const formattedDate = `${day}/${month}/${year}`;
+        const nowLocal = new Date();
+        const localTodayIso = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
+        const dateInput = document.getElementById('sched-date'); const rawDate = (dateInput && dateInput.value) ? dateInput.value : localTodayIso; const [year, month, day] = rawDate.split('-'); const formattedDate = `${day}/${month}/${year}`;
         if(!Array.isArray(this.appointments)) this.appointments = [];
         lines.forEach((line, index) => {
             const cleanLine = line.trim().toUpperCase(); if (!cleanLine || cleanLine.length < 5) return; if (cleanLine.includes("CAPS") || cleanLine.includes("CONSULTA") || cleanLine.includes("AGENDADO")) return;
@@ -3145,9 +3291,11 @@ injectLoginStyles() {
             const displayMeta = a.creationTime
                 ? `📅 Para: ${this.escapeHtml(a.appointDate)} | 🕒 Inserido às: ${this.escapeHtml(a.creationTime)}${displayDoc}`
                 : `📅 ${this.escapeHtml(a.date)} | 🕒 Turno: ${this.escapeHtml(a.shift || 'N/A')}${displayDoc}`;
-            const safeId = Number(a.id) || 0;
-            const checkboxHtml = isAdminOrAssist ? `<label class="custom-checkbox-wrapper" onclick="event.stopPropagation();" style="margin: 0; display: flex; align-items: center; cursor: pointer;"><input type="checkbox" onchange="App.toggleAppointSelection(${safeId})" ${this.selectedAppoints.has(a.id) ? 'checked' : ''} style="display: none;"><span class="custom-checkmark" style="flex-shrink: 0;"></span></label>` : '';
-            return `<div class="sched-item ${isOpacity ? 'opacity-70' : ''}" oncontextmenu="App.showAgendaCtxMenu(event, ${safeId}, '${jsAttrName}')">${checkboxHtml}<div class="status-box ${statusClass}" onclick="App.toggleAppointmentStatus(${safeId})" title="${titleStatus}"></div><div class="sched-info" onclick="App.loadFromSchedule('${jsAttrName}', ${safeId})" title="Carregar para a Receita" style="flex:1;"><span class="sched-name-text" style="${isStrikethrough ? 'text-decoration: line-through;' : ''}">${htmlName}</span><span class="sched-meta">${displayMeta}</span></div></div>`;
+            const safeIdArg = typeof a.id === 'number'
+                ? String(a.id)
+                : `'${this.escapeHtml(String(a.id ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}'`;
+            const checkboxHtml = isAdminOrAssist ? `<label class="custom-checkbox-wrapper" onclick="event.stopPropagation();" style="margin: 0; display: flex; align-items: center; cursor: pointer;"><input type="checkbox" onchange="App.toggleAppointSelection(${safeIdArg})" ${this.selectedAppoints.has(a.id) ? 'checked' : ''} style="display: none;"><span class="custom-checkmark" style="flex-shrink: 0;"></span></label>` : '';
+            return `<div class="sched-item ${isOpacity ? 'opacity-70' : ''}" oncontextmenu="App.showAgendaCtxMenu(event, ${safeIdArg}, '${jsAttrName}')">${checkboxHtml}<div class="status-box ${statusClass}" onclick="App.toggleAppointmentStatus(${safeIdArg})" title="${titleStatus}"></div><div class="sched-info" onclick="App.loadFromSchedule('${jsAttrName}', ${safeIdArg})" title="Carregar para a Receita" style="flex:1;"><span class="sched-name-text" style="${isStrikethrough ? 'text-decoration: line-through;' : ''}">${htmlName}</span><span class="sched-meta">${displayMeta}</span></div></div>`;
         }).join('');
     },
 
@@ -3224,7 +3372,11 @@ injectLoginStyles() {
         this.cachedAllMeds = allMeds; return allMeds; 
     },
     getMedType(medName) { 
-        if(!medName) return "PILL"; const clean = medName.toUpperCase(); 
+        if(!medName) return "PILL";
+        const clean = String(medName).trim().toUpperCase();
+        const norm = clean.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const normCompact = norm.replace(/\s+/g, ' ');
+        const normTight = normCompact.replace(/\s+(MG|G|MCG|ML|%)/g, '$1');
         if (this.config && Array.isArray(this.config.customMeds)) {
             const customMatch = this.config.customMeds.find(m => {
                 const nm = typeof m === 'string' ? m : (m && (m.name || m.nome));
@@ -3232,13 +3384,21 @@ injectLoginStyles() {
             });
             if (customMatch && typeof customMatch === 'object' && customMatch.type) return customMatch.type;
         } 
+        const isMultiMlSuspension = /(?:MG|G|MCG|UI)\s*\/\s*(?:[2-9]|\d{2,})(?:[.,]\d+)?\s*ML\b/i.test(norm) || /\b(XAROPE|SUSPENSAO|ELIXIR)\b/.test(norm);
         if (typeof MED_LIBRARY !== 'undefined') {
-            if(MED_LIBRARY["💉 INJETÁVEIS / DEPOT"] && MED_LIBRARY["💉 INJETÁVEIS / DEPOT"].some(m => clean.includes(m.toUpperCase()))) return "INJECT"; 
-            if(MED_LIBRARY["💧 SOLUÇÃO / GOTAS"] && MED_LIBRARY["💧 SOLUÇÃO / GOTAS"].some(m => clean.includes(m.toUpperCase()))) return "LIQUID"; 
-            if(MED_LIBRARY["💊 COMPRIMIDOS / CÁPSULAS"] && MED_LIBRARY["💊 COMPRIMIDOS / CÁPSULAS"].some(m => clean.includes(m.toUpperCase()))) return "PILL"; 
+            const matchLib = (arr) => Array.isArray(arr) && arr.some(m => {
+                const mu = m.toUpperCase();
+                const mn = mu.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+                const mt = mn.replace(/\s+(MG|G|MCG|ML|%)/g, '$1');
+                return clean.includes(mu) || normCompact.includes(mn) || normTight.includes(mt);
+            });
+            if (matchLib(MED_LIBRARY["💉 INJETÁVEIS / DEPOT"])) return "INJECT"; 
+            if (matchLib(MED_LIBRARY["💧 SOLUÇÃO / GOTAS"])) return isMultiMlSuspension ? "ML" : "LIQUID"; 
+            if (matchLib(MED_LIBRARY["💊 COMPRIMIDOS / CÁPSULAS"])) return "PILL"; 
         }
-        if(clean.includes("INJETÁVEL") || clean.includes("DEPOT") || clean.includes("AMPOLA") || clean.includes("DECANOATO")) return "INJECT"; 
-        if(clean.includes("GOTAS") || clean.includes("SOLUÇÃO") || clean.includes("MG/ML") || clean.includes("XAROPE")) return "LIQUID"; 
+        if (/\b(INJETAVEL|INJET|DEPOT|AMPOLA|DECANOATO|PALMITATO)\b/.test(norm)) return "INJECT"; 
+        if (isMultiMlSuspension) return "ML";
+        if (/\b(GOTAS?|GTS|SOLUCAO|SOL\.\s*ORAL)\b/.test(norm) || /(?:MG|G|MCG|UI)\s*\/\s*(?:1\s*)?ML\b/i.test(norm) || /\b(NEULEPTIL|PERICIAZINA)\b.*\d+(?:[.,]\d+)?\s*%/.test(norm)) return "LIQUID"; 
         return "PILL"; 
     },
     expandMedName(name) { 
@@ -3448,14 +3608,21 @@ injectLoginStyles() {
         // 📆 4. DURAÇÃO DE TRATAMENTO (por durante X dias)
         let durText = extra.duration ? `, por durante ${extra.duration} dias` : "";
 
-        // ⏱️ 3. POSOLOGIA POR HORAS (Ex: 8/8h)
+        // ⏱️ 3. POSOLOGIA POR HORAS (Ex: 8/8h ou ATÉ 6/6h)
         if (extra.freq) {
-            return `Uso: ${verb} ${formatQty(m)} ${getUnit(m)} a cada ${extra.freq}/${extra.freq} horas${durText}.`;
+            const freqPrefix = extra.ate ? 'até a cada' : 'a cada';
+            return `Uso: ${verb} ${formatQty(m)} ${getUnit(m)} ${freqPrefix} ${extra.freq}/${extra.freq} horas${durText}.`;
         }
 
-        // ⚡ 3.1. POSOLOGIA NO MOMENTO (Ex: 01 CP NO MOMENTO / 01 AMPOLA NO MOMENTO)
+        // ⚡ 3.1. POSOLOGIA NO MOMENTO / DOSE ÚNICA / AO DIA (Ex: 20 GOTAS AO DIA, 01 CP NO MOMENTO)
+        if (extra.doseUnica) {
+            return `Uso: ${verb} ${formatQty(m)} ${getUnit(m)} em dose única${durText}.`;
+        }
         if (extra.momento) {
             return `Uso: ${verb} ${formatQty(m)} ${getUnit(m)} no momento${durText}.`;
+        }
+        if (extra.aoDia) {
+            return `Uso: ${verb} ${formatQty(m)} ${getUnit(m)} ao dia${durText}.`;
         }
 
         // Injetável ou intervalo em dias (respeita via explícita e unidade real)
@@ -3516,64 +3683,198 @@ injectLoginStyles() {
         return joined ? `Uso: ${verb} ${joined}${durText}.` : "";
     },
     // =========================================================================
-    // 🧠 TELA DE ALERTA DE SUPERDOSAGEM (Nível Apple / Glassmorphism)
+    // 🧠 TELA DE ALERTA DE SUPERDOSAGEM (Dark Liquid Glass · Segurança Clínica)
     // =========================================================================
-    showOverdoseWarning(medName, dailyDose, maxDose) {
+    showOverdoseWarning(medName, dailyDose, maxDose, context = {}) {
         return new Promise((resolve) => {
-            // Se já tiver um aberto, remove
             const existing = document.getElementById('overdose-modal-pro');
             if (existing) existing.remove();
 
-            // O Design da Janela de Emergência
+            const prevFocus = document.activeElement;
+            const appShell = document.getElementById('app-interface');
+            const ctx = (context && typeof context === 'object') ? context : {};
+
+            const fmtNum = (n) => {
+                const num = Number(n);
+                if (!Number.isFinite(num)) return String(n ?? '');
+                return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
+            };
+
+            const calcNum = Number(dailyDose) || 0;
+            const maxNum = Number(maxDose) || 1;
+            const ratio = calcNum / maxNum;
+            const excessPct = Math.max(1, Math.round((ratio - 1) * 100));
+            const severity = ratio > 1.3 ? 'critical' : 'warning';
+            const isHighRisk = ratio > 1.5;
+
+            const ratioStr = ratio.toFixed(1).replace('.', ',');
+            const excessLabel = `${ratioStr}× o limite · +${excessPct}%`;
+            const limitPct = Math.max(18, Math.min(82, Math.round((maxNum / Math.max(calcNum, maxNum)) * 100)));
+
+            const safeMed = this.escapeHtml(String(medName || '').trim().toUpperCase());
+            const safePres = ctx.presentation ? this.escapeHtml(String(ctx.presentation).trim()) : '';
+            const safeCalcMemory = ctx.calcSummary ? this.escapeHtml(String(ctx.calcSummary).trim()) : '';
+            const safeDaily = this.escapeHtml(fmtNum(dailyDose));
+            const safeMax = this.escapeHtml(fmtNum(maxDose));
+            const safeExcess = this.escapeHtml(excessLabel);
+
+            const hasAuditTrail = typeof window !== 'undefined' && window.PrescriptAudit && typeof window.PrescriptAudit.log === 'function';
+            const footnoteHtml = isHighRisk
+                ? `<p class="od-footnote">${hasAuditTrail
+                    ? 'A manutenção acima do teto usual fica sob responsabilidade do prescritor e é registrada na trilha de auditoria.'
+                    : 'A manutenção acima do teto usual fica sob responsabilidade exclusiva do prescritor.'}</p>`
+                : '';
+
+            const medChipHtml = safePres
+                ? `<div id="od-modal-desc" class="od-med-chip"><span>${safeMed}</span><span class="od-med-sep" aria-hidden="true">·</span><span class="od-med-pres">${safePres}</span></div>`
+                : `<div id="od-modal-desc" class="od-med-chip"><span>${safeMed}</span></div>`;
+
+            const calcMemoryHtml = safeCalcMemory
+                ? `<p class="od-calc-memory">${safeCalcMemory}</p>`
+                : '';
+
             const modalHtml = `
-            <div id="overdose-modal-pro" style="display: flex; z-index: 99999999; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); background: rgba(2, 6, 23, 0.85); justify-content: center; align-items: center; position: fixed; inset: 0; opacity: 0; transition: opacity 0.3s ease;">
-                <div id="od-modal-card" style="background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(239, 68, 68, 0.4); border-top: 1px solid #ef4444; box-shadow: 0 30px 60px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.1), 0 0 50px rgba(239, 68, 68, 0.15); border-radius: 24px; max-width: 480px; width: 90%; padding: 40px 30px; text-align: center; transform: scale(0.95) translateY(20px); transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);">
-                    
-                    <div style="font-size: 4rem; margin-bottom: 10px; filter: drop-shadow(0 0 15px rgba(239,68,68,0.8));">⚠️</div>
-                    
-                    <h2 style="color: #ef4444; font-family: 'Inter', sans-serif; font-weight: 900; margin: 0 0 15px 0; font-size: 1.5rem; letter-spacing: 1px;">ALERTA CLÍNICO</h2>
-                    
-                    <p style="color: #cbd5e1; font-size: 1rem; line-height: 1.6; margin: 0 0 25px 0;">
-                        A dose diária de <strong style="color: #fff; text-transform: uppercase;">${this.escapeHtml(medName)}</strong> foi calculada em <strong style="color: #ef4444; font-size: 1.2em;">${this.escapeHtml(dailyDose)}MG</strong>.<br>
-                        O limite máximo recomendado costuma ser <strong style="color: #38bdf8;">${this.escapeHtml(maxDose)}MG/dia</strong>.
-                    </p>
-                    
-                    <div style="background: rgba(239, 68, 68, 0.08); border-radius: 12px; padding: 18px; margin-bottom: 30px; border: 1px dashed rgba(239, 68, 68, 0.3);">
-                        <span style="color: #fca5a5; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.5px;">VOCÊ TEM CERTEZA QUE DESEJA MANTER A PRESCRIÇÃO?</span>
-                    </div>
-                    
-                    <div style="display: flex; gap: 15px;">
-                        <button id="btn-od-cancel" style="flex: 1; padding: 15px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #f8fafc; border-radius: 12px; font-weight: bold; cursor: pointer; transition: 0.2s;">CANCELAR</button>
-                        <button id="btn-od-confirm" style="flex: 1; padding: 15px; background: #ef4444; border: none; color: #fff; border-radius: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 15px rgba(239,68,68,0.4);">SIM, MANTER</button>
+            <div id="overdose-modal-pro" class="od-overlay" data-severity="${severity}" role="alertdialog" aria-modal="true" aria-labelledby="od-modal-title" aria-describedby="od-modal-desc">
+                <div class="od-scrim" id="od-scrim"></div>
+                <div class="od-stage">
+                    <div id="od-modal-card" class="od-card" style="--od-limit-pct:${limitPct}%;">
+                        <div class="od-inner">
+                            <div class="od-head">
+                                <div class="od-icon-ring" aria-hidden="true">
+                                    <div class="od-icon-core">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                                        </svg>
+                                    </div>
+                                </div>
+                                <h2 id="od-modal-title" class="od-title">Dose acima do limite</h2>
+                                ${medChipHtml}
+                                ${calcMemoryHtml}
+                            </div>
+
+                            <div class="od-metrics-block">
+                                <div class="od-compare">
+                                    <div class="od-stat od-stat--calc">
+                                        <span class="od-stat-val"><span>${safeDaily}</span><span class="od-stat-unit">mg/dia</span></span>
+                                        <span class="od-stat-lbl">Calculada</span>
+                                    </div>
+                                    <div class="od-divider" aria-hidden="true"></div>
+                                    <div class="od-stat od-stat--max">
+                                        <span class="od-stat-val"><span>${safeMax}</span><span class="od-stat-unit">mg/dia</span></span>
+                                        <span class="od-stat-lbl">Limite usual</span>
+                                    </div>
+                                </div>
+
+                                <div class="od-ratio-row">
+                                    <div class="od-ratio-meta">
+                                        <span class="od-ratio-caption">Teto 100% (${safeMax} mg)</span>
+                                        <span class="od-excess-badge">${safeExcess}</span>
+                                    </div>
+                                    <div class="od-bar-track" aria-hidden="true">
+                                        <div class="od-bar-fill"></div>
+                                        <div class="od-bar-tick"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="od-actions">
+                                <button type="button" id="btn-od-confirm" class="od-btn od-btn--ghost-risk">Manter mesmo assim</button>
+                                <button type="button" id="btn-od-cancel" class="od-btn od-btn--primary-safe" autofocus>Revisar dose</button>
+                            </div>
+                            ${footnoteHtml}
+                        </div>
                     </div>
                 </div>
             </div>`;
-            
+
             document.body.insertAdjacentHTML('beforeend', modalHtml);
 
-            // Animação de entrada
             const modal = document.getElementById('overdose-modal-pro');
-            const card = document.getElementById('od-modal-card');
-            
-            // Um leve delay para o navegador processar o CSS e aplicar a animação fluida
-            setTimeout(() => {
-                modal.style.opacity = '1';
-                card.style.transform = 'scale(1) translateY(0)';
-            }, 10);
+            const btnCancel = document.getElementById('btn-od-cancel');
+            const btnConfirm = document.getElementById('btn-od-confirm');
+            const scrim = document.getElementById('od-scrim');
 
-            // Botão CANCELAR
-            document.getElementById('btn-od-cancel').onclick = () => {
-                modal.style.opacity = '0';
-                card.style.transform = 'scale(0.95) translateY(20px)';
-                setTimeout(() => { modal.remove(); resolve(false); }, 300);
+            const hadInert = appShell ? appShell.hasAttribute('inert') : true;
+            if (appShell && !hadInert) {
+                appShell.setAttribute('inert', '');
+                appShell.setAttribute('aria-hidden', 'true');
+            }
+
+            let settled = false;
+            const closeWith = (confirmed) => {
+                if (settled) return;
+                settled = true;
+                document.removeEventListener('keydown', onKeyDown, true);
+
+                // Registra override clínico na trilha de auditoria imutável (sem bloquear a UI)
+                if (confirmed && hasAuditTrail) {
+                    try {
+                        window.PrescriptAudit.log('confirmou_sobredosagem', {
+                            entidade: 'prescricao',
+                            detalhesResumidos: `${String(medName || '').toUpperCase()} ${fmtNum(dailyDose)} mg/dia (teto ${fmtNum(maxDose)} mg/dia, +${excessPct}%)`
+                        });
+                    } catch (_) {}
+                }
+
+                modal.classList.remove('is-open');
+                modal.classList.add('is-exiting');
+                if (appShell && !hadInert) {
+                    appShell.removeAttribute('inert');
+                    appShell.removeAttribute('aria-hidden');
+                }
+                const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                setTimeout(() => {
+                    modal.remove();
+                    if (prevFocus && typeof prevFocus.focus === 'function' && document.contains(prevFocus)) {
+                        try { prevFocus.focus(); } catch {}
+                    }
+                    resolve(confirmed);
+                }, reduced ? 0 : 150);
             };
-            
-            // Botão CONFIRMAR (Manter a superdose)
-            document.getElementById('btn-od-confirm').onclick = () => {
-                modal.style.opacity = '0';
-                card.style.transform = 'scale(1.05)';
-                setTimeout(() => { modal.remove(); resolve(true); }, 300);
+
+            // Ordem de foco segura: Revisar dose (primário) primeiro
+            const focusables = [btnCancel, btnConfirm].filter(Boolean);
+            const onKeyDown = (e) => {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeWith(false);
+                    return;
+                }
+                if (e.key === 'Enter' && document.activeElement !== btnConfirm) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeWith(false);
+                    return;
+                }
+                if (e.key === 'Tab' && focusables.length > 0) {
+                    const first = focusables[0];
+                    const last = focusables[focusables.length - 1];
+                    if (e.shiftKey && document.activeElement === first) {
+                        e.preventDefault();
+                        last.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) {
+                        e.preventDefault();
+                        first.focus();
+                    }
+                }
             };
+            document.addEventListener('keydown', onKeyDown, true);
+
+            if (btnCancel) btnCancel.onclick = () => closeWith(false);
+            if (scrim) scrim.onclick = () => closeWith(false);
+            if (btnConfirm) btnConfirm.onclick = () => closeWith(true);
+
+            // Garante foco imediato em "Revisar dose" antes mesmo do próximo frame
+            if (btnCancel) btnCancel.focus({ preventScroll: true });
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    modal.classList.add('is-open');
+                    if (btnCancel) btnCancel.focus({ preventScroll: true });
+                });
+            });
         });
     },
 
@@ -3589,32 +3890,18 @@ injectLoginStyles() {
         
         const usageText = (this.DOM.packType && this.DOM.packType.value === "Uso contínuo") ? "Uso contínuo" : `${this.DOM.packQty ? this.DOM.packQty.value : 0} ${this.DOM.packType ? this.DOM.packType.value : ''}`;
         
-        const checkOverdose = async (medName, m, t, n) => {
-            const concMatch = medName.match(/(\d+(?:[\.,]\d+)?)\s*MG\b/i);
-            if (!concMatch) return true; 
-
-            const mgPerUnit = parseFloat(concMatch[1].replace(',', '.'));
-            const totalUnits = parseFloat(m||0) + parseFloat(t||0) + parseFloat(n||0);
-            const dailyDose = mgPerUnit * totalUnits;
-            const upperMed = medName.toUpperCase();
-            let baseName = upperMed.split(' ')[0];
-            const compositeNames = { "CARBONATO": "LITIO", "VALPROATO": "VALPROATO" };
-            if (compositeNames[baseName]) baseName = compositeNames[baseName];
-            if (upperMed.includes("LÍTIO") || upperMed.includes("LITIO")) baseName = "LITIO";
-            if (upperMed.includes("RITALINA")) baseName = "RITALINA";
-
-            const maxDoses = {
-                "CLONAZEPAM": 20, "DIAZEPAM": 40, "FLUOXETINA": 80, "SERTRALINA": 200, "ESCITALOPRAM": 20, "CITALOPRAM": 40, "HALOPERIDOL": 30, "QUETIAPINA": 800, "RISPERIDONA": 16, "OLANZAPINA": 20, "AMITRIPTILINA": 300, "LITIO": 1800, "CARBAMAZEPINA": 1600, "ZOLPIDEM": 10, "DIPIRONA": 4000, "PARACETAMOL": 4000, "IBUPROFENO": 3200, "AMOXICILINA": 4000, "RITALINA": 80, "VENVANSE": 70
-            };
-
-            if (maxDoses[baseName] && dailyDose > maxDoses[baseName]) {
-                return await this.showOverdoseWarning(baseName, dailyDose, maxDoses[baseName]);
+        const checkOverdose = async (medName, m, t, n, medType, extraMeta = {}) => {
+            if (typeof this.checkOverdose === 'function') {
+                return await this.checkOverdose(medName, m, t, n, medType, extraMeta);
             }
             return true;
         };
 
         if (this.DOM.modeFast && this.DOM.modeFast.checked && this.editingIndex === -1 && this.DOM.fastInput) {
-            const lines = this.DOM.fastInput.value.split(/[\n;]+/);
+            const CUSTOM_FREE_LINE_RE = /^(.*?)(?:\s*:\s+|\s+—\s+|\s+USO:\s*)(.+)$/i;
+            const lines = this.DOM.fastInput.value.split(/\r?\n/).flatMap((ln) =>
+                CUSTOM_FREE_LINE_RE.test(ln.trim()) ? [ln] : ln.split(';')
+            );
             let itemsToAdd = []; 
             let hasError = false;
 
@@ -4046,6 +4333,10 @@ injectLoginStyles() {
         if(this.DOM.doseInputs) this.DOM.doseInputs.forEach(i => {if(i) i.value = 0;}); 
         if(this.DOM.injInputs) this.DOM.injInputs.forEach(i => {if(i) i.value = 0;}); 
         if(this.DOM.packQty) this.DOM.packQty.value = 0; 
+        const customPosoEl = document.getElementById('custom-poso-text');
+        if (customPosoEl) customPosoEl.value = '';
+        const modeCustomPosoEl = document.getElementById('mode-custom-poso');
+        if (modeCustomPosoEl) modeCustomPosoEl.checked = false; 
         if(this.DOM.addBtn) { 
             this.DOM.addBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>Adicionar medicamento</span>'; 
             this.DOM.addBtn.style.removeProperty('background');
@@ -4307,8 +4598,8 @@ injectLoginStyles() {
                 return `
                 <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(15, 23, 42, 0.8); padding:12px 15px; border-radius:10px; border: 1px solid rgba(56,189,248,0.3);">
                     <div>
-                        <div style="font-weight:900; color:#f8fafc; font-size:1.05em;">💊 ${item.med}</div>
-                        <div style="font-size:0.85em; color:#94a3b8; margin-top:4px;">${item.poso}</div>
+                        <div style="font-weight:900; color:#f8fafc; font-size:1.05em;">💊 ${this.escapeHtml(item.med)}</div>
+                        <div style="font-size:0.85em; color:#94a3b8; margin-top:4px;">${this.escapeHtml(item.poso)}</div>
                     </div>
                     <div>${actionHtml}</div>
                 </div>
@@ -4374,8 +4665,8 @@ injectLoginStyles() {
         if(this.DOM.lmeModal) this.DOM.lmeModal.style.display = 'none'; 
     },
 
-    renderCustomMedsList() { const container = document.getElementById('custom-meds-list'); if(!container) return; let html = ""; if (!this.config || !this.config.customMeds || this.config.customMeds.length === 0) { html = "<div class='text-muted font-small' style='padding:10px;'>Nenhuma medicação personalizada.</div>"; } else { this.config.customMeds.forEach((med, index) => { let badgeClass = "badge-pill"; let typeLabel = "CP"; if(med.type === "LIQUID") { badgeClass = "badge-liquid"; typeLabel = "LIQ"; } if(med.type === "INJECT") { badgeClass = "badge-inject"; typeLabel = "INJ"; } html += `<div class="med-card"><div class="med-name" title="${med.name}">${med.name}</div><span class="med-badge ${badgeClass}">${typeLabel}</span><div class="med-actions"><button class="action-icon" onclick="App.editCustomMed(${index})" title="Editar">✏️</button><button class="action-icon" style="color:var(--danger)" onclick="App.removeCustomMed(${index})" title="Excluir">🗑️</button></div></div>`; }); } container.innerHTML = html; },
-    renderFavoritesList() { const container = document.getElementById('favorites-list-container'); if(!container) return; const searchIn = document.getElementById('fav-search-input'); const query = (searchIn ? searchIn.value : "").toUpperCase(); const allMeds = this.getAllMeds(); let html = ""; for (const [cat, meds] of Object.entries(allMeds)) { const filtered = meds.filter(m => m.includes(query)); if(filtered.length > 0) { html += `<div style="font-weight:bold; color:var(--accent); margin-top:15px; margin-bottom:5px; font-size:0.85em;">${cat}</div>`; filtered.forEach(med => { const isFav = this.config && this.config.favorites && this.config.favorites.includes(med); html += `<div class="med-manage-item" style="display:flex; justify-content:space-between; padding:8px; background:rgba(255,255,255,0.02); border-radius:6px; align-items:center;"><span style="flex:1;">${med}</span><label class="switch-label"><input type="checkbox" ${isFav ? 'checked' : ''} onchange="App.toggleFavorite('${med}')"><span class="switch-slider"></span></label></div>`; }); } } container.innerHTML = html; },
+    renderCustomMedsList() { const container = document.getElementById('custom-meds-list'); if(!container) return; const esc = (v) => this.escapeHtml(v); let html = ""; if (!this.config || !this.config.customMeds || this.config.customMeds.length === 0) { html = "<div class='text-muted font-small' style='padding:10px;'>Nenhuma medicação personalizada.</div>"; } else { this.config.customMeds.forEach((med, index) => { let badgeClass = "badge-pill"; let typeLabel = "CP"; if(med.type === "LIQUID") { badgeClass = "badge-liquid"; typeLabel = "LIQ"; } if(med.type === "INJECT") { badgeClass = "badge-inject"; typeLabel = "INJ"; } const safeMedName = esc(med.name); html += `<div class="med-card"><div class="med-name" title="${safeMedName}">${safeMedName}</div><span class="med-badge ${badgeClass}">${typeLabel}</span><div class="med-actions"><button class="action-icon" onclick="App.editCustomMed(${index})" title="Editar">✏️</button><button class="action-icon" style="color:var(--danger)" onclick="App.removeCustomMed(${index})" title="Excluir">🗑️</button></div></div>`; }); } container.innerHTML = html; },
+    renderFavoritesList() { const container = document.getElementById('favorites-list-container'); if(!container) return; const esc = (v) => this.escapeHtml(v); const searchIn = document.getElementById('fav-search-input'); const query = (searchIn ? searchIn.value : "").toUpperCase(); const allMeds = this.getAllMeds(); let html = ""; for (const [cat, meds] of Object.entries(allMeds)) { const filtered = meds.filter(m => m.includes(query)); if(filtered.length > 0) { html += `<div style="font-weight:bold; color:var(--accent); margin-top:15px; margin-bottom:5px; font-size:0.85em;">${esc(cat)}</div>`; filtered.forEach(med => { const isFav = this.config && this.config.favorites && this.config.favorites.includes(med); const safeJsMed = esc(String(med).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); html += `<div class="med-manage-item" style="display:flex; justify-content:space-between; padding:8px; background:rgba(255,255,255,0.02); border-radius:6px; align-items:center;"><span style="flex:1;">${esc(med)}</span><label class="switch-label"><input type="checkbox" ${isFav ? 'checked' : ''} onchange="App.toggleFavorite('${safeJsMed}')"><span class="switch-slider"></span></label></div>`; }); } } container.innerHTML = html; },
     
     updatePrintButton() {
         const printBtn = document.getElementById('btn-print') || document.querySelector('button[onclick*="printAndSave"]');
@@ -4447,10 +4738,23 @@ injectLoginStyles() {
         `;
     },
 
+    removeItemSafe(idx) {
+        if (!Array.isArray(this.items) || idx < 0 || idx >= this.items.length) return;
+        this.items.splice(idx, 1);
+        if (this.editingIndex === idx) {
+            this.editingIndex = -1;
+            if (typeof this.resetInputs === 'function') this.resetInputs();
+        } else if (this.editingIndex > idx) {
+            this.editingIndex -= 1;
+        }
+        window.RxTopEdit?.syncEditingIndex?.(this.editingIndex);
+        this.render();
+    },
+
     render() { 
         if (!this.DOM.uiList) return;
         try { window.PrescriptRealtimeSync?.scheduleDraftSave?.(); } catch (e) {}
-        this.DOM.uiList.innerHTML = this.items.map((it, i) => `<div class="item-row" draggable="true" data-index="${i}" oncontextmenu="App.showContextMenu(event, ${i})"><div class="item-row-content"><span>${this.escapeHtml(it.med)}</span><div class="row-actions"><button class="btn-icon" onclick="App.loadItemForEdit(${i})" title="Editar">✏️</button><button class="btn-icon btn-del" onclick="App.items.splice(${i},1);App.render()" title="Remover">×</button></div></div></div>`).join(''); 
+        this.DOM.uiList.innerHTML = this.items.map((it, i) => `<div class="item-row" draggable="true" data-index="${i}" oncontextmenu="App.showContextMenu(event, ${i})"><div class="item-row-content"><span>${this.escapeHtml(it.med)}</span><div class="row-actions"><button class="btn-icon" onclick="App.loadItemForEdit(${i})" title="Editar">✏️</button><button class="btn-icon btn-del" onclick="App.removeItemSafe(${i})" title="Remover">×</button></div></div></div>`).join(''); 
         
         const hasHighCost = this.items.some(item => this.isHighCost(item.med)); 
         const btnBatch = document.getElementById('btn-batch-lme'); if(btnBatch) btnBatch.classList.toggle('hidden', !hasHighCost); 
@@ -4512,14 +4816,15 @@ injectLoginStyles() {
         const dateRaw = new Date();
         const monthName = dateRaw.toLocaleDateString('pt-BR', {month: 'long'});
         const monthCap = monthName.charAt(0).toUpperCase() + monthName.slice(1);
-        const dataExtenso = `Feira de Santana, ${dateRaw.getDate()} de ${monthCap} de ${dateRaw.getFullYear()}`;
+        const city = (this.config && this.config.city) ? this.config.city : 'Feira de Santana';
+        const dataExtenso = `${city}, ${dateRaw.getDate()} de ${monthCap} de ${dateRaw.getFullYear()}`;
         
         // --- NOVA PARTE: A data com tracinhos ---
-        const dataBranco = `Feira de Santana, _____/_____/______`;
+        const dataBranco = `${city}, _____/_____/______`;
         const textoDataOutras = this.config.onlyFirstDate ? dataBranco : dataExtenso;
         // ----------------------------------------
 
-        const obsText = (pageIndex === totalPages - 1 && this.DOM.obsInput) ? this.DOM.obsInput.value.replace(/\n/g, '<br>') : '';
+        const obsRaw = (pageIndex === totalPages - 1 && this.DOM.obsInput) ? this.DOM.obsInput.value : '';
         const isHidden = pageIndex !== this.currentPage ? 'hidden' : '';
 
         // Mantém a caixa de data sempre visível
@@ -4527,10 +4832,10 @@ injectLoginStyles() {
         const quadOthersDateClass = showDate ? '' : 'invisible';
 
         const esc = (v) => this.escapeHtml(v);
-        const listHtml = itemsSlice.map((it, idx) => `<div style="margin-bottom:10px;"><div class="med-line"><span>${(pageIndex * 5) + idx + 1}. ${esc(it.med)}</span><div class="filler-line"></div><span>${esc(it.usage)}</span></div><span class="poso-text">${esc(it.poso)}</span></div>`).join('');
+        const listHtml = itemsSlice.map((it, idx) => `<div style="margin-bottom:10px;"><div class="med-line"><span>${(pageIndex * 5) + idx + 1}. ${esc(it.med)}</span><div class="filler-line"></div><span>${esc(it.usage)}</span></div><span class="poso-text">${esc(String(it.poso || '').replace(/<br\s*\/?>/gi, '\n')).replace(/\n/g, '<br>')}</span></div>`).join('');
 
         const safeName = esc((this.DOM.patientInput ? this.DOM.patientInput.value : "").toUpperCase());
-        const safeObsHtml = obsText ? esc(obsText).replace(/\n/g, '<br>') : '';
+        const safeObsHtml = obsRaw ? esc(obsRaw).replace(/\r\n|\r|\n/g, '<br>') : '';
         const safeSig = window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(this.config.signature || '', { allowDataImage: true }) : (this.config.signature || '');
         const signatureHtml = safeSig ? `<img src="${esc(safeSig)}" class="print-signature-img">` : '';
 
@@ -4554,13 +4859,35 @@ injectLoginStyles() {
         const dateRaw = new Date(); 
         const monthName = dateRaw.toLocaleDateString('pt-BR', {month: 'long'}); 
         const monthCap = monthName.charAt(0).toUpperCase() + monthName.slice(1); 
-        const dataExtenso = `Feira de Santana, ${dateRaw.getDate()} de ${monthCap} de ${dateRaw.getFullYear()}`; 
+        const city6m = (this.config && this.config.city) ? this.config.city : 'Feira de Santana';
+        const dataExtenso = `${city6m}, ${dateRaw.getDate()} de ${monthCap} de ${dateRaw.getFullYear()}`; 
         
         const quad1DateClass = showDate ? '' : 'invisible'; 
         const quadOthersDateClass = (showDate && !this.config.onlyFirstDate) ? '' : 'invisible'; 
         
         const esc = (v) => this.escapeHtml(v);
-        let recipeContent = items.map((item, i) => { let qty6Months = 0, unitType = "comprimidos"; if (item.data.type === 'INJECT') { qty6Months = Math.ceil((180 / (item.data.t || 30)) * (item.data.m || 1)); unitType = "ampolas"; } else { qty6Months = Math.ceil(((parseFloat(item.data.m)||0) + (parseFloat(item.data.t)||0) + (parseFloat(item.data.n)||0)) * 180); } return `<div style="margin-bottom:10px;"><div class="med-line"><span>${i + 1}. ${esc(item.med)}</span><div class="filler-line"></div><span>${qty6Months} ${unitType}</span></div><span class="poso-text">Uso: ${esc(item.poso)} (Qtd para 6 meses)</span></div>`; }).join(''); 
+        let recipeContent = items.map((item, i) => {
+            const d = item.data || {};
+            let qty6Months = 0, unitType = "comprimidos";
+            if (Array.isArray(item.monthlyQtys) && item.monthlyQtys.length === 6) {
+                qty6Months = item.monthlyQtys.reduce((acc, v) => acc + (parseFloat(v) || 0), 0);
+                unitType = d.type === 'INJECT' ? 'ampolas' : (d.type === 'LIQUID' ? 'frascos' : 'comprimidos');
+            } else if (d.type === 'INJECT') {
+                const days = parseFloat(d.intervalDays || d.t) || 30;
+                qty6Months = Math.ceil((180 / days) * (parseFloat(d.m) || 1));
+                unitType = "ampolas";
+            } else {
+                let perDay = 0;
+                if (Array.isArray(d.q4)) perDay = d.q4.reduce((a, b) => a + (parseFloat(b) || 0), 0);
+                else if (d.dailyDose && parseFloat(d.dailyDose) > 0) perDay = parseFloat(d.dailyDose);
+                else if (d.freq && parseFloat(d.freq) > 0) perDay = (parseFloat(d.m) || 1) * (24 / parseFloat(d.freq));
+                else perDay = (parseFloat(d.m)||0) + (parseFloat(d.t)||0) + (parseFloat(d.n)||0);
+                qty6Months = Math.ceil(perDay * 180);
+                if (d.type === 'LIQUID') unitType = 'frascos';
+            }
+            const posoClean = esc(String(item.poso || '').replace(/^Uso:\s*/i, ''));
+            return `<div style="margin-bottom:10px;"><div class="med-line"><span>${i + 1}. ${esc(item.med)}</span><div class="filler-line"></div><span>${qty6Months} ${unitType}</span></div><span class="poso-text">Uso: ${posoClean} (Qtd para 6 meses)</span></div>`;
+        }).join(''); 
         
         const safeName = esc((this.lmeData && this.lmeData.patientName) ? this.lmeData.patientName : ((this.DOM.patientInput ? this.DOM.patientInput.value : "").toUpperCase()));
         
@@ -4586,7 +4913,25 @@ injectLoginStyles() {
         const bgSrc = window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(rawBg, { allowDataImage: true }) : rawBg;
         const anamnese = esc((this.lmeData.anamnese || "").replace(/\(Medicações prescritas\)/g, groupName));
         const dateRaw = new Date(); const dateStr = dateRaw.toLocaleDateString('pt-BR'); const visibilityClass = showDate ? '' : 'invisible'; 
-        let fields = items.slice(0, 3).map((item, i) => { let qtyMonthly = 0; if (item.data.type === 'INJECT') { qtyMonthly = Math.ceil((30 / (item.data.t||30)) * (item.data.m||1)); } else { qtyMonthly = Math.ceil(((parseFloat(item.data.m)||0) + (parseFloat(item.data.t)||0) + (parseFloat(item.data.n)||0) + (parseFloat(item.data.q4)||0)) * 30); } const customQtys = Array.isArray(item.monthlyQtys) && item.monthlyQtys.length === 6 ? item.monthlyQtys : null; let cols = ""; for(let c=1; c<=6; c++) { const val = customQtys ? customQtys[c - 1] : qtyMonthly; cols += `<div class="lme-overlay-field pos-qty${c}-${i+1}">${esc(val)}</div>`; } return `<div class="lme-overlay-field pos-med-${i+1}">${esc(item.med)}</div>` + cols; }).join(''); 
+        let fields = items.slice(0, 3).map((item, i) => {
+            const d = item.data || {};
+            let qtyMonthly = 0;
+            if (d.type === 'INJECT') {
+                const days = parseFloat(d.intervalDays || d.t) || 30;
+                qtyMonthly = Math.ceil((30 / days) * (parseFloat(d.m) || 1));
+            } else {
+                let perDay = 0;
+                if (Array.isArray(d.q4)) perDay = d.q4.reduce((a, b) => a + (parseFloat(b) || 0), 0);
+                else if (d.dailyDose && parseFloat(d.dailyDose) > 0) perDay = parseFloat(d.dailyDose);
+                else if (d.freq && parseFloat(d.freq) > 0) perDay = (parseFloat(d.m) || 1) * (24 / parseFloat(d.freq));
+                else perDay = (parseFloat(d.m)||0) + (parseFloat(d.t)||0) + (parseFloat(d.n)||0);
+                qtyMonthly = Math.ceil(perDay * 30);
+            }
+            const customQtys = Array.isArray(item.monthlyQtys) && item.monthlyQtys.length === 6 ? item.monthlyQtys : null;
+            let cols = "";
+            for(let c=1; c<=6; c++) { const val = customQtys ? customQtys[c - 1] : qtyMonthly; cols += `<div class="lme-overlay-field pos-qty${c}-${i+1}">${esc(val)}</div>`; }
+            return `<div class="lme-overlay-field pos-med-${i+1}">${esc(item.med)}</div>` + cols;
+        }).join(''); 
         
         const safeName = esc((this.lmeData && this.lmeData.patientName) ? this.lmeData.patientName : ((this.DOM.patientInput ? this.DOM.patientInput.value : "").toUpperCase()));
         const tratClass = (this.lmeData && this.lmeData.tratamentoPrevio === 'sim') ? 'pos-check-trat-sim' : 'pos-check-trat-nao';
@@ -4700,7 +5045,7 @@ injectLoginStyles() {
         const elC = document.getElementById('conf-sc-clear'); const sClear = elC ? elC.value.toUpperCase() : 'X'; 
         const elDa = document.getElementById('conf-sc-date'); const sDate = elDa ? elDa.value.toUpperCase() : 'D'; 
         const elF = document.getElementById('conf-sc-fraction'); const sFraction = elF ? elF.value.toUpperCase() : 'F'; 
-        const elL = document.getElementById('conf-sc-lote'); const sLote = elL ? elL.value.toUpperCase() : 'L'; 
+        const elL = document.getElementById('conf-sc-lote'); const rawLoteVal = elL ? elL.value.toUpperCase() : 'B'; const sLote = rawLoteVal === 'L' ? 'B' : rawLoteVal; 
         const elT = document.getElementById('conf-theme'); const selectedTheme = elT ? elT.value : 'theme-modern'; 
         
         const allKeys = [sDrawer, sClear, sDate, sFraction, sLote].filter(k => k !== ""); 
@@ -4717,36 +5062,46 @@ injectLoginStyles() {
         const ac = document.getElementById('conf-auto-clear'); 
         const cbOnlyFirst = document.getElementById('conf-only-first-date'); 
         const spT = document.getElementById('conf-space-toggle');
+        const smartDateEl = document.getElementById('conf-smart-date');
+        const prevCopyEnabled = this.config.copyHeaderEnabled;
+        const prevCopyText = this.config.copyHeaderText;
         
-        // Constrói o objeto salvando a assinatura
+        // Constrói o objeto salvando a assinatura e preservando preferências de cópia
         this.config = { 
+            ...this.config,
             title: t ? t.value : '', 
             cnes: c ? c.value : '', 
             sub: s ? s.value : '', 
             addr: a ? a.value : '', 
             city: cy ? cy.value : '', 
-            docname: this.currentProfile.name, 
-            doccns: this.currentProfile.cns, 
-            doccrm: this.currentProfile.crm, 
+            docname: this.currentProfile?.name || this.config.docname || '', 
+            doccns: this.currentProfile?.cns || this.config.doccns || '', 
+            doccrm: this.currentProfile?.crm || this.config.doccrm || '', 
             signature: this.config.signature || null, // AQUI SALVA A ASSINATURA
             shortcutDrawer: sDrawer || 'I', 
             shortcutClear: sClear || 'X', 
             shortcutDate: sDate || 'D', 
             shortcutFraction: sFraction || 'F', 
-            shortcutLote: sLote || 'L', 
+            shortcutLote: sLote || 'B', 
             lmeBg: this.config.lmeBg, 
             customMeds: this.config.customMeds, 
             favorites: this.config.favorites, 
             autoClearAfterPrint: ac ? ac.checked : true, 
             onlyFirstDate: cbOnlyFirst ? cbOnlyFirst.checked : true, 
             spaceToggle: spT ? spT.checked : true, 
+            smartDate: smartDateEl ? smartDateEl.checked : !!this.config.smartDate,
+            copyHeaderEnabled: prevCopyEnabled,
+            copyHeaderText: prevCopyText,
             theme: selectedTheme 
         }; 
         
-        document.body.className = this.config.theme; 
+        Array.from(document.body.classList).forEach((cls) => {
+            if (cls.startsWith('theme-')) document.body.classList.remove(cls);
+        });
+        if (this.config.theme) document.body.classList.add(this.config.theme);
         document.body.classList.add('logged-in'); 
         
-        if (this.profiles[this.currentProfileIndex]) {
+        if (this.currentProfileIndex >= 0 && this.profiles[this.currentProfileIndex]) {
             this.profiles[this.currentProfileIndex].config = this.config; 
         }
         
@@ -4755,14 +5110,36 @@ injectLoginStyles() {
             localStorage.setItem('pz_unlock_default', cbUnlockDefault.checked ? '1' : '0');
         }
 
-        localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles)); 
+        if (!window.PrescriptRealtimeSync?.isCloudActive?.() && !this.isAnonymous) {
+            try { localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles)); }
+            catch (_) { this.showNotification("Armazenamento local cheio — verifique o tamanho da imagem LME.", "warning"); }
+        }
         this.syncToCloud(); 
         this.render(); 
         this.closeSettings(); 
         this.showNotification("Configurações salvas com sucesso!", "success"); 
-        this.config.smartDate = document.getElementById('conf-smart-date').checked;
     },
-    handleBgUpload(event) { const file = event.target.files[0]; if (file) { const reader = new FileReader(); reader.onload = (e) => { try { this.config.lmeBg = e.target.result; this.checkBgImage(); } catch (err) { alert("Imagem muito grande!"); } }; reader.readAsDataURL(file); } },
+    handleBgUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        if (!/^image\/(?:png|jpeg|jpg|webp)$/i.test(file.type || '')) {
+            this.showNotification('Formato inválido. Utilize PNG, JPG ou WebP.', 'error');
+            return;
+        }
+        if (file.size > 3 * 1024 * 1024) {
+            this.showNotification('Imagem LME excede o limite de 3 MB.', 'error');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const safeBg = window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(String(e.target.result || ''), { allowDataImage: true }) : String(e.target.result || '');
+            if (!safeBg) return this.showNotification('Arquivo de imagem inválido.', 'error');
+            this.config.lmeBg = safeBg;
+            this.checkBgImage();
+        };
+        reader.onerror = () => this.showNotification('Falha ao ler o arquivo de fundo LME.', 'error');
+        reader.readAsDataURL(file);
+    },
     checkBgImage() { if(!this.config) return; const bg = this.config.lmeBg || "assets/img/lme-bg.jpg"; const status = document.getElementById('bg-status'); const box = document.getElementById('preview-container-box'); const img = document.getElementById('lme-preview-img'); if(!status || !box || !img) return; if (bg) { status.innerText = "✅ Imagem salva."; status.style.color = "var(--primary)"; box.classList.remove('hidden'); img.src = bg; } else { status.innerText = "Nenhuma imagem carregada"; status.style.color = "var(--text-muted)"; box.classList.remove('hidden'); img.src = ""; } },
     
     statsState: {
@@ -4860,7 +5237,7 @@ injectLoginStyles() {
             cids: 'F51 (Insônia Não-Orgânica), G47 (Distúrbios do Sono)',
             keywords: [
                 'ZOLPIDEM', 'STILNOX', 'PATZ', 'ESZOPICLONA', 'PAZI', 'ZOPICLONA',
-                'MELATONINA', 'PROMETAZINA', 'FERNERGAN'
+                'MELATONINA', 'PROMETAZINA', 'FENERGAN'
             ],
             obsKeywords: ['INSONIA', 'INSÔNIA', 'SONO', 'PESADELOS', 'F51', 'G47']
         },
@@ -4955,9 +5332,9 @@ injectLoginStyles() {
         const normMed = (medName || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
         const normObs = (obsText || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 
+        // 1. Classificação prioritária pelo próprio princípio ativo/marca
         for (const [key, cat] of Object.entries(this.CLINICAL_CATEGORIES)) {
             if (key === 'clinica_geral') continue;
-            // Verifica palavras-chave do medicamento
             for (const kw of cat.keywords) {
                 const normKw = kw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
                 if (normMed.includes(normKw)) {
@@ -4965,24 +5342,29 @@ injectLoginStyles() {
                     break;
                 }
             }
-            // Verifica notas e CIDs se presentes
-            if (normObs) {
-                for (const okw of cat.obsKeywords) {
-                    if (normObs.includes(okw)) {
-                        matched.add(key);
-                        break;
-                    }
-                }
-            }
         }
 
+        // 2. Se for medicação de clínica geral conhecida, NÃO herda eixo psiquiátrico da observação da receita
         if (matched.size === 0) {
-            // Checa clínica geral
             for (const kw of this.CLINICAL_CATEGORIES.clinica_geral.keywords) {
                 const normKw = kw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
                 if (normMed.includes(normKw)) {
                     matched.add('clinica_geral');
                     break;
+                }
+            }
+        }
+
+        // 3. Apenas se o fármaco não foi reconhecido no catálogo, usa pistas clínicas da observação
+        if (matched.size === 0 && normObs) {
+            for (const [key, cat] of Object.entries(this.CLINICAL_CATEGORIES)) {
+                if (key === 'clinica_geral') continue;
+                for (const okw of cat.obsKeywords) {
+                    const normOkw = okw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+                    if (normObs.includes(normOkw)) {
+                        matched.add(key);
+                        break;
+                    }
                 }
             }
         }
@@ -5105,14 +5487,15 @@ injectLoginStyles() {
             let patientPeriodMeds = new Set();
 
             (records || []).forEach(visit => { 
-                if (!visit.d) return;
+                if (!visit || !visit.d || !this._isActiveRecord(visit)) return;
+                if (!Array.isArray(visit.items) || visit.items.length === 0) return;
                 const datePart = visit.d.split(/[, ]+/)[0].trim(); 
                 const parts = datePart.split('/'); 
                 if (parts.length !== 3) return;
 
                 const visitDay = parseInt(parts[0], 10);
                 const visitMonth = parts[1].padStart(2, '0');
-                const visitYear = parts[2];
+                const visitYear = parts[2].length === 2 ? `20${parts[2]}` : parts[2];
                 const visitDateObj = new Date(parseInt(visitYear, 10), parseInt(visitMonth, 10) - 1, visitDay);
 
                 // Aplica filtro temporal
@@ -5142,7 +5525,20 @@ injectLoginStyles() {
                         patientPeriodMeds.add(med);
 
                         medCounts[med] = (medCounts[med] || 0) + 1;
-                        const q = parseInt(item.data && item.data.qty ? item.data.qty : 0) || 0;
+                        const dObj = item.data || {};
+                        let q = parseInt(dObj.qty || 0, 10) || 0;
+                        if (q === 0) {
+                            if (dObj.type === 'INJECT') {
+                                q = Math.ceil((30 / (parseFloat(dObj.intervalDays || dObj.t) || 30)) * (parseFloat(dObj.m) || 1));
+                            } else {
+                                const daily = Array.isArray(dObj.q4)
+                                    ? dObj.q4.reduce((a, b) => a + (parseFloat(b) || 0), 0)
+                                    : (dObj.dailyDose ? parseFloat(dObj.dailyDose)
+                                        : (dObj.freq ? (parseFloat(dObj.m) || 1) * (24 / parseFloat(dObj.freq))
+                                            : ((parseFloat(dObj.m) || 0) + (parseFloat(dObj.t) || 0) + (parseFloat(dObj.n) || 0))));
+                                if (daily > 0) q = Math.ceil(daily * 30);
+                            }
+                        }
                         medQty[med] = (medQty[med] || 0) + q;
                         if (!medPatients[med]) medPatients[med] = new Set();
                         medPatients[med].add(patientName);
@@ -5333,7 +5729,7 @@ injectLoginStyles() {
 
             let medsPreviewText = 'Nenhuma medicação prescrita no período';
             if (cond.topMeds.length > 0) {
-                const names = cond.topMeds.slice(0, 2).map(([m]) => m.split(' ')[0]).join(', ');
+                const names = cond.topMeds.slice(0, 2).map(([m]) => this.escapeHtml(m.split(' ')[0])).join(', ');
                 medsPreviewText = `${cond.topMeds.length} medicamentos (${names}${cond.topMeds.length > 2 ? '...' : ''})`;
             }
 
@@ -5374,7 +5770,7 @@ injectLoginStyles() {
                         ${cond.topMeds.map(([mName, mInfo]) => `
                             <div class="stats-cond-med-pill">
                                 <div>
-                                    <strong style="color: #f8fafc;">${mName}</strong>
+                                    <strong style="color: #f8fafc;">${this.escapeHtml(mName)}</strong>
                                     <span style="color: #64748b; font-size: 0.72rem; margin-left: 6px;">(${mInfo.patients.size} ${mInfo.patients.size === 1 ? 'paciente' : 'pacientes'})</span>
                                 </div>
                                 <div style="color: ${meta.color}; font-weight: 700;">
@@ -5437,7 +5833,7 @@ injectLoginStyles() {
                     <div style="display: flex; align-items: center; gap: 12px; position: relative; z-index: 1;">
                         <span style="font-weight: 800; font-size: 1.1rem; width: 30px; text-align: center; color: ${rankColor};">${rankBadge}</span>
                         <div>
-                            <span style="font-weight: 700; font-size: 0.95rem; color: #f8fafc;">${med}</span>
+                            <span style="font-weight: 700; font-size: 0.95rem; color: #f8fafc;">${this.escapeHtml(med)}</span>
                             ${categoryBadge}
                             <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 2px;">
                                 Atendeu <b>${ptsCount}</b> ${ptsCount === 1 ? 'paciente' : 'pacientes'} • Dispensado: <b>${qtyDispensed}</b> un.
@@ -5530,14 +5926,17 @@ injectLoginStyles() {
     },
 
     buildStatsReportHtml(data, isForDisplay = false) {
+        const esc = (v) => this.escapeHtml(v);
         const profile = this.currentProfile || {};
-        const docName = profile.name || 'Médico(a) Responsável';
-        const docCrm = profile.crm ? `CRM: ${profile.crm}` : '';
-        const unitName = (this.config && this.config.unit) || 'Centro de Atenção Psicossocial (CAPS) / Unidade de Saúde';
-        const subtitle = (this.config && this.config.subtitle) || 'Secretaria Municipal de Saúde';
-        const cnes = (this.config && this.config.cnes) ? `CNES: ${this.config.cnes}` : '';
-        const city = (this.config && this.config.city) || 'Feira de Santana';
-        const nowStr = new Date().toLocaleString('pt-BR');
+        const activeUnit = this.UnitsDB?.getActiveUnit?.() || null;
+        const docName = esc(profile.name || 'Médico(a) Responsável');
+        const docCrm = profile.crm ? esc(`CRM: ${profile.crm}`) : '';
+        const unitName = esc(activeUnit?.name || this.config?.title || this.config?.unit || 'Centro de Atenção Psicossocial (CAPS) / Unidade de Saúde');
+        const subtitle = esc(activeUnit?.sub || this.config?.sub || this.config?.subtitle || 'Secretaria Municipal de Saúde');
+        const rawCnes = activeUnit?.cnes || this.config?.cnes || '';
+        const cnes = rawCnes ? esc(`CNES: ${rawCnes}`) : '';
+        const city = esc(activeUnit?.city || this.config?.city || 'Feira de Santana');
+        const nowStr = esc(new Date().toLocaleString('pt-BR'));
 
         const periodLabels = {
             month: `Mês de Referência: ${data.monthYearTarget}`,
@@ -5545,7 +5944,7 @@ injectLoginStyles() {
             year: `Anual (Exercício ${data.selectedMonth ? data.selectedMonth.split('-')[0] : new Date().getFullYear()})`,
             all: `Geral Consolidado (Todo o Histórico)`
         };
-        const periodText = periodLabels[data.period] || data.monthYearTarget;
+        const periodText = esc(periodLabels[data.period] || data.monthYearTarget);
 
         const bodyContent = `
             <!-- CABEÇALHO TIMBRADO OFICIAL -->
@@ -5624,7 +6023,7 @@ injectLoginStyles() {
                                     <b style="font-size: 7.5pt;">${c.incidencePct.toFixed(1)}%</b>
                                 </td>
                                 <td style="padding: 4px 6px; font-size: 7.2pt; color: #334155;">
-                                    ${c.topMeds && c.topMeds.length ? c.topMeds.slice(0, 3).map(([m, info]) => `${m} (${info.count}x)`).join(', ') : 'Nenhuma prescrição'}
+                                    ${c.topMeds && c.topMeds.length ? c.topMeds.slice(0, 3).map(([m, info]) => `${esc(m)} (${info.count}x)`).join(', ') : 'Nenhuma prescrição'}
                                 </td>
                             </tr>
                         `).join('')}
@@ -5659,7 +6058,7 @@ injectLoginStyles() {
                             return `
                                 <tr style="border-bottom: 1px solid #e2e8f0;">
                                     <td style="padding: 3.5px 6px; font-weight: 800; color: #64748b;">${i + 1}º</td>
-                                    <td style="padding: 3.5px 6px; font-weight: 700; color: #0f172a;">${med}</td>
+                                    <td style="padding: 3.5px 6px; font-weight: 700; color: #0f172a;">${esc(med)}</td>
                                     <td style="padding: 3.5px 6px; font-size: 7.2pt; color: #475569;">${catName}</td>
                                     <td style="padding: 3.5px 6px; text-align: center; font-weight: 800; color: #0284c7;">${count}</td>
                                     <td style="padding: 3.5px 6px; text-align: center;">${pts}</td>
@@ -5784,9 +6183,10 @@ injectLoginStyles() {
         const data = this.currentStatsData;
         const reportHtml = this.buildStatsReportHtml(data);
 
-        // Iframe invisível fora da tela
+        // Iframe invisível fora da tela (sandbox sem allow-scripts bloqueia qualquer execução JS)
         const iframe = document.createElement('iframe');
         iframe.id = 'stats-print-frame';
+        iframe.setAttribute('sandbox', 'allow-same-origin allow-modals');
         iframe.style.position = 'fixed';
         iframe.style.left = '-10000px';
         iframe.style.top = '-10000px';
@@ -5943,15 +6343,20 @@ injectLoginStyles() {
                     }
                 });
 
-                if (itemsFromDOM.length < this.items.length && pages.length >= Math.ceil(this.items.length / 5)) {
+                const limitPerPage = Math.max(1, parseInt(localStorage.getItem('cerebrum_meds_limit') || '5', 10) || 5);
+                if (itemsFromDOM.length < this.items.length && pages.length >= Math.ceil(this.items.length / limitPerPage)) {
                     this.items.length = itemsFromDOM.length;
                 }
             }
 
             const obsEl = container.querySelector('.obs-block');
             if (obsEl && this.DOM.obsInput) {
-                let rawObs = obsEl.innerHTML.replace(/^<b>.*?<\/b>\s*(<br\s*\/?>)?/i, '').trim();
-                const cleanObs = rawObs.replace(/<br\s*\/?>/gi, '\n');
+                // Clona para extrair texto puro com quebras de linha preservadas (sem duplo escape de entidades HTML)
+                const obsClone = obsEl.cloneNode(true);
+                const firstBold = obsClone.querySelector('b');
+                if (firstBold && /observa/i.test(firstBold.textContent || '')) firstBold.remove();
+                obsClone.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+                const cleanObs = String(obsClone.textContent || '').replace(/^\s*\n+/, '').trim();
                 if (cleanObs) this.DOM.obsInput.value = cleanObs;
             }
 
@@ -5994,11 +6399,13 @@ injectLoginStyles() {
         const previous = this.db?.[name] ?? [];
         if (!Array.isArray(previous)) throw new Error('Histórico inválido');
         const next = { ...this.db, [name]: [record, ...previous] };
-        localStorage.setItem('caps_pro_master_db', JSON.stringify(next));
+        if (!this.isAnonymous) {
+            try { localStorage.setItem('caps_pro_master_db', JSON.stringify(next)); } catch (_) {}
+        }
         this.db = next;
         try { this.syncToCloud(); } catch { console.warn('Sincronização pendente.'); }
         try { refresh(); } catch { console.warn('Registro salvo. Atualização da tela pendente.'); }
-        return true;
+        return { ok: true };
     },
 
     async addToDB() {
@@ -6015,15 +6422,22 @@ injectLoginStyles() {
 
     handleAutocomplete(query) { 
         const box = document.getElementById('suggestions-box'); if(!box) return;
-        if (query.length < 2) { box.style.display = 'none'; return; } 
+        if (!query || query.length < 2) { box.style.display = 'none'; return; } 
         const queryUpper = query.toUpperCase(); 
-        const matches = Object.keys(this.db).filter(n => n.includes(queryUpper)).slice(0, 5); 
+        const matches = Object.keys(this.db || {}).filter(n => n.toUpperCase().includes(queryUpper)).slice(0, 5); 
+        const escapedQ = queryUpper.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+        const regex = new RegExp(`(${escapedQ})`, 'gi');
         box.innerHTML = matches.map(n => { 
-            const escapedQ = queryUpper.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
-            const regex = new RegExp(`(${escapedQ})`, 'gi'); 
-            const escaped = this.escapeHtml(n);
-            const highlightedName = escaped.replace(regex, `<span class="suggestion-highlight">$1</span>`); 
-            const safeOnclick = n.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            let highlightedName = '';
+            let lastIdx = 0;
+            String(n).replace(regex, (m, _g, off) => {
+                highlightedName += this.escapeHtml(String(n).slice(lastIdx, off));
+                highlightedName += `<span class="suggestion-highlight">${this.escapeHtml(m)}</span>`;
+                lastIdx = off + m.length;
+                return m;
+            });
+            highlightedName += this.escapeHtml(String(n).slice(lastIdx));
+            const safeOnclick = this.escapeHtml(String(n).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
             return `<div class="suggestion-item" onclick="App.promptLoadPatient('${safeOnclick}')"><span>${highlightedName}</span></div>`; 
         }).join(''); 
         box.style.display = matches.length ? 'block' : 'none'; 
@@ -6056,11 +6470,12 @@ injectLoginStyles() {
         if (!dStr) return null;
         try {
             const clean = String(dStr).trim();
-            const m = clean.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[^\d]+(\d{1,2}):(\d{1,2}))?/);
+            const m = clean.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[^\d]+(\d{1,2}):(\d{1,2}))?/);
             if (m) {
                 const day = parseInt(m[1], 10);
                 const month = parseInt(m[2], 10) - 1;
-                const year = parseInt(m[3], 10);
+                let year = parseInt(m[3], 10);
+                if (year < 100) year += 2000;
                 const hours = m[4] ? parseInt(m[4], 10) : 12;
                 const mins = m[5] ? parseInt(m[5], 10) : 0;
                 return new Date(year, month, day, hours, mins, 0);
@@ -6081,12 +6496,18 @@ injectLoginStyles() {
         return Math.floor((d0 - d1) / (1000 * 60 * 60 * 24));
     },
 
+    _isActiveRecord(r) {
+        if (!r) return false;
+        const st = String(r.status || '').toLowerCase();
+        return st !== 'cancelado' && st !== 'cancelada' && st !== 'arquivado' && st !== 'arquivada';
+    },
+
     getPatientRenewalInfo(patientName) {
-        const records = this.db[patientName] || [];
+        const records = (this.db[patientName] || []).filter((r) => this._isActiveRecord(r));
         if (!records.length) {
             return { hasRecipe: false, status: 'none', daysElapsed: null, lastDateStr: 'Sem registros', meds: [] };
         }
-        // Acha o registro mais recente que é uma receita médica (tem items)
+        // Acha o registro ATIVO mais recente que é uma receita médica (ignora cancelados / soft-delete)
         const lastRecipe = records.find(r => r.items && Array.isArray(r.items) && r.items.length > 0);
         if (!lastRecipe) {
             const first = records[0];
@@ -6138,11 +6559,11 @@ injectLoginStyles() {
         
         let recIndex = idx;
         if (recIndex === undefined || recIndex === null) {
-            recIndex = records.findIndex(r => r.items && r.items.length > 0);
+            recIndex = records.findIndex(r => this._isActiveRecord(r) && r.items && r.items.length > 0);
         }
         
-        if (recIndex === -1 || !records[recIndex]) {
-            return this.showNotification("Nenhuma receita médica encontrada neste histórico.", "warning");
+        if (recIndex === -1 || !records[recIndex] || !this._isActiveRecord(records[recIndex])) {
+            return this.showNotification("Nenhuma receita médica ativa encontrada neste histórico.", "warning");
         }
 
         const rec = records[recIndex];
@@ -6197,9 +6618,9 @@ injectLoginStyles() {
     copyPatientSummary(name) {
         const records = this.db[name];
         if (!records || !records.length) return;
-        const lastRecipe = records.find(r => r.items && r.items.length > 0);
+        const lastRecipe = records.find(r => this._isActiveRecord(r) && r.items && r.items.length > 0);
         if (!lastRecipe) {
-            return this.showNotification("Paciente não possui receitas salvas para resumir.", "info");
+            return this.showNotification("Paciente não possui receitas ativas salvas para resumir.", "info");
         }
 
         const info = this.getPatientRenewalInfo(name);
@@ -6235,7 +6656,7 @@ injectLoginStyles() {
         const allPatientNames = Object.keys(this.db || {}).filter((name) => {
             const recs = this.db[name];
             if (!Array.isArray(recs) || recs.length === 0) return true;
-            return recs.some((r) => r && r.status !== 'cancelado' && r.status !== 'arquivado');
+            return recs.some((r) => this._isActiveRecord(r));
         }).sort();
         const totalPatients = allPatientNames.length;
 
@@ -6316,6 +6737,7 @@ injectLoginStyles() {
             const cardAlertClass = isAlert ? 'hg-alert-active' : (isOntime ? 'hg-ontime-active' : '');
 
             // Construção do Badge de Status Clínico
+            const safeLastDate = this.escapeHtml(info.lastDateStr || '');
             let statusBadgeHtml = '';
             if (isAlert) {
                 const daysText = info.daysElapsed === 0 ? 'poucas horas (Hoje)' : (info.daysElapsed === 1 ? '1 dia (Ontem)' : `${info.daysElapsed} dias`);
@@ -6323,7 +6745,7 @@ injectLoginStyles() {
                 <div class="hg-status-badge hg-status-alert" style="display: flex !important; align-items: center !important; gap: 8px !important; padding: 7px 11px !important; border-radius: 8px !important; width: 100% !important; box-sizing: border-box !important; flex-shrink: 0 !important; height: auto !important; min-height: 32px !important;" title="Atenção: A última receita foi emitida há ${info.daysElapsed} dias. Tratamento padrão ainda vigente.">
                     <span class="chip-dot-pulse" style="flex-shrink: 0 !important;"></span>
                     <span class="hg-status-text" style="display: flex !important; align-items: center !important; justify-content: space-between !important; width: 100% !important; flex-wrap: wrap !important; gap: 4px !important;">
-                        <span>Última renovação: <strong>há ${daysText}</strong> (${info.lastDateStr})</span>
+                        <span>Última renovação: <strong>há ${daysText}</strong> (${safeLastDate})</span>
                         <em style="font-style: normal; opacity: 0.9; font-weight: 700;">• Tratamento Vigente</em>
                     </span>
                 </div>`;
@@ -6332,7 +6754,7 @@ injectLoginStyles() {
                 <div class="hg-status-badge hg-status-ok" style="display: flex !important; align-items: center !important; gap: 8px !important; padding: 7px 11px !important; border-radius: 8px !important; width: 100% !important; box-sizing: border-box !important; flex-shrink: 0 !important; height: auto !important; min-height: 32px !important;" title="Passaram-se ${info.daysElapsed} dias desde a última receita. Apto a renovar.">
                     <span style="flex-shrink: 0 !important;">✅</span>
                     <span class="hg-status-text" style="display: flex !important; align-items: center !important; justify-content: space-between !important; width: 100% !important; flex-wrap: wrap !important; gap: 4px !important;">
-                        <span>Última renovação: <strong>há ${info.daysElapsed} dias</strong> (${info.lastDateStr})</span>
+                        <span>Última renovação: <strong>há ${info.daysElapsed} dias</strong> (${safeLastDate})</span>
                         <em style="font-style: normal; opacity: 0.9; font-weight: 700;">• Apto a Renovar</em>
                     </span>
                 </div>`;
@@ -6340,13 +6762,13 @@ injectLoginStyles() {
                 statusBadgeHtml = `
                 <div class="hg-status-badge hg-status-late" style="display: flex !important; align-items: center !important; gap: 8px !important; padding: 7px 11px !important; border-radius: 8px !important; width: 100% !important; box-sizing: border-box !important; flex-shrink: 0 !important; height: auto !important; min-height: 32px !important;" title="Mais de 60 dias desde a última prescrição emitida.">
                     <span style="flex-shrink: 0 !important;">⏳</span>
-                    <span class="hg-status-text">Última renovação: <strong>há ${info.daysElapsed} dias</strong> (${info.lastDateStr}) • Retorno Tardio</span>
+                    <span class="hg-status-text">Última renovação: <strong>há ${info.daysElapsed} dias</strong> (${safeLastDate}) • Retorno Tardio</span>
                 </div>`;
             } else {
                 statusBadgeHtml = `
                 <div class="hg-status-badge hg-status-neutral" style="display: flex !important; align-items: center !important; gap: 8px !important; padding: 7px 11px !important; border-radius: 8px !important; width: 100% !important; box-sizing: border-box !important; flex-shrink: 0 !important; height: auto !important; min-height: 32px !important;">
                     <span style="flex-shrink: 0 !important;">📝</span>
-                    <span class="hg-status-text">Apenas registro de evolução clínica (${info.lastDateStr})</span>
+                    <span class="hg-status-text">Apenas registro de evolução clínica (${safeLastDate})</span>
                 </div>`;
             }
 
@@ -6369,12 +6791,21 @@ injectLoginStyles() {
                 medsSummaryHtml = `<div class="hg-meds-summary" style="display: flex !important; width: 100% !important; font-size: 0.72em; color: var(--text-muted); font-style: italic; margin-top: 2px !important; flex-shrink: 0 !important; height: auto !important;">Sem receitas ativas registradas</div>`;
             }
 
-            // Realce do nome caso a busca seja pelo nome do paciente
+            // Realce seguro do nome sem corromper entidades HTML
             let displayName = this.escapeHtml(n);
             if (q && n.toUpperCase().includes(q)) {
-                const escapedQ = this.escapeHtml(q);
-                const regex = new RegExp(`(${escapedQ.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
-                displayName = displayName.replace(regex, `<span style="background: rgba(56, 189, 248, 0.25); color: var(--ds-accent-cyan, #38bdf8); padding: 0 2px; border-radius: 3px;">$1</span>`);
+                const rawName = String(n);
+                const regex = new RegExp(`(${q.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
+                let outName = '';
+                let lastPos = 0;
+                rawName.replace(regex, (m, _g, off) => {
+                    outName += this.escapeHtml(rawName.slice(lastPos, off));
+                    outName += `<span style="background: rgba(56, 189, 248, 0.25); color: var(--ds-accent-cyan, #38bdf8); padding: 0 2px; border-radius: 3px;">${this.escapeHtml(m)}</span>`;
+                    lastPos = off + m.length;
+                    return m;
+                });
+                outName += this.escapeHtml(rawName.slice(lastPos));
+                displayName = outName;
             }
 
             // Botão rápido de renovação no header
@@ -6384,8 +6815,9 @@ injectLoginStyles() {
                 </button>
             ` : '';
 
-            // Construção do corpo detalhado com cada registro individual
+            // Construção do corpo detalhado apenas com registros ATIVOS (preserva índice original para ações)
             const entriesHtml = records.map((rec, idx) => {
+                if (!this._isActiveRecord(rec)) return '';
                 const isEvolution = !!rec.text;
                 const recDateObj = this.parseRecordDate(rec.d);
                 const recDays = this.getDaysElapsed(recDateObj);
@@ -6433,7 +6865,7 @@ injectLoginStyles() {
                             <span>💊</span> Prescrição Médica
                             ${recIsAlert ? `<span class="hg-rec-mini-alert">⚠️ &lt; 30d</span>` : ''}
                         </div>
-                        <div class="hg-rec-date-badge">📅 ${rec.d} ${recDaysText ? `(${recDaysText})` : ''}</div>
+                        <div class="hg-rec-date-badge">📅 ${this.escapeHtml(rec.d)} ${recDaysText ? `(${this.escapeHtml(recDaysText)})` : ''}</div>
                     </div>
                     <div class="hg-rec-meds-list">
                         ${itemsListHtml}
@@ -6959,7 +7391,7 @@ injectLoginStyles() {
 
     updatePrintHubSummary() {
         const container = document.getElementById('preview-container');
-        const total = container ? container.querySelectorAll(':scope > .a4-page, :scope > .lme-bg-page, :scope > .a4-page-pro').length : 0;
+        const total = container ? container.querySelectorAll(':scope > .a4-page, :scope > .lme-bg-page, :scope > .a4-page-pro, :scope > .ward-print-wrapper').length : 0;
         const count = this.printHubSelectedPages ? this.printHubSelectedPages.size : 0;
 
         const countPill = document.getElementById('ph-selected-count');
@@ -6974,7 +7406,7 @@ injectLoginStyles() {
             } else if (this.printHubFormat === 'html') {
                 actionLabel.textContent = `Baixar Arquivo HTML (${count} ${count === 1 ? 'folha' : 'folhas'})`;
             } else if (this.printHubFormat === 'docx') {
-                actionLabel.textContent = `Baixar Documento Word (.docx)`;
+                actionLabel.textContent = `Baixar Documento Word (.doc)`;
             }
         }
 
@@ -7058,7 +7490,11 @@ injectLoginStyles() {
             if (this.printHubSelectedPages.has(idx)) {
                 const clone = el.cloneNode(true);
                 clone.classList.remove('hidden', 'page-inactive-pro', 'skip-print-page');
-                clone.style.display = 'grid';
+                const isQuadGrid = (clone.classList.contains('a4-page') || clone.classList.contains('a4-page-pro'))
+                    && !clone.classList.contains('vsg-a4-page')
+                    && !clone.classList.contains('lme-bg-page')
+                    && !clone.classList.contains('ward-print-wrapper');
+                clone.style.display = isQuadGrid ? 'grid' : 'block';
                 clone.style.visibility = 'visible';
                 clone.style.opacity = '1';
                 clone.style.margin = '20px auto';
@@ -7076,7 +7512,7 @@ injectLoginStyles() {
         @page { size: A4; margin: 0; }
         * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         html, body { margin: 0; padding: 0; background: #334155; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
-        .a4-page, .lme-bg-page, .a4-page-pro {
+        .a4-page:not(.vsg-a4-page), .a4-page-pro:not(.vsg-a4-page) {
             width: 210mm;
             min-height: 297mm;
             height: 297mm;
@@ -7091,9 +7527,21 @@ injectLoginStyles() {
             grid-template-rows: 1fr 1fr;
             overflow: hidden;
         }
+        .lme-bg-page, .vsg-a4-page, .ward-print-wrapper {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 20px auto;
+            background: white;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            page-break-after: always;
+            break-after: page;
+            position: relative;
+            display: block !important;
+        }
+        .ward-print-wrapper { width: 297mm; min-height: 210mm; }
         @media print {
             body { background: white !important; }
-            .a4-page, .lme-bg-page, .a4-page-pro { margin: 0 !important; box-shadow: none !important; width: 210mm !important; height: 297mm !important; }
+            .a4-page, .lme-bg-page, .a4-page-pro, .vsg-a4-page, .ward-print-wrapper { margin: 0 !important; box-shadow: none !important; }
         }
         ${this.extractPrintStyles()}
         ${pagesHtml.includes('vsg-a4-page') ? window.PrescriptVisualGuide?.exportStyles() || '' : ''}
@@ -7125,25 +7573,65 @@ injectLoginStyles() {
         const monthCap = monthName.charAt(0).toUpperCase() + monthName.slice(1);
         const dataExtenso = `${this.config?.city || 'Feira de Santana'}, ${dateRaw.getDate()} de ${monthCap} de ${dateRaw.getFullYear()}`;
 
+        // Respeita rigorosamente as folhas marcadas no Print Hub (T01.22 / T04.25)
+        const container = document.getElementById('preview-container');
+        const allPreviewPages = container
+            ? Array.from(container.querySelectorAll(':scope > .a4-page, :scope > .lme-bg-page, :scope > .a4-page-pro, :scope > .ward-print-wrapper'))
+            : [];
+        const hasExplicitSelection = this.printHubSelectedPages instanceof Set && this.printHubSelectedPages.size > 0 && allPreviewPages.length > 0;
+        const selectedPages = hasExplicitSelection
+            ? allPreviewPages.filter((_, idx) => this.printHubSelectedPages.has(idx))
+            : allPreviewPages;
+        const includeRx = !hasExplicitSelection || selectedPages.some((el) =>
+            (el.classList.contains('a4-page') || el.classList.contains('a4-page-pro') || el.classList.contains('ward-print-wrapper')) && !el.classList.contains('vsg-a4-page')
+        );
+        const includeExams = !hasExplicitSelection || selectedPages.some((el) => /SOLICITA[ÇC][ÃA]O DE EXAMES/i.test(el.textContent || ''));
+        const includeLme = !hasExplicitSelection || selectedPages.some((el) => el.classList.contains('lme-bg-page') && !/SOLICITA[ÇC][ÃA]O DE EXAMES/i.test(el.textContent || ''));
+
         let medsRowsHtml = '';
-        if (this.items && this.items.length > 0) {
-            medsRowsHtml = this.items.map((it, idx) => `
+        const allSourceItems = (document.body.classList.contains('ward-mode-active') && window.PrescriptInternamento?.getItems?.()?.length)
+            ? window.PrescriptInternamento.getItems()
+            : (this.items || []);
+        let sourceItems = allSourceItems;
+        if (hasExplicitSelection && includeRx && !document.body.classList.contains('ward-mode-active')) {
+            const rxPages = [];
+            allPreviewPages.forEach((el, idx) => {
+                const isRx = (el.classList.contains('a4-page') || el.classList.contains('a4-page-pro'))
+                    && !el.classList.contains('vsg-a4-page')
+                    && !el.classList.contains('ward-print-wrapper')
+                    && !el.classList.contains('lme-bg-page')
+                    && !/SOLICITA[ÇC][ÃA]O DE EXAMES/i.test(el.textContent || '');
+                if (isRx) rxPages.push(idx);
+            });
+            if (rxPages.length > 1) {
+                const limit = parseInt(localStorage.getItem('cerebrum_meds_limit'), 10) || parseInt(this.config?.medsLimit, 10) || 5;
+                const filtered = [];
+                rxPages.forEach((pageDomIdx, rxIdx) => {
+                    if (this.printHubSelectedPages.has(pageDomIdx)) {
+                        filtered.push(...allSourceItems.slice(rxIdx * limit, (rxIdx + 1) * limit));
+                    }
+                });
+                sourceItems = filtered;
+            }
+        }
+        if (includeRx && sourceItems.length > 0) {
+            medsRowsHtml = sourceItems.map((it, idx) => `
                 <tr style="border-bottom: 1px solid #e2e8f0;">
                     <td style="padding: 8px 10px; font-weight: bold; width: 35px; color: #1e293b; text-align: center; vertical-align: top;">${idx + 1}.</td>
                     <td style="padding: 8px 10px; font-weight: bold; color: #0f172a; font-size: 11pt; vertical-align: top;">
                         ${this.escapeHtml(it.med)}
-                        <div style="font-weight: normal; font-size: 9.5pt; color: #475569; margin-top: 3px;"><b>Posologia:</b> ${this.escapeHtml(it.poso)}</div>
+                        <div style="font-weight: normal; font-size: 9.5pt; color: #475569; margin-top: 3px;"><b>Posologia:</b> ${this.escapeHtml(String(it.poso || '').replace(/<br\s*\/?>/gi, ' · '))}</div>
                     </td>
                     <td style="padding: 8px 10px; font-weight: bold; color: #0284c7; width: 130px; text-align: right; vertical-align: top;">
                         ${this.escapeHtml(it.usage || '')}
                     </td>
                 </tr>
             `).join('');
-        } else {
+        } else if (includeRx) {
             medsRowsHtml = '<tr><td colspan="3" style="padding: 10px; color: #64748b;">Nenhum medicamento na lista.</td></tr>';
         }
 
-        const obsText = document.getElementById('obs-input')?.value?.trim() || '';
+        const obsText = includeRx ? (document.getElementById('obs-input')?.value?.trim() || '') : '';
         const obsHtml = obsText ? `
             <div style="margin-top: 15px; padding: 12px; background-color: #f8fafc; border-left: 3px solid #0284c7; font-size: 9.5pt;">
                 <b>Observações Clínicas:</b><br>${this.escapeHtml(obsText).replace(/\n/g, '<br>')}
@@ -7151,18 +7639,22 @@ injectLoginStyles() {
         ` : '';
 
         let examsHtml = '';
-        if (this.selectedExams && this.selectedExams.size > 0) {
+        if (includeExams && this.selectedExams && this.selectedExams.size > 0) {
             const examsList = Array.from(this.selectedExams).map(e => `<li style="margin-bottom: 4px;">${this.escapeHtml(e)}</li>`).join('');
+            const justBlock = this.examJustification
+                ? `<div style="margin-top: 12px; padding: 10px; background: #f8fafc; border-left: 3px solid #0369a1; font-size: 9.5pt;"><b>Justificativa Clínica:</b><br>${this.escapeHtml(this.examJustification).replace(/\n/g, '<br>')}</div>`
+                : '';
             examsHtml = `
-                <div style="margin-top: 25px; page-break-before: always;">
+                <div style="margin-top: 25px; ${includeRx ? 'page-break-before: always;' : ''}">
                     <h3 style="color: #0369a1; border-bottom: 2px solid #0369a1; padding-bottom: 4px;">SOLICITAÇÃO DE EXAMES COMPLEMENTARES</h3>
                     <ul style="line-height: 1.6; font-size: 10.5pt;">${examsList}</ul>
+                    ${justBlock}
                 </div>
             `;
         }
 
         let lmeHtml = '';
-        if (this.lmeData && this.lmeData.active && this.lmeData.items) {
+        if (includeLme && this.lmeData && this.lmeData.active && this.lmeData.items) {
             const lmeItemsHtml = this.lmeData.items.map((it, idx) => `
                 <tr style="border-bottom: 1px solid #e2e8f0;">
                     <td style="padding: 6px; font-weight: bold;">${idx + 1}. ${this.escapeHtml(it.med)}</td>
@@ -7170,7 +7662,7 @@ injectLoginStyles() {
                 </tr>
             `).join('');
             lmeHtml = `
-                <div style="margin-top: 25px; page-break-before: always;">
+                <div style="margin-top: 25px; ${(includeRx || examsHtml) ? 'page-break-before: always;' : ''}">
                     <h3 style="color: #059669; border-bottom: 2px solid #059669; padding-bottom: 4px;">DOCUMENTAÇÃO DE ALTO CUSTO (LME - COMPONENTE ESPECIALIZADO)</h3>
                     <p><b>CID-10:</b> ${this.escapeHtml(this.lmeData.cidCode || '')} - ${this.escapeHtml(this.lmeData.cidName || '')}</p>
                     <p><b>Justificativa / Anamnese:</b> ${this.escapeHtml(this.lmeData.anamnese || '')}</p>
@@ -7232,6 +7724,7 @@ injectLoginStyles() {
             </table>
         </div>
 
+        ${includeRx ? `
         <div style="font-size: 16pt; font-weight: bold; color: #0284c7; margin-bottom: 10px; font-family: Georgia, serif;">R/</div>
         
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
@@ -7248,6 +7741,7 @@ injectLoginStyles() {
         </table>
 
         ${obsHtml}
+        ` : ''}
 
         <div style="margin-top: 35px; text-align: right; font-size: 9.5pt; color: #475569;">
             ${dataExtenso}
@@ -7301,7 +7795,11 @@ injectLoginStyles() {
 
         const clone = pageEl.cloneNode(true);
         clone.classList.remove('hidden', 'page-inactive-pro', 'skip-print-page');
-        clone.style.display = 'grid';
+        const isQuadGrid = (clone.classList.contains('a4-page') || clone.classList.contains('a4-page-pro'))
+            && !clone.classList.contains('vsg-a4-page')
+            && !clone.classList.contains('lme-bg-page')
+            && !clone.classList.contains('ward-print-wrapper');
+        clone.style.display = isQuadGrid ? 'grid' : 'block';
         clone.style.visibility = 'visible';
         clone.style.opacity = '1';
         clone.style.position = 'relative';
@@ -7350,27 +7848,37 @@ injectLoginStyles() {
         const file = e.target.files[0]; 
         if (!file) return;
         // CORREÇÃO: Limite de tamanho (10MB)
-        if (file.size > 10 * 1024 * 1024) { return this.showNotification("Arquivo muito grande (máx 10MB).", "error"); }
+        if (file.size > 10 * 1024 * 1024) { e.target.value = ''; return this.showNotification("Arquivo muito grande (máx 10MB).", "error"); }
         const reader = new FileReader(); 
         reader.onload = (ev) => { 
+            e.target.value = '';
             try {
                 const parsed = JSON.parse(ev.target.result);
-                // CORREÇÃO: Validação de schema
-                if (typeof parsed !== 'object' || Array.isArray(parsed)) { return this.showNotification("Formato inválido. O backup deve ser um objeto JSON.", "error"); }
+                // CORREÇÃO: Validação estrita de schema (rejeita null e chaves de prototype pollution)
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { return this.showNotification("Formato inválido. O backup deve ser um objeto JSON.", "error"); }
+                const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+                const sanitizedDb = {};
                 for (const [key, records] of Object.entries(parsed)) {
-                    if (typeof key !== 'string' || !Array.isArray(records)) { return this.showNotification(`Entrada inválida: "${this.escapeHtml(key)}". Importação cancelada.`, "error"); }
+                    if (typeof key !== 'string' || FORBIDDEN_KEYS.has(key) || !Array.isArray(records)) {
+                        return this.showNotification(`Entrada inválida: "${this.escapeHtml(key)}". Importação cancelada.`, "error");
+                    }
+                    sanitizedDb[key] = records.filter((r) => r && typeof r === 'object' && !Array.isArray(r));
                 }
                 this.requestAuth(async () => {
                     if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
                         const gate = window.PrescriptRealtimeSync.assertOnlineForWrite('Sem conexão para importar backup na nuvem.');
                         if (!gate.ok) return;
-                        for (const [patName, records] of Object.entries(parsed)) {
+                        for (const [patName, records] of Object.entries(sanitizedDb)) {
                             await window.PrescriptRealtimeSync.upsertPatient({ nome: patName });
-                            for (const rec of (records || []).slice(0, 50)) {
-                                if (rec && (Array.isArray(rec.items) || rec.text)) {
+                            for (const rec of records) {
+                                // Nunca ressuscita receitas canceladas/arquivadas do backup
+                                if (!this._isActiveRecord(rec)) continue;
+                                if (Array.isArray(rec.items) || Array.isArray(rec.exams) || rec.text) {
                                     await window.PrescriptRealtimeSync.savePrescription({
                                         pacienteNome: patName,
                                         itens: Array.isArray(rec.items) ? rec.items : [],
+                                        exames: Array.isArray(rec.exams) ? rec.exams : [],
+                                        justificativaExames: rec.examJustification || '',
                                         obs: rec.obs || '',
                                         text: rec.text || '',
                                         tipo: rec.text ? 'evolucao' : 'receita'
@@ -7382,11 +7890,26 @@ injectLoginStyles() {
                         this.showNotification("Backup sincronizado na nuvem da unidade!", "success");
                         return;
                     }
-                    this.db = {...this.db, ...parsed};
-                    localStorage.setItem('caps_pro_master_db', JSON.stringify(this.db));
+                    // Mescla sem sobrescrever registros mais recentes de pacientes existentes
+                    const merged = { ...(this.db || {}) };
+                    for (const [patName, incoming] of Object.entries(sanitizedDb)) {
+                        const existing = Array.isArray(merged[patName]) ? merged[patName] : [];
+                        const seen = new Set(existing.map((r) => `${r.d || ''}|${JSON.stringify(r.items || [])}|${r.text || ''}`));
+                        const extras = incoming.filter((r) => {
+                            const sig = `${r.d || ''}|${JSON.stringify(r.items || [])}|${r.text || ''}`;
+                            if (seen.has(sig)) return false;
+                            seen.add(sig);
+                            return true;
+                        });
+                        merged[patName] = [...existing, ...extras];
+                    }
+                    this.db = merged;
+                    if (!this.isAnonymous) {
+                        try { localStorage.setItem('caps_pro_master_db', JSON.stringify(this.db)); } catch (_) {}
+                    }
                     this.syncToCloud(); this.renderHistory();
-                    this.showNotification("Backup importado com sucesso!", "success");
-                }, 'Importar backup e sobrescrever dados clínicos'); 
+                    this.showNotification("Backup mesclado com sucesso!", "success");
+                }, 'Importar e mesclar backup de dados clínicos'); 
             } catch(err) {
                 console.error("Erro ao importar:", err);
                 this.showNotification("Erro: o arquivo não contém JSON válido.", "error");
@@ -7579,116 +8102,15 @@ App.loginComGoogleFirebase = function() {
     }
 };
 // =========================================================================
-// 🍎 ARQUITETURA APPLE: VERSÃO ESTÁVEL E SEM MANCHAS
+// 🍎 ARQUITETURA APPLE: MENU FLUTUANTE LEGADO DESATIVADO (BARRA LATERAL MODERNA ATIVA)
 // =========================================================================
 setTimeout(() => {
-    // Remove qualquer rastro do menu anterior
     const oldStyle = document.getElementById('apple-menu-css');
     if (oldStyle) oldStyle.remove();
-
-    const style = document.createElement('style');
-    style.id = 'apple-menu-css';
-    style.innerHTML = `
-        /* 1. CONTAINER (O Vidro Fosco) */
-        .floating-menu-container, #menu-container {
-            position: fixed !important;
-            bottom: 30px !important;
-            left: 50% !important;
-            transform: translateX(-50%) !important;
-            display: flex !important;
-            align-items: center !important;
-            gap: 12px !important;
-            padding: 10px 20px !important;
-            background: rgba(15, 23, 42, 0.75) !important;
-            backdrop-filter: blur(20px) !important;
-            -webkit-backdrop-filter: blur(20px) !important;
-            border: 1px solid rgba(255, 255, 255, 0.15) !important;
-            border-radius: 30px !important;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.5) !important;
-            z-index: 99999 !important;
-        }
-
-        /* 2. BOTÕES (Design Base) */
-        .float-action-btn, .menu-item {
-            width: 48px !important;
-            height: 48px !important;
-            border-radius: 14px !important;
-            background: rgba(255,255,255,0.05) !important;
-            border: 1px solid rgba(255, 255, 255, 0.1) !important;
-            display: flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            font-size: 1.5rem !important;
-            cursor: pointer !important;
-            color: #f8fafc !important;
-            position: relative !important;
-            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1) !important; 
-            text-decoration: none !important;
-        }
-
-        /* 3. INTERAÇÃO (Hover) */
-        .floating-menu-container:hover .float-action-btn,
-        #menu-container:hover .menu-item {
-            opacity: 0.5 !important;
-        }
-
-        .floating-menu-container .float-action-btn:hover,
-        #menu-container .menu-item:hover {
-            transform: translateY(-10px) scale(1.15) !important;
-            opacity: 1 !important;
-            background: rgba(255,255,255,0.15) !important;
-            border-color: rgba(56, 189, 248, 0.5) !important;
-            box-shadow: 0 10px 20px rgba(0,0,0,0.4), 0 0 15px rgba(56, 189, 248, 0.3) !important;
-            z-index: 10 !important;
-        }
-
-        /* 4. TOOLTIPS FLUTUANTES (Protegidos: Só aparece se tiver texto!) */
-        .float-action-btn[data-original-title]::before, 
-        .menu-item[data-original-title]::before {
-            content: attr(data-original-title);
-            position: absolute;
-            top: -45px;
-            left: 50%;
-            transform: translateX(-50%) scale(0.8);
-            background: #0f172a;
-            color: #fff;
-            padding: 8px 12px;
-            border-radius: 8px;
-            font-size: 0.75rem;
-            font-family: 'Inter', sans-serif;
-            font-weight: bold;
-            white-space: nowrap;
-            pointer-events: none;
-            opacity: 0;
-            transition: all 0.2s ease-out;
-            border: 1px solid rgba(255,255,255,0.1);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
-        }
-
-        .float-action-btn[data-original-title]:hover::before, 
-        .menu-item[data-original-title]:hover::before {
-            opacity: 1 !important;
-            transform: translateX(-50%) scale(0.85) !important; 
-        }
-    `;
-    document.head.appendChild(style);
-    
-    // Injeção segura do menu
-    const floatMenu = document.querySelector('.floating-menu-container');
-    if(!floatMenu) {
-        const btns = document.querySelectorAll('.float-action-btn');
-        if(btns.length > 0 && btns[0].parentElement.tagName === 'DIV') {
-            btns[0].parentElement.classList.add('floating-menu-container');
-        }
-    }
-    
-    // A MÁGICA CONTRA A MANCHA AQUI:
     document.querySelectorAll('.float-action-btn, .menu-item').forEach(btn => {
-        // Só cria a etiqueta se o botão tiver um 'title' E se esse title não estiver vazio
-        if(btn.hasAttribute('title') && btn.getAttribute('title').trim() !== '') {
-            const titleText = btn.getAttribute('title');
-            btn.setAttribute('data-original-title', titleText);
-            btn.removeAttribute('title'); 
+        if (btn.hasAttribute('title') && btn.getAttribute('title').trim() !== '') {
+            btn.setAttribute('data-original-title', btn.getAttribute('title'));
+            btn.removeAttribute('title');
         }
     });
 }, 800);
@@ -7697,56 +8119,18 @@ setTimeout(() => {
 // =========================================================================
 
 function getCuratedInitialProfiles() {
+    // LGPD: sem nomes, CRMs ou CNS pessoais reais hardcoded no bundle público
     return [
         {
-            name: "Gilberto Julien Cerqueira de Freitas",
+            name: "Profissional CAPS III",
             role: "medico",
-            crm: "39550",
-            cns: "708602594082885",
+            crm: "",
+            cns: "",
             unit: "CAPS III Dr. João Carlos Lopes Cavalcante",
             config: {
-                docname: "Gilberto Julien Cerqueira de Freitas",
-                doccrm: "39550",
-                doccns: "708602594082885",
-                unit: "CAPS III Dr. João Carlos Lopes Cavalcante"
-            }
-        },
-        {
-            name: "Sara Quezia Lopes Dos Santos",
-            role: "medico",
-            crm: "41220",
-            cns: "708111222333444",
-            unit: "CAPS III Dr. João Carlos Lopes Cavalcante",
-            config: {
-                docname: "Sara Quezia Lopes Dos Santos",
-                doccrm: "41220",
-                doccns: "708111222333444",
-                unit: "CAPS III Dr. João Carlos Lopes Cavalcante"
-            }
-        },
-        {
-            name: "Gustavo Novais de Jesus Oliveira Silva",
-            role: "medico",
-            crm: "36406",
-            cns: "708000000004181",
-            unit: "CAPS III Dr. João Carlos Lopes Cavalcante",
-            config: {
-                docname: "Gustavo Novais de Jesus Oliveira Silva",
-                doccrm: "36406",
-                doccns: "708000000004181",
-                unit: "CAPS III Dr. João Carlos Lopes Cavalcante"
-            }
-        },
-        {
-            name: "Paulo Barreto Guimarães",
-            role: "medico",
-            crm: "3550",
-            cns: "107602594080008",
-            unit: "CAPS III Dr. João Carlos Lopes Cavalcante",
-            config: {
-                docname: "Paulo Barreto Guimarães",
-                doccrm: "3550",
-                doccns: "107602594080008",
+                docname: "Profissional CAPS III",
+                doccrm: "",
+                doccns: "",
                 unit: "CAPS III Dr. João Carlos Lopes Cavalcante"
             }
         }
@@ -7908,12 +8292,16 @@ const PrescriptProfileCarousel = {
         const activeId = (App.UnitsDB && typeof App.UnitsDB.getActive === 'function') ? App.UnitsDB.getActive() : localStorage.getItem('cerebrum_active_unit_id');
         const activeUnit = units.find(u => u.id === activeId) || units[0] || { id: 'default', name: 'CAPS III Dr. João Carlos Lopes Cavalcante' };
 
+        const escH = (v) => App.escapeHtml ? App.escapeHtml(v) : String(v ?? '').replace(/[&<>"'`]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
+        const escJs = (v) => escH(String(v ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+        const safeImg = (u) => window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(String(u || ''), { allowDataImage: true }) : '';
+
         let unitsListHtml = '';
         units.forEach(u => {
             const isAct = u.id === activeUnit.id;
             unitsListHtml += `
-                <button type="button" class="unit-popover-item ${isAct ? 'is-active' : ''}" role="option" aria-selected="${isAct}" onclick="PrescriptProfileCarousel.selectUnit('${u.id}', event)">
-                    <span class="unit-item-name" title="${u.name}">${u.name}</span>
+                <button type="button" class="unit-popover-item ${isAct ? 'is-active' : ''}" role="option" aria-selected="${isAct}" onclick="PrescriptProfileCarousel.selectUnit('${escJs(u.id)}', event)">
+                    <span class="unit-item-name" title="${escH(u.name)}">${escH(u.name)}</span>
                     ${isAct ? '<svg class="unit-check-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
                 </button>
             `;
@@ -7939,7 +8327,7 @@ const PrescriptProfileCarousel = {
                     <div class="discrete-unit-selector" id="discrete-unit-selector" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false" onclick="PrescriptProfileCarousel.toggleUnitPopover(event)">
                         <div class="dus-left">
                             <svg class="dus-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M9 21v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4M10 9h4M12 7v4"/></svg>
-                            <span class="dus-name" id="dus-current-unit-name">${activeUnit.name}</span>
+                            <span class="dus-name" id="dus-current-unit-name">${escH(activeUnit.name)}</span>
                         </div>
                         <svg class="dus-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
@@ -7977,12 +8365,15 @@ const PrescriptProfileCarousel = {
         const selGrad = this.getProfileGradient(selP.name);
         const selInits = this.getProfileInitials(selP.name);
 
+        const selPhoto = safeImg(selP.photo);
+
         let chipsHtml = '';
         profiles.forEach((p, idx) => {
             const isSel = idx === this.selectedIndex;
             const pGrad = this.getProfileGradient(p.name);
-            const pInits = this.getProfileInitials(p.name);
-            const pFirst = this.getFirstName(p.name);
+            const pInits = escH(this.getProfileInitials(p.name));
+            const pFirst = escH(this.getFirstName(p.name));
+            const pPhoto = safeImg(p.photo);
             chipsHtml += `
                 <div class="profile-chip-item ${isSel ? 'is-selected' : ''}" 
                      role="radio" 
@@ -7992,9 +8383,9 @@ const PrescriptProfileCarousel = {
                      onclick="PrescriptProfileCarousel.selectProfile(${idx}, event)"
                      oncontextmenu="PrescriptProfileCarousel.handleProfileContextMenu(event, ${idx})"
                      onkeydown="PrescriptProfileCarousel.handleChipKeydown(event, ${idx})"
-                     aria-label="${this.toTitleCase(p.name)}, Médico">
+                     aria-label="${escH(this.toTitleCase(p.name))}, ${escH(p.role || 'Profissional')}">
                     <div class="chip-avatar-circle" style="background: ${pGrad};">
-                        ${p.photo ? `<img src="${p.photo}" alt="" class="chip-photo"/>` : `<span class="chip-initials">${pInits}</span>`}
+                        ${pPhoto ? `<img src="${escH(pPhoto)}" alt="" class="chip-photo"/>` : `<span class="chip-initials">${pInits}</span>`}
                     </div>
                     <span class="chip-first-name">${pFirst}</span>
                 </div>
@@ -8062,10 +8453,10 @@ const PrescriptProfileCarousel = {
                     </svg>
                 </button>
                 <div class="card-more-menu-popover hidden" id="card-more-popover" role="menu">
-                    <div class="ctx-header-title">${(selP.name || titleName).toUpperCase()}</div>
+                    <div class="ctx-header-title">${escH((selP.name || titleName).toUpperCase())}</div>
                     <button type="button" class="ctx-item-glass" onclick="PrescriptProfileCarousel.enterFromMoreMenu(event)">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-                        <span>Entrar como ${firstName}</span>
+                        <span>Entrar como ${escH(firstName)}</span>
                     </button>
                     <button type="button" class="ctx-item-glass" onclick="PrescriptProfileCarousel.editSelectedProfile(event)">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
@@ -8086,10 +8477,10 @@ const PrescriptProfileCarousel = {
                 <div class="card-profile-content" id="card-profile-content">
                     <!-- AVATAR GRANDE DE 64PX (SEMPRE VISÍVEL NO TOPO DO CARD) -->
                     <div class="card-large-avatar" style="background: ${selGrad};">
-                        ${selP.photo ? `<img src="${selP.photo}" alt="" class="card-large-avatar-img"/>` : `<span class="card-large-avatar-inits">${selInits}</span>`}
+                        ${selPhoto ? `<img src="${escH(selPhoto)}" alt="" class="card-large-avatar-img"/>` : `<span class="card-large-avatar-inits">${escH(selInits)}</span>`}
                     </div>
 
-                    <div class="card-doctor-name" title="${titleName}">${titleName}</div>
+                    <div class="card-doctor-name" title="${escH(titleName)}">${escH(titleName)}</div>
 
                     <!-- LINHA ÚNICA: ESTETOSCÓPIO SVG 14PX + "Médico · Corpo clínico" -->
                     <div class="card-role-line">
@@ -8098,7 +8489,7 @@ const PrescriptProfileCarousel = {
                             <path d="M9 12.5v2a5 5 0 0 0 10 0v-3"/>
                             <circle cx="19" cy="9.5" r="2"/>
                         </svg>
-                        <span>${roleSentence}</span>
+                        <span>${escH(roleSentence)}</span>
                     </div>
 
                     <!-- GRID DE DADOS EM 2 COLUNAS ALINHADAS COM DIVISOR VERTICAL -->
@@ -8106,10 +8497,10 @@ const PrescriptProfileCarousel = {
                         <div class="reg-col reg-col-crm">
                             <span class="reg-label">CRM</span>
                             <div class="reg-val-row">
-                                <span class="reg-val tabular-num ${!hasCrm ? 'is-empty' : ''}" id="crm-val-text">${crmDisplay}</span>
+                                <span class="reg-val tabular-num ${!hasCrm ? 'is-empty' : ''}" id="crm-val-text">${escH(crmDisplay)}</span>
                                 <div class="reg-actions-wrap">
                                     ${hasCrm ? `
-                                    <button type="button" class="reg-action-btn reg-copy-btn" onclick="PrescriptProfileCarousel.copyText('${crmRaw}', 'CRM', event)" title="Copiar CRM" aria-label="Copiar CRM">
+                                    <button type="button" class="reg-action-btn reg-copy-btn" onclick="PrescriptProfileCarousel.copyText('${escJs(crmRaw)}', 'CRM', event)" title="Copiar CRM" aria-label="Copiar CRM">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                                             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
@@ -8121,7 +8512,7 @@ const PrescriptProfileCarousel = {
                         <div class="reg-col reg-col-cns">
                             <span class="reg-label">CNS</span>
                             <div class="reg-val-row">
-                                <span class="reg-val tabular-num ${!hasCns ? 'is-empty' : ''}" id="cns-val-text">${cnsDisplay}</span>
+                                <span class="reg-val tabular-num ${!hasCns ? 'is-empty' : ''}" id="cns-val-text">${escH(cnsDisplay)}</span>
                                 <div class="reg-actions-wrap">
                                     ${hasCns ? `
                                     <button type="button" class="reg-action-btn reg-eye-btn" onclick="PrescriptProfileCarousel.toggleCnsMask(event)" title="${this.isCnsMasked ? 'Revelar CNS' : 'Ocultar CNS'}" aria-label="${this.isCnsMasked ? 'Revelar CNS' : 'Ocultar CNS'}">
@@ -8129,7 +8520,7 @@ const PrescriptProfileCarousel = {
                                         `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>` : 
                                         `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`}
                                     </button>
-                                    <button type="button" class="reg-action-btn reg-copy-btn" onclick="PrescriptProfileCarousel.copyText('${cnsRaw}', 'CNS', event)" title="Copiar CNS" aria-label="Copiar CNS">
+                                    <button type="button" class="reg-action-btn reg-copy-btn" onclick="PrescriptProfileCarousel.copyText('${escJs(cnsRaw)}', 'CNS', event)" title="Copiar CNS" aria-label="Copiar CNS">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                                             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
@@ -8146,7 +8537,7 @@ const PrescriptProfileCarousel = {
 
             <!-- 5. BOTÃO PRINCIPAL (46px, gradiente azul #2b6ff0 -> #1f56d6) -->
             <button type="button" class="btn-main-enter-profile morph-item-b" id="btn-enter-profile" onclick="PrescriptProfileCarousel.handleEnterClick(event)" data-glass="button">
-                <span>Entrar como ${firstName}</span>
+                <span>Entrar como ${escH(firstName)}</span>
                 <svg class="btn-arrow-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="5" y1="12" x2="19" y2="12"></line>
                     <polyline points="12 5 19 12 12 19"></polyline>
@@ -8245,29 +8636,32 @@ const PrescriptProfileCarousel = {
     },
 
     updateCardProfileContent(content, p, titleName, roleSentence, crmDisplay, cnsDisplay, hasCrm, hasCns, selGrad, selInits) {
+        const escH = (v) => App.escapeHtml ? App.escapeHtml(v) : String(v ?? '').replace(/[&<>"'`]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
+        const escJs = (v) => escH(String(v ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+        const safePhoto = window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(String(p.photo || ''), { allowDataImage: true }) : '';
         const crmRaw = p.crm || '';
         const cnsRaw = p.cns || '';
         content.innerHTML = `
             <div class="card-large-avatar" style="background: ${selGrad};">
-                ${p.photo ? `<img src="${p.photo}" alt="" class="card-large-avatar-img"/>` : `<span class="card-large-avatar-inits">${selInits}</span>`}
+                ${safePhoto ? `<img src="${escH(safePhoto)}" alt="" class="card-large-avatar-img"/>` : `<span class="card-large-avatar-inits">${escH(selInits)}</span>`}
             </div>
-            <div class="card-doctor-name" title="${titleName}">${titleName}</div>
+            <div class="card-doctor-name" title="${escH(titleName)}">${escH(titleName)}</div>
             <div class="card-role-line">
                 <svg class="card-role-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7cc8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M4.5 2v6a4.5 4.5 0 0 0 9 0V2"/>
                     <path d="M9 12.5v2a5 5 0 0 0 10 0v-3"/>
                     <circle cx="19" cy="9.5" r="2"/>
                 </svg>
-                <span>${roleSentence}</span>
+                <span>${escH(roleSentence)}</span>
             </div>
             <div class="card-reg-grid">
                 <div class="reg-col reg-col-crm">
                     <span class="reg-label">CRM</span>
                     <div class="reg-val-row">
-                        <span class="reg-val tabular-num ${!hasCrm ? 'is-empty' : ''}" id="crm-val-text">${crmDisplay}</span>
+                        <span class="reg-val tabular-num ${!hasCrm ? 'is-empty' : ''}" id="crm-val-text">${escH(crmDisplay)}</span>
                         <div class="reg-actions-wrap">
                             ${hasCrm ? `
-                            <button type="button" class="reg-action-btn reg-copy-btn" onclick="PrescriptProfileCarousel.copyText('${crmRaw}', 'CRM', event)" title="Copiar CRM" aria-label="Copiar CRM">
+                            <button type="button" class="reg-action-btn reg-copy-btn" onclick="PrescriptProfileCarousel.copyText('${escJs(crmRaw)}', 'CRM', event)" title="Copiar CRM" aria-label="Copiar CRM">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
@@ -8279,7 +8673,7 @@ const PrescriptProfileCarousel = {
                 <div class="reg-col reg-col-cns">
                     <span class="reg-label">CNS</span>
                     <div class="reg-val-row">
-                        <span class="reg-val tabular-num ${!hasCns ? 'is-empty' : ''}" id="cns-val-text">${cnsDisplay}</span>
+                        <span class="reg-val tabular-num ${!hasCns ? 'is-empty' : ''}" id="cns-val-text">${escH(cnsDisplay)}</span>
                         <div class="reg-actions-wrap">
                             ${hasCns ? `
                             <button type="button" class="reg-action-btn reg-eye-btn" onclick="PrescriptProfileCarousel.toggleCnsMask(event)" title="${this.isCnsMasked ? 'Revelar CNS' : 'Ocultar CNS'}" aria-label="${this.isCnsMasked ? 'Revelar CNS' : 'Ocultar CNS'}">
@@ -8287,7 +8681,7 @@ const PrescriptProfileCarousel = {
                                 `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>` : 
                                 `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`}
                             </button>
-                            <button type="button" class="reg-action-btn reg-copy-btn" onclick="PrescriptProfileCarousel.copyText('${cnsRaw}', 'CNS', event)" title="Copiar CNS" aria-label="Copiar CNS">
+                            <button type="button" class="reg-action-btn reg-copy-btn" onclick="PrescriptProfileCarousel.copyText('${escJs(cnsRaw)}', 'CNS', event)" title="Copiar CNS" aria-label="Copiar CNS">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
@@ -8425,11 +8819,12 @@ const PrescriptProfileCarousel = {
                 const titleName = (p.name || 'Perfil Médico').toUpperCase();
                 const firstName = this.getFirstName(p.name || '');
 
+                const escH = (v) => App.escapeHtml ? App.escapeHtml(v) : String(v ?? '').replace(/[&<>"'`]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
                 pop.innerHTML = `
-                    <div class="ctx-header-title">${titleName}</div>
+                    <div class="ctx-header-title">${escH(titleName)}</div>
                     <button type="button" class="ctx-item-glass" onclick="PrescriptProfileCarousel.enterFromMoreMenu(event)">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-                        <span>Entrar como ${firstName}</span>
+                        <span>Entrar como ${escH(firstName)}</span>
                     </button>
                     <button type="button" class="ctx-item-glass" onclick="PrescriptProfileCarousel.editSelectedProfile(event)">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
@@ -8696,11 +9091,12 @@ const PrescriptProfileCarousel = {
             document.body.appendChild(menu);
         }
 
+        const escH = (v) => App.escapeHtml ? App.escapeHtml(v) : String(v ?? '').replace(/[&<>"'`]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
         menu.innerHTML = `
-            <div class="ctx-header-title">${p.name || 'Perfil Médico'}</div>
+            <div class="ctx-header-title">${escH(p.name || 'Perfil Médico')}</div>
             <button type="button" class="ctx-item-glass" onclick="PrescriptProfileCarousel.enterFromContextMenu(${index}, event)">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-                <span>Entrar como ${firstName}</span>
+                <span>Entrar como ${escH(firstName)}</span>
             </button>
             <button type="button" class="ctx-item-glass" onclick="PrescriptProfileCarousel.editFromContextMenu(${index}, event)">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
@@ -8854,7 +9250,28 @@ const PrescriptCardTransition = {
         return 1.0 - decay * oscillation;
     },
 
+    _timers: [],
+    _scheduleTimer(fn, ms) {
+        const id = setTimeout(() => {
+            this._timers = this._timers.filter((t) => t !== id);
+            fn();
+        }, ms);
+        this._timers.push(id);
+        return id;
+    },
+    _clearTimers() {
+        (this._timers || []).forEach((id) => clearTimeout(id));
+        this._timers = [];
+    },
+    _clearCardInlineVars(card) {
+        if (!card) return;
+        ['--card-width', '--card-height', '--card-offset-y', '--brand-rim-rot'].forEach((prop) => {
+            card.style.removeProperty(prop);
+        });
+    },
+
     showStateADirect() {
+        this._clearTimers();
         if (this.springRafId) {
             cancelAnimationFrame(this.springRafId);
             this.springRafId = null;
@@ -8872,6 +9289,7 @@ const PrescriptCardTransition = {
 
         const card = document.getElementById('prescript-login-card');
         if (card) {
+            this._clearCardInlineVars(card);
             card.style.pointerEvents = 'auto';
             card.removeAttribute('aria-busy');
             card.removeAttribute('data-morphing');
@@ -8922,6 +9340,7 @@ const PrescriptCardTransition = {
     },
 
     showStateBDirect() {
+        this._clearTimers();
         if (this.springRafId) {
             cancelAnimationFrame(this.springRafId);
             this.springRafId = null;
@@ -8939,6 +9358,7 @@ const PrescriptCardTransition = {
 
         const card = document.getElementById('prescript-login-card');
         if (card) {
+            this._clearCardInlineVars(card);
             card.style.pointerEvents = 'auto';
             card.removeAttribute('aria-busy');
             card.removeAttribute('data-morphing');
@@ -9097,14 +9517,14 @@ const PrescriptCardTransition = {
         });
 
         // 6. INÍCIO DO MORPH DA MOLA & TRANSIÇÃO DO LOGO/CABEÇALHO (60ms)
-        setTimeout(() => {
+        this._scheduleTimer(() => {
             if (!this.isTransitioning) return;
             document.documentElement.style.setProperty('--brand-rim-rot', '180deg');
             this.runSpringMorph(hStart, hTarget, this.CONFIG.OFFSET_Y_A, this.CONFIG.OFFSET_Y_B, wStart, wTarget);
         }, this.CONFIG.ATRASO_MORPH);
 
         // 7. HANDOFF PRECISO: TROCA DE SEÇÃO & ENTRADA EM CASCATA DO ESTADO B (150ms)
-        setTimeout(() => {
+        this._scheduleTimer(() => {
             if (!this.isTransitioning) return;
 
             // Transiciona cabeçalho e estado de dados
@@ -9117,7 +9537,7 @@ const PrescriptCardTransition = {
 
                 const itemsB = Array.from(stateB.querySelectorAll('.morph-item-b'));
                 itemsB.forEach((el, idx) => {
-                    setTimeout(() => {
+                    this._scheduleTimer(() => {
                         if (this.isTransitioning) {
                             el.classList.remove('is-entering-prep');
                             el.classList.add('is-entering-active');
@@ -9134,14 +9554,15 @@ const PrescriptCardTransition = {
         }, this.CONFIG.MOMENTO_HANDOFF);
 
         // 7B. REGENERAÇÃO SILENCIOSA DA LENTE SDF SOB O FOSCO + REVELAÇÃO CRISTALINA SUAVE (590ms)
-        setTimeout(() => {
+        this._scheduleTimer(() => {
             if (!this.isTransitioning) return;
             window.PrescriptLiquidLens?.refreshSilently?.();
             window.PrescriptLiquidLens?.morphFrostOut?.(380);
         }, this.CONFIG.ATRASO_MORPH + this.CONFIG.DURACAO_MORPH);
 
         // 8. FINALIZAÇÃO, ASSENTAMENTO DA MOLA & LIBERAÇÃO (750ms)
-        setTimeout(() => {
+        this._scheduleTimer(() => {
+            if (!this.isTransitioning) return;
             card.style.pointerEvents = 'auto';
             card.removeAttribute('aria-busy');
             card.removeAttribute('data-morphing');
@@ -9179,22 +9600,24 @@ const PrescriptCardTransition = {
             return;
         }
 
-        // Suporte a Reduced Motion
-        const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (isReduced) {
-            this.executeReducedMotionTransition('A');
-            return;
-        }
-
-        // Fecha qualquer popover ou menu de contexto de perfil
+        // Fecha qualquer popover ou menu de contexto de perfil antes mesmo do retorno em reduced-motion
+        try { window.PrescriptProfileCarousel?.closeUnitPopover?.(); } catch (_) {}
+        try { window.PrescriptProfileCarousel?.closeMoreMenu?.(); } catch (_) {}
         const unitWrap = document.querySelector('.discrete-unit-wrapper');
         if (unitWrap) unitWrap.classList.remove('is-open');
         const unitSel = document.querySelector('.discrete-unit-selector');
         if (unitSel) unitSel.setAttribute('aria-expanded', 'false');
-        const popover = document.getElementById('discrete-unit-popover');
-        if (popover) popover.remove();
+        const popover = document.getElementById('unit-popover-dropdown');
+        if (popover) popover.classList.add('hidden');
         const ctxMenu = document.getElementById('profile-glass-context-menu');
         if (ctxMenu) ctxMenu.remove();
+
+        // Suporte a Reduced Motion
+        const isReduced = window.PrescriptMotion ? window.PrescriptMotion.isReduced() : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (isReduced) {
+            this.executeReducedMotionTransition('A');
+            return;
+        }
 
         const rectStart = card.getBoundingClientRect();
         const wStart = rectStart.width || Math.min(460, Math.round(window.innerWidth * 0.92));
@@ -9255,14 +9678,14 @@ const PrescriptCardTransition = {
         });
 
         // 6. INÍCIO DO MORPH DA MOLA & TRANSIÇÃO DO LOGO/CABEÇALHO (60ms)
-        setTimeout(() => {
+        this._scheduleTimer(() => {
             if (!this.isTransitioning) return;
             document.documentElement.style.setProperty('--brand-rim-rot', '0deg');
             this.runSpringMorph(hStart, hTarget, this.CONFIG.OFFSET_Y_B, this.CONFIG.OFFSET_Y_A, wStart, wTarget);
         }, this.CONFIG.ATRASO_MORPH);
 
         // 7. HANDOFF PRECISO: TROCA DE SEÇÃO & ENTRADA EM CASCATA DO ESTADO A (150ms)
-        setTimeout(() => {
+        this._scheduleTimer(() => {
             if (!this.isTransitioning) return;
 
             // Transiciona cabeçalho e estado de dados
@@ -9281,7 +9704,7 @@ const PrescriptCardTransition = {
 
                 const itemsA = Array.from(stateA.querySelectorAll('.morph-item-a'));
                 itemsA.forEach((el, idx) => {
-                    setTimeout(() => {
+                    this._scheduleTimer(() => {
                         if (this.isTransitioning) {
                             el.classList.remove('is-entering-prep');
                             el.classList.add('is-entering-active');
@@ -9292,14 +9715,15 @@ const PrescriptCardTransition = {
         }, this.CONFIG.MOMENTO_HANDOFF);
 
         // 7B. REGENERAÇÃO SILENCIOSA DA LENTE SDF SOB O FOSCO + REVELAÇÃO CRISTALINA SUAVE (590ms)
-        setTimeout(() => {
+        this._scheduleTimer(() => {
             if (!this.isTransitioning) return;
             window.PrescriptLiquidLens?.refreshSilently?.();
             window.PrescriptLiquidLens?.morphFrostOut?.(380);
         }, this.CONFIG.ATRASO_MORPH + this.CONFIG.DURACAO_MORPH);
 
         // 8. FINALIZAÇÃO, ASSENTAMENTO DA MOLA & LIBERAÇÃO (750ms)
-        setTimeout(() => {
+        this._scheduleTimer(() => {
+            if (!this.isTransitioning) return;
             card.style.pointerEvents = 'auto';
             card.removeAttribute('aria-busy');
             card.removeAttribute('data-morphing');
@@ -9483,17 +9907,60 @@ App.executeProfileLoginTransition = function(originalIndex) {
     });
 };
 
+App._hashProfilePassword = async function(rawPass) {
+    const clean = String(rawPass || '').trim();
+    if (!clean) return null;
+    if (clean.startsWith('pbkdf2:')) return clean;
+    if (window.crypto?.subtle?.importKey && window.crypto?.subtle?.deriveBits) {
+        const saltBytes = new Uint8Array(16);
+        window.crypto.getRandomValues(saltBytes);
+        const saltHex = Array.from(saltBytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+        const enc = new TextEncoder();
+        const km = await window.crypto.subtle.importKey('raw', enc.encode(clean), { name: 'PBKDF2' }, false, ['deriveBits']);
+        const bits = await window.crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(`prescript:prof:${saltHex}`), iterations: 100000, hash: 'SHA-256' }, km, 256);
+        const hex = Array.from(new Uint8Array(bits)).map((b) => b.toString(16).padStart(2, '0')).join('');
+        return `pbkdf2:100000:${saltHex}:${hex}`;
+    }
+    return clean;
+};
+
+App._verifyProfilePassword = async function(candidate, stored) {
+    if (!stored || typeof stored !== 'string') return false;
+    const clean = String(candidate || '');
+    if (stored.startsWith('pbkdf2:')) {
+        const parts = stored.split(':');
+        if (parts.length !== 4 || !window.crypto?.subtle) return false;
+        const iters = Math.max(10000, Math.min(600000, parseInt(parts[1], 10) || 100000));
+        const enc = new TextEncoder();
+        const km = await window.crypto.subtle.importKey('raw', enc.encode(clean), { name: 'PBKDF2' }, false, ['deriveBits']);
+        const bits = await window.crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(`prescript:prof:${parts[2]}`), iterations: iters, hash: 'SHA-256' }, km, 256);
+        const hex = Array.from(new Uint8Array(bits)).map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (hex.length !== parts[3].length) return false;
+        let diff = 0;
+        for (let i = 0; i < hex.length; i++) diff |= hex.charCodeAt(i) ^ parts[3].charCodeAt(i);
+        return diff === 0;
+    }
+    if (clean.length !== stored.length) return false;
+    let diff = 0;
+    for (let i = 0; i < clean.length; i++) diff |= clean.charCodeAt(i) ^ stored.charCodeAt(i);
+    return diff === 0;
+};
+
 App.openProfileAuthModal = function(index) {
     let existing = document.getElementById('apple-auth-modal');
     if (existing) existing.remove();
 
     const p = App.profiles[index];
-    const initials = p.name.substring(0, 2).toUpperCase();
-    const color = p.color || '#38bdf8';
+    if (!p) return;
+    const esc = (v) => App.escapeHtml(v);
+    const initials = esc(String(p.name || 'PR').substring(0, 2).toUpperCase());
+    const rawColor = String(p.color || '#38bdf8');
+    const color = /^#[0-9a-fA-F]{3,8}$/.test(rawColor) ? rawColor : '#38bdf8';
 
     const modal = document.createElement('div');
     modal.id = 'apple-auth-modal';
     modal.className = 'apple-modal-overlay';
+    modal.dataset.attempts = '0';
     
     modal.innerHTML = `
         <div class="apple-modal-card" style="max-width: 350px;">
@@ -9502,10 +9969,10 @@ App.openProfileAuthModal = function(index) {
                     ${initials}
                 </div>
             </div>
-            <h2 style="color: #fff; text-align: center; margin: 0 0 5px 0; font-size: 1.3rem;">Olá, ${p.name.split(' ')[0]}</h2>
+            <h2 style="color: #fff; text-align: center; margin: 0 0 5px 0; font-size: 1.3rem;">Olá, ${esc(String(p.name || '').split(' ')[0])}</h2>
             <p style="color: #94a3b8; text-align: center; font-size: 0.85rem; margin: 0 0 25px 0;">Este perfil é protegido. Digite sua senha.</p>
             
-            <input type="password" id="modal-user-pass" class="apple-input-field" placeholder="Senha do perfil..." autofocus>
+            <input type="password" id="modal-user-pass" class="apple-input-field" placeholder="Senha do perfil..." autocomplete="off" autofocus>
             <div id="modal-user-error" style="color: #ef4444; font-size: 0.85rem; text-align: center; margin: -10px 0 15px 0; display: none; font-weight: bold;">❌ Senha incorreta.</div>
             
             <div class="modal-btn-group">
@@ -9520,13 +9987,25 @@ App.openProfileAuthModal = function(index) {
     passInput.addEventListener('keypress', function(e) { if (e.key === 'Enter') App.verifyProfileAuth(index); });
 };
 
-App.verifyProfileAuth = function(index) {
+App.verifyProfileAuth = async function(index) {
+    const modal = document.getElementById('apple-auth-modal');
     const input = document.getElementById('modal-user-pass');
     const err = document.getElementById('modal-user-error');
-    if (input.value === App.profiles[index].pass) {
-        document.getElementById('apple-auth-modal').remove();
+    const p = App.profiles?.[index];
+    if (!modal || !input || !p) return;
+    const attempts = parseInt(modal.dataset.attempts || '0', 10);
+    if (attempts >= 5) {
+        err.textContent = 'Muitas tentativas incorretas. Feche e tente novamente mais tarde.';
+        err.style.display = 'block';
+        input.disabled = true;
+        return;
+    }
+    const ok = await App._verifyProfilePassword(input.value, p.pass);
+    if (ok) {
+        modal.remove();
         App.executeProfileLoginTransition(index);
     } else {
+        modal.dataset.attempts = String(attempts + 1);
         err.style.display = 'block';
         input.classList.add('apple-input-error');
         setTimeout(() => input.classList.remove('apple-input-error'), 400);
@@ -9552,15 +10031,16 @@ App.openCreateProfileModal = function(editIndex = -1, _authorized = false) {
     }
 
     let existing = document.getElementById('apple-profile-modal');
-    if (existing) existing.remove();
+    if (existing) { existing._cleanup?.(); existing.remove(); }
 
     const p = targetP;
+    App._profileModalAuthorized = Boolean(_authorized);
+    App._profileModalStepUnlocked = false;
 
     const escAttr = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const nameVal = isEdit && p ? p.name : '';
     const crmVal = isEdit && p && p.crm ? p.crm : '';
     const cnsVal = isEdit && p && p.cns ? p.cns : '';
-    const passVal = isEdit && p && p.pass ? p.pass : '';
     const activeUnitObj = (App.UnitsDB && typeof App.UnitsDB.getActiveUnit === 'function') ? App.UnitsDB.getActiveUnit() : null;
     const unitVal = isEdit && p && p.unit
         ? p.unit
@@ -9575,6 +10055,7 @@ App.openCreateProfileModal = function(editIndex = -1, _authorized = false) {
         : 'Cadastre credenciais clínicas para prescrição rápida';
     const saveBtnText = isEdit ? 'Salvar alterações' : 'Criar perfil';
     const hasPassword = Boolean(isEdit && p && p.pass && String(p.pass).trim().length > 0);
+    if (!hasPassword) App._profileModalStepUnlocked = true;
 
     const dbUnits = (App.UnitsDB && typeof App.UnitsDB.get === 'function') ? App.UnitsDB.get().map(u => u.name) : [];
     const defaultUnits = [
@@ -9607,9 +10088,9 @@ App.openCreateProfileModal = function(editIndex = -1, _authorized = false) {
     modal.id = 'apple-profile-modal';
     modal.className = 'apple-modal-overlay ps-prof-modal-overlay';
     
-    // Fechar ao clicar fora do card
+    // Fechar ao clicar fora do card (limpando listener global keydown)
     modal.onclick = function(e) {
-        if (e.target === modal) modal.remove();
+        if (e.target === modal) { modal._cleanup?.(); modal.remove(); }
     };
 
     modal.innerHTML = `
@@ -9716,7 +10197,7 @@ App.openCreateProfileModal = function(editIndex = -1, _authorized = false) {
                     </div>
                     <div class="ps-prof-input-wrap has-trailing">
                         <span class="ps-prof-input-ico" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
-                        <input type="password" id="modal-prof-pass-new" class="apple-input-field ps-prof-input" placeholder="Deixe em branco para acesso livre" value="${escAttr(passVal)}" autocomplete="new-password">
+                        <input type="password" id="modal-prof-pass-new" class="apple-input-field ps-prof-input" placeholder="${hasPassword ? 'Deixe em branco para manter a senha atual' : 'Deixe em branco para acesso livre'}" value="" autocomplete="new-password">
                         <button type="button" class="ps-prof-eye-btn" id="modal-prof-pass-eye" aria-label="Mostrar ou ocultar senha" title="Mostrar senha">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                         </button>
@@ -9788,10 +10269,18 @@ App.openCreateProfileModal = function(editIndex = -1, _authorized = false) {
 
     const onKeyDown = (e) => {
         if (e.key === 'Escape') {
+            modal._cleanup?.();
             modal.remove();
-            document.removeEventListener('keydown', onKeyDown);
         }
     };
+    modal._cleanup = () => {
+        document.removeEventListener('keydown', onKeyDown);
+        App._profileModalAuthorized = false;
+        App._profileModalStepUnlocked = false;
+    };
+    modal.querySelectorAll('.btn-cancel, .ps-prof-close-btn').forEach((btn) => {
+        btn.addEventListener('click', () => modal._cleanup?.());
+    });
     document.addEventListener('keydown', onKeyDown);
 };
 
@@ -9801,11 +10290,12 @@ App.verifyProfileModalPass = async function(editIndex) {
     if (!input) return;
     const isEdit = editIndex > -1;
     const p = (isEdit && Array.isArray(App.profiles)) ? App.profiles[editIndex] : null;
-    const profilePassOk = Boolean(p && p.pass && input.value === p.pass);
+    const profilePassOk = Boolean(p && p.pass && await App._verifyProfilePassword(input.value, p.pass));
     const adminCheck = !profilePassOk && window.PrescriptAdminGuard
         ? await window.PrescriptAdminGuard.verifyPassword(input.value)
         : { ok: false };
     if (profilePassOk || (adminCheck && adminCheck.ok)) {
+        App._profileModalStepUnlocked = true;
         document.getElementById('step-auth').style.display = 'none';
         document.getElementById('step-details').style.display = 'block';
         setTimeout(() => {
@@ -9832,7 +10322,16 @@ App.selectModalRole = function(element) {
     }
 };
 
-App.saveNewModalProfile = function(editIndex) {
+App.saveNewModalProfile = async function(editIndex) {
+    // Exige autorização prévia da guarda administrativa + desbloqueio do step-auth
+    if (window.PrescriptAdminGuard && !App._profileModalAuthorized) {
+        this.showNotification?.('Autorização administrativa obrigatória para salvar perfil.', 'error');
+        return;
+    }
+    if (!App._profileModalStepUnlocked) {
+        this.showNotification?.('Desbloqueie o perfil antes de salvar alterações.', 'error');
+        return;
+    }
     const nameInput = document.getElementById('modal-prof-name');
     const nameVal = nameInput ? nameInput.value.trim() : '';
     if (!nameVal) {
@@ -9851,7 +10350,8 @@ App.saveNewModalProfile = function(editIndex) {
     const role = activeRoleBtn ? activeRoleBtn.dataset.role : 'medico';
     const crm = document.getElementById('modal-prof-crm') ? document.getElementById('modal-prof-crm').value.trim() : '';
     const cns = document.getElementById('modal-prof-cns') ? document.getElementById('modal-prof-cns').value.trim() : '';
-    const pass = document.getElementById('modal-prof-pass-new') ? document.getElementById('modal-prof-pass-new').value.trim() : '';
+    const rawPass = document.getElementById('modal-prof-pass-new') ? document.getElementById('modal-prof-pass-new').value.trim() : '';
+    const hashedPass = rawPass ? await App._hashProfilePassword(rawPass) : null;
 
     if (!Array.isArray(App.profiles)) App.profiles = [];
 
@@ -9861,7 +10361,7 @@ App.saveNewModalProfile = function(editIndex) {
         App.profiles[editIndex].crm = crm;
         App.profiles[editIndex].cns = cns;
         App.profiles[editIndex].unit = unitVal;
-        App.profiles[editIndex].pass = pass || null;
+        if (hashedPass) App.profiles[editIndex].pass = hashedPass;
         if (!App.profiles[editIndex].config) App.profiles[editIndex].config = {};
         App.profiles[editIndex].config.docname = nameVal;
         App.profiles[editIndex].config.doccrm = crm;
@@ -9874,7 +10374,7 @@ App.saveNewModalProfile = function(editIndex) {
             crm: crm,
             cns: cns,
             unit: unitVal,
-            pass: pass || null, 
+            pass: hashedPass || null, 
             config: { theme: "theme-modern", docname: nameVal, doccrm: crm, doccns: cns } 
         };
         App.profiles.push(newProfile);
@@ -9883,12 +10383,12 @@ App.saveNewModalProfile = function(editIndex) {
         }
     }
 
-    try {
-        localStorage.setItem('caps_pro_profiles', JSON.stringify(App.profiles));
-    } catch(e) {}
+    if (!window.PrescriptRealtimeSync?.isCloudActive?.() && !App.isAnonymous) {
+        try { localStorage.setItem('caps_pro_profiles', JSON.stringify(App.profiles)); } catch(e) {}
+    }
     if (typeof App.syncToCloud === 'function') App.syncToCloud();
     const modalEl = document.getElementById('apple-profile-modal');
-    if (modalEl) modalEl.remove();
+    if (modalEl) { modalEl._cleanup?.(); modalEl.remove(); }
     if (window.PrescriptProfileCarousel) {
         window.PrescriptProfileCarousel.renderStage();
     }
@@ -9916,7 +10416,7 @@ App.requestAdminForDelete = function(index) {
         <div class="apple-modal-card" style="max-width: 380px;">
             <div style="font-size: 2.6rem; text-align: center; margin-bottom: 10px; filter: drop-shadow(0 0 10px rgba(239,68,68,0.5));">🗑️</div>
             <h2 style="color: #fff; text-align: center; margin: 0 0 6px 0; font-size: 1.35rem;">Excluir Perfil</h2>
-            <p style="color: rgba(255,255,255,0.7); text-align: center; font-size: 0.88rem; margin: 0 0 20px 0;">Digite a senha para excluir o perfil <b>${p.name}</b>.</p>
+            <p style="color: rgba(255,255,255,0.7); text-align: center; font-size: 0.88rem; margin: 0 0 20px 0;">Digite a senha para excluir o perfil <b>${App.escapeHtml(p.name)}</b>.</p>
             
             <input type="password" id="modal-del-pass" class="apple-input-field" placeholder="Digite a senha..." autofocus>
             <div id="modal-del-error" style="color: #ef4444; font-size: 0.85rem; text-align: center; margin: 8px 0 0 0; display: none; font-weight: 600;">❌ Senha incorreta.</div>
@@ -9978,8 +10478,11 @@ App.switchProfile = function() {
             this.DOM.schedulingSidebar.classList.remove('cal-lock'); 
         }
         
-        document.body.className = "theme-modern"; 
-        document.body.classList.remove('logged-in', 'hide-floating-menu', 'show-action-icons');
+        document.body.classList.remove('logged-in', 'hide-floating-menu', 'show-action-icons', 'ward-mode-active', 'lme-mode-active', 'lme-studio-open', 'agenda-mode-active', 'rt-mode-active', 'manual-mode-active');
+        Array.from(document.body.classList).forEach((cls) => {
+            if (cls.startsWith('theme-')) document.body.classList.remove(cls);
+        });
+        document.body.classList.add('theme-modern');
         document.documentElement.setAttribute('data-screen', 'login');
         if (window.PrescriptParallaxInstance && typeof window.PrescriptParallaxInstance.wakeUp === 'function') {
             window.PrescriptParallaxInstance.wakeUp();
@@ -10262,8 +10765,10 @@ setTimeout(() => {
         if (!module) { module = document.createElement('div'); module.id = 'top-profile-module'; document.body.appendChild(module); }
 
         const p = this.currentProfile;
-        const initials = p.name.substring(0, 2).toUpperCase();
-        const avatarHtml = p.photo ? `<img src="${p.photo}">` : `<span class="initials">${initials}</span>`;
+        const esc = (v) => this.escapeHtml(v);
+        const safePhoto = p.photo && window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(p.photo, { allowDataImage: true }) : '';
+        const initials = esc(String(p.name || 'PR').substring(0, 2).toUpperCase());
+        const avatarHtml = safePhoto ? `<img src="${esc(safePhoto)}">` : `<span class="initials">${initials}</span>`;
 
         module.innerHTML = `
             <button id="top-profile-btn" onclick="App.toggleTopMenu(event)">
@@ -10272,7 +10777,7 @@ setTimeout(() => {
             <div id="top-profile-dropdown">
                 <div class="dropdown-header">
                     <div style="width: 45px; height: 45px; border-radius: 50%; background: #1e293b; display: flex; align-items: center; justify-content: center; overflow: hidden;">${avatarHtml}</div>
-                    <div class="dropdown-info"><h4>${p.name.split(' ')[0]}</h4><p>${p.role}</p></div>
+                    <div class="dropdown-info"><h4>${esc(String(p.name || '').split(' ')[0])}</h4><p>${esc(p.role || '')}</p></div>
                 </div>
                 <div class="dropdown-body">
                     <button class="dropdown-btn" onclick="App.openMyProfilePro()">👤 Meu Perfil</button>
@@ -10343,18 +10848,20 @@ setTimeout(() => {
             { id: 'violet', label: 'Violeta', css: 'linear-gradient(135deg, #8b5cf6, #4c1d95)' }
         ];
 
+        const safeCoverPhoto = p.coverPhoto && window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(p.coverPhoto, { allowDataImage: true }) : '';
+        const safeProfilePhoto = p.photo && window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(p.photo, { allowDataImage: true }) : '';
         const activeCoverPreset = p.coverPreset || 'safira';
         const coverObj = coverPresets.find(c => c.id === activeCoverPreset) || coverPresets[0];
-        const coverStyle = p.coverPhoto
-            ? `background-image: url(${p.coverPhoto}); background-size: cover; background-position: center;`
+        const coverStyle = safeCoverPhoto
+            ? `background-image: url('${esc(safeCoverPhoto)}'); background-size: cover; background-position: center;`
             : `background: ${coverObj.css};`;
 
         const activeAvatarColor = p.avatarColor || 'azure';
         const avatarObj = avatarPalettes.find(a => a.id === activeAvatarColor) || avatarPalettes[0];
 
-        const initials = getInitials(p.name);
-        const avatarHtml = p.photo
-            ? `<img id="pro-modal-img" src="${p.photo}" class="pe-avatar-img" alt="Foto do perfil">`
+        const initials = esc(getInitials(p.name));
+        const avatarHtml = safeProfilePhoto
+            ? `<img id="pro-modal-img" src="${esc(safeProfilePhoto)}" class="pe-avatar-img" alt="Foto do perfil">`
             : `<span id="pro-modal-img" class="pe-avatar-initials">${initials}</span>`;
 
         const currentTheme = (p.config && p.config.theme) ? p.config.theme : 'theme-modern';
@@ -10609,11 +11116,16 @@ setTimeout(() => {
         document.body.appendChild(modal);
 
         const closeModal = () => {
+            delete p.tempPhoto;
+            delete p.tempCover;
+            delete p.tempRemovePhoto;
+            delete p.tempRemoveCover;
             modal.classList.remove('is-open');
             document.removeEventListener('keydown', onEsc);
             setTimeout(() => { if (modal.parentNode) modal.remove(); }, 200);
         };
         const onEsc = (e) => { if (e.key === 'Escape') closeModal(); };
+        modal._cleanup = () => document.removeEventListener('keydown', onEsc);
         document.addEventListener('keydown', onEsc);
 
         modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
@@ -10763,24 +11275,31 @@ setTimeout(() => {
 
         const title = type === 'photo' ? 'Ajustar Foto do Perfil' : 'Ajustar Imagem de Capa';
 
+        const safeImgSrc = window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(String(imageSrc || ''), { allowDataImage: true }) : String(imageSrc || '');
+        const safeType = type === 'cover' ? 'cover' : 'photo';
         studio = document.createElement('div');
         studio.id = 'cropper-studio-modal';
         studio.innerHTML = `
             <h2 style="color:#fff; margin-bottom: 20px; font-family: 'Inter', sans-serif; font-weight: 800;">✂️ ${title}</h2>
             <div class="cropper-workspace">
-                <img id="image-to-crop" src="${imageSrc}">
+                <img id="image-to-crop" src="${this.escapeHtml(safeImgSrc)}">
             </div>
             <div class="cropper-toolbar">
                 <button class="modal-btn btn-cancel" onclick="App.closeCropperStudio()">Cancelar</button>
-                <button class="modal-btn btn-primary" onclick="App.confirmCrop('${type}')">✔️ Cortar e Aplicar</button>
+                <button class="modal-btn btn-primary" onclick="App.confirmCrop('${safeType}')">✔️ Cortar e Aplicar</button>
             </div>
         `;
         document.body.appendChild(studio);
 
         const imageElement = document.getElementById('image-to-crop');
-        const ratio = type === 'photo' ? 1 / 1 : 21 / 9;
+        const ratio = safeType === 'photo' ? 1 / 1 : 21 / 9;
 
         const initCropper = () => {
+            if (typeof Cropper === 'undefined') {
+                this.showNotification?.('Editor de recorte indisponível offline.', 'warning');
+                App.closeCropperStudio();
+                return;
+            }
             currentCropper = new Cropper(imageElement, {
                 aspectRatio: ratio,
                 viewMode: 1, 
@@ -10793,7 +11312,17 @@ setTimeout(() => {
         if (typeof Cropper !== 'undefined') {
             initCropper();
         } else {
-            document.getElementById('cropper-js').onload = initCropper;
+            const cropperScript = document.getElementById('cropper-js');
+            if (cropperScript) {
+                cropperScript.addEventListener('load', initCropper, { once: true });
+                cropperScript.addEventListener('error', () => {
+                    this.showNotification?.('Não foi possível carregar o editor de recorte (offline).', 'warning');
+                    App.closeCropperStudio();
+                }, { once: true });
+                setTimeout(() => { if (!currentCropper && document.getElementById('cropper-studio-modal')) initCropper(); }, 3500);
+            } else {
+                initCropper();
+            }
         }
     };
 
@@ -10802,9 +11331,12 @@ setTimeout(() => {
         const studio = document.getElementById('cropper-studio-modal');
         if (studio) studio.remove();
 
-        // SOLUÇÃO: Devolve o Modal do Perfil à tela
+        // SOLUÇÃO: Devolve o Modal do Perfil à tela removendo também a classe pe-is-hidden
         const profileModal = document.getElementById('pro-profile-modal');
-        if (profileModal) profileModal.style.display = 'flex';
+        if (profileModal) {
+            profileModal.classList.remove('pe-is-hidden');
+            profileModal.style.display = 'flex';
+        }
     };
 
     App.confirmCrop = function(type) {
@@ -10862,6 +11394,7 @@ setTimeout(() => {
     // GUARDA OS DADOS FINAIS DO PERFIL (COM TODOS OS CAMPOS PERSONALIZÁVEIS)
     // =========================================================
     App.saveMyProfilePro = function(_authorized = false) {
+        if (!this.currentProfile) return;
         const nameEl = document.getElementById('pro-input-name');
         const crmEl = document.getElementById('pro-input-crm');
         const themeEl = document.getElementById('pro-input-theme');
@@ -10958,16 +11491,23 @@ setTimeout(() => {
 
         if (this.config) this.config.theme = theme;
 
-        this.profiles[this.currentProfileIndex] = this.currentProfile;
-        localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles));
+        if (this.currentProfileIndex >= 0 && Array.isArray(this.profiles)) {
+            this.profiles[this.currentProfileIndex] = this.currentProfile;
+            if (!window.PrescriptRealtimeSync?.isCloudActive?.() && !this.isAnonymous) {
+                try { localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles)); } catch (_) {}
+            }
+        }
 
-        document.body.className = theme;
+        Array.from(document.body.classList).forEach((cls) => {
+            if (cls.startsWith('theme-')) document.body.classList.remove(cls);
+        });
+        if (theme) document.body.classList.add(theme);
         document.body.classList.add('logged-in');
 
         if (this.syncToCloud) this.syncToCloud();
 
         const modalEl = document.getElementById('pro-profile-modal');
-        if (modalEl) modalEl.remove();
+        if (modalEl) { modalEl._cleanup?.(); modalEl.remove(); }
 
         if (typeof this.renderProfileNextToName === 'function') this.renderProfileNextToName();
         if (window.PrescriptSidebar && typeof PrescriptSidebar.syncProfile === 'function') PrescriptSidebar.syncProfile();
@@ -10991,6 +11531,8 @@ setTimeout(() => {
 // =========================================================================
 
 setTimeout(() => {
+    // Substituído pelo SettingsPro e pelo fallback unificado MÓDULO MESTRE V4 (evita XSS e listeners duplicados)
+    return;
     // 1. LIMPEZA DE ESTILOS ANTIGOS
     const oldStyle = document.getElementById('enterprise-settings-css');
     if (oldStyle) oldStyle.remove();
@@ -11500,6 +12042,8 @@ setTimeout(() => {
 // =========================================================================
 
 setTimeout(() => {
+    // Consolidado na versão blindada do MÓDULO MESTRE V4
+    return;
     // 1. Sobrescreve a função antiga e abre o Modal de Confirmação com Senha
     App.wipeLocalDatabase = function() {
         let existing = document.getElementById('wipe-db-modal');
@@ -11586,6 +12130,8 @@ setTimeout(() => {
 // =========================================================================
 
 setTimeout(() => {
+    // Substituído pelo SettingsPro e pelo fallback unificado MÓDULO MESTRE V4
+    return;
     // 1. LIMPEZA DE ESTILOS ANTIGOS
     const oldStyle = document.getElementById('enterprise-settings-css');
     if (oldStyle) oldStyle.remove();
@@ -12145,6 +12691,8 @@ setTimeout(() => {
 // =========================================================================
 
 setTimeout(() => {
+    // Substituído pelo SettingsPro e pelo fallback unificado MÓDULO MESTRE V4 (remove intervalo zumbi 3s)
+    return;
     // 1. LIMPEZA DE ESTILOS ANTIGOS
     const oldStyle = document.getElementById('enterprise-settings-css');
     if (oldStyle) oldStyle.remove();
@@ -12958,8 +13506,9 @@ setTimeout(() => {
     document.head.appendChild(style);
 
     // =====================================================================
-    // 2. FUNÇÃO QUE RENDERIZA O MODAL DE CONFIGURAÇÕES
+    // 2. FUNÇÃO QUE RENDERIZA O MODAL DE CONFIGURAÇÕES (Fallback apenas se SettingsPro ausente)
     // =====================================================================
+    if (!window.PrescriptSettingsPro) {
     App.openSettings = function() {
         document.body.classList.add('hide-floating-menu'); 
         document.body.classList.remove('show-action-icons');
@@ -12967,21 +13516,24 @@ setTimeout(() => {
         let existing = document.getElementById('ent-settings-overlay');
         if (existing) existing.remove();
 
+        const esc = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')));
+        const safeImg = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(v, { allowDataImage: true }) : String(v || ''));
+
         const cfg = this.config || {};
         const theme = cfg.theme || 'theme-modern';
         const hideFooter = cfg.hideFooterPrint ? 'checked' : '';
-        const title = cfg.title || '';
-        const sub = cfg.sub || '';
-        const cnes = cfg.cnes || '';
-        const tel = cfg.tel || '';
-        const addr = cfg.addr || '';
-        const lmeBg = cfg.lmeBg || 'assets/img/lme-bg.jpg';
-        const favs = Array.isArray(cfg.favorites) ? cfg.favorites.join('\n') : '';
-        const sDrawer = cfg.shortcutDrawer || 'I';
-        const sClear = cfg.shortcutClear || 'X';
-        const sDate = cfg.shortcutDate || 'D';
-        const sFraction = cfg.shortcutFraction || 'F';
-        const sLote = cfg.shortcutLote || 'L';
+        const title = esc(cfg.title || '');
+        const sub = esc(cfg.sub || '');
+        const cnes = esc(cfg.cnes || '');
+        const tel = esc(cfg.tel || '');
+        const addr = esc(cfg.addr || '');
+        const lmeBg = esc(safeImg(cfg.lmeBg || 'assets/img/lme-bg.jpg'));
+        const favs = esc(Array.isArray(cfg.favorites) ? cfg.favorites.join('\n') : '');
+        const sDrawer = esc(cfg.shortcutDrawer || 'I');
+        const sClear = esc(cfg.shortcutClear || 'X');
+        const sDate = esc(cfg.shortcutDate || 'D');
+        const sFraction = esc(cfg.shortcutFraction || 'F');
+        const sLote = esc(cfg.shortcutLote || 'B');
         const autoClear = cfg.autoClearAfterPrint !== false;
         const onlyFirstDate = cfg.onlyFirstDate !== false;
         const spaceToggle = cfg.spaceToggle !== false;
@@ -13136,6 +13688,7 @@ setTimeout(() => {
             });
         });
     };
+    }
 
     // =====================================================================
     // 3. LÓGICA DO MODAL (Meds, Upload, Save, Wipe, Close)
@@ -13143,11 +13696,12 @@ setTimeout(() => {
     App.renderSettingsCustomMeds = function() {
         const container = document.getElementById('ent-custom-meds-list');
         if (!container) return;
-        if (this.tempCustomMeds.length === 0) { container.innerHTML = `<div style="text-align:center; padding: 40px 20px; color: #64748b;">Nenhuma medicação personalizada.</div>`; return; }
+        const esc = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')));
+        if (!Array.isArray(this.tempCustomMeds) || this.tempCustomMeds.length === 0) { container.innerHTML = `<div style="text-align:center; padding: 40px 20px; color: #64748b;">Nenhuma medicação personalizada.</div>`; return; }
         container.innerHTML = this.tempCustomMeds.map((med, index) => {
             const badgeClass = med.type === 'PILL' ? 'pill' : med.type === 'LIQUID' ? 'liquid' : 'inject';
             const typeLabel = med.type === 'PILL' ? 'Comprimido' : med.type === 'LIQUID' ? 'Gotas' : 'Ampola';
-            return `<div class="ent-med-row"><div style="flex: 2; font-weight: 600; color: #f8fafc; font-size: 14px;">${med.name}</div><div style="flex: 1;"><span class="ent-med-badge ${badgeClass}">${typeLabel}</span></div><div style="width: 80px; display: flex; justify-content: flex-end; gap: 8px;"><button class="ent-btn-action" onclick="App.editSettingsCustomMed(${index})">✏️</button><button class="ent-btn-action danger" onclick="App.removeSettingsCustomMed(${index})">🗑️</button></div></div>`;
+            return `<div class="ent-med-row"><div style="flex: 2; font-weight: 600; color: #f8fafc; font-size: 14px;">${esc(med.name)}</div><div style="flex: 1;"><span class="ent-med-badge ${badgeClass}">${typeLabel}</span></div><div style="width: 80px; display: flex; justify-content: flex-end; gap: 8px;"><button class="ent-btn-action" onclick="App.editSettingsCustomMed(${index})">✏️</button><button class="ent-btn-action danger" onclick="App.removeSettingsCustomMed(${index})">🗑️</button></div></div>`;
         }).join('');
     };
 
@@ -13187,93 +13741,150 @@ setTimeout(() => {
     };
     
     App.handleLmeBgUpload = function(event) {
-        const file = event.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                this.tempLmeBg = e.target.result; 
-                document.getElementById('ent-lme-preview').src = this.tempLmeBg;
-                document.getElementById('ent-lme-preview').style.display = 'inline-block';
-                document.getElementById('ent-lme-status').innerHTML = '✅ Imagem carregada.';
-                document.getElementById('ent-lme-status').style.color = '#10b981';
-            };
-            reader.readAsDataURL(file);
+        const file = event && event.target && event.target.files ? event.target.files[0] : null;
+        if (!file) return;
+        const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+        if (!allowedTypes.includes(String(file.type || '').toLowerCase())) {
+            this.showNotification("Formato inválido. Envie apenas imagem PNG, JPG ou WEBP.", "error");
+            event.target.value = '';
+            return;
         }
+        if (file.size > 2 * 1024 * 1024) {
+            this.showNotification("A imagem de fundo LME deve ter no máximo 2 MB.", "warning");
+            event.target.value = '';
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            this.tempLmeBg = e.target.result;
+            const prev = document.getElementById('ent-lme-preview');
+            const st = document.getElementById('ent-lme-status');
+            if (prev) { prev.src = this.tempLmeBg; prev.style.display = 'inline-block'; }
+            if (st) { st.textContent = 'Imagem carregada. Clique em Salvar Configurações.'; st.style.color = '#10b981'; }
+        };
+        reader.onerror = () => {
+            this.showNotification("Erro ao ler o arquivo de fundo LME.", "error");
+        };
+        reader.readAsDataURL(file);
     };
 
+    if (!window.PrescriptSettingsPro) {
     App.saveEnterpriseSettings = function() {
         if (!this.currentProfile) return;
         if (!this.currentProfile.config) this.currentProfile.config = {};
-        const allKeys = ['ent-cfg-drawer', 'ent-cfg-clear', 'ent-cfg-date', 'ent-cfg-fraction', 'ent-cfg-lote'].map(id => document.getElementById(id).value.toUpperCase() || 'X');
+        if (!document.getElementById('ent-cfg-theme')) return;
+        const allKeys = ['ent-cfg-drawer', 'ent-cfg-clear', 'ent-cfg-date', 'ent-cfg-fraction', 'ent-cfg-lote'].map(id => (document.getElementById(id)?.value || 'X').toUpperCase());
         if (allKeys.length !== new Set(allKeys).size) return this.showNotification("Teclas de atalho repetidas.", "warning");
 
         this.config.theme = document.getElementById('ent-cfg-theme').value;
-        this.config.hideFooterPrint = document.getElementById('ent-cfg-hidefooter').checked;
-        this.config.autoClearAfterPrint = document.getElementById('ent-cfg-autoclear').checked;
-        this.config.onlyFirstDate = document.getElementById('ent-cfg-firstdate').checked;
-        this.config.spaceToggle = document.getElementById('ent-cfg-spacetoggle').checked;
-        this.config.title = document.getElementById('ent-cfg-title').value.trim();
-        this.config.sub = document.getElementById('ent-cfg-sub').value.trim();
-        this.config.cnes = document.getElementById('ent-cfg-cnes').value.trim();
-        this.config.tel = document.getElementById('ent-cfg-tel').value.trim();
-        this.config.addr = document.getElementById('ent-cfg-addr').value.trim();
+        this.config.hideFooterPrint = !!document.getElementById('ent-cfg-hidefooter')?.checked;
+        this.config.autoClearAfterPrint = !!document.getElementById('ent-cfg-autoclear')?.checked;
+        this.config.onlyFirstDate = !!document.getElementById('ent-cfg-firstdate')?.checked;
+        this.config.spaceToggle = !!document.getElementById('ent-cfg-spacetoggle')?.checked;
+        this.config.title = (document.getElementById('ent-cfg-title')?.value || '').trim();
+        this.config.sub = (document.getElementById('ent-cfg-sub')?.value || '').trim();
+        this.config.cnes = (document.getElementById('ent-cfg-cnes')?.value || '').trim();
+        this.config.tel = (document.getElementById('ent-cfg-tel')?.value || '').trim();
+        this.config.addr = (document.getElementById('ent-cfg-addr')?.value || '').trim();
         this.config.shortcutDrawer = allKeys[0]; this.config.shortcutClear = allKeys[1];
         this.config.shortcutDate = allKeys[2]; this.config.shortcutFraction = allKeys[3]; this.config.shortcutLote = allKeys[4];
-        this.config.favorites = document.getElementById('ent-cfg-favs').value.split('\n').map(m => m.trim().toUpperCase()).filter(m => m !== '');
+        this.config.favorites = (document.getElementById('ent-cfg-favs')?.value || '').split('\n').map(m => m.trim().toUpperCase()).filter(m => m !== '');
         this.config.customMeds = this.tempCustomMeds;
         if (this.tempLmeBg) { this.config.lmeBg = this.tempLmeBg; delete this.tempLmeBg; }
 
         this.currentProfile.config = this.config;
-        this.profiles[this.currentProfileIndex] = this.currentProfile;
-        localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles));
-        document.body.className = this.config.theme;
+        if (typeof this.currentProfileIndex === 'number' && this.currentProfileIndex >= 0 && Array.isArray(this.profiles)) {
+            this.profiles[this.currentProfileIndex] = this.currentProfile;
+        }
+        const isCloud = Boolean(window.PrescriptRealtimeSync && typeof window.PrescriptRealtimeSync.isCloudActive === 'function' && window.PrescriptRealtimeSync.isCloudActive());
+        if (!isCloud && !this.isAnonymous) {
+            try { localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles)); } catch (e) {
+                this.showNotification("Armazenamento local cheio. Reduza o tamanho das imagens.", "warning");
+            }
+        }
+        document.body.classList.remove('theme-modern', 'theme-blue', 'theme-dark', 'theme-light', 'theme-true-black');
+        if (this.config.theme) document.body.classList.add(this.config.theme);
+        document.body.classList.add('logged-in');
         
         if (this.invalidateMedsCache) this.invalidateMedsCache();
-        if(this.syncToCloud) this.syncToCloud();
+        if (this.syncToCloud) this.syncToCloud();
         this.closeSettings();
         this.showNotification("Configurações salvas.", "success");
     };
+    }
 
     App.wipeLocalDatabase = function() {
+        const isCloud = Boolean(window.PrescriptRealtimeSync && typeof window.PrescriptRealtimeSync.isCloudActive === 'function' && window.PrescriptRealtimeSync.isCloudActive());
+        if (isCloud) {
+            return this.showNotification("Em modo Nuvem (CAPS III), a exclusão em massa é bloqueada (LGPD / CFM Res. 1.821/2007). Utilize o arquivamento individual.", "warning");
+        }
         let existing = document.getElementById('wipe-db-modal');
         if (existing) existing.remove();
-        const hasUserPass = this.currentProfile && this.currentProfile.pass;
         
         const modal = document.createElement('div');
         modal.id = 'wipe-db-modal';
         modal.style.cssText = 'position: fixed; inset: 0; background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(10px); z-index: 100005; display: flex; align-items: center; justify-content: center;';
         modal.innerHTML = `
-            <div style="background: #0f172a; border: 1px solid #7f1d1d; border-radius: 16px; padding: 32px; width: 400px; text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.5);">
-                <h2 style="color: #f8fafc; font-size: 1.5rem; margin-bottom: 12px;">Atenção!</h2>
-                <p style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 20px;">Isto apagará todos os pacientes. Digite ${hasUserPass ? 'sua senha' : 'a senha Master'} para confirmar:</p>
-                <input type="password" id="wipe-db-pass" style="width: 100%; background: #0b1120; border: 1px solid #334155; color: #fff; padding: 12px; border-radius: 8px; margin-bottom: 8px; outline: none; text-align: center;">
-                <div id="wipe-db-error" style="color: #ef4444; font-size: 0.8rem; display: none; margin-bottom: 15px;">Senha incorreta.</div>
+            <div style="background: #0f172a; border: 1px solid #7f1d1d; border-radius: 16px; padding: 32px; width: 420px; max-width: 92vw; text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.5);">
+                <h2 style="color: #f8fafc; font-size: 1.4rem; margin-bottom: 12px;">Atenção: Limpeza Local</h2>
+                <p style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 20px;">Isto apagará o histórico local salvo apenas neste navegador. Digite a <b>senha de Administrador (Master)</b> para confirmar:</p>
+                <input type="password" id="wipe-db-pass" autocomplete="off" placeholder="Senha Master..." style="width: 100%; background: #0b1120; border: 1px solid #334155; color: #fff; padding: 12px; border-radius: 8px; margin-bottom: 8px; outline: none; text-align: center; box-sizing: border-box;">
+                <div id="wipe-db-error" style="color: #ef4444; font-size: 0.8rem; display: none; margin-bottom: 15px;">Senha incorreta. Operação negada.</div>
                 <div style="display: flex; gap: 10px; margin-top: 15px;">
-                    <button onclick="document.getElementById('wipe-db-modal').remove()" style="flex:1; padding:12px; background:transparent; border:1px solid #334155; color:#cbd5e1; border-radius:8px; cursor:pointer;">Cancelar</button>
-                    <button onclick="App.confirmWipeDatabase()" style="flex:1; padding:12px; background:#dc2626; border:none; color:#fff; border-radius:8px; cursor:pointer;">Apagar Tudo</button>
+                    <button type="button" onclick="document.getElementById('wipe-db-modal').remove()" style="flex:1; padding:12px; background:transparent; border:1px solid #334155; color:#cbd5e1; border-radius:8px; cursor:pointer;">Cancelar</button>
+                    <button type="button" onclick="App.confirmWipeDatabase()" style="flex:1; padding:12px; background:#dc2626; border:none; color:#fff; border-radius:8px; cursor:pointer;">Apagar Histórico Local</button>
                 </div>
             </div>
         `;
         document.body.appendChild(modal);
         const input = document.getElementById('wipe-db-pass');
-        input.addEventListener('keypress', (e) => { if (e.key === 'Enter') App.confirmWipeDatabase(); });
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') App.confirmWipeDatabase();
+            if (e.key === 'Escape') modal.remove();
+        });
         setTimeout(() => input.focus(), 100);
     };
 
     App.confirmWipeDatabase = async function() {
-        const pass = document.getElementById('wipe-db-pass')?.value || '';
+        const isCloud = Boolean(window.PrescriptRealtimeSync && typeof window.PrescriptRealtimeSync.isCloudActive === 'function' && window.PrescriptRealtimeSync.isCloudActive());
+        if (isCloud) {
+            document.getElementById('wipe-db-modal')?.remove();
+            return this.showNotification("Exclusão global bloqueada no modo Nuvem (LGPD / CFM).", "warning");
+        }
+        const input = document.getElementById('wipe-db-pass');
+        const err = document.getElementById('wipe-db-error');
+        const pass = input ? input.value : '';
         const check = window.PrescriptAdminGuard
             ? await window.PrescriptAdminGuard.verifyPassword(pass)
             : { ok: false };
         if (check && check.ok) {
-            document.getElementById('wipe-db-modal').remove();
-            this.db = {}; localStorage.setItem('caps_pro_master_db', JSON.stringify(this.db));
-            if(this.syncToCloud) this.syncToCloud();
-            if(this.renderHistory) this.renderHistory();
-            this.closeSettings(); this.showNotification("Banco formatado.", "success");
+            document.getElementById('wipe-db-modal')?.remove();
+            const countBefore = Object.keys(this.db || {}).length;
+            this.db = {};
+            try { localStorage.setItem('caps_pro_master_db', JSON.stringify(this.db)); } catch (_) {}
+            try {
+                if (window.PrescriptAudit && typeof window.PrescriptAudit.log === 'function') {
+                    await window.PrescriptAudit.log('limpou_banco_local', {
+                        entidade: 'banco_local',
+                        entidadeId: 'caps_pro_master_db',
+                        detalhesResumidos: `Historico local limpo (${countBefore} pacientes locais)`
+                    });
+                }
+            } catch (_) {}
+            if (this.renderHistory) this.renderHistory();
+            this.closeSettings();
+            this.showNotification("Histórico local formatado com sucesso.", "success");
         } else {
-            document.getElementById('wipe-db-error').style.display = 'block';
-            document.getElementById('wipe-db-pass').style.borderColor = '#ef4444';
+            if (err) err.style.display = 'block';
+            if (input) {
+                input.style.borderColor = '#ef4444';
+                input.style.boxShadow = '0 0 0 3px rgba(239, 68, 68, 0.2)';
+                input.value = '';
+                input.focus();
+                setTimeout(() => {
+                    if (input) { input.style.borderColor = '#334155'; input.style.boxShadow = 'none'; }
+                }, 1500);
+            }
         }
     };
 
@@ -13282,39 +13893,14 @@ setTimeout(() => {
         ['ent-settings-overlay', 'wipe-db-modal'].forEach(id => { const m = document.getElementById(id); if (m) m.remove(); });
         delete this.tempLmeBg; delete this.tempCustomMeds;
     };
-    document.addEventListener('click', (e) => { if (e.target.id === 'ent-settings-overlay') App.closeSettings(); });
+    if (!window.__entSettingsClickBound) {
+        window.__entSettingsClickBound = true;
+        document.addEventListener('click', (e) => { if (e.target && e.target.id === 'ent-settings-overlay') App.closeSettings(); });
+    }
 
-    // =====================================================================
-    // 🚨 5. HARMONIZAÇÃO DO BOTÃO IMPRIMIR E REGISTRAR (em fluxo flex via CSS)
-    // =====================================================================
-    const printBtn = document.querySelector('button[onclick*="printAndSave"]');
-    if (printBtn) {
-        const wrapper = printBtn.parentElement;
-        if (wrapper) {
-            wrapper.className = 'pro-dock pro-sidebar-footer';
-            wrapper.style.cssText = '';
-            const titleSpan = wrapper.querySelector('.print-tip-text');
-            if (titleSpan) titleSpan.remove();
-
-            // 6. Formata o Botão de Excluir Lista
-            const deleteBtn = wrapper.querySelector('button:not([onclick*="printAndSave"])');
-            if (deleteBtn) {
-                deleteBtn.style.cssText = `
-                    background: transparent !important; border: none !important; color: #ef4444 !important;
-                    font-size: 10px !important; font-weight: 700 !important; text-transform: uppercase !important;
-                    cursor: pointer !important; opacity: 0.6 !important; padding: 8px !important;
-                    margin-top: 5px !important; transition: 0.2s !important; display: flex !important;
-                    align-items: center !important; gap: 4px !important;
-                `;
-                deleteBtn.innerHTML = `🗑️ Excluir Lista`;
-                deleteBtn.onmouseenter = () => { deleteBtn.style.opacity = '1'; deleteBtn.style.transform = 'scale(1.05)'; deleteBtn.style.background = 'rgba(239, 68, 68, 0.1)'; deleteBtn.style.borderRadius = '6px';};
-                deleteBtn.onmouseleave = () => { deleteBtn.style.opacity = '0.6'; deleteBtn.style.transform = 'scale(1)'; deleteBtn.style.background = 'transparent';};
-            }
-        }
-
-        if (typeof App !== 'undefined' && typeof App.updatePrintButton === 'function') {
-            App.updatePrintButton();
-        }
+    // Harmonização legada do botão Imprimir desativada para preservar Liquid Glass em #pro-dock-container
+    if (typeof App !== 'undefined' && typeof App.updatePrintButton === 'function') {
+        App.updatePrintButton();
     }
 }, 2500);
 // =========================================================================
@@ -13477,9 +14063,8 @@ setTimeout(() => {
             transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
         }
 
-        /* Quando você clica para digitar no Modo Lote, a caixa flutua levemente */
+        /* Quando você clica para digitar no Modo Lote, sem deslocar do espelho #fast-input-highlights */
         #fast-input:focus {
-            transform: translateY(-2px) !important;
             background: rgba(15, 23, 42, 0.8) !important;
             border-color: #38bdf8 !important;
             box-shadow: 
@@ -13498,6 +14083,7 @@ setTimeout(() => {
 
 setTimeout(() => {
     window.App = window.App || {};
+    if (window.PrescriptInternamento || App.__vmaxLocked) return;
 
     // 1. INJETA O CSS DA FOLHA PAISAGEM (Com regras nativas de impressão)
     if (!document.getElementById('cerebrum-ward-native-css')) {
@@ -14118,6 +14704,7 @@ setTimeout(() => {
 // 🚑 CEREBRUM RESCUE PATCH: CORRIGE O INTERNAMENTO (1 VIA ÚNICA E ALINHADA)
 // =========================================================================
 setTimeout(() => {
+    if (window.PrescriptInternamento || (typeof App !== 'undefined' && App.__vmaxLocked)) return;
     // 1. MATA OS CSS BUGADOS DAS TENTATIVAS ANTERIORES
     const lixoCSS = [
         'cerebrum-ward-native-css', 
@@ -14460,6 +15047,7 @@ setTimeout(() => {
 // 📐 MASTER PATCH V30: ALINHAMENTO MILIMÉTRICO + FORMATO 01-00-01 (INTERNAMENTO)
 // =========================================================================
 setTimeout(() => {
+    if (window.PrescriptInternamento || (typeof App !== 'undefined' && App.__vmaxLocked)) return;
     if (typeof App !== 'undefined') {
         // 1. LIMPEZA DE SEGURANÇA: MATA TODOS OS ESTILOS QUE CONFLITAM
         const idsLixo = ['cerebrum-alignment-v25', 'cerebrum-ultimate-css', 'cerebrum-ward-clean-css', 'cerebrum-ward-native-css', 'cerebrum-print-master-fix'];
@@ -14936,7 +15524,8 @@ setTimeout(() => {
             document.body.appendChild(sosBtn);
         }
 
-        // 2. MODAL DE PROTOCOLOS (Mantido intacto)
+        // 2. MODAL DE PROTOCOLOS (Preserva PrescriptInternamento quando ativo; Haloperidol IM ação imediata 5mg/mL — NUNCA Decanoato!)
+        if (!(window.PrescriptInternamento || window.InternamentoPro)) {
         App.openSOSModal = function() {
             let modal = document.getElementById('sos-modal-pro');
             if (modal) modal.remove();
@@ -14948,8 +15537,8 @@ setTimeout(() => {
                     <h2 style="color: #ef4444; margin: 0 0 15px 0; font-size: 1.5rem; font-weight: 800; display: flex; align-items: center; gap: 10px;">🚨 Protocolos de Emergência</h2>
                     <div style="display: flex; flex-direction: column; gap: 15px; margin-bottom: 25px;">
                         <label style="display: flex; align-items: flex-start; gap: 12px; cursor: pointer; background: rgba(255,255,255,0.03); padding: 15px; border-radius: 10px; border: 1px solid #334155;">
-                            <input type="checkbox" id="chk-sos-1" value="SE APM, HALOPERIDOL DECANOATO 50MG/ML + FENERGAM 25MG/ML, AMBOS 01 AMPOLA POR VIA INTRAMUSCULAR; ATÉ 3X/DIA." style="width: 20px; height: 20px;">
-                            <span style="color: #f8fafc; font-weight: 600; font-size: 0.9rem;">HALOPERIDOL + FENERGAM (SOS APM)</span>
+                            <input type="checkbox" id="chk-sos-1" value="SE APM, HALOPERIDOL 5 MG/ML + PROMETAZINA (FENERGAN) 50 MG/2ML, AMBOS 01 AMPOLA POR VIA INTRAMUSCULAR; ATÉ 3X/DIA." style="width: 20px; height: 20px;">
+                            <span style="color: #f8fafc; font-weight: 600; font-size: 0.9rem;">HALOPERIDOL 5 MG/ML + PROMETAZINA (SOS APM)</span>
                         </label>
                         <label style="display: flex; align-items: flex-start; gap: 12px; cursor: pointer; background: rgba(255,255,255,0.03); padding: 15px; border-radius: 10px; border: 1px solid #334155;">
                             <input type="checkbox" id="chk-sos-2" value="CONTENÇÃO MECÂNICA DE ATÉ 2 HORAS SE NECESSÁRIO." style="width: 20px; height: 20px;">
@@ -14976,8 +15565,10 @@ setTimeout(() => {
             this.render();
             document.getElementById('sos-modal-pro').remove();
         };
+        }
 
-        // 3. A MÁGICA DA VISIBILIDADE NO RENDER
+        // 3. A MÁGICA DA VISIBILIDADE NO RENDER (ignorado quando VMAX 2.6 está ativo)
+        if (!App.__vmaxLocked) {
         const originalRender = App.render;
         App.render = function() {
             originalRender.apply(this);
@@ -15002,12 +15593,14 @@ setTimeout(() => {
         };
 
         if (App.items) App.render();
+        }
     }
 }, 9000);
 // =========================================================================
 // 🌟 PATCH V45: ORDENAÇÃO AUTOMÁTICA SOS + ISOLAMENTO + CORREÇÃO DE SOBREPOSIÇÃO
 // =========================================================================
 setTimeout(() => {
+    if (typeof App === 'undefined' || App.__vmaxLocked || window.PrescriptInternamento) return;
     if (typeof App !== 'undefined') {
         
         // 1. CSS PARA GARANTIR A QUEBRA DE LINHA CORRETA
@@ -15310,6 +15903,7 @@ setTimeout(() => {
 // 🌟 PATCH V57: DATA NA ABA "USUÁRIOS" + MESTRE ABSOLUTO
 // =========================================================================
 setTimeout(() => {
+    if (typeof App === 'undefined' || App.__vmaxLocked || window.PrescriptInternamento) return;
     if (typeof App !== 'undefined') {
         
         // 1. CSS GERAL E GRELHA ANTI-SOBREPOSIÇÃO
@@ -15332,7 +15926,8 @@ setTimeout(() => {
             document.body.appendChild(sosBtn);
         }
 
-        // 4. MODAL DE EMERGÊNCIA
+        // 4. MODAL DE EMERGÊNCIA (Preserva PrescriptInternamento; Haloperidol 5 mg/mL IM ação imediata — NUNCA Decanoato!)
+        if (!(window.PrescriptInternamento || window.InternamentoPro)) {
         App.openSOSModal = function() {
             let modal = document.getElementById('sos-modal-pro');
             if (modal) modal.remove();
@@ -15344,8 +15939,8 @@ setTimeout(() => {
                     <h2 style="color: #ef4444; margin: 0 0 15px 0; font-size: 1.5rem; font-weight: 800; display: flex; align-items: center; gap: 10px;">🚨 Protocolos de Emergência</h2>
                     <div style="display: flex; flex-direction: column; gap: 15px; margin-bottom: 25px;">
                         <label style="display: flex; align-items: flex-start; gap: 12px; cursor: pointer; background: rgba(255,255,255,0.03); padding: 15px; border-radius: 10px; border: 1px solid #334155;">
-                            <input type="checkbox" id="chk-sos-1" value="SE APM, HALOPERIDOL DECANOATO 50MG/ML + FENERGAM 25MG/ML, AMBOS 01 AMPOLA POR VIA INTRAMUSCULAR; ATÉ 3X/DIA." style="width: 20px; height: 20px;">
-                            <span style="color: #f8fafc; font-weight: 600; font-size: 0.9rem;">HALOPERIDOL + FENERGAM (SOS APM)</span>
+                            <input type="checkbox" id="chk-sos-1" value="SE APM, HALOPERIDOL 5 MG/ML + PROMETAZINA (FENERGAN) 50 MG/2ML, AMBOS 01 AMPOLA POR VIA INTRAMUSCULAR; ATÉ 3X/DIA." style="width: 20px; height: 20px;">
+                            <span style="color: #f8fafc; font-weight: 600; font-size: 0.9rem;">HALOPERIDOL 5 MG/ML + PROMETAZINA (SOS APM)</span>
                         </label>
                         <label style="display: flex; align-items: flex-start; gap: 12px; cursor: pointer; background: rgba(255,255,255,0.03); padding: 15px; border-radius: 10px; border: 1px solid #334155;">
                             <input type="checkbox" id="chk-sos-2" value="CONTENÇÃO MECÂNICA DE ATÉ 2 HORAS SE NECESSÁRIO." style="width: 20px; height: 20px;">
@@ -15372,6 +15967,7 @@ setTimeout(() => {
             this.render();
             document.getElementById('sos-modal-pro').remove();
         };
+        }
 
         // 5. RENDER GERAL (Lê a configuração da data e Anti-Bug Fantasma)
         App.render = function() {
@@ -15382,8 +15978,6 @@ setTimeout(() => {
                 this.includeWardSheet = false;
                 const wardBtn = document.getElementById('btn-ward-sheet') || document.querySelector('[onclick*="toggleWard"]');
                 if (wardBtn) { wardBtn.classList.remove('active'); wardBtn.style.backgroundColor = ''; }
-                const patName = document.getElementById('patient-name'); if (patName) patName.value = '';
-                const prontInputs = document.querySelectorAll('.ward-prontuario-input'); prontInputs.forEach(inp => inp.value = '');
             }
             this._lastItemCount = currentCount; 
 
@@ -15588,26 +16182,8 @@ setTimeout(() => {
             if (this.DOM.outputContainer) this.DOM.outputContainer.insertAdjacentHTML('beforeend', fullHtml);
         };
 
-        // 7. VASSOURA DOS BOTÕES DE LIMPAR / FINALIZAR
-        const allButtons = document.querySelectorAll('button, a');
-        allButtons.forEach(btn => {
-            const text = btn.textContent.toLowerCase();
-            if (text.includes('limpar') || text.includes('nova presc') || text.includes('imprimir') || text.includes('finalizar')) {
-                btn.addEventListener('click', () => {
-                    setTimeout(() => {
-                        if (App.items.length === 0) {
-                            App.includeWardSheet = false;
-                            App.pageDateStates = []; 
-                            const wardBtn = document.getElementById('btn-ward-sheet') || document.querySelector('[onclick*="toggleWard"]');
-                            if (wardBtn) { wardBtn.classList.remove('active'); wardBtn.style.backgroundColor = ''; }
-                            App.render();
-                        }
-                    }, 500); 
-                });
-            }
-        });
-
-        if (App.items) App.render();
+        // 7. Vassoura legada desativada (corrompia App.pageDateStates para Array em prescrições exclusivas de exames/LME)
+        if (App.items && !App.__vmaxLocked) App.render();
     }
 }, 9500);
 // =========================================================================
@@ -15616,13 +16192,17 @@ setTimeout(() => {
 setTimeout(() => {
     if (typeof App !== 'undefined') {
 
-        App.pageDateStates = {};
+        // Não sobrescreve App.pageDateStates caso o clínico já tenha alterado toggles nos primeiros 10s
+        if (!App.pageDateStates || typeof App.pageDateStates !== 'object' || Array.isArray(App.pageDateStates)) {
+            App.pageDateStates = {};
+        }
 
         // =====================================================================
-        // 🔒 1. BLOQUEIOS DE SEGURANÇA (A MÁGICA QUE VOCÊ PEDIU)
+        // 🔒 1. BLOQUEIOS DE SEGURANÇA (Preservando InternamentoPro, LmeStudio e Auditoria LGPD)
         // =====================================================================
         
-        // A. Impede a criação da Folha de Prescrição (Internamento) vazia!
+        // A. Impede a criação da Folha de Prescrição (Internamento) vazia (somente se PrescriptInternamento não estiver ativo)
+        if (!window.PrescriptInternamento) {
         App.generateAutoWardPrescription = function() {
             const pName = document.getElementById('patient-name') ? document.getElementById('patient-name').value.trim() : '';
             
@@ -15650,11 +16230,20 @@ setTimeout(() => {
                 this.render();
             }
         };
+        }
 
-        // B. Impede a Impressão e Registro se a receita estiver vazia!
+        // B. Impede a Impressão e Registro se a receita estiver vazia (preservando LmeStudio, Internamento, viaSync e auditoria LGPD)
         if (!App.originalPrintCheckV63) {
             App.originalPrintCheckV63 = App.printAndSave;
             App.printAndSave = function() {
+                // Isolamento de abas: delega para LME ou Internamento quando ativos
+                if (window.LmeStudio && window.LmeStudio.isOpen && typeof window.LmeStudio.printLME === 'function') {
+                    return window.LmeStudio.printLME();
+                }
+                if (window.PrescriptInternamento && typeof window.PrescriptInternamento.isActive === 'function' && window.PrescriptInternamento.isActive()) {
+                    return App.originalPrintCheckV63.apply(this, arguments);
+                }
+
                 const pName = document.getElementById('patient-name') ? document.getElementById('patient-name').value.trim() : '';
                 const hasItems = this.items && this.items.length > 0;
                 const hasExams = this.selectedExams && this.selectedExams.size > 0;
@@ -15685,6 +16274,10 @@ setTimeout(() => {
                         return this.showNotification(`⚠️ O item ${incomplete.index + 1} (${incomplete.item.med || 'medicação'}) está sem posologia. Edite ou remova antes de imprimir.`, "error");
                     }
                 }
+
+                // Sincroniza vias editadas antes de abrir Print Hub ou imprimir diretamente
+                if (typeof this.syncAllPrescriptionVias === 'function') this.syncAllPrescriptionVias();
+                if (typeof this.syncDOMToItems === 'function') this.syncDOMToItems();
                 
                 // Feedback visual de carregamento
                 if (printBtn) {
@@ -15703,12 +16296,22 @@ setTimeout(() => {
                             App.updatePrintButton();
                         }
                     }
+                    // Garante registro de auditoria LGPD ao acionar impressão via Print Hub
+                    try {
+                        if (window.PrescriptAudit && typeof window.PrescriptAudit.log === 'function') {
+                            window.PrescriptAudit.log('imprimiu_receita', {
+                                entidade: 'prescricao',
+                                entidadeId: pName,
+                                detalhesResumidos: `Print Hub aberto (${(this.items || []).length} itens)`
+                            });
+                        }
+                    } catch (_) {}
                     this.openPrintHub();
                     return;
                 }
 
-                // Se desativado nas configurações, imprime e salva direto!
-                App.originalPrintCheckV63.call(this);
+                // Se desativado nas configurações, imprime e salva direto (invocando cadeia original com LGPD/viaSync)
+                App.originalPrintCheckV63.apply(this, arguments);
 
                 setTimeout(() => {
                     if (printBtn) {
@@ -15720,12 +16323,21 @@ setTimeout(() => {
                     }
                 }, 1200);
             };
+            if (App.originalPrintCheckV63 && App.originalPrintCheckV63.__wardWrapped) {
+                App.printAndSave.__wardWrapped = true;
+            }
 
-            // Atalho universal Ctrl+P / Cmd+P
+            // Atalho universal Ctrl+P / Cmd+P (restrito a sessão logada, desbloqueada e fora de Agenda/Prontuário/RT/Config)
             if (!window.__prescriptCtrlPBound) {
                 window.__prescriptCtrlPBound = true;
                 window.addEventListener('keydown', (e) => {
                     if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+                        if (!document.body || !document.body.classList.contains('logged-in')) return;
+                        if (window.PrescriptLGPD && typeof window.PrescriptLGPD.isLocked === 'function' && window.PrescriptLGPD.isLocked()) return;
+                        if (document.getElementById('prescript-terms-modal')?.classList.contains('is-open')) return;
+                        if (document.body.classList.contains('agenda-mode-active') || document.body.classList.contains('rt-mode-active') || document.body.classList.contains('manual-mode-active')) return;
+                        if (window.ProntuarioPanel && window.ProntuarioPanel.activeView === 'prontuario') return;
+                        if (document.getElementById('settings-pro-overlay')?.classList.contains('is-open')) return;
                         e.preventDefault();
                         e.stopPropagation();
                         if (typeof App !== 'undefined' && typeof App.printAndSave === 'function') {
@@ -15737,14 +16349,15 @@ setTimeout(() => {
         }
 
         // =====================================================================
-        // ⚙️ 2. CONFIGURAÇÕES DA DATA E MENU
+        // ⚙️ 2. CONFIGURAÇÕES DA DATA E MENU (Somente se SettingsPro NÃO estiver ativo)
         // =====================================================================
+        if (!window.PrescriptSettingsPro) {
         if (!App.originalOpenSettingsForDate) {
             App.originalOpenSettingsForDate = App.openSettings;
         }
 
         App.openSettings = function() {
-            App.originalOpenSettingsForDate.call(this);
+            App.originalOpenSettingsForDate.apply(this, arguments);
             setTimeout(() => {
                 const userTab = document.getElementById('e-tab-user');
                 if (userTab) {
@@ -15771,9 +16384,10 @@ setTimeout(() => {
 
         App.saveEnterpriseSettings = function() {
             if (!this.currentProfile) return;
+            if (!document.getElementById('ent-cfg-theme')) return;
             if (!this.currentProfile.config) this.currentProfile.config = {};
 
-            const theme = document.getElementById('ent-cfg-theme') ? document.getElementById('ent-cfg-theme').value : 'theme-modern';
+            const theme = document.getElementById('ent-cfg-theme').value || 'theme-modern';
             const hideFooter = document.getElementById('ent-cfg-hidefooter') ? document.getElementById('ent-cfg-hidefooter').checked : false;
             const autoClear = document.getElementById('ent-cfg-autoclear') ? document.getElementById('ent-cfg-autoclear').checked : true;
             const onlyFirstDate = document.getElementById('ent-cfg-firstdate') ? document.getElementById('ent-cfg-firstdate').checked : true;
@@ -15781,21 +16395,22 @@ setTimeout(() => {
             
             const autoDateEl = document.getElementById('ent-cfg-autodate');
             const autoDateDefault = autoDateEl ? autoDateEl.checked : true;
+            try { localStorage.setItem('cerebrum_auto_date', autoDateDefault ? 'true' : 'false'); } catch (_) {}
             
-            const title = document.getElementById('ent-cfg-title') ? document.getElementById('ent-cfg-title').value.trim() : '';
-            const sub = document.getElementById('ent-cfg-sub') ? document.getElementById('ent-cfg-sub').value.trim() : '';
-            const cnes = document.getElementById('ent-cfg-cnes') ? document.getElementById('ent-cfg-cnes').value.trim() : '';
-            const tel = document.getElementById('ent-cfg-tel') ? document.getElementById('ent-cfg-tel').value.trim() : '';
-            const addr = document.getElementById('ent-cfg-addr') ? document.getElementById('ent-cfg-addr').value.trim() : '';
+            const title = document.getElementById('ent-cfg-title') ? document.getElementById('ent-cfg-title').value.trim() : (this.config.title || '');
+            const sub = document.getElementById('ent-cfg-sub') ? document.getElementById('ent-cfg-sub').value.trim() : (this.config.sub || '');
+            const cnes = document.getElementById('ent-cfg-cnes') ? document.getElementById('ent-cfg-cnes').value.trim() : (this.config.cnes || '');
+            const tel = document.getElementById('ent-cfg-tel') ? document.getElementById('ent-cfg-tel').value.trim() : (this.config.tel || '');
+            const addr = document.getElementById('ent-cfg-addr') ? document.getElementById('ent-cfg-addr').value.trim() : (this.config.addr || '');
             
             const sDrawer = document.getElementById('ent-cfg-drawer') ? document.getElementById('ent-cfg-drawer').value.toUpperCase() || 'I' : 'I';
             const sClear = document.getElementById('ent-cfg-clear') ? document.getElementById('ent-cfg-clear').value.toUpperCase() || 'X' : 'X';
             const sDate = document.getElementById('ent-cfg-date') ? document.getElementById('ent-cfg-date').value.toUpperCase() || 'D' : 'D';
             const sFraction = document.getElementById('ent-cfg-fraction') ? document.getElementById('ent-cfg-fraction').value.toUpperCase() || 'F' : 'F';
-            const sLote = document.getElementById('ent-cfg-lote') ? document.getElementById('ent-cfg-lote').value.toUpperCase() || 'L' : 'L';
+            const sLote = document.getElementById('ent-cfg-lote') ? document.getElementById('ent-cfg-lote').value.toUpperCase() || 'B' : 'B';
 
             const favTextEl = document.getElementById('ent-cfg-favs');
-            const favoritesArr = favTextEl ? favTextEl.value.split('\n').map(m => m.trim().toUpperCase()).filter(m => m !== '') : [];
+            const favoritesArr = favTextEl ? favTextEl.value.split('\n').map(m => m.trim().toUpperCase()).filter(m => m !== '') : (this.config.favorites || []);
 
             const allKeys = [sDrawer, sClear, sDate, sFraction, sLote];
             if (allKeys.length !== new Set(allKeys).size) return this.showNotification("Aviso: Existem teclas de atalho repetidas. Altere para evitar conflitos.", "warning");
@@ -15826,23 +16441,30 @@ setTimeout(() => {
             if (this.tempLmeBg) { this.config.lmeBg = this.tempLmeBg; delete this.tempLmeBg; }
 
             this.currentProfile.config = this.config;
-            this.profiles[this.currentProfileIndex] = this.currentProfile;
-            localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles));
+            if (typeof this.currentProfileIndex === 'number' && this.currentProfileIndex >= 0 && Array.isArray(this.profiles)) {
+                this.profiles[this.currentProfileIndex] = this.currentProfile;
+            }
+            const isCloud = Boolean(window.PrescriptRealtimeSync && typeof window.PrescriptRealtimeSync.isCloudActive === 'function' && window.PrescriptRealtimeSync.isCloudActive());
+            if (!isCloud && !this.isAnonymous) {
+                try { localStorage.setItem('caps_pro_profiles', JSON.stringify(this.profiles)); } catch (_) {}
+            }
             
-            document.body.classList.remove('theme-modern', 'theme-blue', 'theme-dark', 'theme-light');
+            document.body.classList.remove('theme-modern', 'theme-blue', 'theme-dark', 'theme-light', 'theme-true-black');
             document.body.classList.add(theme);
             document.body.classList.add('logged-in');
             document.body.classList.remove('hide-floating-menu');
             
-            if(this.syncToCloud) this.syncToCloud();
+            if (this.syncToCloud) this.syncToCloud();
             this.closeSettings();
             this.render();
             this.showNotification("Configurações salvas e aplicadas com sucesso.", "success");
         };
+        }
 
         // =====================================================================
-        // 🖼️ 3. RENDERIZAÇÃO DA PÁGINA
+        // 🖼️ 3. RENDERIZAÇÃO DA PÁGINA (Ignorada quando VMAX 2.6 já travou App.render)
         // =====================================================================
+        if (!App.__vmaxLocked) {
         App.render = function() {
             
             const autoDate = this.config ? this.config.autoDateDefault !== false : true;
@@ -15856,8 +16478,6 @@ setTimeout(() => {
                 this.pageDateStates = {}; 
                 const wardBtn = document.getElementById('btn-ward-sheet') || document.querySelector('[onclick*="toggleWard"]');
                 if (wardBtn) { wardBtn.classList.remove('active'); wardBtn.style.backgroundColor = ''; }
-                const patName = document.getElementById('patient-name'); if (patName) patName.value = '';
-                const prontInputs = document.querySelectorAll('.ward-prontuario-input'); prontInputs.forEach(inp => inp.value = '');
             }
             this._lastItemCount = currentCount; 
 
@@ -15966,8 +16586,9 @@ setTimeout(() => {
             }, 100);
         };
 
-        // Força a atualização inicial
+        // Força a atualização inicial somente se VMAX não estiver ativo
         if (App.items) App.render();
+        }
     }
 }, 10000);
 // =========================================================================
@@ -15982,9 +16603,9 @@ setTimeout(() => {
             const style = document.createElement('style');
             style.id = styleId;
             style.innerHTML = `
-                /* Eleva o botão e o menu do perfil para ficarem acima dos atalhos flutuantes */
-                #top-profile-module { z-index: 99999 !important; transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important; }
-                #top-profile-dropdown { z-index: 99999 !important; }
+                /* Mantém perfil acima da barra flutuante (990) mas abaixo de modais/LGPD */
+                #top-profile-module { z-index: 1000 !important; transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important; }
+                #top-profile-dropdown { z-index: 1010 !important; }
 
                 /* Força a Gaveta do Prontuário (PEP) a ser o elemento supremo da tela */
                 /* prontuario integrado */
@@ -16006,7 +16627,10 @@ setTimeout(() => {
             if (menu) menu.classList.remove('active');
 
             let existing = document.getElementById('pro-profile-modal');
-            if (existing) existing.remove();
+            if (existing) {
+                if (typeof existing._cleanup === 'function') existing._cleanup();
+                existing.remove();
+            }
 
             const p = this.currentProfile || { name: 'Profissional', role: 'medico', crm: '' };
             delete p.tempPhoto;
@@ -16014,7 +16638,15 @@ setTimeout(() => {
             delete p.tempRemovePhoto;
             delete p.tempRemoveCover;
 
-            const esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const safeMedia = (v) => {
+                if (!v) return '';
+                if (window.PrescriptSanitize && typeof window.PrescriptSanitize.safeUrl === 'function') {
+                    return window.PrescriptSanitize.safeUrl(v, { allowDataImage: true });
+                }
+                const s = String(v).trim();
+                return /^(https?:\/\/|data:image\/(?:png|jpeg|jpg|webp|gif);base64,|assets\/)/i.test(s) ? s : '';
+            };
             const getInitials = (rawName) => {
                 if (window.PrescriptProfileCarousel && typeof PrescriptProfileCarousel.getProfileInitials === 'function') {
                     return PrescriptProfileCarousel.getProfileInitials(rawName);
@@ -16049,16 +16681,18 @@ setTimeout(() => {
 
             const activeCoverPreset = p.coverPreset || 'safira';
             const coverObj = coverPresets.find(c => c.id === activeCoverPreset) || coverPresets[0];
-            const coverStyle = p.coverPhoto
-                ? `background-image: url(${p.coverPhoto}); background-size: cover; background-position: center;`
+            const safeCoverUrl = safeMedia(p.coverPhoto);
+            const coverStyle = safeCoverUrl
+                ? `background-image: url('${esc(safeCoverUrl)}'); background-size: cover; background-position: center;`
                 : `background: ${coverObj.css};`;
 
             const activeAvatarColor = p.avatarColor || 'azure';
             const avatarObj = avatarPalettes.find(a => a.id === activeAvatarColor) || avatarPalettes[0];
 
-            const initials = getInitials(p.name);
-            const avatarHtml = p.photo
-                ? `<img id="pro-modal-img" src="${p.photo}" class="pe-avatar-img" alt="Foto do perfil">`
+            const initials = esc(getInitials(p.name));
+            const safePhotoUrl = safeMedia(p.photo);
+            const avatarHtml = safePhotoUrl
+                ? `<img id="pro-modal-img" src="${esc(safePhotoUrl)}" class="pe-avatar-img" alt="Foto do perfil">`
                 : `<span id="pro-modal-img" class="pe-avatar-initials">${initials}</span>`;
 
             const currentTheme = (p.config && p.config.theme) ? p.config.theme : 'theme-modern';
@@ -16312,12 +16946,19 @@ setTimeout(() => {
 
             document.body.appendChild(modal);
 
-            const closeModal = () => {
-                modal.classList.remove('is-open');
+            const onEsc = (e) => { if (e.key === 'Escape') closeModal(); };
+            modal._cleanup = () => {
                 document.removeEventListener('keydown', onEsc);
+            };
+            const closeModal = () => {
+                delete p.tempPhoto;
+                delete p.tempCover;
+                delete p.tempRemovePhoto;
+                delete p.tempRemoveCover;
+                modal.classList.remove('is-open');
+                modal._cleanup();
                 setTimeout(() => { if (modal.parentNode) modal.remove(); }, 200);
             };
-            const onEsc = (e) => { if (e.key === 'Escape') closeModal(); };
             document.addEventListener('keydown', onEsc);
 
             modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
@@ -16593,22 +17234,44 @@ setTimeout(() => {
                 highlights.scrollLeft = textarea.scrollLeft;
             });
 
-            // 3. MOTOR DE INTELIGÊNCIA (Validador estrito unificado — sem ambiguidade decimal/via/SOS/intervalo)
+            // 3. MOTOR DE INTELIGÊNCIA (Validador estrito unificado — sem ambiguidade decimal/via/SOS/intervalo/concentração)
             App.validateLoteLine = function(line) {
                 let text = String(line || '').replace(/^[\s\-•*]+/, '').replace(/[.;]+$/, '').trim().toUpperCase();
                 if (!text) return { valid: true, type: 'EMPTY' };
 
-                // Suporte a grupos com " OU " (herda posologia da última parte se omitida nas anteriores)
-                if (/\s+OU\s+/.test(text)) {
-                    const parts = text.split(/\s+OU\s+/).map(p => p.trim()).filter(Boolean);
+                const SUPPORTED_FREQ = new Set([4, 6, 8, 12, 24]);
+                const HAS_CONC_RE = /\d+(?:[.,]\d+)?\s*(?:(?:MG|MCG|µG|UG|G|UI|U|MEQ|MMOL|ML)\s*\/\s*(?:[\d.,]+\s*)?(?:ML|L|G|MG|DOSE|JATO(?:-DOSE)?|PUFF|GOTA(?:S)?|AMP(?:OLA)?|FRASCO|SACH[EÊ]|CAPS(?:ULA)?|COMP(?:RIMIDO)?|H|24H|DIA)|MG|MCG|µG|UG|G|KG|ML|L|UI|U|%|MEQ|MMOL|UFC|KCAL)\b/i;
+                const NO_CONC_ALLOWED_RE = /\b(COMPLEXO\s*B|POLIVITAM[IÍ]NICO|MULTIVITAM[IÍ]NICO|SAIS\s+PARA\s+REIDRATA[CÇ][AÃ]O|SORO\s+FISIOL[OÓ]GICO|AGULHA|SERINGA|CURATIVO|FRALDA|LANCETA|TIRA\s+REAGENTE|GAZE|ATADURA|ESPARADRAPO)\b/i;
+                const CUSTOM_SEP_RE = /^(.*?)(?:\s*:\s+|\s+—\s+|\s+USO:\s*)(.+)$/i;
+
+                // Suporte consistente a múltiplos itens separados por ";" na mesma linha
+                if (text.includes(';') && !CUSTOM_SEP_RE.test(text)) {
+                    const semiParts = text.split(';').map(p => p.trim()).filter(Boolean);
+                    if (semiParts.length > 1) {
+                        let lastType = 'PILL';
+                        for (let sp of semiParts) {
+                            const vr = App.validateLoteLine(sp);
+                            if (!vr.valid) return vr;
+                            if (vr.type && vr.type !== 'EMPTY') lastType = vr.type;
+                        }
+                        return { valid: true, type: lastType, multiCount: semiParts.length };
+                    }
+                }
+
+                // Suporte a grupos com " OU " (protege frases clínicas como "SE DOR OU FEBRE" e vias "VO OU IM" sem impedir alternativas entre fármacos)
+                const OU_PROTECT_RE = /\b(SE\s+(?:DOR|FEBRE|N[AÁ]USEA|V[OÔ]MITOS?|AGITA[CÇ][AÃ]O|ANSIEDADE|INS[OÔ]NIA|C[OÓ]LICA|MAL[\s-]ESTAR|ESPASMO|TONTURA|TOSSE))\s+OU\s+((?:DOR|FEBRE|N[AÁ]USEA|V[OÔ]MITOS?|AGITA[CÇ][AÃ]O|ANSIEDADE|INS[OÔ]NIA|C[OÓ]LICA|MAL[\s-]ESTAR|ESPASMO|TONTURA|TOSSE)\b)|\b(VO|IM|IV|EV|SC|SL|VR|ORAL|SUBLINGUAL|INTRAMUSCULAR|INTRAVENOSA|SUBCUT[AÂ]NEA)\s+OU\s+(VO|IM|IV|EV|SC|SL|VR|ORAL|SUBLINGUAL|INTRAMUSCULAR|INTRAVENOSA|SUBCUT[AÂ]NEA)\b/gi;
+                const protectedOuText = text.replace(OU_PROTECT_RE, (m) => m.replace(/\s+OU\s+/i, ' __PRESCRIPT_OU_KEEP__ '));
+                if (/\s+OU\s+/.test(protectedOuText)) {
+                    const parts = protectedOuText.split(/\s+OU\s+/).map(p => p.replace(/__PRESCRIPT_OU_KEEP__/g, 'OU').trim()).filter(Boolean);
                     if (parts.length < 2) return { valid: false, reason: 'Grupo OU incompleto.' };
                     const lastPart = parts[parts.length - 1];
-                    const concSplit = /((?:MG|G|MCG|µG|UG|UI|U)\/(?:[\d.,]+)?ML|MG|MCG|µG|UG|G|UI|U|%)\s+(.+)$/i;
-                    const matchEnd = lastPart.match(concSplit);
-                    const sharedPoso = matchEnd ? (' ' + matchEnd[2]) : '';
+                    const posoTailRe = /\s+((?:\d+\s+E\s+)?\d+\/\d+\s*[-xX\s]|\d+(?:[.,]\d+)?\s*(?:[-xX]\s*\d|(?:COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U|AMPOLAS?|AMP|FRASCOS?|FR)?\s*(?:(?:SC|SL|IV|EV|IM|VO|ORAL)\s+)?(?:(?:AT[EÉ]\s+)?(?:A\s+CADA\s+|DE\s+)?\d+(?:\s*\/\s*\d+)?\s*H|A\s+CADA\s+\d+\s*D|PELA\s+MANH[AÃ]|[AÀ]\s+TARDE|[AÀ]\s+NOITE|AO\s+DORMIR|AO\s+DEITAR|AO\s+DIA|DI[AÁ]RIO|NO\s+MOMENTO|DOSE\s+[UÚ]NICA|\d+(?:[.,]\d+)?\s+\d))).*$/i;
+                    const matchEnd = lastPart.match(posoTailRe);
+                    const sharedPoso = matchEnd ? matchEnd[0] : '';
                     let lastType = 'PILL';
                     for (let p of parts) {
-                        const expanded = (!concSplit.test(p) && sharedPoso) ? (p + sharedPoso) : p;
+                        const hasOwnPoso = posoTailRe.test(p) || CUSTOM_SEP_RE.test(p);
+                        const expanded = (!hasOwnPoso && sharedPoso) ? (p + sharedPoso) : p;
                         const vr = App.validateLoteLine(expanded);
                         if (!vr.valid) return { valid: false, reason: vr.reason || 'Alternativa inválida no grupo OU.' };
                         lastType = vr.type || lastType;
@@ -16616,18 +17279,18 @@ setTimeout(() => {
                     return { valid: true, type: lastType, isOuGroup: true };
                 }
 
-                // Linha com forma de uso personalizada no Lote (ex: DIPIRONA 500 MG : TOMAR 1 CP SE DOR)
-                const customPosoMatch = text.match(/^(.*?)(?:\s*[:—]\s*|\s+USO:\s*)(.+)$/i);
+                // Linha com forma de uso personalizada no Lote (ex: AEROLIN SPRAY : INALAR 2 JATOS SE CRISE)
+                // Requer espaço após ":" ou " — " ou " USO: " (nunca divide 20:00 ou 1:1000)
+                const customPosoMatch = text.match(CUSTOM_SEP_RE);
                 if (customPosoMatch) {
                     const mName = customPosoMatch[1].replace(/^[-•*]+\s*/, '').trim();
                     const customBody = customPosoMatch[2].trim();
-                    if (/\S/.test(mName) && /\S/.test(customBody)) {
+                    if (/\S/.test(mName) && /\S/.test(customBody) && !/^[\d\s\-xX.,/]+$/.test(customBody)) {
                         return { valid: true, type: "CUSTOM" };
                     }
                 }
 
-                // Helpers estritos de número/fração e condições
-                const SUPPORTED_FREQ = new Set([4, 6, 8, 12, 24]);
+                // Helpers estritos de número/fração, concentração e condições
                 const parseStrictNum = (raw) => {
                     if (raw == null) return NaN;
                     const cleaned = String(raw).trim().toUpperCase()
@@ -16650,7 +17313,7 @@ setTimeout(() => {
 
                 // Remove condição clínica no final (SOS, S/N, SE NECESSÁRIO, SE DOR, etc.) sem perder a marca
                 let workText = text;
-                const condTrailingRe = /(?:[\s,;—-]+)(SE\s+NECESS[AÁ]RIO|S\s*\/\s*N|S\.?O\.?S\.?|PRN|SE\s+DOR|SE\s+FEBRE|SE\s+AGITA[CÇ][AÃ]O|SE\s+INS[OÔ]NIA|SE\s+N[AÁ]USEA|SE\s+ANSIEDADE|SE\s+CRISE|SE\s+APM|SE\s+PRECISAR|SE\s+HOUVER\s+[^.;]+|EM\s+CASO\s+DE\s+[^.;]+)\s*$/i;
+                const condTrailingRe = /(?:[\s,;—-]+)(SE\s+NECESS[AÁ]RIO|S\s*\/\s*N|S\.?O\.?S\.?|PRN|SE\s+DOR(?:\s+OU\s+FEBRE)?|SE\s+FEBRE(?:\s+OU\s+DOR)?|SE\s+AGITA[CÇ][AÃ]O|SE\s+INS[OÔ]NIA|SE\s+N[AÁ]USEA(?:\s+OU\s+V[OÔ]MITO)?|SE\s+ANSIEDADE|SE\s+CRISE|SE\s+APM|SE\s+PRECISAR|SE\s+HOUVER\s+[^.;]+|EM\s+CASO\s+DE\s+[^.;]+)\s*$/i;
                 const condMatch = workText.match(condTrailingRe);
                 if (condMatch) {
                     workText = workText.slice(0, condMatch.index).trim();
@@ -16660,19 +17323,32 @@ setTimeout(() => {
                 let isCustomSchedule = false;
                 let tempTextCustom = workText;
                 const durMatch = workText.match(/(?:POR DURANTE|POR|DURANTE)\s*(\d+)\s*DIAS?/i);
-                if (durMatch) tempTextCustom = tempTextCustom.replace(durMatch[0], '').trim();
+                if (durMatch) {
+                    if (parseInt(durMatch[1], 10) <= 0) {
+                        return { valid: false, reason: 'Duração em dias deve ser maior que zero.' };
+                    }
+                    tempTextCustom = tempTextCustom.replace(durMatch[0], '').trim();
+                }
                 
                 const customViaRegex = /\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL|T[OÓ]PICO|CREME|POMADA|INALAT[OÓ]RIO|INALAR)\s*$/i;
                 let customVia = null;
                 const matchVia = tempTextCustom.match(customViaRegex);
                 if (matchVia) { customVia = matchVia[1]; tempTextCustom = tempTextCustom.replace(customViaRegex, '').trim(); }
 
-                const pairsPattern = /(\s+\d{1,2}h?\s+\d+(?:[.,]\d+)?\s*[A-Z]+)+$/i;
+                const VALID_PAIR_UNIT_RE = /^(?:COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U|AMPOLAS?|AMP|FRASCOS?|FR)$/i;
+                const pairsPattern = /(\s+\d{1,2}h\s+\d+(?:[.,]\d+)?\s*[A-ZÀ-Ú]+)+$/i;
                 const pairsMatch = tempTextCustom.match(pairsPattern);
                 if (pairsMatch) {
-                    const individualPairRegex = /(\d{1,2})h?\s+(\d+(?:[.,]\d+)?)\s*([A-Z]+)/gi;
+                    const individualPairRegex = /(\d{1,2})h\s+(\d+(?:[.,]\d+)?)\s*([A-ZÀ-Ú]+)/gi;
                     const customPairs = [...pairsMatch[0].trim().matchAll(individualPairRegex)];
                     if (customPairs.length > 1 || (customPairs.length === 1 && customVia)) {
+                        for (const cp of customPairs) {
+                            const hr = parseInt(cp[1], 10);
+                            const dv = parseFloat(cp[2].replace(',', '.'));
+                            if (hr < 0 || hr > 23) return { valid: false, reason: `Horário inválido (${hr}h). Use horas entre 0h e 23h.` };
+                            if (!(dv > 0)) return { valid: false, reason: 'Dose horária deve ser maior que zero.' };
+                            if (!VALID_PAIR_UNIT_RE.test(cp[3])) return { valid: false, reason: `Unidade posológica desconhecida (${cp[3]}).` };
+                        }
                         isCustomSchedule = true;
                         customMedName = tempTextCustom.replace(pairsPattern, '').trim();
                     }
@@ -16684,11 +17360,12 @@ setTimeout(() => {
                 const SEP = '(?:\\s*[-xX]\\s*|\\s+)';
                 const ROUTE_OPT = '(?:\\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?';
 
-                const freqMatch = tempTextCustom.match(/^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?\s*(?:A\s+CADA\s+|DE\s+)?(\d+)(?:\s*\/\s*(\d+)|\s+EM\s+(\d+))?\s*H(?:ORAS?)?(?:[\s,;—-]+(.*))?$/i);
+                const freqMatch = tempTextCustom.match(/^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U|AMPOLAS?|AMP|FRASCOS?|FR)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?\s*(?:(AT[EÉ])\s+)?(?:A\s+CADA\s+|DE\s+)?(\d+)(?:\s*\/\s*(\d+)|\s+EM\s+(\d+))?\s*H(?:ORAS?)?(?:[\s,;—-]+(.*))?$/i);
                 const matchInj = tempTextCustom.match(/^(.*?)[\s]+(\d+(?:[.,]\d+)?)\s*(AMPOLAS?|AMP|FRASCOS?|FR|ML)(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?\s*(?:A\s+CADA|DE\s+CADA|CADA)\s+(\d+)\s*(?:DIAS?|D)(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?(?:[\s,;—-]+(.*))?$/i);
                 const matchPill4 = tempTextCustom.match(new RegExp('^(.*?)\\s+(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + ROUTE_OPT + '(?:[\\s,;—-]+(.*))?$', 'i'));
                 const matchPill = tempTextCustom.match(new RegExp('^(.*?)\\s+(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + ROUTE_OPT + '(?:[\\s,;—-]+(.*))?$', 'i'));
-                const matchMomento = tempTextCustom.match(/^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|CP|ML|GOTAS?|GTS?|AMPOLAS?|AMP|FRASCOS?|FR|JATOS?|SACH[EÊ]S?|UI|U)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?[\s,;—-]*(?:NO\s+MOMENTO|MOMENTO|AGORA|IMEDIATO|AGR)(?:[\s,;—-]+(.*))?$/i);
+                const matchSinglePeriod = tempTextCustom.match(/^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)(?!\s*(?:MG|MCG|µG|UG|G|KG|%|MEQ|MMOL)\b)\s*(COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U|AMPOLAS?|AMP|FRASCOS?|FR)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?\s+(PELA\s+MANH[AÃ]|DE\s+MANH[AÃ]|EM\s+JEJUM|MATUTINO|NO\s+CAF[EÉ]|PELA\s+TARDE|[AÀ]\s+TARDE|DE\s+TARDE|NO\s+ALMO[CÇ]O|AP[OÓ]S\s+O\s+ALMO[CÇ]O|VESPERTINO|[AÀ]\s+NOITE|DE\s+NOITE|AO\s+DORMIR|AO\s+DEITAR|NOTURNO|MANH[AÃ]\s+E\s+NOITE|PELA\s+MANH[AÃ]\s+E\s+[AÀ]\s+NOITE|(?:[1-4]\s*(?:X|VEZ(?:ES)?)\s+)?(?:AO|POR)\s+DIA|[1-4]\s*X\s*\/\s*DIA|DI[AÁ]RIO|DIARIAMENTE)(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?(?:[\s,;—-]+(.*))?$/i);
+                const matchMomento = tempTextCustom.match(/^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|CP|ML|GOTAS?|GTS?|AMPOLAS?|AMP|FRASCOS?|FR|JATOS?|SACH[EÊ]S?|UI|U)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?[\s,;—-]*(NO\s+MOMENTO|MOMENTO|AGORA|IMEDIATO|AGR|DOSE\s+[UÚ]NICA)(?:[\s,;—-]+(.*))?$/i);
 
                 let medNameToCheck = "";
                 let unitExtra = null;
@@ -16698,14 +17375,21 @@ setTimeout(() => {
                     medNameToCheck = customMedName;
                 } else if (freqMatch) {
                     const doseVal = parseStrictNum(freqMatch[2]);
-                    const h1 = parseInt(freqMatch[5], 10);
-                    const h2Raw = freqMatch[6] || freqMatch[7];
+                    const h1 = parseInt(freqMatch[6], 10);
+                    const h2Raw = freqMatch[7] || freqMatch[8];
                     const h2 = h2Raw != null ? parseInt(h2Raw, 10) : h1;
                     if (!(doseVal > 0) || !SUPPORTED_FREQ.has(h1) || h1 !== h2) {
-                        return { valid: false, reason: 'Intervalo de horas inválido ou inconsistente.' };
+                        return { valid: false, reason: 'Intervalo inválido (use 4, 6, 8, 12 ou 24h).' };
                     }
                     medNameToCheck = freqMatch[1];
-                    if (freqMatch[3]) unitExtra = true;
+                    const fUnit = (freqMatch[3] || '').toUpperCase();
+                    const fRoute = (freqMatch[4] || '').toUpperCase();
+                    if (fUnit) unitExtra = true;
+                    if (/^AMP/.test(fUnit) || /^(IM|IV|EV|SC|SUBCUT|INTRAMUSCULAR|INTRAVENOSA)/.test(fRoute)) {
+                        medType = 'INJECT';
+                    } else if (/^(ML|GTS?|GOTAS?)$/.test(fUnit)) {
+                        medType = 'LIQUID';
+                    }
                 } else if (matchInj) {
                     const qVal = parseStrictNum(matchInj[2]);
                     const dVal = parseInt(matchInj[5], 10);
@@ -16714,8 +17398,9 @@ setTimeout(() => {
                     }
                     medNameToCheck = matchInj[1];
                     const uRaw = matchInj[3].toUpperCase();
+                    const injRoute = (matchInj[4] || matchInj[6] || customVia || '').toUpperCase();
                     unitExtra = true;
-                    medType = uRaw.startsWith('AMP') ? 'INJECT' : (uRaw === 'ML' ? 'ML' : 'CUSTOM');
+                    medType = (uRaw.startsWith('AMP') || /^(IM|IV|EV|SC|SUBCUT)/.test(injRoute)) ? 'INJECT' : (uRaw === 'ML' ? 'LIQUID' : 'CUSTOM');
                 } else if (matchPill4) {
                     const vals = [matchPill4[2], matchPill4[4], matchPill4[6], matchPill4[8]].map(parseStrictNum);
                     if (vals.some(v => !Number.isFinite(v) || v < 0) || vals.reduce((a, b) => a + b, 0) <= 0) {
@@ -16732,16 +17417,27 @@ setTimeout(() => {
                     medNameToCheck = matchPill[1];
                     const combinedRaw = (matchPill[2] + matchPill[4] + matchPill[6]).toUpperCase();
                     if (/ML|GT|GOTA|JATO|SACH|UI|\bU\b/.test(combinedRaw)) unitExtra = true;
+                } else if (matchSinglePeriod) {
+                    const doseVal = parseStrictNum(matchSinglePeriod[2]);
+                    if (!(doseVal > 0)) return { valid: false, reason: 'Dose inválida no período informado.' };
+                    medNameToCheck = matchSinglePeriod[1];
+                    const uRaw = (matchSinglePeriod[3] || '').toUpperCase();
+                    if (uRaw) unitExtra = true;
+                    if (/AMP/.test(uRaw) || (matchSinglePeriod[4] && /IM|IV|EV|SC|SUBCUT/i.test(matchSinglePeriod[4])) || (matchSinglePeriod[6] && /IM|IV|EV|SC|SUBCUT/i.test(matchSinglePeriod[6]))) {
+                        medType = 'INJECT';
+                    } else if (/ML|GT|GOTA/.test(uRaw)) {
+                        medType = 'LIQUID';
+                    }
                 } else if (matchMomento) {
                     const doseVal = parseStrictNum(matchMomento[2]);
                     if (!(doseVal > 0)) return { valid: false, reason: 'Dose no momento inválida.' };
                     medNameToCheck = matchMomento[1];
                     unitExtra = true;
                 } else {
-                    return { valid: false, reason: 'Formato não reconhecido.' };
+                    return { valid: false, reason: 'Formato não reconhecido. Ex.: CLONAZEPAM 2MG 00-00-01' };
                 }
 
-                medNameToCheck = medNameToCheck.replace(/^[-•*]+\s*/, '').trim();
+                medNameToCheck = medNameToCheck.replace(/^[-•*]+\s*/, '').replace(/[\s\-–—]+$/, '').trim();
                 const viaTrailingInMed = /\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL)$/i;
                 medNameToCheck = medNameToCheck.replace(viaTrailingInMed, '').trim();
 
@@ -16749,10 +17445,15 @@ setTimeout(() => {
                     return { valid: false, reason: 'Nome da medicação ausente.' };
                 }
 
+                // Segurança clínica: exige concentração explícita em linhas estruturadas (evita erro de dosagem)
+                if (!HAS_CONC_RE.test(medNameToCheck) && !NO_CONC_ALLOWED_RE.test(medNameToCheck)) {
+                    return { valid: false, reason: 'Falta concentração (ex.: 2 MG, 50 MG/ML). Informe a dosagem.' };
+                }
+
                 if (medType === 'PILL') {
-                    if ((matchMomento && (matchMomento[3] || '').toUpperCase().match(/AMP/)) || (customVia && /IM|IV|EV|SC|SUBCUT/i.test(customVia)) || (matchMomento && matchMomento[4] && /IM|IV|EV|SC|SUBCUT/i.test(matchMomento[4])) || /AMPOLA|DECANOATO|DEPOT/i.test(workText)) {
+                    if ((matchMomento && (matchMomento[3] || '').toUpperCase().match(/AMP/)) || (customVia && /IM|IV|EV|SC|SUBCUT/i.test(customVia)) || (matchMomento && matchMomento[4] && /IM|IV|EV|SC|SUBCUT/i.test(matchMomento[4])) || (freqMatch && freqMatch[4] && /IM|IV|EV|SC|SUBCUT/i.test(freqMatch[4])) || /\b(AMPOLA|DECANOATO|DEPOT)\b/i.test(workText)) {
                         medType = "INJECT";
-                    } else if (/ML|GT|GOTA|XAROPE|SOLUÇÃO/i.test(workText)) {
+                    } else if (/(?:^|\s)(?:\d+(?:[.,]\d+)?\s*)?(?:ML|GTS?|GOTAS?|XAROPE|SOLU[CÇ][AÃ]O)\b/i.test(workText)) {
                         medType = "LIQUID";
                     } else if (typeof App.getMedType === 'function') {
                         medType = App.getMedType(medNameToCheck);
@@ -16764,24 +17465,27 @@ setTimeout(() => {
 
             // 4. PINTOR EM TEMPO REAL E FORÇADOR DE MAIÚSCULAS
             App.loteHasErrors = false;
+            let isImeComposing = false;
+            textarea.addEventListener('compositionstart', () => { isImeComposing = true; });
+            textarea.addEventListener('compositionend', () => { isImeComposing = false; updateHighlights(); });
             const updateHighlights = () => {
-                
-                // 👇 MÁGICA DE AUTO-MAIÚSCULA PRESERVANDO O CURSOR 👇
-                const start = textarea.selectionStart;
-                const end = textarea.selectionEnd;
-                const originalText = textarea.value;
-                const upperText = originalText.toUpperCase();
-                
-                if (originalText !== upperText) {
-                    textarea.value = upperText;
-                    textarea.setSelectionRange(start, end);
+                // Preserva composição IME (acentos) e evita dessincronização de cursor
+                if (!isImeComposing && !window.LotePro) {
+                    const start = textarea.selectionStart;
+                    const end = textarea.selectionEnd;
+                    const originalText = textarea.value;
+                    const upperText = originalText.toUpperCase();
+                    if (originalText !== upperText) {
+                        textarea.value = upperText;
+                        textarea.setSelectionRange(start, end);
+                    }
                 }
-                // 👆 FIM DA MÁGICA 👆
 
                 const textContent = textarea.value;
                 const lines = textContent.split('\n');
                 let htmlToInject = '';
                 App.loteHasErrors = false;
+                App.loteFirstErrorReason = '';
                 
                 lines.forEach(line => {
                     const safeLine = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -16792,21 +17496,20 @@ setTimeout(() => {
                     } 
                     else if (result.valid) {
                         let typeClass = "lote-valid-pill";
-                        let icon = "💊";
-                        
-                        if (result.type === "LIQUID") { 
+                        if (result.type === "LIQUID" || result.type === "ML" || result.type === "GTS") { 
                             typeClass = "lote-valid-liquid"; 
-                            icon = "💧"; 
                         }
                         else if (result.type === "INJECT") { 
                             typeClass = "lote-valid-inject"; 
-                            icon = "💉"; 
                         }
-                        
-                        htmlToInject += `<span class="${typeClass}">${safeLine} <span style="opacity:0.8; font-size:0.9em; filter: drop-shadow(0 0 2px rgba(255,255,255,0.3));">${icon}</span></span>\n`;
+                        // Sem emojis inline extras no espelho para manter alinhamento 1:1 com o cursor do textarea
+                        htmlToInject += `<span class="${typeClass}">${safeLine}</span>\n`;
                     } 
                     else {
-                        htmlToInject += `<span class="lote-error" title="Erro de Sintaxe ou Falta de Concentração">${safeLine}</span>\n`;
+                        const rawReason = (result && result.reason) ? String(result.reason) : 'Erro de sintaxe ou falta de concentração';
+                        const safeReason = rawReason.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                        if (!App.loteFirstErrorReason) App.loteFirstErrorReason = rawReason;
+                        htmlToInject += `<span class="lote-error" title="${safeReason}">${safeLine}</span>\n`;
                         App.loteHasErrors = true;
                     }
                 });
@@ -16818,7 +17521,9 @@ setTimeout(() => {
                 highlights.innerHTML = htmlToInject;
             };
 
+            App.updateLoteHighlights = updateHighlights;
             textarea.addEventListener('input', updateHighlights);
+            try { window.dispatchEvent(new CustomEvent('prescript-lote-validator-ready')); } catch (e) {}
             setTimeout(() => updateHighlights(), 50);
         }
 
@@ -16880,30 +17585,30 @@ setTimeout(() => {
 
             /* Grupo de Botões à Direita */
             .apple-actions-group-v3 {
-                display: flex !important; align-items: center !important; gap: 8px !important; flex-shrink: 0 !important; margin-left: 8px !important;
+                display: inline-flex !important; align-items: center !important; gap: 2px !important; flex-shrink: 0 !important; margin-left: 6px !important;
             }
 
             /* 🚨 A CURA DEFINITIVA PARA OS BOTÕES DEFORMADOS 🚨 */
             /* Força os IDs originais a obedecerem ao novo design e anula CSS antigo */
-            button#btn-voice-prescribe, button#btn-fav-filter {
+            button#btn-voice-prescribe, button#btn-fav-filter, button#btn-open-custom-meds {
                 all: revert !important; 
-                display: flex !important; align-items: center !important; justify-content: center !important;
-                width: 36px !important; min-width: 36px !important; max-width: 36px !important;
-                height: 36px !important; min-height: 36px !important; max-height: 36px !important;
-                border-radius: 10px !important; background: rgba(255, 255, 255, 0.05) !important;
-                border: 1px solid rgba(255, 255, 255, 0.1) !important;
+                display: inline-flex !important; align-items: center !important; justify-content: center !important;
+                width: 28px !important; min-width: 28px !important; max-width: 28px !important;
+                height: 28px !important; min-height: 28px !important; max-height: 28px !important;
+                border-radius: 8px !important; background: transparent !important;
+                border: 1px solid transparent !important;
                 color: #94a3b8 !important; cursor: pointer !important; transition: all 0.2s ease !important;
                 margin: 0 !important; padding: 0 !important; position: static !important;
                 box-sizing: border-box !important; line-height: 0 !important; font-size: 0 !important;
                 box-shadow: none !important; transform: none !important;
             }
 
-            button#btn-voice-prescribe:hover, button#btn-fav-filter:hover {
-                background: rgba(255, 255, 255, 0.12) !important; color: #f8fafc !important;
-                border-color: rgba(56, 189, 248, 0.4) !important; transform: translateY(-2px) !important;
-                box-shadow: 0 4px 10px rgba(0,0,0,0.2) !important;
+            button#btn-voice-prescribe:hover, button#btn-fav-filter:hover, button#btn-open-custom-meds:hover {
+                background: rgba(255, 255, 255, 0.10) !important; color: #f8fafc !important;
+                border-color: rgba(124, 200, 255, 0.30) !important; transform: none !important;
+                box-shadow: none !important;
             }
-            button#btn-voice-prescribe:active, button#btn-fav-filter:active { transform: scale(0.9) !important; box-shadow: none !important; }
+            button#btn-voice-prescribe:active, button#btn-fav-filter:active, button#btn-open-custom-meds:active { transform: scale(0.95) !important; box-shadow: none !important; }
             
             button#btn-voice-prescribe.active { color: #ef4444 !important; background: rgba(239, 68, 68, 0.15) !important; border-color: rgba(239, 68, 68, 0.4) !important; animation: pulseMic 1.5s infinite alternate !important; }
             button#btn-fav-filter.active { color: #facc15 !important; background: rgba(250, 204, 21, 0.15) !important; border-color: rgba(250, 204, 21, 0.4) !important; }
@@ -16921,6 +17626,7 @@ setTimeout(() => {
                 const originalWrapper = searchInput.parentElement;
                 const voiceBtn = document.getElementById('btn-voice-prescribe') || document.querySelector('button[onclick*="toggleVoice"]');
                 const favBtn = document.getElementById('btn-fav-filter') || document.querySelector('button[onclick*="toggleFavFilter"]');
+                const customMedsBtn = document.getElementById('btn-open-custom-meds');
 
                 const masterWrap = document.createElement('div');
                 masterWrap.id = 'apple-search-master-wrap';
@@ -16932,18 +17638,24 @@ setTimeout(() => {
                 const actionsGroup = document.createElement('div');
                 actionsGroup.className = 'apple-actions-group-v3';
 
-                // Reseta os estilos inline dos botões para garantir que o CSS acima domine
+                // Reseta os estilos inline dos botões para garantir que o CSS acima domine (ícones uniformes 15x15)
                 if (voiceBtn) {
                     voiceBtn.style.cssText = ''; 
-                    voiceBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>`;
+                    voiceBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>`;
                     actionsGroup.appendChild(voiceBtn);
                 }
 
                 if (favBtn) {
                     favBtn.style.cssText = '';
                     if (typeof App !== 'undefined' && App.isFavFilterActive) favBtn.classList.add('active');
-                    favBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
+                    favBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
                     actionsGroup.appendChild(favBtn);
+                }
+
+                if (customMedsBtn) {
+                    customMedsBtn.style.cssText = '';
+                    customMedsBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>`;
+                    actionsGroup.appendChild(customMedsBtn);
                 }
 
                 searchInput.className = ''; 
@@ -16953,7 +17665,7 @@ setTimeout(() => {
                 originalWrapper.insertBefore(masterWrap, searchInput);
                 masterWrap.appendChild(lupa);
                 masterWrap.appendChild(searchInput);
-                if (voiceBtn || favBtn) masterWrap.appendChild(actionsGroup);
+                if (voiceBtn || favBtn || customMedsBtn) masterWrap.appendChild(actionsGroup);
 
                 // Limpa detritos antigos
                 Array.from(originalWrapper.childNodes).forEach(node => {
@@ -17199,19 +17911,20 @@ setTimeout(() => {
                         
                         let cleanCat = category.replace(/[💊💧💉]/g, '').trim();
 
+                        const esc = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')));
                         const catHeader = document.createElement('div'); 
                         catHeader.className = 'neo-search-cat'; 
-                        catHeader.innerHTML = `<span>${cleanCat}</span>`; 
+                        catHeader.innerHTML = `<span>${esc(cleanCat)}</span>`; 
                         frag.appendChild(catHeader);
                         
                         matches.forEach(med => { 
                             const item = document.createElement('div'); 
                             item.className = 'neo-search-item'; 
                             
-                            let medHtml = med;
+                            let medHtml = esc(med);
                             if (q) {
                                 const regex = new RegExp(`(${q.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
-                                medHtml = med.replace(regex, `<span class="neo-highlight">$1</span>`);
+                                medHtml = String(med || '').split(regex).map((part, idx) => (idx % 2 === 1 ? `<span class="neo-highlight">${esc(part)}</span>` : esc(part))).join('');
                             }
                             
                             item.innerHTML = `
@@ -17239,15 +17952,16 @@ setTimeout(() => {
                 drop.style.display = hasResults ? 'block' : 'none';
             };
 
-            // 4. FORÇA O EVENTO DE CLIQUE A FUNCIONAR
+            // 4. FORÇA O EVENTO DE CLIQUE A FUNCIONAR (referência salva para remoção limpa pelo V102)
             const triggerSearch = (e) => {
                 e.stopPropagation();
                 if (App.filterMeds) App.filterMeds(input.value || '');
             };
-            
-            input.removeEventListener('focus', triggerSearch);
-            input.removeEventListener('click', triggerSearch);
-            
+            if (input._v88TriggerSearch) {
+                input.removeEventListener('focus', input._v88TriggerSearch);
+                input.removeEventListener('click', input._v88TriggerSearch);
+            }
+            input._v88TriggerSearch = triggerSearch;
             input.addEventListener('focus', triggerSearch);
             input.addEventListener('click', triggerSearch);
             
@@ -17760,7 +18474,7 @@ setTimeout(() => {
                 height: 3px !important;
                 background: var(--toast-color, #38bdf8) !important;
                 box-shadow: 0 -2px 10px var(--toast-color, #38bdf8) !important;
-                animation: toastProgress 4s linear forwards !important; /* Duração do Toast */
+                animation: toastProgress var(--toast-duration, 4000ms) linear forwards !important; /* Duração sincronizada com unified-notifications.js */
             }
             @keyframes toastProgress {
                 0% { width: 100%; }
@@ -17806,7 +18520,7 @@ setTimeout(() => {
                 titleText = 'Informação';
             }
 
-            // Monta o Cartão HTML
+            // Monta o Cartão HTML com msg via textContent (zero DOM XSS)
             const toast = document.createElement('div');
             toast.className = `cyber-toast ${type}`;
             toast.title = 'Clique para fechar';
@@ -17814,10 +18528,12 @@ setTimeout(() => {
                 <div class="cyber-toast-icon-box">${iconHtml}</div>
                 <div class="cyber-toast-content">
                     <div class="cyber-toast-title">${titleText}</div>
-                    <div class="cyber-toast-msg">${msg}</div>
+                    <div class="cyber-toast-msg"></div>
                 </div>
                 <div class="cyber-toast-progress"></div>
             `;
+            const msgEl = toast.querySelector('.cyber-toast-msg');
+            if (msgEl) msgEl.textContent = String(msg ?? '');
 
             let dismissed = false;
             let autoTimer = null;
@@ -17901,18 +18617,18 @@ setTimeout(() => {
         }
         input#med-search::placeholder { color: #64748b !important; }
         
-        .apple-actions-group-v3 { display: flex !important; align-items: center !important; gap: 6px !important; flex-shrink: 0 !important; margin-left: 8px !important; }
+        .apple-actions-group-v3 { display: inline-flex !important; align-items: center !important; gap: 2px !important; flex-shrink: 0 !important; margin-left: 6px !important; }
         
-        /* Os Botões de Ação (Mic e Estrela) */
-        button#btn-voice-prescribe, button#btn-fav-filter {
-            all: revert !important; display: flex !important; align-items: center !important; justify-content: center !important;
-            width: 36px !important; min-width: 36px !important; max-width: 36px !important;
-            height: 36px !important; min-height: 36px !important; max-height: 36px !important;
-            border-radius: 10px !important; background: rgba(255, 255, 255, 0.03) !important;
-            border: 1px solid rgba(255, 255, 255, 0.05) !important; color: #94a3b8 !important;
+        /* Os Botões de Ação (Mic, Estrela e Minhas medicações) */
+        button#btn-voice-prescribe, button#btn-fav-filter, button#btn-open-custom-meds {
+            all: revert !important; display: inline-flex !important; align-items: center !important; justify-content: center !important;
+            width: 28px !important; min-width: 28px !important; max-width: 28px !important;
+            height: 28px !important; min-height: 28px !important; max-height: 28px !important;
+            border-radius: 8px !important; background: transparent !important;
+            border: 1px solid transparent !important; color: #94a3b8 !important;
             cursor: pointer !important; transition: all 0.2s ease !important; margin: 0 !important; padding: 0 !important;
         }
-        button#btn-voice-prescribe:hover, button#btn-fav-filter:hover { background: rgba(255, 255, 255, 0.08) !important; color: #f8fafc !important; transform: translateY(-2px) !important; border-color: rgba(255,255,255,0.1) !important;}
+        button#btn-voice-prescribe:hover, button#btn-fav-filter:hover, button#btn-open-custom-meds:hover { background: rgba(255, 255, 255, 0.08) !important; color: #f8fafc !important; transform: none !important; border-color: rgba(255,255,255,0.12) !important;}
         button#btn-voice-prescribe.active { color: #ef4444 !important; background: rgba(239, 68, 68, 0.1) !important; border-color: rgba(239, 68, 68, 0.3) !important; animation: pulseMic 1.5s infinite alternate !important; }
         button#btn-fav-filter.active { color: #facc15 !important; background: rgba(250, 204, 21, 0.1) !important; border-color: rgba(250, 204, 21, 0.3) !important; }
         button#btn-fav-filter.active svg { fill: #facc15 !important; }
@@ -18046,18 +18762,19 @@ setTimeout(() => {
                 if(category.includes("INJETÁVEIS") || category.includes("AMPOLA")) icon = "💉";
                 let cleanCat = category.replace(/[💊💧💉]/g, '').trim();
 
+                const esc102 = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')));
                 const catHeader = document.createElement('div'); 
                 catHeader.className = 'apple-search-cat'; 
-                catHeader.innerHTML = `<span>${cleanCat}</span>`; 
+                catHeader.innerHTML = `<span>${esc102(cleanCat)}</span>`; 
                 frag.appendChild(catHeader);
                 
                 matches.forEach(med => { 
                     const item = document.createElement('div'); 
                     item.className = 'apple-search-item'; 
-                    let medHtml = med;
+                    let medHtml = esc102(med);
                     if (q) {
                         const regex = new RegExp(`(${q.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
-                        medHtml = med.replace(regex, `<span class="apple-highlight">$1</span>`);
+                        medHtml = String(med || '').split(regex).map((part, idx) => (idx % 2 === 1 ? `<span class="apple-highlight">${esc102(part)}</span>` : esc102(part))).join('');
                     }
                     item.innerHTML = `<div class="apple-item-icon">${icon}</div><div class="apple-item-text">${medHtml}</div><div class="apple-item-action">↵</div>`;
                     
@@ -18084,17 +18801,24 @@ setTimeout(() => {
         }
     };
 
-    // 6. BLINDA OS GATILHOS E DESLIGA OS ANTIGOS
+    // 6. BLINDA OS GATILHOS E DESLIGA OS ANTIGOS (inclusive V88 + remove #med-dropdown órfão)
+    const orphanMedDrop = document.getElementById('med-dropdown');
+    if (orphanMedDrop) orphanMedDrop.remove();
     if (searchInput) {
+        if (searchInput._v88TriggerSearch) {
+            searchInput.removeEventListener('focus', searchInput._v88TriggerSearch);
+            searchInput.removeEventListener('click', searchInput._v88TriggerSearch);
+            delete searchInput._v88TriggerSearch;
+        }
+        if (searchInput._v102TriggerOpen) {
+            searchInput.removeEventListener('focus', searchInput._v102TriggerOpen);
+            searchInput.removeEventListener('click', searchInput._v102TriggerOpen);
+        }
         const triggerOpen = (e) => { 
             e.stopPropagation(); 
             App.filterMeds(searchInput.value || ''); 
         };
-        
-        // Remove lixo do passado
-        searchInput.removeEventListener('focus', triggerOpen);
-        searchInput.removeEventListener('click', triggerOpen);
-        
+        searchInput._v102TriggerOpen = triggerOpen;
         searchInput.addEventListener('focus', triggerOpen);
         searchInput.addEventListener('click', triggerOpen);
         
@@ -18148,32 +18872,23 @@ setTimeout(() => {
             document.head.appendChild(style);
         }
 
-        // 2. O Robô: Varre o HTML e limpa o fundo de todos os pais do botão
+        // 2. Preserva o rodapé Liquid Glass gerenciado pelo V107 (evita strip em t=2000ms)
         const limparFundoImpressao = () => {
             const printBtn = document.querySelector('button[onclick*="printAndSave"]');
-            
             if (printBtn) {
                 let elementoPai = printBtn.parentElement;
-                
-                // Sobe 3 níveis na árvore do HTML arrancando os fundos sólidos e sombras
                 for (let i = 0; i < 3; i++) {
                     if (elementoPai && elementoPai.tagName === 'DIV') {
+                        if (elementoPai.classList.contains('pro-dock') || elementoPai.classList.contains('pro-sidebar-footer') || elementoPai.id === 'pro-dock-container') {
+                            elementoPai = elementoPai.parentElement;
+                            continue;
+                        }
                         elementoPai.style.setProperty('background', 'transparent', 'important');
                         elementoPai.style.setProperty('background-color', 'transparent', 'important');
                         elementoPai.style.setProperty('box-shadow', 'none', 'important');
                         elementoPai.style.setProperty('border', 'none', 'important');
-                        elementoPai.style.setProperty('backdrop-filter', 'none', 'important');
-                        elementoPai.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
-                        
-                        // Passa para a caixa de cima
                         elementoPai = elementoPai.parentElement;
                     }
-                }
-                
-                // Opcional: Remove a linha tracejada em cima do título "FINALIZAR ATENDIMENTO" 
-                // para um visual 100% limpo
-                if (printBtn.parentElement) {
-                    printBtn.parentElement.style.setProperty('border-top', 'none', 'important');
                 }
             }
         };
@@ -18332,13 +19047,13 @@ style.innerHTML = `
         }
     };
 
-    // 3. INTERCEPTAR O PAINEL DE CONFIGURAÇÕES PARA INJETAR A ÁREA DE UPLOAD
-    if (!App.originalOpenSettingsForSignature) {
+    // 3. INTERCEPTAR O PAINEL DE CONFIGURAÇÕES PARA INJETAR A ÁREA DE UPLOAD (somente sem SettingsPro)
+    if (!window.PrescriptSettingsPro && !App.originalOpenSettingsForSignature) {
         App.originalOpenSettingsForSignature = App.openSettings;
         
         App.openSettings = function() {
-            // Abre o painel normalmente
-            App.originalOpenSettingsForSignature.call(this);
+            // Abre o painel normalmente preservando argumentos
+            App.originalOpenSettingsForSignature.apply(this, arguments);
             
             // Injeta o campo de assinatura na aba "Receituário" (#e-tab-doc)
             setTimeout(() => {
@@ -18415,54 +19130,60 @@ setTimeout(() => {
         const originalRenderLME = App.renderLMEPage;
         
         App.renderLMEPage = function(items, groupName, pageIndex, showDate) {
-            // Primeiro, pegamos o HTML base que a função original geraria
-            // (Ou reescrevemos para garantir a injeção da assinatura)
-            
+            const escL = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')));
+            const safeUrlL = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(v, { allowDataImage: true }) : String(v || ''));
+
             const isHidden = pageIndex !== this.currentPage ? 'hidden' : ''; 
-            const bgSrc = this.config.lmeBg || "assets/img/lme-bg.jpg"; 
-            const anamnese = this.lmeData.anamnese.replace(/\(Medicações prescritas\)/g, groupName); 
+            const bgSrc = safeUrlL(this.config.lmeBg || "assets/img/lme-bg.jpg"); 
+            const anamnese = escL(String(this.lmeData.anamnese || '').replace(/\(Medicações prescritas\)/g, groupName)); 
             const dateRaw = new Date(); 
             const dateStr = dateRaw.toLocaleDateString('pt-BR'); 
             const visibilityClass = showDate ? '' : 'invisible'; 
             
             let fields = items.slice(0, 3).map((item, i) => { 
                 let qtyMonthly = 0; 
-                if (item.data.type === 'INJECT') { 
-                    qtyMonthly = Math.ceil((30 / (item.data.t||30)) * (item.data.m||1)); 
+                const d = item.data || {};
+                if (d.type === 'INJECT' || d.intervalDays) { 
+                    qtyMonthly = Math.max(1, Math.ceil((30 / (parseFloat(d.intervalDays || d.t) || 30)) * (parseFloat(d.m) || 1))); 
+                } else if (Array.isArray(d.q4) && d.q4.length > 0) {
+                    const sumQ4 = d.q4.reduce((acc, v) => acc + (parseFloat(String(v).replace(',', '.')) || 0), 0);
+                    qtyMonthly = Math.max(1, Math.ceil(sumQ4 * 30));
+                } else if (Number.isFinite(parseFloat(d.freq)) && parseFloat(d.freq) > 0 && parseFloat(d.freq) <= 24) {
+                    qtyMonthly = Math.max(1, Math.ceil(((24 / parseFloat(d.freq)) * (parseFloat(d.m) || 1)) * 30));
                 } else { 
-                    qtyMonthly = Math.ceil(((parseFloat(item.data.m)||0) + (parseFloat(item.data.t)||0) + (parseFloat(item.data.n)||0) + (parseFloat(item.data.q4)||0)) * 30); 
+                    qtyMonthly = Math.max(1, Math.ceil(((parseFloat(d.m)||0) + (parseFloat(d.t)||0) + (parseFloat(d.n)||0)) * 30)); 
                 } 
                 const customQtys = Array.isArray(item.monthlyQtys) && item.monthlyQtys.length === 6 ? item.monthlyQtys : null;
                 let cols = ""; 
                 for(let c=1; c<=6; c++) { 
                     const val = customQtys ? customQtys[c - 1] : qtyMonthly;
-                    cols += `<div class="lme-overlay-field pos-qty${c}-${i+1}">${val}</div>`; 
+                    cols += `<div class="lme-overlay-field pos-qty${c}-${i+1}">${escL(val)}</div>`; 
                 } 
-                return `<div class="lme-overlay-field pos-med-${i+1}">${item.med}</div>` + cols; 
+                return `<div class="lme-overlay-field pos-med-${i+1}">${escL(item.med)}</div>` + cols; 
             }).join(''); 
             
-            const safeName = (this.lmeData && this.lmeData.patientName) ? this.lmeData.patientName : ((this.DOM.patientInput ? this.DOM.patientInput.value : "").toUpperCase());
+            const safeName = escL((this.lmeData && this.lmeData.patientName) ? this.lmeData.patientName : ((this.DOM.patientInput ? this.DOM.patientInput.value : "").toUpperCase()));
             const tratClass = (this.lmeData && this.lmeData.tratamentoPrevio === 'sim') ? 'pos-check-trat-sim' : 'pos-check-trat-nao';
             
-            // Mágica da Assinatura:
-            const signatureImg = this.config.signature ? `<img src="${this.config.signature}" class="lme-signature-overlay">` : '';
+            const safeSigL = safeUrlL(this.config && this.config.signature);
+            const signatureImg = safeSigL ? `<img src="${escL(safeSigL)}" class="lme-signature-overlay">` : '';
 
             const pageHtml = `
                 <div class="lme-bg-page ${isHidden}">
-                    ${bgSrc ? `<img src="${bgSrc}" class="lme-img-layer">` : ''}
-                    <div class="lme-overlay-field pos-cnes">${this.config.cnes}</div>
-                    <div class="lme-overlay-field pos-estab">${this.config.title}</div>
+                    ${bgSrc ? `<img src="${escL(bgSrc)}" class="lme-img-layer">` : ''}
+                    <div class="lme-overlay-field pos-cnes">${escL(this.config.cnes)}</div>
+                    <div class="lme-overlay-field pos-estab">${escL(this.config.title)}</div>
                     <div class="lme-overlay-field pos-paciente">${safeName}</div>
                     ${fields}
-                    <div class="lme-overlay-field pos-cid">${this.lmeData.cidCode}</div>
-                    <div class="lme-overlay-field pos-diag">${this.lmeData.cidName}</div>
+                    <div class="lme-overlay-field pos-cid">${escL(this.lmeData.cidCode)}</div>
+                    <div class="lme-overlay-field pos-diag">${escL(this.lmeData.cidName)}</div>
                     <div class="lme-overlay-field pos-anamnese">${anamnese}</div>
                     <div class="lme-overlay-field ${tratClass}">X</div>
                     <div class="lme-overlay-field pos-check-cap-nao">X</div>
-                    <div class="lme-overlay-field pos-medico">${this.config.docname}</div>
-                    <div class="lme-overlay-field pos-cns-med">${this.config.doccns}</div>
-                    <div class="lme-overlay-field pos-data ${visibilityClass}">${dateStr}</div>
-                    <div class="lme-overlay-field pos-tel">${this.lmeData.tel}</div>
+                    <div class="lme-overlay-field pos-medico">${escL(this.config.docname)}</div>
+                    <div class="lme-overlay-field pos-cns-med">${escL(this.config.doccns)}</div>
+                    <div class="lme-overlay-field pos-data ${visibilityClass}">${escL(dateStr)}</div>
+                    <div class="lme-overlay-field pos-tel">${escL(this.lmeData.tel)}</div>
                     ${signatureImg} 
                 </div>`; 
                 
@@ -18552,26 +19273,31 @@ setTimeout(() => {
 // 🩸 PATCH V112: ASSINATURA DIGITAL NA SOLICITAÇÃO DE EXAMES
 // =========================================================================
 setTimeout(() => {
-    if (typeof App !== 'undefined' && App.renderExamsPage) {
+    if (typeof App !== 'undefined' && App.renderExamsPage && !App.__vmaxLocked) {
         
-        App.renderExamsPage = function(pageIndex) {
+        App.renderExamsPage = function(pageIndex, showDate) {
             if (!this.selectedExams || this.selectedExams.size === 0) return;
 
+            const escEx = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')));
+            const safeUrlEx = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(v, { allowDataImage: true }) : String(v || ''));
+
             const isHidden = pageIndex !== this.currentPage ? 'hidden' : '';
+            const shouldShowDate = showDate !== undefined ? Boolean(showDate) : (this.pageDateStates && this.pageDateStates[pageIndex] !== undefined ? Boolean(this.pageDateStates[pageIndex]) : true);
+            const dateVisClass = shouldShowDate ? '' : 'invisible';
 
             const dateRaw = new Date();
             const monthName = dateRaw.toLocaleDateString('pt-BR', {month: 'long'});
             const monthCap = monthName.charAt(0).toUpperCase() + monthName.slice(1);
             const city = this.config && this.config.city ? this.config.city : "Feira de Santana";
-            const dataExtenso = `${city}, ${dateRaw.getDate()} de ${monthCap} de ${dateRaw.getFullYear()}`;
-            const safeName = (this.DOM.patientInput ? this.DOM.patientInput.value : "").toUpperCase();
+            const dataExtenso = escEx(`${city}, ${dateRaw.getDate()} de ${monthCap} de ${dateRaw.getFullYear()}`);
+            const safeName = escEx((this.DOM.patientInput ? this.DOM.patientInput.value : "").toUpperCase());
 
-            const examsHtml = Array.from(this.selectedExams).map(ex => `<li style="margin-bottom: 8px;">${ex}</li>`).join('');
-            const justHtml = this.examJustification ? `<div style="margin-top: 30px; font-size: 11pt; border-top: 1px dashed #ccc; padding-top: 15px;"><b>Justificativa Clínica:</b><br>${this.examJustification.replace(/\\n/g, '<br>')}</div>` : '';
+            const examsHtml = Array.from(this.selectedExams).map(ex => `<li style="margin-bottom: 8px;">${escEx(ex)}</li>`).join('');
+            const justHtml = this.examJustification ? `<div style="margin-top: 30px; font-size: 11pt; border-top: 1px dashed #ccc; padding-top: 15px;"><b>Justificativa Clínica:</b><br>${escEx(this.examJustification).replace(/\r\n|\r|\n/g, '<br>')}</div>` : '';
 
-            // 🌟 A MÁGICA AQUI: Puxa a assinatura guardada e usa as regras de tamanho da receita normal
-            const signatureHtml = (this.config && this.config.signature) 
-                ? `<img src="${this.config.signature}" class="print-signature-img" style="bottom: 25px;">` 
+            const safeSig = safeUrlEx(this.config && this.config.signature);
+            const signatureHtml = safeSig
+                ? `<img src="${escEx(safeSig)}" class="print-signature-img" style="bottom: 25px;">` 
                 : '';
 
             let content = `
@@ -18580,9 +19306,9 @@ setTimeout(() => {
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #000; padding-bottom: 15px; flex-shrink: 0;">
                     <img src="assets/img/prefeitura.png" style="width: 3cm; height: 3cm; object-fit: contain;" onerror="if(this.src.includes('png')){this.src='assets/img/prefeitura.jpg';}else{this.style.opacity=0;}">
                     <div style="text-align: center; flex: 1; font-size: 11pt; line-height: 1.4; color: #000; padding: 0 15px;">
-                        <b style="font-size: 14pt;">${this.config.title}</b><br>
-                        ${this.config.sub}<br>
-                        ${this.config.addr.replace(/\n/g, '<br>')}
+                        <b style="font-size: 14pt;">${escEx(this.config.title || '')}</b><br>
+                        ${escEx(this.config.sub || '')}<br>
+                        ${escEx(this.config.addr || '').replace(/\r\n|\r|\n/g, '<br>')}
                     </div>
                     <img src="assets/img/farmacia.png" style="width: 3cm; height: 3cm; object-fit: contain;" onerror="if(this.src.includes('png')){this.src='assets/img/farmacia.jpg';}else{this.style.opacity=0;}">
                 </div>
@@ -18603,7 +19329,7 @@ setTimeout(() => {
                 </div>
 
                 <div style="flex-shrink: 0; margin-top: 40px;">
-                    <div style="text-align: right; font-size: 12pt; margin-bottom: 80px;">${dataExtenso}</div>
+                    <div class="${dateVisClass}" style="text-align: right; font-size: 12pt; margin-bottom: 80px;">${dataExtenso}</div>
                     <div style="text-align: center; font-size: 11pt; position: relative;">
                         ${signatureHtml}
                         <div style="width: 10cm; border-top: 1px solid #000; margin: 0 auto 5px;"></div>
@@ -18617,7 +19343,6 @@ setTimeout(() => {
             if(this.DOM.outputContainer) this.DOM.outputContainer.insertAdjacentHTML('beforeend', pageHtml);
         };
 
-        // Redesenha a tela imediatamente para a assinatura aparecer caso já tenha exames abertos
         if (App.selectedExams && App.selectedExams.size > 0) App.render();
     }
 }, 4500);
@@ -18625,6 +19350,8 @@ setTimeout(() => {
 // 💎 MÓDULO EXCLUSIVO: CADEADO MINIMALISTA & EDITOR DE TEXTO 
 // =========================================================================
 (function() {
+    // Consolidado no MÓDULO COROA único abaixo (evita 3 cadeados, listeners duplicados e chaves divergentes)
+    return;
     const initSmartEditorPro = () => {
         if (typeof App === 'undefined') return;
 
@@ -18941,48 +19668,32 @@ setTimeout(() => {
     }
 }, 4000); // 4 Segundos: Aplica a "pintura" depois que o botão nasce na tela
 // =========================================================================
-// 👑 MÓDULO COROA: CADEADO MINIMALISTA & CONFIGS NATIVAS INFALÍVEIS
+// 👑 MÓDULO COROA: EDITOR DIRETO NA FOLHA A4 (SEM CADEADO FLUTUANTE LEGADO)
 // =========================================================================
 setTimeout(() => {
     if (typeof App === 'undefined') return;
 
-    // 1. ELIMINA TODOS OS CADEADOS ANTIGOS
-    document.querySelectorAll('#smart-lock-btn, #neo-lock-btn, #editor-lock-btn, #omega-lock-btn, #imortal-lock-btn, #titan-lock-btn, #cadeado-supremo-btn, #cerebrum-floating-toolbar').forEach(el => el.remove());
+    // 1. ELIMINA TODOS OS CADEADOS FLUTUANTES LEGADOS
+    document.querySelectorAll('#cadeado-coroa-btn, #final-lock-btn, #smart-lock-btn, #neo-lock-btn, #editor-lock-btn, #omega-lock-btn, #imortal-lock-btn, #titan-lock-btn, #cadeado-supremo-btn, #cerebrum-floating-toolbar').forEach(el => el.remove());
 
-    // 2. RECUPERA AS SUAS ESCOLHAS DO NAVEGADOR
-    let isLockHidden = localStorage.getItem('cerebrum_lock_hidden') === 'true';
+    // 2. RECUPERA AS ESCOLHAS DO NAVEGADOR (Unifica chaves caps_pro_lock_* -> cerebrum_lock_*)
+    try {
+        if (localStorage.getItem('cerebrum_lock_unlocked') === null && localStorage.getItem('caps_pro_lock_unlocked') !== null) {
+            localStorage.setItem('cerebrum_lock_unlocked', localStorage.getItem('caps_pro_lock_unlocked'));
+        }
+    } catch (_) {}
     let isDefaultUnlocked = localStorage.getItem('cerebrum_lock_unlocked') === 'true';
-    
+
     App.isEditorLocked = !isDefaultUnlocked;
 
-    // 3. CSS DO CADEADO E FERRAMENTAS
+    // 3. CSS DO EDITOR DIRETO E TOOLBAR (cadeados flutuantes legados removidos)
     const styleId = 'cadeado-coroa-css';
     if (document.getElementById(styleId)) document.getElementById(styleId).remove();
     const style = document.createElement('style');
     style.id = styleId;
     style.innerHTML = `
-        #cadeado-coroa-btn {
-            position: fixed !important; top: 55px !important; left: 76% !important;
-            transform: translateX(-50%) !important;
-            width: 38px !important; height: 38px !important; border-radius: 50% !important;
-            display: flex !important; align-items: center !important; justify-content: center !important;
-            cursor: pointer !important; z-index: 99999 !important; background: transparent !important;
-            border: none !important; box-shadow: none !important; transition: all 0.3s ease !important;
-        }
-        
-        /* Ocultação total e imediata via classe no Body */
-        body.hide-lock-master #cadeado-coroa-btn { display: none !important; }
-        
-        /* Regras base do sistema (Oculto no login e na impressão) */
-        body:not(.logged-in) #cadeado-coroa-btn, body.hide-floating-menu #cadeado-coroa-btn, @media print { #cadeado-coroa-btn, #cerebrum-floating-toolbar { display: none !important; } }
-
-        /* Visuais do Cadeado (Preto Minimalista / Laranja Pulsante) */
-        #cadeado-coroa-btn.locked { color: rgba(0,0,0,0.4) !important; }
-        #cadeado-coroa-btn.locked:hover { color: #000 !important; background: rgba(0,0,0,0.06) !important; transform: translateX(-50%) scale(1.15) !important; }
-        #cadeado-coroa-btn.unlocked { color: #f59e0b !important; animation: coroaPulse 2.5s infinite alternate !important; }
-        #cadeado-coroa-btn.unlocked:hover { color: #fbbf24 !important; background: rgba(245,158,11,0.1) !important; transform: translateX(-50%) scale(1.15) !important; animation: none !important; }
-        #cadeado-coroa-btn:active { transform: translateX(-50%) scale(0.9) !important; }
-        @keyframes coroaPulse { 0% { filter: drop-shadow(0 0 2px rgba(245,158,11,0.2)); } 100% { filter: drop-shadow(0 0 8px rgba(245,158,11,0.6)); } }
+        #cadeado-coroa-btn, #final-lock-btn, #smart-lock-btn { display: none !important; }
+        @media print { #cerebrum-floating-toolbar { display: none !important; } }
 
         /* Highlights e Feedback Tátil no Texto */
         [contenteditable="true"] { outline: none !important; transition: all 0.2s; border-radius: 4px; pointer-events: auto !important; }
@@ -18997,14 +19708,7 @@ setTimeout(() => {
     `;
     document.head.appendChild(style);
 
-    // 4. CRIA O BOTÃO
-    const iconLocked = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>`;
-    const iconUnlocked = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>`;
-
-    const lockBtn = document.createElement('div');
-    lockBtn.id = 'cadeado-coroa-btn';
-    document.body.appendChild(lockBtn);
-
+    // 4. TOOLBAR DE FORMATAÇÃO QUANDO EDIÇÃO DIRETA ESTIVER ATIVA
     const toolbar = document.createElement('div');
     toolbar.id = 'cerebrum-floating-toolbar';
     toolbar.innerHTML = `
@@ -19018,21 +19722,10 @@ setTimeout(() => {
 
     // 5. LÓGICA DE ATUALIZAÇÃO DA TELA
     App.refreshEditorState = function() {
-        // A MÁGICA DA OCULTAÇÃO: Aplica classe diretamente na RAIZ do HTML
-        if (isLockHidden) {
-            document.body.classList.add('hide-lock-master');
-        } else {
-            document.body.classList.remove('hide-lock-master');
-        }
+        // Garante remoção de qualquer cadeado flutuante legado
+        document.querySelectorAll('#cadeado-coroa-btn, #final-lock-btn, #smart-lock-btn').forEach(el => el.remove());
 
-        const btn = document.getElementById('cadeado-coroa-btn');
-        if (btn) {
-            btn.className = App.isEditorLocked ? 'locked' : 'unlocked';
-            btn.innerHTML = App.isEditorLocked ? iconLocked : iconUnlocked;
-            btn.title = App.isEditorLocked ? 'Edição Bloqueada' : 'Edição Livre Ativada';
-        }
-
-        // Aplica ContentEditable
+        // Aplica ContentEditable conforme preferência em Configurações
         document.querySelectorAll('#preview-container .med-line > span, #preview-container .med-item-wrapper span:not(.preview-delete-btn), .poso-text, .patient-block, .obs-block, .header-text-center, .date-right, .data-right-pro, .ward-item-text > span, .ward-item-text > div, .lme-overlay-field, .ward-prontuario-input').forEach(el => {
             if (App.isEditorLocked) {
                 if (el.getAttribute('contenteditable') === 'true') el.setAttribute('contenteditable', 'false');
@@ -19040,13 +19733,6 @@ setTimeout(() => {
                 if (el.tagName !== 'INPUT') { el.setAttribute('contenteditable', 'true'); el.setAttribute('spellcheck', 'false'); }
             }
         });
-    };
-
-    // Eventos
-    lockBtn.onclick = () => {
-        App.isEditorLocked = !App.isEditorLocked;
-        App.refreshEditorState();
-        if (App.showNotification) App.showNotification(App.isEditorLocked ? 'Edição bloqueada por segurança.' : 'Modificações diretas ativadas!', App.isEditorLocked ? 'success' : 'warning');
     };
 
     document.addEventListener('contextmenu', (e) => {
@@ -19063,7 +19749,7 @@ setTimeout(() => {
     
     document.addEventListener('click', (e) => { 
         const tb = document.getElementById('cerebrum-floating-toolbar');
-        if (tb && !tb.contains(e.target) && e.target.id !== 'cadeado-coroa-btn') tb.classList.remove('active'); 
+        if (tb && !tb.contains(e.target)) tb.classList.remove('active'); 
     });
 
     // 6. VIGIA O DESENHO DA PÁGINA (Redesenha se houver novos itens)
@@ -19076,8 +19762,9 @@ setTimeout(() => {
 
 
     // =========================================================================
-    // 7. A MÁGICA: REESCREVER O MENU NATIVAMENTE PARA INCLUIR O CADEADO
+    // 7. A MÁGICA: REESCREVER O MENU NATIVAMENTE PARA INCLUIR O CADEADO (Somente sem SettingsPro)
     // =========================================================================
+    if (!window.PrescriptSettingsPro) {
     const origOpenSettings = App.openSettings;
     App.openSettings = function() {
         // Chama a sua função original para construir a tela base (mesmo a duplicada)
@@ -19093,17 +19780,9 @@ setTimeout(() => {
                 
                 const htmlConfig = `
                     <div id="cadeado-native-configs" class="ent-section" style="background: rgba(15, 23, 42, 0.4); padding: 15px; border-radius: 12px; border: 1px solid rgba(56, 189, 248, 0.2); margin-bottom: 20px;">
-                        <h3 style="color:#38bdf8; font-size:13px; text-transform:uppercase; letter-spacing:1px; margin: 0 0 15px 0;">🔒 Opções do Cadeado (Editor Livre)</h3>
+                        <h3 style="color:#38bdf8; font-size:13px; text-transform:uppercase; letter-spacing:1px; margin: 0 0 15px 0;">Edição Direta na Folha A4</h3>
                         
-                        <div class="ent-toggle-wrapper" style="margin-bottom: 10px; border: none; padding: 10px 0; display: flex; justify-content: space-between; align-items: center;">
-                            <div class="ent-toggle-info" style="display: flex; flex-direction: column; gap: 6px;">
-                                <span class="ent-label" style="font-size: 14px; font-weight: 600; color: #e2e8f0;">Ocultar Botão "Cadeado"</span>
-                                <span class="ent-hint" style="font-size: 13px; color: #64748b;">Esconde o cadeado da tela principal para ganhar espaço.</span>
-                            </div>
-                            <input type="checkbox" id="cfg-lock-hide-native" ${isLockHidden ? 'checked' : ''} style="width: 20px; height: 20px; cursor: pointer; accent-color: #3b82f6;">
-                        </div>
-                        
-                        <div class="ent-toggle-wrapper" style="border: none; padding: 10px 0 0 0; border-top: 1px dashed rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center;">
+                        <div class="ent-toggle-wrapper" style="border: none; padding: 6px 0 0 0; display: flex; justify-content: space-between; align-items: center;">
                             <div class="ent-toggle-info" style="display: flex; flex-direction: column; gap: 6px;">
                                 <span class="ent-label" style="font-size: 14px; font-weight: 600; color: #e2e8f0;">Destravado por Padrão</span>
                                 <span class="ent-hint" style="font-size: 13px; color: #64748b;">O sistema inicia sempre pronto para editar os textos.</span>
@@ -19115,13 +19794,6 @@ setTimeout(() => {
                 
                 firstSection.insertAdjacentHTML('afterbegin', htmlConfig);
 
-                // 🚨 SALVA NA HORA: Quando clicar no switch, atualiza a RAM e o banco de dados
-                document.getElementById('cfg-lock-hide-native').addEventListener('change', (e) => {
-                    isLockHidden = e.target.checked;
-                    localStorage.setItem('cerebrum_lock_hidden', isLockHidden ? 'true' : 'false');
-                    App.refreshEditorState(); // Executa o esmagamento CSS na hora!
-                });
-
                 document.getElementById('cfg-lock-unlock-native').addEventListener('change', (e) => {
                     isDefaultUnlocked = e.target.checked;
                     localStorage.setItem('cerebrum_lock_unlocked', isDefaultUnlocked ? 'true' : 'false');
@@ -19131,12 +19803,15 @@ setTimeout(() => {
             }
         }, 300); // 300ms dá tempo do menu antigo abrir
     };
+    }
 
 }, 3500); // Aguarda o fim do boot para rodar sem atropelos.
 // =========================================================================
 // 🛡️ PATCH V320: CADEADO INVISÍVEL NO LOGIN & CONFIGS NATIVAS
 // =========================================================================
 (function() {
+    // Consolidado no MÓDULO COROA único acima (evita duplicação de DOM/listeners/chaves)
+    return;
     if (typeof App === 'undefined') return;
 
     // 1. LIMPEZA SEGURA (Remove resquícios antigos sem travar a UI)
@@ -19454,7 +20129,7 @@ setTimeout(() => {
     */
 
 
-    // 2. FUNÇÃO QUE ESMAGA O SEU CÓDIGO ANTIGO E APLICA A MATEMÁTICA DE ESCALONAMENTO
+    // 2. FUNÇÃO DE ESCALONAMENTO (Preserva VMAX 2.6 e refreshEditorState sem sobrescrever App.render)
     var aplicarEscalonamentoSupremo = function() {
         if (typeof App === 'undefined') return;
 
@@ -19463,6 +20138,11 @@ setTimeout(() => {
             if (isNaN(val) || val < 1 || val > 8) val = 5;
             return val;
         };
+
+        if (App.__vmaxLocked) {
+            if (typeof App.refreshEditorState === 'function') App.refreshEditorState();
+            return;
+        }
 
         App.renderPrescriptionPage = function(pageIndex, totalPages, showDate) {
             var limit = App.getMedsPerPage(); // <--- A MAGIA LÊ O SLIDER AQUI!
@@ -19526,8 +20206,6 @@ setTimeout(() => {
                 this.pageDateStates = {}; 
                 var wardBtn = document.getElementById('btn-ward-sheet') || document.querySelector('[onclick*="toggleWard"]');
                 if (wardBtn) { wardBtn.classList.remove('active'); wardBtn.style.backgroundColor = ''; }
-                var patName = document.getElementById('patient-name'); if (patName) patName.value = '';
-                var prontInputs = document.querySelectorAll('.ward-prontuario-input'); prontInputs.forEach(function(inp) { inp.value = ''; });
             }
             this._lastItemCount = currentCount; 
 
@@ -19639,6 +20317,7 @@ setTimeout(() => {
                 });
             }, 100);
 
+            if (typeof App.refreshEditorState === 'function') App.refreshEditorState();
             if (typeof App.applyEditorRules === 'function') App.applyEditorRules();
             if (typeof App.applyFinalLockRules === 'function') App.applyFinalLockRules();
             if (typeof App.applyCadeadoRules === 'function') App.applyCadeadoRules();
@@ -20012,7 +20691,7 @@ setTimeout(function() {
 // 🏥 PATCH V1060: AVISO DE CONFIRMAÇÃO PARA INTERNAMENTO (UI PREMIUM)
 // =========================================================================
 setTimeout(() => {
-    if (typeof App === 'undefined') return;
+    if (typeof App === 'undefined' || window.PrescriptInternamento) return;
 
     // 1. CRIA O MODAL DE AVISO (Design alinhado com o sistema)
     App.showWardConfirmationModal = function(onConfirm) {
@@ -20100,7 +20779,7 @@ setTimeout(() => {
 // 🏥 PATCH V1070: AVISO DE CONFIRMAÇÃO DINÂMICO (ADICIONAR E REMOVER)
 // =========================================================================
 setTimeout(() => {
-    if (typeof App === 'undefined') return;
+    if (typeof App === 'undefined' || window.PrescriptInternamento) return;
 
     // 1. ATUALIZA O MODAL PARA SUPORTAR "ADICIONAR" E "REMOVER" COM DESIGN DINÂMICO
     App.showWardConfirmationModal = function(actionType, onConfirm) {
@@ -20211,7 +20890,7 @@ setTimeout(() => {
 // 🧠 PATCH V1100: INTELIGÊNCIA CLÍNICA - FIX OVERDOSE EM INJETÁVEIS (Consolidado no App.handleSave canônico — Bug #28)
 // =========================================================================
 setTimeout(() => {
-    if (typeof App === 'undefined' || (App.handleSave && App.handleSave._isCanonicalSave)) return;
+    if (typeof App === 'undefined' || App.__canonicalSaveInstalled || (App.handleSave && App.handleSave._isCanonicalSave)) return;
 
     // Substitui a função de Salvar inteira para injetar a nova matemática médica
     App.handleSave = async function() {
@@ -20223,37 +20902,10 @@ setTimeout(() => {
         
         const usageText = (this.DOM.packType && this.DOM.packType.value === "Uso contínuo") ? "Uso contínuo" : `${this.DOM.packQty ? this.DOM.packQty.value : 0} ${this.DOM.packType ? this.DOM.packType.value : ''}`;
         
-        // 🚀 NOVA MATEMÁTICA CLÍNICA DE SUPERDOSAGEM 🚀
-        const checkOverdose = async (medName, m, t, n, medType) => {
-            const concMatch = medName.match(/(\d+(?:[\.,]\d+)?)\s*MG\b/i);
-            if (!concMatch) return true; 
-
-            const mgPerUnit = parseFloat(concMatch[1].replace(',', '.'));
-            let dailyDose = 0;
-
-            if (medType === "INJECT") {
-                // Cálculo para Injetáveis: (Miligramas * Ampolas) / Intervalo em Dias
-                const qtdAmpolas = parseFloat(m || 0);
-                const intervaloDias = parseFloat(t || 1); // Evita divisão por zero
-                dailyDose = (mgPerUnit * qtdAmpolas) / intervaloDias;
-            } else {
-                // Cálculo para Comprimidos/Gotas: Soma M + T + N
-                const totalUnits = parseFloat(m||0) + parseFloat(t||0) + parseFloat(n||0);
-                dailyDose = mgPerUnit * totalUnits;
-            }
-
-            // Arredonda para 2 casas decimais (ex: 1.66 mg/dia)
-            dailyDose = Math.round(dailyDose * 100) / 100;
-
-            const baseName = medName.split(' ')[0].toUpperCase();
-
-            // Limites de Segurança
-            const maxDoses = {
-                "CLONAZEPAM": 20, "DIAZEPAM": 40, "FLUOXETINA": 80, "SERTRALINA": 200, "ESCITALOPRAM": 20, "CITALOPRAM": 40, "HALOPERIDOL": 30, "QUETIAPINA": 800, "RISPERIDONA": 16, "OLANZAPINA": 20, "AMITRIPTILINA": 300, "LITIO": 1800, "CARBAMAZEPINA": 1600, "ZOLPIDEM": 10, "DIPIRONA": 4000, "PARACETAMOL": 4000, "IBUPROFENO": 3200, "AMOXICILINA": 4000, "RITALINA": 80, "VENVANSE": 70
-            };
-
-            if (maxDoses[baseName] && dailyDose > maxDoses[baseName]) {
-                return await this.showOverdoseWarning(baseName, dailyDose, maxDoses[baseName]);
+        // 🚀 NOVA MATEMÁTICA CLÍNICA DE SUPERDOSAGEM (Delega para motor canônico único) 🚀
+        const checkOverdose = async (medName, m, t, n, medType, extraMeta = {}) => {
+            if (typeof this.checkOverdose === 'function') {
+                return await this.checkOverdose(medName, m, t, n, medType, extraMeta);
             }
             return true;
         };
@@ -20754,6 +21406,7 @@ setTimeout(function() {
     };
 
     // 3. REESCREVE A FOLHA DE INTERNAMENTO
+    if (window.PrescriptInternamento || App.__vmaxLocked) return;
     App.renderWardPage = function(globalPageIndex, wardPageIndex = 0) {
         var isHidden = globalPageIndex !== this.currentPage ? 'hidden' : '';
         var patientName = document.getElementById('patient-name') ? document.getElementById('patient-name').value.toUpperCase() : '';
@@ -20865,7 +21518,7 @@ setTimeout(function() {
 // 🔍 PATCH V1700: REDUÇÃO GLOBAL E DEFINITIVA DO TAMANHO DAS FONTES
 // =========================================================================
 setTimeout(function() {
-    if (typeof App === 'undefined') return;
+    if (typeof App === 'undefined' || App.__vmaxLocked || window.PrescriptInternamento) return;
 
     // 1. RECEITA COMUM (FONTES REDUZIDAS GLOBAIS)
     App.renderPrescriptionPage = function(pageIndex, totalPages, showDate) {
@@ -21173,6 +21826,8 @@ setTimeout(function() {
 // =========================================================================
 setTimeout(function() {
     if (typeof App === 'undefined') return;
+    // Jamais sobrescreve V2100 (#portal-suggestions-box)
+    if (App.handleAutocomplete && App.handleAutocomplete.isPortalV2100) return;
 
     // 1. INJETA O CSS DO NOVO DROPDOWN (GLASSMORPHISM + NEON)
     const styleId = 'patient-autocomplete-premium-css';
@@ -21381,6 +22036,8 @@ setTimeout(function() {
 // =========================================================================
 setTimeout(function() {
     if (typeof App === 'undefined') return;
+    // Jamais sobrescreve V2100 (#portal-suggestions-box)
+    if (App.handleAutocomplete && App.handleAutocomplete.isPortalV2100) return;
 
     // 1. INJETA O CSS BLINDADO DO NOVO PORTAL E DOS CARTÕES PREMIUM
     const styleId = 'portal-suggestions-css-v2000';
@@ -21546,9 +22203,9 @@ setTimeout(function() {
 
 }, 2000); // 2 segundos é suficiente
 // =========================================================================
-// 🚀 PATCH V2100: O PORTAL SUPREMO (EXECUÇÃO ÚNICA COM AUTO-DESLIGAMENTO)
+// 🚀 PATCH V2100: O PORTAL SUPREMO (INSTALAÇÃO SÍNCRONA IMEDIATA — ZERO RACE CONDITION)
 // =========================================================================
-const __portalV2100Timer = setInterval(function() {
+(function installPortalV2100Autocomplete() {
     if (typeof App === 'undefined') return;
 
     // 1. CAÇA E DESTRÓI A CAIXA ANTIGA DEFEITUOSA
@@ -21563,39 +22220,53 @@ const __portalV2100Timer = setInterval(function() {
         if (el) el.remove();
     });
 
-    // 3. SEQUESTRA A FUNÇÃO UMA ÚNICA VEZ E ENCERRA O TIMER
-    if (App.handleAutocomplete && App.handleAutocomplete.isPortalV2100) {
-        clearInterval(__portalV2100Timer);
-        return;
-    }
-    if (!App.handleAutocomplete || !App.handleAutocomplete.isPortalV2100) {
-        const formatTitleCase = (str) => {
-            const lowerWords = new Set(['de', 'da', 'do', 'dos', 'das', 'e']);
-            return String(str || '').trim().split(/\s+/).map((w, idx) => {
-                const lw = w.toLowerCase();
-                if (idx > 0 && lowerWords.has(lw)) return lw;
-                return lw.charAt(0).toUpperCase() + lw.slice(1);
-            }).join(' ');
-        };
+    // 3. INSTALA O AUTOCOMPLETE PORTAL (#portal-suggestions-box) IMEDIATAMENTE
+    const formatTitleCase = (str) => {
+        const lowerWords = new Set(['de', 'da', 'do', 'dos', 'das', 'e']);
+        return String(str || '').trim().split(/\s+/).map((w, idx) => {
+            const lw = w.toLowerCase();
+            if (idx > 0 && lowerWords.has(lw)) return lw;
+            return lw.charAt(0).toUpperCase() + lw.slice(1);
+        }).join(' ');
+    };
 
-        const escapeHtmlSafe = (s) => String(s || '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
+    const stripAccents = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-        App.handleAutocomplete = function(query) {
-            const input = document.getElementById('patient-name');
-            if (!input) return;
+    const escapeHtmlSafe = (s) => String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 
-            let portalBox = document.getElementById('portal-suggestions-box');
-            if (!portalBox) {
-                portalBox = document.createElement('div');
-                portalBox.id = 'portal-suggestions-box';
-                portalBox.setAttribute('role', 'listbox');
-                portalBox.setAttribute('aria-label', 'Sugestões de pacientes');
-                portalBox.style.display = 'none';
-                document.body.appendChild(portalBox);
+    const highlightAccentInsensitive = (displayStr, rawQuery) => {
+        const normDisplay = stripAccents(displayStr).toLowerCase();
+        const normQuery = stripAccents(rawQuery).toLowerCase();
+        if (!normQuery) return escapeHtmlSafe(displayStr);
+        const matchIdx = normDisplay.indexOf(normQuery);
+        if (matchIdx === -1) return escapeHtmlSafe(displayStr);
+        const before = displayStr.slice(0, matchIdx);
+        const matched = displayStr.slice(matchIdx, matchIdx + rawQuery.length);
+        const after = displayStr.slice(matchIdx + rawQuery.length);
+        return `${escapeHtmlSafe(before)}<mark class="suggestion-highlight">${escapeHtmlSafe(matched)}</mark>${escapeHtmlSafe(after)}`;
+    };
+
+    App.handleAutocomplete = function(query) {
+        const input = document.getElementById('patient-name');
+        if (!input) return;
+
+        let portalBox = document.getElementById('portal-suggestions-box');
+        if (!portalBox) {
+            portalBox = document.createElement('div');
+            portalBox.id = 'portal-suggestions-box';
+            portalBox.setAttribute('role', 'listbox');
+            portalBox.setAttribute('aria-label', 'Sugestões de pacientes');
+            portalBox.style.display = 'none';
+            document.body.appendChild(portalBox);
+
+            // Impede blur prematuro de #patient-name ao clicar em uma sugestão
+            portalBox.addEventListener('mousedown', (e) => {
+                if (e.target.closest('.suggest-item-pro')) e.preventDefault();
+            });
 
                 // Fecha ao clicar fora
                 document.addEventListener('click', (e) => {
@@ -21608,6 +22279,29 @@ const __portalV2100Timer = setInterval(function() {
                 document.addEventListener('keydown', (e) => {
                     if (e.key === 'Escape' && portalBox.style.display !== 'none') {
                         portalBox.style.display = 'none';
+                    }
+                });
+
+                // Delegação segura de clique/teclado (zero onclick inline com interpolação de nome)
+                portalBox.addEventListener('click', (e) => {
+                    const row = e.target.closest('.suggest-item-pro');
+                    if (!row) return;
+                    const patKey = row.dataset.patientKey;
+                    if (patKey !== undefined) {
+                        portalBox.style.display = 'none';
+                        App.promptLoadPatient(patKey);
+                    }
+                });
+                portalBox.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        const row = e.target.closest('.suggest-item-pro');
+                        if (!row) return;
+                        e.preventDefault();
+                        const patKey = row.dataset.patientKey;
+                        if (patKey !== undefined) {
+                            portalBox.style.display = 'none';
+                            App.promptLoadPatient(patKey);
+                        }
                     }
                 });
 
@@ -21630,29 +22324,52 @@ const __portalV2100Timer = setInterval(function() {
             }
 
             const cleanQuery = query.trim();
-            const queryUpper = cleanQuery.toUpperCase();
-            if (!this.db) return;
+            const queryNorm = stripAccents(cleanQuery).toUpperCase();
+            const dbObj = this.db || {};
+            const metaObj = this.patientMeta || {};
 
-            const matches = Object.keys(this.db).filter(n => n.toUpperCase().includes(queryUpper)).sort().slice(0, 5);
+            const isAct = (r) => (typeof this._isActiveRecord === 'function' ? this._isActiveRecord(r) : (r && r.status !== 'cancelado' && r.status !== 'cancelada' && r.status !== 'arquivado' && r.status !== 'arquivada'));
+            const isPatientArchived = (key) => {
+                const m = metaObj[key];
+                return Boolean(m && (m.status === 'arquivado' || m.status === 'arquivada' || m.arquivado === true));
+            };
+
+            const nameSet = new Set();
+            Object.keys(dbObj).forEach((n) => {
+                if (!n || isPatientArchived(n)) return;
+                const recs = Array.isArray(dbObj[n]) ? dbObj[n] : [];
+                if (recs.length === 0 || recs.some(isAct)) nameSet.add(n);
+            });
+            Object.keys(metaObj).forEach((n) => {
+                if (!n || isPatientArchived(n)) return;
+                nameSet.add(n);
+            });
+
+            const matches = Array.from(nameSet)
+                .filter((n) => stripAccents(n).toUpperCase().includes(queryNorm))
+                .sort((a, b) => {
+                    const aStarts = stripAccents(a).toUpperCase().startsWith(queryNorm) ? 0 : 1;
+                    const bStarts = stripAccents(b).toUpperCase().startsWith(queryNorm) ? 0 : 1;
+                    if (aStarts !== bStarts) return aStarts - bStarts;
+                    return a.localeCompare(b, 'pt-BR');
+                })
+                .slice(0, 6);
 
             if (matches.length === 0) {
                 portalBox.style.display = 'none';
                 return;
             }
 
-            const escapedRegex = cleanQuery.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
-            const regex = new RegExp('(' + escapedRegex + ')', 'gi');
-
             const clockSvg = `<svg class="suggest-clock-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`;
             const userSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>`;
             const chevronSvg = `<svg class="suggest-chevron-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
 
-            // Constrói os cartões em Liquid Glass (sem emojis, Title Case preservando chave exata do DB)
+            // Constrói os cartões em Liquid Glass (highlight sem acentos + escape seguro)
             portalBox.innerHTML = `<div class="suggest-list-inner">` + matches.map(n => {
-                const displayName = escapeHtmlSafe(formatTitleCase(n));
-                const highlightedName = displayName.replace(regex, '<mark class="suggestion-highlight">$1</mark>');
+                const rawDisplay = formatTitleCase(n);
+                const highlightedName = highlightAccentInsensitive(rawDisplay, cleanQuery);
 
-                const records = this.db[n] || [];
+                const records = (Array.isArray(dbObj[n]) ? dbObj[n] : []).filter(isAct);
                 const recordCount = records.length;
                 let lastVisit = "Sem registro";
 
@@ -21660,11 +22377,10 @@ const __portalV2100Timer = setInterval(function() {
                     lastVisit = escapeHtmlSafe(records[0].d.split(/[, ]+/)[0].trim());
                 }
 
-                const safeName = n.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
                 const countLabel = `${recordCount} ${recordCount === 1 ? 'registro' : 'registros'}`;
 
                 return `
-                    <div class="suggest-item-pro" role="option" tabindex="0" onclick="App.promptLoadPatient('${safeName}'); document.getElementById('portal-suggestions-box').style.display='none';">
+                    <div class="suggest-item-pro" role="option" tabindex="0" data-patient-key="${escapeHtmlSafe(n)}">
                         <div class="suggest-icon-pro">${userSvg}</div>
                         <div class="suggest-details-pro">
                             <div class="suggest-name-pro">${highlightedName}</div>
@@ -21690,9 +22406,7 @@ const __portalV2100Timer = setInterval(function() {
 
         // Coloca a "Assinatura" na função para o script saber que ela é a oficial
         App.handleAutocomplete.isPortalV2100 = true;
-    }
-
-}, 500);
+})();
 // =========================================================================
 // 📜 PATCH V2200: MODAL DE HISTÓRICO PREMIUM (TIMELINE INTELIGENTE)
 // =========================================================================
@@ -21717,10 +22431,11 @@ setTimeout(function() {
         
         this.debouncedRender();
 
-        // Procura os registros do paciente que são efetivamente RECEITAS (têm itens)
+        // Procura os registros ATIVOS do paciente que são efetivamente RECEITAS (têm itens)
         let recipeRecords = [];
+        const isAct = (r) => (typeof this._isActiveRecord === 'function' ? this._isActiveRecord(r) : (r && r.status !== 'cancelado' && r.status !== 'cancelada' && r.status !== 'arquivado' && r.status !== 'arquivada'));
         if (this.db && this.db[name] && this.db[name].length > 0) {
-            recipeRecords = this.db[name].filter(rec => rec.items && rec.items.length > 0);
+            recipeRecords = this.db[name].filter(rec => isAct(rec) && rec.items && rec.items.length > 0);
         }
 
         // Se veio da Agenda, marca como atendido imediatamente
@@ -21747,8 +22462,14 @@ setTimeout(function() {
 
     // 3. CONSTRUTOR DO MODAL DE HISTÓRICO LOCALIZADO (Liquid Glass Discreto)
     App.showPremiumHistoryModal = function(patientName, records) {
+        if (App._phmOnEsc) {
+            document.removeEventListener('keydown', App._phmOnEsc);
+            App._phmOnEsc = null;
+        }
         let existing = document.getElementById('premium-history-overlay');
         if (existing) existing.remove();
+
+        const escPhm = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')));
 
         const formatDisplayName = (raw) => {
             if (!raw) return '';
@@ -21783,13 +22504,13 @@ setTimeout(function() {
                 ? `<span class="phm-status is-alert"><span class="phm-status-dot"></span>Há ${diffDays === 0 ? 'poucas horas' : diffDays + ' dias'} · Vigente</span>`
                 : (isOntime ? `<span class="phm-status is-ok"><span class="phm-status-dot"></span>Há ${diffDays} dias · Apto</span>` : '');
 
-            const medNames = rec.items.map(i => formatMedPreview(i.med)).join(' · ');
+            const medNames = escPhm(rec.items.map(i => formatMedPreview(i.med)).join(' · '));
             const countLabel = `${rec.items.length} ${rec.items.length === 1 ? 'item' : 'itens'}`;
 
             return `
                 <button type="button" class="phm-item ${index === 0 ? 'is-latest' : ''}" onclick="App.executePremiumRecipeLoad(${index})">
                     <div class="phm-item-top">
-                        <span class="phm-item-date">${iconCalendar}<span>${rec.d}</span></span>
+                        <span class="phm-item-date">${iconCalendar}<span>${escPhm(rec.d)}</span></span>
                         <div class="phm-item-badges">
                             ${statusBadge}
                             <span class="phm-item-count">${countLabel}</span>
@@ -21801,7 +22522,7 @@ setTimeout(function() {
         }).join('');
 
         const totalLabel = `${records.length} ${records.length === 1 ? 'receita' : 'receitas'}`;
-        const displayPatient = formatDisplayName(patientName);
+        const displayPatient = escPhm(formatDisplayName(patientName));
 
         const modalHtml = `
             <div id="premium-history-overlay" role="dialog" aria-modal="true" aria-labelledby="phm-title" onclick="if(event.target===this){App.dismissPremiumHistoryModal();}">
@@ -21841,9 +22562,9 @@ setTimeout(function() {
         const onEsc = (e) => {
             if (e.key === 'Escape') {
                 App.dismissPremiumHistoryModal();
-                document.removeEventListener('keydown', onEsc);
             }
         };
+        App._phmOnEsc = onEsc;
         document.addEventListener('keydown', onEsc);
 
         requestAnimationFrame(() => {
@@ -21855,6 +22576,10 @@ setTimeout(function() {
     };
 
     App.dismissPremiumHistoryModal = function() {
+        if (App._phmOnEsc) {
+            document.removeEventListener('keydown', App._phmOnEsc);
+            App._phmOnEsc = null;
+        }
         const overlay = document.getElementById('premium-history-overlay');
         if (overlay) {
             overlay.classList.remove('is-open');
@@ -21867,11 +22592,16 @@ setTimeout(function() {
 
     // 4. O EXECUTOR QUE PROCESSA A ESCOLHA (E FAZ A LIMPEZA)
     App.executePremiumRecipeLoad = function(recordIndex) {
+        if (App._phmOnEsc) {
+            document.removeEventListener('keydown', App._phmOnEsc);
+            App._phmOnEsc = null;
+        }
         // Animação de Saída
         const overlay = document.getElementById('premium-history-overlay');
         if (overlay) {
             overlay.style.opacity = '0';
-            document.getElementById('premium-history-card').style.transform = 'scale(0.95)';
+            const cardEl = document.getElementById('premium-history-card');
+            if (cardEl) cardEl.style.transform = 'scale(0.95)';
             setTimeout(() => overlay.remove(), 300);
         }
 
@@ -21886,8 +22616,9 @@ setTimeout(function() {
         } 
         // Se escolheu uma receita específica (o 0 é a mais recente por defeito)
         else {
+            const isAct = (r) => (typeof this._isActiveRecord === 'function' ? this._isActiveRecord(r) : (r && r.status !== 'cancelado' && r.status !== 'cancelada' && r.status !== 'arquivado' && r.status !== 'arquivada'));
             const records = this.db[name] || [];
-            const recipeRecords = records.filter(r => r.items && r.items.length > 0);
+            const recipeRecords = records.filter(r => isAct(r) && r.items && r.items.length > 0);
             
             if (recipeRecords[recordIndex]) {
                 // Clonagem profunda para evitar que alterações atuais estraguem o histórico
@@ -21909,7 +22640,7 @@ setTimeout(function() {
 // 📐 PATCH V2300: ESCALONAMENTO EXTREMO DO EIXO Y (ANTI-CORTE DO CABEÇALHO)
 // =========================================================================
 setTimeout(function() {
-    if (typeof App === 'undefined') return;
+    if (typeof App === 'undefined' || App.__vmaxLocked) return;
 
     // 1. CORREÇÃO NA RECEITA COMUM
     App.renderPrescriptionPage = function(pageIndex, totalPages, showDate) {
@@ -22158,175 +22889,18 @@ setTimeout(function() {
 // =========================================================================
 // 🧲 PATCH V2900: ANCORAGEM MAGNÉTICA DO CADEADO (RESOLUÇÕES PERFEITAS)
 // =========================================================================
+// Limpeza única de cadeados flutuantes legados (substituídos pelo HUD inferior #pz-lock-btn)
 setTimeout(function() {
     if (typeof document === 'undefined') return;
-
-    // 1. INJETA O CSS CORRETIVO (Para remover as posições absolutas antigas)
-    const styleId = 'cadeado-magnetic-css';
-    if (!document.getElementById(styleId)) {
-        const style = document.createElement('style');
-        style.id = styleId;
-        style.innerHTML = `
-            /* 1. Reseta a física do botão para que o Javascript possa movê-lo livremente */
-            #cadeado-coroa-btn, #final-lock-btn, #smart-lock-btn {
-                transform: none !important;
-                margin: 0 !important;
-                /* Removemos o delay de movimento para ele colar na folha em tempo real */
-                transition: color 0.3s, background 0.3s, filter 0.3s, transform 0.2s !important; 
-            }
-            
-            /* 2. Novos Hovers de Animação sem usar o translateX antigo */
-            #cadeado-coroa-btn.locked:hover, #final-lock-btn.locked:hover {
-                transform: scale(1.15) !important;
-            }
-            #cadeado-coroa-btn.unlocked:hover, #final-lock-btn.unlocked:hover {
-                transform: scale(1.15) !important;
-                animation: none !important;
-            }
-            #cadeado-coroa-btn:active, #final-lock-btn:active {
-                transform: scale(0.9) !important;
-            }
-            
-            /* 3. Nova Pulsação perfeitamente alinhada */
-            @keyframes coroaPulseAligned { 
-                0% { filter: drop-shadow(0 0 2px rgba(245,158,11,0.2)); transform: scale(1); } 
-                100% { filter: drop-shadow(0 0 8px rgba(245,158,11,0.6)); transform: scale(1.05); } 
-            }
-            #cadeado-coroa-btn.unlocked, #final-lock-btn.unlocked {
-                animation: coroaPulseAligned 2.5s infinite alternate !important;
-            }
-        `;
-        document.head.appendChild(style);
-    }
-
-    // 2. Sincronização única de cadeado legado (sem loop infinito requestAnimationFrame 60fps!)
-    function trackPaperOnce() {
-        const lockBtn = document.getElementById('cadeado-coroa-btn') || document.getElementById('final-lock-btn') || document.getElementById('smart-lock-btn');
-        const activePage = document.querySelector('.a4-page:not(.hidden), .lme-bg-page:not(.hidden), .ward-print-wrapper:not(.hidden) .ward-landscape-page');
-        if (lockBtn && activePage) {
-            if (lockBtn.parentElement !== activePage) activePage.appendChild(lockBtn);
-            lockBtn.style.setProperty('position', 'absolute', 'important');
-            lockBtn.style.setProperty('top', '25px', 'important');
-            lockBtn.style.setProperty('right', '35px', 'important');
-            lockBtn.style.setProperty('left', 'auto', 'important');
-            lockBtn.style.setProperty('z-index', '999999', 'important');
-            lockBtn.style.transform = '';
-        }
-    }
-    trackPaperOnce();
-
-}, 2500);
-// =========================================================================
-// ⚔️ PATCH V3000: HIGHLANDER (EXECUÇÃO ÚNICA — SEM POLLING 400ms)
-// =========================================================================
-setTimeout(function() {
-    if (typeof document === 'undefined') return;
-    var possibleLocks = document.querySelectorAll('#cadeado-coroa-btn, #final-lock-btn, #smart-lock-btn, #neo-lock-btn, #editor-lock-btn, #omega-lock-btn, #imortal-lock-btn, #titan-lock-btn, #cadeado-supremo-btn');
-    for (var i = 1; i < possibleLocks.length; i++) possibleLocks[i].remove();
+    document.querySelectorAll('#cadeado-coroa-btn, #final-lock-btn, #smart-lock-btn, #neo-lock-btn, #editor-lock-btn, #omega-lock-btn, #imortal-lock-btn, #titan-lock-btn, #cadeado-supremo-btn').forEach(el => el.remove());
     var toolbars = document.querySelectorAll('#cerebrum-floating-toolbar');
     for (var j = 1; j < toolbars.length; j++) toolbars[j].remove();
 }, 3200);
 // =========================================================================
-// ⚓ PATCH V3100: ANCORAGEM DE TITÂNIO DO CADEADO (ANTI-DESLOCAMENTO)
-// =========================================================================
-setTimeout(function() {
-    if (typeof document === 'undefined') return;
-
-    var styleId = 'cadeado-ancora-absoluta-css';
-    if (document.getElementById(styleId)) document.getElementById(styleId).remove();
-    
-    var style = document.createElement('style');
-    style.id = styleId;
-    style.innerHTML = `
-        /* 🚨 A ANCORAGEM ABSOLUTA: Ignora JS, Radar e Percentagens 🚨 */
-        #cadeado-coroa-btn, #final-lock-btn, #smart-lock-btn {
-            position: fixed !important;
-            
-            /* Prega o botão no topo, com a distância perfeita */
-            top: 25px !important;
-            
-            /* Prega o botão à direita, saltando a barra da Agenda */
-            right: 80px !important; 
-            
-            /* MATA o radar antigo e o left 76% para sempre */
-            left: auto !important;  
-            
-            /* Limpa qualquer movimento fantasma no Eixo X */
-            transform: scale(1) !important; 
-            margin: 0 !important;
-            
-            /* Transição focada apenas em cor e escala */
-            transition: color 0.3s, background 0.3s, filter 0.3s, transform 0.2s !important;
-        }
-        
-        /* Efeitos visuais restaurados para escala (sem deslocar do sítio) */
-        #cadeado-coroa-btn.locked:hover, #final-lock-btn.locked:hover {
-            transform: scale(1.15) !important;
-        }
-        #cadeado-coroa-btn.unlocked:hover, #final-lock-btn.unlocked:hover {
-            transform: scale(1.15) !important;
-            animation: none !important;
-        }
-        #cadeado-coroa-btn:active, #final-lock-btn:active {
-            transform: scale(0.9) !important;
-        }
-        
-        /* Animação de pulso limpa (Sem mexer na posição) */
-        @keyframes pulseLockStatic { 
-            0% { filter: drop-shadow(0 0 2px rgba(245,158,11,0.2)); transform: scale(1); } 
-            100% { filter: drop-shadow(0 0 8px rgba(245,158,11,0.6)); transform: scale(1.05); } 
-        }
-        #cadeado-coroa-btn.unlocked, #final-lock-btn.unlocked {
-            animation: pulseLockStatic 2.5s infinite alternate !important;
-        }
-    `;
-    document.head.appendChild(style);
-
-}, 3500); // 3.5 Segundos: Garante que entra no final e dita as regras absolutas.
-// =========================================================================
-// 🧲 PATCH V3200: ANCORAGEM MAGNÉTICA PERFEITA (O CADEADO VOLTA AO PAPEL)
-// =========================================================================
-setTimeout(function() {
-    if (typeof document === 'undefined') return;
-
-    // 1. ELIMINA A REGRA FIXA DEFEITUOSA (Que atirou o cadeado para a escuridão)
-    var oldStyle = document.getElementById('cadeado-ancora-absoluta-css');
-    if (oldStyle) oldStyle.remove();
-
-    // 2. INJETA CSS COM TRANSIÇÃO SEGURA (Remove o efeito "dança" na hora de redimensionar)
-    var styleId = 'cadeado-tracker-fix-css';
-    if (!document.getElementById(styleId)) {
-        var style = document.createElement('style');
-        style.id = styleId;
-        style.innerHTML = `
-            #cadeado-coroa-btn, #final-lock-btn, #smart-lock-btn {
-                /* A MÁGICA: Anima cor e escala, mas NUNCA a posição. Isto mata a "dança"! */
-                transition: color 0.15s, background 0.15s, transform 0.15s, filter 0.15s !important;
-                margin: 0 !important;
-            }
-        `;
-        document.head.appendChild(style);
-    }
-
-    // 3. Posicionamento único do cadeado legado (sem loop infinito requestAnimationFrame 60fps!)
-    var lockBtn = document.getElementById('cadeado-coroa-btn') || document.getElementById('final-lock-btn') || document.getElementById('smart-lock-btn');
-    var activePage = document.querySelector('.a4-page:not(.hidden), .lme-bg-page:not(.hidden), .ward-print-wrapper:not(.hidden) .ward-landscape-page');
-    if (lockBtn && activePage) {
-        if (lockBtn.parentElement !== activePage) activePage.appendChild(lockBtn);
-        lockBtn.style.setProperty('position', 'absolute', 'important');
-        lockBtn.style.setProperty('top', '25px', 'important');
-        lockBtn.style.setProperty('right', '35px', 'important');
-        lockBtn.style.setProperty('left', 'auto', 'important');
-        lockBtn.style.setProperty('z-index', '999999', 'important');
-        lockBtn.style.transform = '';
-    }
-    
-}, 4000);
-// =========================================================================
 // 🎨 PATCH V3000: REFINAMENTO DE LAYOUT (CABEÇALHO, LOGO E R/)
 // =========================================================================
 setTimeout(function() {
-    if (typeof App === 'undefined') return;
+    if (typeof App === 'undefined' || App.__vmaxLocked) return;
 
     // 1. CORREÇÃO NA RECEITA COMUM
     App.renderPrescriptionPage = function(pageIndex, totalPages, showDate) {
@@ -22518,7 +23092,7 @@ setTimeout(function() {
             sub: 'Secretaria Municipal de Saúde',
             addr: 'Avenida Getúlio Vargas, n 2751.\nTelefone (75) 3612-6600',
             city: 'Feira de Santana - BA',
-            cnes: '',
+            cnes: '3427234',
             tel: '(75) 3612-6600',
             logoPref: 'assets/img/prefeitura.png',
             logoFarm: 'assets/img/farmacia.png',
@@ -22596,14 +23170,21 @@ setTimeout(function() {
         CURATED_DEFAULTS: CURATED_DEFAULT_UNITS,
         get() {
             const normalizeUnits = (arr) => {
-                if (!Array.isArray(arr) || !window.__prescriptFixImgPath) return arr;
+                if (!Array.isArray(arr)) return arr;
                 let changed = false;
                 arr.forEach((u) => {
                     if (!u || typeof u !== 'object') return;
-                    const lp = window.__prescriptFixImgPath(u.logoPref);
-                    const lf = window.__prescriptFixImgPath(u.logoFarm);
-                    if (lp !== u.logoPref) { u.logoPref = lp; changed = true; }
-                    if (lf !== u.logoFarm) { u.logoFarm = lf; changed = true; }
+                    if (window.__prescriptFixImgPath) {
+                        const lp = window.__prescriptFixImgPath(u.logoPref);
+                        const lf = window.__prescriptFixImgPath(u.logoFarm);
+                        if (lp !== u.logoPref) { u.logoPref = lp; changed = true; }
+                        if (lf !== u.logoFarm) { u.logoFarm = lf; changed = true; }
+                    }
+                    const isCaps3 = u.id === 'unit_caps3_joao_carlos' || /^CAPS\s*III\b/i.test(String(u.name || ''));
+                    if (isCaps3 && !String(u.cnes || '').trim() && !u._cnesUserEdited) {
+                        u.cnes = '3427234';
+                        changed = true;
+                    }
                 });
                 if (changed) {
                     try { localStorage.setItem('cerebrum_global_units_db', JSON.stringify(arr)); } catch (e) {}
@@ -22662,9 +23243,17 @@ setTimeout(function() {
     };
 
     // 4. TELA 1: SELECIONAR A UNIDADE (Liquid Glass Discreto)
+    App.closeUnitPortal = function() {
+        if (App._unitPortalOnEsc) {
+            document.removeEventListener('keydown', App._unitPortalOnEsc);
+            App._unitPortalOnEsc = null;
+        }
+        const ov = document.getElementById('unit-portal-overlay');
+        if (ov) ov.remove();
+    };
+
     App.openUnitPortal = function() {
-        let existing = document.getElementById('unit-portal-overlay');
-        if (existing) existing.remove();
+        App.closeUnitPortal();
 
         const units = App.UnitsDB.get();
         const activeId = App.UnitsDB.getActive();
@@ -22703,14 +23292,14 @@ setTimeout(function() {
         }).join('');
 
         const modalHtml = `
-            <div id="unit-portal-overlay" class="units-portal-overlay" role="dialog" aria-modal="true" aria-labelledby="unit-portal-title" onclick="if(event.target===this){this.remove();}">
+            <div id="unit-portal-overlay" class="units-portal-overlay" role="dialog" aria-modal="true" aria-labelledby="unit-portal-title" onclick="if(event.target===this){App.closeUnitPortal();}">
                 <div class="units-portal-card glass">
                     <div class="up-header">
                         <div class="up-header-text">
                             <h2 id="unit-portal-title" class="up-title">Unidade de atendimento</h2>
                             <p class="up-subtitle">Cabeçalho e logotipos aplicados às receitas impressas.</p>
                         </div>
-                        <button type="button" class="up-close-btn" onclick="document.getElementById('unit-portal-overlay').remove()" title="Fechar (Esc)" aria-label="Fechar">${iconClose}</button>
+                        <button type="button" class="up-close-btn" onclick="App.closeUnitPortal()" title="Fechar (Esc)" aria-label="Fechar">${iconClose}</button>
                     </div>
                     <div class="up-list-body">
                         ${listHtml}
@@ -22726,11 +23315,10 @@ setTimeout(function() {
 
         const onEsc = (e) => {
             if (e.key === 'Escape') {
-                const ov = document.getElementById('unit-portal-overlay');
-                if (ov) ov.remove();
-                document.removeEventListener('keydown', onEsc);
+                App.closeUnitPortal();
             }
         };
+        App._unitPortalOnEsc = onEsc;
         document.addEventListener('keydown', onEsc);
     };
 
@@ -23203,17 +23791,18 @@ setTimeout(() => {
             }
         }
 
-        // Puxa o nome da unidade ativa para mostrar no botão
+        // Puxa o nome da unidade ativa para mostrar no botão (escapado contra XSS)
         const units = typeof App.UnitsDB !== 'undefined' ? App.UnitsDB.get() : [];
         const activeId = typeof App.UnitsDB !== 'undefined' ? App.UnitsDB.getActive() : null;
         const activeUnit = units.find(u => u.id === activeId) || units[0] || { name: 'Padrão' };
+        const escUnit = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')));
 
         selector.innerHTML = `
             <div style="display: flex; align-items: center; max-width: 70%;">
                 <div class="ius-icon">🏢</div>
                 <div class="ius-texts">
                     <div class="ius-label">Unidade de Atendimento</div>
-                    <div class="ius-value">${activeUnit.name}</div>
+                    <div class="ius-value">${escUnit(activeUnit.name)}</div>
                 </div>
             </div>
             <div class="ius-btn">Trocar</div>
@@ -23342,9 +23931,14 @@ setTimeout(() => {
     App.tempFarmLogo = null;
 
     App.openUnitEditor = function(unitId = null) {
-        // Fecha portal anterior se aberto
-        const portal = document.getElementById('unit-portal-overlay');
-        if (portal) portal.remove();
+        // Fecha portal e remove qualquer instância pré-existente do editor (evita IDs duplicados empilhados)
+        if (typeof App.closeUnitPortal === 'function') App.closeUnitPortal();
+        const existingEditor = document.getElementById('premium-unit-editor');
+        if (existingEditor) existingEditor.remove();
+
+        const escUe = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')));
+        const escJsAttr = (v) => escUe(String(v || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+        const safeImgUe = (v) => (v && window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(v, { allowDataImage: true }) : String(v || ''));
 
         const units = typeof App.UnitsDB !== 'undefined' ? App.UnitsDB.get() : [];
         let u = { id: '', name: '', sub: '', addr: '', cnes: '', logoPref: null, logoFarm: null };
@@ -23354,15 +23948,17 @@ setTimeout(() => {
         App.tempFarmLogo = u.logoFarm;
 
         const title = unitId ? 'Editar Design da Unidade' : 'Criar Nova Unidade';
+        const safePrefSrc = safeImgUe(u.logoPref);
+        const safeFarmSrc = safeImgUe(u.logoFarm);
 
-        // Constrói a lista lateral para navegação rápida
+        // Constrói a lista lateral para navegação rápida (totalmente escapada)
         const listHtml = units.map(item => `
-            <div class="ue-list-item ${item.id === unitId ? 'active' : ''}" onclick="App.openUnitEditor('${item.id}')">
+            <div class="ue-list-item ${item.id === unitId ? 'active' : ''}" onclick="App.openUnitEditor('${escJsAttr(item.id)}')">
                 <div style="display:flex; align-items:center; gap:12px;">
                     <div style="font-size:20px; filter: drop-shadow(0 0 5px rgba(56,189,248,0.5));">🏥</div>
                     <div>
-                        <div style="color:#f8fafc; font-weight: 800; font-size: 13px;">${item.name}</div>
-                        <div style="color:#64748b; font-weight: 500; font-size: 10px; margin-top:2px;">${item.sub || 'Sem subtítulo'}</div>
+                        <div style="color:#f8fafc; font-weight: 800; font-size: 13px;">${escUe(item.name)}</div>
+                        <div style="color:#64748b; font-weight: 500; font-size: 10px; margin-top:2px;">${escUe(item.sub || 'Sem subtítulo')}</div>
                     </div>
                 </div>
             </div>
@@ -23389,27 +23985,27 @@ setTimeout(() => {
                             <p style="color: #94a3b8; font-size: 14px; margin: 0;">Personalize os textos e as marcas visuais que serão impressos no cabeçalho das receitas desta unidade.</p>
                         </div>
                         
-                        <input type="hidden" id="ue-unit-id" value="${u.id}">
+                        <input type="hidden" id="ue-unit-id" value="${escUe(u.id)}">
                         
                         <div class="ue-field-group" style="display: flex; gap: 20px; margin-bottom: 20px;">
                             <div style="flex: 2;">
                                 <label class="ue-label">Nome Oficial da Instituição</label>
-                                <input type="text" id="ue-unit-name" class="ue-input" value="${u.name}" placeholder="Ex: CAPS III Dr. João Carlos">
+                                <input type="text" id="ue-unit-name" class="ue-input" value="${escUe(u.name)}" placeholder="Ex: CAPS III Dr. João Carlos">
                             </div>
                             <div style="flex: 1.5;">
                                 <label class="ue-label">Setor / Subtítulo</label>
-                                <input type="text" id="ue-unit-sub" class="ue-input" value="${u.sub}" placeholder="Ex: Secretaria de Saúde">
+                                <input type="text" id="ue-unit-sub" class="ue-input" value="${escUe(u.sub)}" placeholder="Ex: Secretaria de Saúde">
                             </div>
                         </div>
 
                         <div class="ue-field-group" style="display: flex; gap: 20px; margin-bottom: 25px;">
                             <div style="flex: 2;">
                                 <label class="ue-label">Endereço de Rodapé / Contato</label>
-                                <input type="text" id="ue-unit-addr" class="ue-input" value="${u.addr}" placeholder="Ex: Av. Principal, 1000 - Tel: 3612-0000">
+                                <input type="text" id="ue-unit-addr" class="ue-input" value="${escUe(u.addr)}" placeholder="Ex: Av. Principal, 1000 - Tel: 3612-0000">
                             </div>
                             <div style="flex: 1;">
                                 <label class="ue-label">Código CNES</label>
-                                <input type="text" id="ue-unit-cnes" class="ue-input" value="${u.cnes}" placeholder="Opcional">
+                                <input type="text" id="ue-unit-cnes" class="ue-input" value="${escUe(u.cnes)}" placeholder="Opcional">
                             </div>
                         </div>
 
@@ -23420,8 +24016,8 @@ setTimeout(() => {
                         <div class="ue-dropzones-wrapper">
                             <!-- Dropzone Esquerda (Prefeitura) -->
                             <div class="ue-dropzone" id="drop-pref" onclick="App.triggerUnitUpload('pref')">
-                                ${u.logoPref 
-                                    ? `<img src="${u.logoPref}" class="ue-preview-img">
+                                ${safePrefSrc 
+                                    ? `<img src="${escUe(safePrefSrc)}" class="ue-preview-img">
                                        <div class="ue-img-overlay">
                                             <div class="ue-action-btn" onclick="event.stopPropagation(); App.triggerUnitUpload('pref')">✏️ Alterar</div>
                                             <div class="ue-action-btn danger" onclick="event.stopPropagation(); App.clearUnitLogo('pref')">🗑️</div>
@@ -23433,8 +24029,8 @@ setTimeout(() => {
 
                             <!-- Dropzone Direita (Farmácia/Clínica) -->
                             <div class="ue-dropzone" id="drop-farm" onclick="App.triggerUnitUpload('farm')">
-                                ${u.logoFarm 
-                                    ? `<img src="${u.logoFarm}" class="ue-preview-img">
+                                ${safeFarmSrc 
+                                    ? `<img src="${escUe(safeFarmSrc)}" class="ue-preview-img">
                                        <div class="ue-img-overlay">
                                             <div class="ue-action-btn" onclick="event.stopPropagation(); App.triggerUnitUpload('farm')">✏️ Alterar</div>
                                             <div class="ue-action-btn danger" onclick="event.stopPropagation(); App.clearUnitLogo('farm')">🗑️</div>
@@ -23447,7 +24043,7 @@ setTimeout(() => {
 
                         <div class="ue-footer">
                             <div>
-                                ${unitId ? `<button class="ue-btn ue-btn-danger" onclick="App.deleteUnitPro('${unitId}')">🗑️ Excluir Unidade</button>` : ''}
+                                ${unitId ? `<button class="ue-btn ue-btn-danger" onclick="App.deleteUnitPro('${escJsAttr(unitId)}')">🗑️ Excluir Unidade</button>` : ''}
                             </div>
                             <div style="display: flex; gap: 15px;">
                                 <button class="ue-btn" style="background:transparent; color:#94a3b8; border:1px solid #334155;" onclick="document.getElementById('premium-unit-editor').remove(); App.openUnitPortal();">Cancelar</button>
@@ -23461,7 +24057,8 @@ setTimeout(() => {
         document.body.insertAdjacentHTML('beforeend', modalHtml);
 
         setTimeout(() => {
-            document.getElementById('premium-unit-editor').style.opacity = '1';
+            const ed = document.getElementById('premium-unit-editor');
+            if (ed) ed.style.opacity = '1';
         }, 10);
     };
 
@@ -23482,43 +24079,61 @@ setTimeout(() => {
     };
 
     App.handleRawUnitImage = function(event, type) {
-        const file = event.target.files[0];
+        const file = event && event.target && event.target.files ? event.target.files[0] : null;
         if (!file) return;
+        const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+        if (!allowed.includes(String(file.type || '').toLowerCase())) {
+            if (App.showNotification) App.showNotification('Envie apenas imagem PNG, JPG ou WEBP.', 'error');
+            event.target.value = '';
+            return;
+        }
+        if (file.size > 3 * 1024 * 1024) {
+            if (App.showNotification) App.showNotification('O logotipo deve ter no máximo 3 MB.', 'warning');
+            event.target.value = '';
+            return;
+        }
         
-        const imgUrl = URL.createObjectURL(file);
         const reader = new FileReader();
-        
         reader.onload = (e) => {
-            // Abre o Cropper Studio exclusivo para Unidades
             App.openUnitCropper(e.target.result, type);
-            event.target.value = ''; // Reseta o input
+            event.target.value = '';
+        };
+        reader.onerror = () => {
+            if (App.showNotification) App.showNotification('Erro ao ler a imagem selecionada.', 'error');
+            event.target.value = '';
         };
         reader.readAsDataURL(file);
     };
 
     // O Estúdio de Corte focado para logótipos
     let unitCropperInstance = null;
+    let unitCropperRawFallback = null;
     App.openUnitCropper = function(imageSrc, type) {
-        // Esconde o modal de edição para focar no corte
+        const safeType = type === 'farm' ? 'farm' : 'pref';
+        const safeSrc = window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(imageSrc, { allowDataImage: true }) : String(imageSrc || '');
+        if (!safeSrc) return;
+        unitCropperRawFallback = safeSrc;
+        const escC = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')));
+
         const editorModal = document.getElementById('premium-unit-editor');
         if (editorModal) editorModal.style.display = 'none';
 
         let studio = document.getElementById('unit-cropper-modal');
         if (studio) studio.remove();
 
-        const title = type === 'pref' ? 'Ajustar Logo Esquerdo' : 'Ajustar Logo Direito';
+        const title = safeType === 'pref' ? 'Ajustar Logo Esquerdo' : 'Ajustar Logo Direito';
 
         studio = document.createElement('div');
         studio.id = 'unit-cropper-modal';
         studio.innerHTML = `
             <h2 style="color:#fff; margin-bottom: 20px; font-family: 'Inter', sans-serif; font-weight: 900; font-size: 24px;">✂️ ${title}</h2>
-            <p style="color:#94a3b8; font-family: 'Inter'; margin-top: -10px; margin-bottom: 20px;">Use o scroll do rato para dar Zoom. Arraste as bordas para cortar.</p>
-            <div style="width: 90%; max-width: 700px; height: 60vh; background: #0f172a; border-radius: 16px; overflow: hidden; box-shadow: 0 30px 60px rgba(0,0,0,0.9); border: 1px solid rgba(56, 189, 248, 0.3);">
-                <img id="unit-image-to-crop" src="${imageSrc}" style="max-width: 100%; display: block;">
+            <p id="unit-cropper-hint" style="color:#94a3b8; font-family: 'Inter'; margin-top: -10px; margin-bottom: 20px;">Use o scroll do rato para dar Zoom. Arraste as bordas para cortar.</p>
+            <div style="width: 90%; max-width: 700px; height: 60vh; background: #0f172a; border-radius: 16px; overflow: hidden; box-shadow: 0 30px 60px rgba(0,0,0,0.9); border: 1px solid rgba(56, 189, 248, 0.3); display:flex; align-items:center; justify-content:center;">
+                <img id="unit-image-to-crop" src="${escC(safeSrc)}" style="max-width: 100%; max-height: 100%; display: block; object-fit: contain;">
             </div>
             <div style="display: flex; gap: 15px; margin-top: 30px; width: 90%; max-width: 700px; justify-content: flex-end; font-family: 'Inter', sans-serif;">
                 <button onclick="App.closeUnitCropper()" style="padding: 14px 24px; border-radius: 12px; background: rgba(255,255,255,0.05); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); cursor: pointer; font-weight: bold; transition: 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">Cancelar</button>
-                <button onclick="App.confirmUnitCrop('${type}')" style="padding: 14px 24px; border-radius: 12px; background: #38bdf8; color: #0f172a; border: none; cursor: pointer; font-weight: 900; transition: 0.2s; box-shadow: 0 4px 15px rgba(56, 189, 248, 0.4);" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">✔️ Cortar e Aplicar</button>
+                <button onclick="App.confirmUnitCrop('${safeType}')" style="padding: 14px 24px; border-radius: 12px; background: #38bdf8; color: #0f172a; border: none; cursor: pointer; font-weight: 900; transition: 0.2s; box-shadow: 0 4px 15px rgba(56, 189, 248, 0.4);" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">✔️ Cortar e Aplicar</button>
             </div>
         `;
         document.body.appendChild(studio);
@@ -23526,8 +24141,9 @@ setTimeout(() => {
         const imageElement = document.getElementById('unit-image-to-crop');
         
         const initCropper = () => {
+            if (typeof Cropper === 'undefined') return;
             unitCropperInstance = new Cropper(imageElement, {
-                aspectRatio: NaN, // Corte livre, logótipos têm vários formatos
+                aspectRatio: NaN,
                 viewMode: 1, 
                 background: false,
                 zoomable: true,
@@ -23538,52 +24154,77 @@ setTimeout(() => {
         if (typeof Cropper !== 'undefined') {
             initCropper();
         } else {
-            document.getElementById('cropper-js').onload = initCropper;
+            const cScript = document.getElementById('cropper-js');
+            const notifyOffline = () => {
+                const hint = document.getElementById('unit-cropper-hint');
+                if (hint) hint.textContent = 'Modo offline: editor de recorte indisponível. Clique em "Cortar e Aplicar" para usar a imagem redimensionada automaticamente.';
+            };
+            if (cScript) {
+                cScript.addEventListener('load', initCropper, { once: true });
+                cScript.addEventListener('error', notifyOffline, { once: true });
+            }
+            setTimeout(() => { if (!unitCropperInstance && typeof Cropper === 'undefined') notifyOffline(); }, 2500);
         }
     };
 
     App.closeUnitCropper = function() {
         if (unitCropperInstance) { unitCropperInstance.destroy(); unitCropperInstance = null; }
+        unitCropperRawFallback = null;
         const studio = document.getElementById('unit-cropper-modal');
         if (studio) studio.remove();
 
-        // Devolve o modal do editor
         const editorModal = document.getElementById('premium-unit-editor');
         if (editorModal) editorModal.style.display = 'flex';
     };
 
     App.confirmUnitCrop = function(type) {
-        if (!unitCropperInstance) return;
-        
-        // Pega a área cortada
-        const canvas = unitCropperInstance.getCroppedCanvas({
-            maxWidth: 600, // Limita o tamanho para não pesar o banco
-            maxHeight: 600,
-            imageSmoothingEnabled: true,
-            imageSmoothingQuality: 'high',
-        });
-        
-        // Salva como PNG para suportar fundos transparentes!
-        const croppedBase64 = canvas.toDataURL('image/png', 0.95);
-        
-        if (type === 'pref') {
-            App.tempPrefLogo = croppedBase64;
-        } else {
-            App.tempFarmLogo = croppedBase64;
+        const safeType = type === 'farm' ? 'farm' : 'pref';
+        const applyCropped = (dataUrl) => {
+            if (safeType === 'pref') App.tempPrefLogo = dataUrl;
+            else App.tempFarmLogo = dataUrl;
+            App.closeUnitCropper();
+            const dropzone = document.getElementById(`drop-${safeType}`);
+            const escD = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : String(v || ''));
+            if (dropzone) {
+                dropzone.innerHTML = `
+                    <img src="${escD(dataUrl)}" class="ue-preview-img">
+                    <div class="ue-img-overlay">
+                        <div class="ue-action-btn" onclick="event.stopPropagation(); App.triggerUnitUpload('${safeType}')">✏️ Alterar</div>
+                        <div class="ue-action-btn danger" onclick="event.stopPropagation(); App.clearUnitLogo('${safeType}')">🗑️</div>
+                    </div>
+                `;
+            }
+        };
+
+        if (unitCropperInstance) {
+            const canvas = unitCropperInstance.getCroppedCanvas({
+                maxWidth: 600,
+                maxHeight: 600,
+                imageSmoothingEnabled: true,
+                imageSmoothingQuality: 'high',
+            });
+            applyCropped(canvas.toDataURL('image/png', 0.95));
+            return;
         }
 
-        App.closeUnitCropper();
-        
-        // Atualiza a UI da Dropzone
-        const dropzone = document.getElementById(`drop-${type}`);
-        if (dropzone) {
-            dropzone.innerHTML = `
-                <img src="${croppedBase64}" class="ue-preview-img">
-                <div class="ue-img-overlay">
-                    <div class="ue-action-btn" onclick="event.stopPropagation(); App.triggerUnitUpload('${type}')">✏️ Alterar</div>
-                    <div class="ue-action-btn danger" onclick="event.stopPropagation(); App.clearUnitLogo('${type}')">🗑️</div>
-                </div>
-            `;
+        // Fallback offline quando CDN do Cropper.js está inacessível: redimensiona via canvas nativo
+        if (unitCropperRawFallback) {
+            const img = new Image();
+            img.onload = () => {
+                const maxDim = 600;
+                const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(img.width * scale));
+                canvas.height = Math.max(1, Math.round(img.height * scale));
+                const ctx = canvas.getContext('2d');
+                if (ctx) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                applyCropped(canvas.toDataURL('image/png', 0.92));
+            };
+            img.onerror = () => {
+                if (App.showNotification) App.showNotification('Não foi possível processar a imagem.', 'error');
+                App.closeUnitCropper();
+            };
+            img.src = unitCropperRawFallback;
         }
     };
 
@@ -23714,6 +24355,7 @@ setTimeout(() => {
     window.addEventListener('storage', (e) => {
         if (e.key === 'cerebrum_active_unit_id' || e.key === 'cerebrum_global_units_db') syncUnitLogosNow();
     });
+    window.addEventListener('prescript:unit-change', syncUnitLogosNow);
     window.addEventListener('prescript:unitchange', syncUnitLogosNow);
     setTimeout(syncUnitLogosNow, 600);
 
@@ -23766,15 +24408,15 @@ setTimeout(() => {
         document.head.appendChild(style);
     }
 
-    // Filtro de Abreviações e Marcas Comerciais (com controle por configuração)
+    // Filtro unificado de Abreviações e Marcas Comerciais -> DCB (fonte única sincronizada com lote-pro.js)
     const ultimateExpandMed = function(name) { 
         if (!name) return ""; 
         let n = name.trim().toUpperCase(); 
         const allowTradenames = localStorage.getItem('cerebrum_lote_tradename_convert') !== 'false';
         
-        // Abreviações médicas essenciais (sempre expandidas para segurança clínica)
+        // Abreviações médicas essenciais (sempre expandidas para segurança clínica -> DCB oficial)
         const abbrevDict = [ 
-            { rx: /\b(H\.?\s*DEC(ANOATO)?)\b/g, full: "HALDOL DECANOATO" }, 
+            { rx: /\b(H\.?\s*DEC(ANOATO)?)\b/g, full: "HALOPERIDOL DECANOATO" }, 
             { rx: /\bCBZ\b/g, full: "CARBAMAZEPINA" }, 
             { rx: /\bCZP\b/g, full: "CLONAZEPAM" }, 
             { rx: /\bDZP\b/g, full: "DIAZEPAM" }, 
@@ -23784,45 +24426,84 @@ setTimeout(() => {
             { rx: /\bDUAL\b/g, full: "DULOXETINA" }, 
             { rx: /\bCL[OÔ]\b/g, full: "CLOMIPRAMINA" }, 
             { rx: /\bAMI?TRIL\b/g, full: "AMITRIPTILINA" },
+            { rx: /\bHCTZ\b/g, full: "HIDROCLOROTIAZIDA" },
+            { rx: /\bAAS\b/g, full: "ÁCIDO ACETILSALICÍLICO" },
             { rx: /(?<!CARBONATO DE )\bL[IÍ]TIO\b/g, full: "CARBONATO DE LÍTIO" }
         ];
         for (let d of abbrevDict) { n = n.replace(d.rx, d.full); } 
         
-        // Conversão automática de marcas comerciais para DCB (ativa conforme configuração)
+        // Conversão automática de marcas comerciais para DCB (ordenadas do termo mais longo para o mais curto)
         if (allowTradenames) {
             const brandDict = [
-                { rx: /\bRIVOTRIL\b/g, full: "CLONAZEPAM" }, 
-                { rx: /\bGARDENAL\b/g, full: "FENOBARBITAL" }, 
-                { rx: /\bHALDOL\b/g, full: "HALOPERIDOL" }, 
-                { rx: /\bFENERGAN\b/g, full: "PROMETAZINA" }, 
-                { rx: /\bDEPAK[EO]T?E?\b/g, full: "VALPROATO DE SÓDIO" }, 
-                { rx: /\bTEGRETOL\b/g, full: "CARBAMAZEPINA" }, 
-                { rx: /\bAMPLICTIL\b/g, full: "CLORPROMAZINA" }, 
-                { rx: /\bNEULEPTIL\b/g, full: "PERICIAZINA" }, 
-                { rx: /\bPROZAC\b/g, full: "FLUOXETINA" }, 
-                { rx: /\bDAFORIN\b/g, full: "FLUOXETINA" }, 
-                { rx: /\bSEROQUEL\b/g, full: "QUETIAPINA" }, 
-                { rx: /\bZYPREXA\b/g, full: "OLANZAPINA" }, 
-                { rx: /\bLEPONEX\b/g, full: "CLOZAPINA" }, 
-                { rx: /\bARISTAB\b/g, full: "ARIPIPRAZOL" }, 
-                { rx: /\bPATZ\b/g, full: "ZOLPIDEM" }, 
-                { rx: /\bSTILNOX\b/g, full: "ZOLPIDEM" },
-                { rx: /\bLEXAPRO\b/g, full: "ESCITALOPRAM" },
+                { rx: /\bHALDOL\s+DECANOATO\b/g, full: "HALOPERIDOL DECANOATO" },
+                { rx: /\bCLOPIXOL\s+DECANOATO\b/g, full: "ZUCLOPENTIXOL DECANOATO" },
+                { rx: /\bRIVOTRIL\b/g, full: "CLONAZEPAM" },
+                { rx: /\bGARDENAL\b/g, full: "FENOBARBITAL" },
+                { rx: /\bHALDOL\b/g, full: "HALOPERIDOL" },
+                { rx: /\bCLOPIXOL\b/g, full: "ZUCLOPENTIXOL" },
+                { rx: /\bFENERGAN\b/g, full: "PROMETAZINA" },
+                { rx: /\bDEPAKOTE\b/g, full: "DIVALPROATO DE SÓDIO" },
+                { rx: /\bDEPAKENE\b/g, full: "VALPROATO DE SÓDIO" },
+                { rx: /\bTEGRETOL\b/g, full: "CARBAMAZEPINA" },
+                { rx: /\bTRILEPTAL\b/g, full: "OXCARBAZEPINA" },
+                { rx: /\bLAMICTAL\b/g, full: "LAMOTRIGINA" },
+                { rx: /\bTOPAMAX\b/g, full: "TOPIRAMATO" },
+                { rx: /\bKEPPRA\b/g, full: "LEVETIRACETAM" },
+                { rx: /\bHIDANTAL\b/g, full: "FENITOÍNA" },
+                { rx: /\bLYRICA\b/g, full: "PREGABALINA" },
+                { rx: /\bNEURONTIN\b/g, full: "GABAPENTINA" },
+                { rx: /\bCARBOL[IÍ]TIO\b|\bCARBOLITIUM\b/g, full: "CARBONATO DE LÍTIO" },
+                { rx: /\bAMPLICTIL\b/g, full: "CLORPROMAZINA" },
+                { rx: /\bNEULEPTIL\b/g, full: "PERICIAZINA" },
+                { rx: /\bNEOZINE\b/g, full: "LEVOMEPROMAZINA" },
+                { rx: /\bPIPORTIL\b/g, full: "PIPAMPERONA" },
+                { rx: /\bRISPERDAL\b/g, full: "RISPERIDONA" },
+                { rx: /\bSEROQUEL\b/g, full: "QUETIAPINA" },
+                { rx: /\bZYPREXA\b/g, full: "OLANZAPINA" },
+                { rx: /\bLEPONEX\b/g, full: "CLOZAPINA" },
+                { rx: /\bARISTAB\b|\bABILIFY\b/g, full: "ARIPIPRAZOL" },
+                { rx: /\bINVEGA\b/g, full: "PALIPERIDONA" },
+                { rx: /\bGEODON\b/g, full: "ZIPRASIDONA" },
+                { rx: /\bLATUDA\b/g, full: "LURASIDONA" },
+                { rx: /\bPROZAC\b|\bDAFORIN\b/g, full: "FLUOXETINA" },
+                { rx: /\bZOLOFT\b|\bASSERT\b/g, full: "SERTRALINA" },
+                { rx: /\bLEXAPRO\b|\bEXODUS\b|\bRECONTER\b/g, full: "ESCITALOPRAM" },
+                { rx: /\bCIPRAMIL\b/g, full: "CITALOPRAM" },
+                { rx: /\bCEBRILIN\b|\bAROPAX\b/g, full: "PAROXETINA" },
+                { rx: /\bEFEXOR\b/g, full: "VENLAFAXINA" },
+                { rx: /\bPRISTIQ\b/g, full: "DESVENLAFAXINA" },
+                { rx: /\bCYMBALTA\b|\bVELIJA\b/g, full: "DULOXETINA" },
+                { rx: /\bWELLBUTRIN\b|\bZETRON\b|\bBUP\b/g, full: "BUPROPIONA" },
+                { rx: /\bDONAREN\b/g, full: "TRAZODONA" },
+                { rx: /\bREMERON\b/g, full: "MIRTAZAPINA" },
+                { rx: /\bTRYPTANOL\b/g, full: "AMITRIPTILINA" },
+                { rx: /\bTOFRANIL\b/g, full: "IMIPRAMINA" },
+                { rx: /\bANAFRANIL\b/g, full: "CLOMIPRAMINA" },
+                { rx: /\bPAMELOR\b/g, full: "NORTRIPTILINA" },
+                { rx: /\bBRINTELLIX\b/g, full: "VORTIOXETINA" },
+                { rx: /\bPATZ\b|\bSTILNOX\b|\bNOCTIDEM\b/g, full: "ZOLPIDEM" },
                 { rx: /\bFRONTAL\b/g, full: "ALPRAZOLAM" },
                 { rx: /\bVALIUM\b/g, full: "DIAZEPAM" },
                 { rx: /\bLEXOTAN\b/g, full: "BROMAZEPAM" },
                 { rx: /\bLORAX\b/g, full: "LORAZEPAM" },
                 { rx: /\bROHYPNOL\b/g, full: "FLUNITRAZEPAM" },
                 { rx: /\bDORMONID\b/g, full: "MIDAZOLAM" },
-                { rx: /\bNEOZINE\b/g, full: "LEVOMEPROMAZINA" },
-                { rx: /\bRISPERDAL\b/g, full: "RISPERIDONA" },
-                { rx: /\bZOLOFT\b/g, full: "SERTRALINA" },
-                { rx: /\bCYMBALTA\b/g, full: "DULOXETINA" },
-                { rx: /\bANAFRANIL\b/g, full: "CLOMIPRAMINA" },
-                { rx: /\bEFEXOR\b/g, full: "VENLAFAXINA" },
-                { rx: /\bPRISTIQ\b/g, full: "DESVENLAFAXINA" },
-                { rx: /\bEXODUS\b/g, full: "ESCITALOPRAM" },
-                { rx: /\bRECONTER\b/g, full: "ESCITALOPRAM" }
+                { rx: /\bAKINETON\b/g, full: "BIPERIDENO" },
+                { rx: /\bARTANE\b/g, full: "TRIEXIFENIDIL" },
+                { rx: /\bRITALINA\b|\bCONCERTA\b/g, full: "METILFENIDATO" },
+                { rx: /\bVENVANSE\b/g, full: "DIMESILATO DE LISDEXANFETAMINA" },
+                { rx: /\bATENTAH\b/g, full: "ATOMOXETINA" },
+                { rx: /\bNOVALGINA\b/g, full: "DIPIRONA SÓDICA" },
+                { rx: /\bTYLENOL\b/g, full: "PARACETAMOL" },
+                { rx: /\bVOLTAREN\b/g, full: "DICLOFENACO SÓDICO" },
+                { rx: /\bCATAFLAM\b/g, full: "DICLOFENACO POTÁSSICO" },
+                { rx: /\bBUSCOPAN\b/g, full: "ESCOPOLAMINA" },
+                { rx: /\bPLASIL\b/g, full: "METOCLOPRAMIDA" },
+                { rx: /\bDRAMIN\b/g, full: "DIMENIDRINATO" },
+                { rx: /\bVONAU\b/g, full: "ONDANSETRONA" },
+                { rx: /\bLASIX\b/g, full: "FUROSEMIDA" },
+                { rx: /\bALDACTONE\b/g, full: "ESPIRONOLACTONA" },
+                { rx: /\bBENZETACIL\b/g, full: "BENZILPENICILINA BENZATINA" }
             ];
             for (let d of brandDict) { n = n.replace(d.rx, d.full); }
         }
@@ -24099,7 +24780,7 @@ setTimeout(() => {
                                 ${esc(cleanUsage)}
                             </span>
                         </div>
-                        <span class="poso-text" style="font-size: ${S(fPoso)} !important; display:block; margin-top: ${S(3)}; margin-bottom: 0 !important; line-height:${lHeight};">${esc(posoToRender)}</span>
+                        <span class="poso-text" style="font-size: ${S(fPoso)} !important; display:block; margin-top: ${S(3)}; margin-bottom: 0 !important; line-height:${lHeight};">${esc(posoToRender.replace(/<br\s*\/?>/gi, '\n')).replace(/\n/g, '<br>')}</span>
                     </div>${groupBottomHtml}`;
         }).join('');
 
@@ -24111,7 +24792,15 @@ setTimeout(() => {
         const safeSig = this.config && this.config.signature && window.PrescriptSanitize
             ? window.PrescriptSanitize.safeUrl(this.config.signature, { allowDataImage: true })
             : (this.config && this.config.signature ? this.config.signature : '');
-        const signatureHtml = safeSig ? `<img src="${escRx(safeSig)}" class="print-signature-img" style="position: absolute; bottom: 35px; left: 50%; transform: translateX(-50%); max-height: 45px; max-width: 160px; object-fit: contain; mix-blend-mode: multiply; z-index: 5; pointer-events: none;">` : '';
+        const sigSizeCfg = Math.max(40, Math.min(140, parseInt(localStorage.getItem('cerebrum_sig_size'), 10) || 80));
+        const sigHeightPx = Math.round(sigSizeCfg * 0.62);
+        const sigMaxW = Math.round(sigSizeCfg * 2.1);
+        const sigOpacityCfg = Math.max(30, Math.min(100, parseInt(localStorage.getItem('cerebrum_sig_opacity'), 10) || 95)) / 100;
+        const sigAlignCfg = localStorage.getItem('cerebrum_sig_align') || 'center';
+        const sigPosCss = sigAlignCfg === 'left'
+            ? 'left: 14%; transform: none;'
+            : (sigAlignCfg === 'right' ? 'right: 14%; left: auto; transform: none;' : 'left: 50%; transform: translateX(-50%);');
+        const signatureHtml = safeSig ? `<img src="${escRx(safeSig)}" class="print-signature-img" style="position: absolute; bottom: 30px; ${sigPosCss} max-height: ${sigHeightPx}px; max-width: ${sigMaxW}px; opacity: ${sigOpacityCfg}; object-fit: contain; mix-blend-mode: multiply; z-index: 5; pointer-events: none;">` : '';
         
         const safeTitle = (this.config && this.config.title) ? escRx(this.config.title) : '';
         const safeSub = (this.config && this.config.sub) ? `<br>${escRx(this.config.sub)}` : '';
@@ -24203,13 +24892,31 @@ setTimeout(() => {
         fPoso *= userFontScale;
         
         var recipeContent = items.map(function(item, i) { 
-            var qty6Months = 0, unitType = "comprimidos"; 
-            if (item.data && item.data.type === 'INJECT') { 
-                qty6Months = Math.ceil((180 / (item.data.t || 30)) * (item.data.m || 1)); 
-                unitType = "ampolas"; 
-            } else if (item.data) { 
-                qty6Months = Math.ceil(((parseFloat(item.data.m)||0) + (parseFloat(item.data.t)||0) + (parseFloat(item.data.n)||0)) * 180); 
-            } 
+            var qty6Months = 0, unitType = "comprimidos";
+            var d = item.data || {};
+            if (d.type === 'INJECT' || d.intervalDays) {
+                unitType = "ampolas";
+            } else if (d.type === 'LIQUID' || d.type === 'GTS') {
+                unitType = "gotas";
+            } else if (d.type === 'ML') {
+                unitType = "ml";
+            }
+            if (Array.isArray(item.monthlyQtys) && item.monthlyQtys.length === 6) {
+                qty6Months = item.monthlyQtys.reduce(function(acc, v) { return acc + (parseInt(v, 10) || 0); }, 0);
+            } else if (d.type === 'INJECT' || d.intervalDays) { 
+                var daysInv = parseFloat(d.intervalDays || d.t) || 30;
+                qty6Months = Math.max(1, Math.ceil((180 / daysInv) * (parseFloat(d.m) || 1))); 
+            } else if (Array.isArray(d.q4) && d.q4.length > 0) {
+                var sumQ4 = d.q4.reduce(function(acc, v) { return acc + (parseFloat(String(v).replace(',', '.')) || 0); }, 0);
+                qty6Months = Math.max(1, Math.ceil(sumQ4 * 180));
+            } else if (Number.isFinite(parseFloat(d.freq)) && parseFloat(d.freq) > 0 && parseFloat(d.freq) <= 24) {
+                qty6Months = Math.max(1, Math.ceil(((24 / parseFloat(d.freq)) * (parseFloat(d.m) || 1)) * 180));
+            } else if (typeof d.dailyDose === 'number' && Number.isFinite(d.dailyDose) && d.dailyDose > 0) {
+                qty6Months = Math.max(1, Math.ceil(d.dailyDose * 180));
+            } else { 
+                qty6Months = Math.max(1, Math.ceil(((parseFloat(d.m)||0) + (parseFloat(d.t)||0) + (parseFloat(d.n)||0)) * 180)); 
+            }
+            var cleanPoso6m = String(item.poso || '').trim().replace(/^Uso:\s*/i, '');
             
             var safeUsageLME = (qty6Months + ' ' + unitType).replace(/ /g, '&nbsp;');
 
@@ -24230,14 +24937,20 @@ setTimeout(() => {
                                 safeUsageLME + 
                             '</span>' +
                         '</div>' +
-                        '<span class="poso-text" style="display:block; margin-top:3px; font-size:10px;">Uso: ' + esc6m(item.poso) + ' (Qtd para 6 meses)</span>' +
+                        '<span class="poso-text" style="display:block; margin-top:3px; font-size:10px;">Uso: ' + esc6m(cleanPoso6m) + ' (Qtd para 6 meses)</span>' +
                     '</div>'; 
         }).join(''); 
         
         var esc6mTop = function(v) { return window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')); };
         var safeName = esc6mTop((this.lmeData && this.lmeData.patientName) ? this.lmeData.patientName : ((this.DOM.patientInput ? this.DOM.patientInput.value : "").toUpperCase()));
         var safeSig6m = this.config && this.config.signature && window.PrescriptSanitize ? window.PrescriptSanitize.safeUrl(this.config.signature, { allowDataImage: true }) : (this.config && this.config.signature ? this.config.signature : '');
-        var signatureHtml = safeSig6m ? '<img src="' + esc6mTop(safeSig6m) + '" style="position: absolute; bottom: 35px; left: 50%; transform: translateX(-50%); max-height: 45px; max-width: 160px; object-fit: contain; mix-blend-mode: multiply; z-index: 5; pointer-events: none;">' : '';
+        var sigSize6m = Math.max(40, Math.min(140, parseInt(localStorage.getItem('cerebrum_sig_size'), 10) || 80));
+        var sigH6m = Math.round(sigSize6m * 0.62);
+        var sigW6m = Math.round(sigSize6m * 2.1);
+        var sigOp6m = Math.max(30, Math.min(100, parseInt(localStorage.getItem('cerebrum_sig_opacity'), 10) || 95)) / 100;
+        var sigAl6m = localStorage.getItem('cerebrum_sig_align') || 'center';
+        var sigPos6m = sigAl6m === 'left' ? 'left: 14%; transform: none;' : (sigAl6m === 'right' ? 'right: 14%; left: auto; transform: none;' : 'left: 50%; transform: translateX(-50%);');
+        var signatureHtml = safeSig6m ? '<img src="' + esc6mTop(safeSig6m) + '" style="position: absolute; bottom: 30px; ' + sigPos6m + ' max-height: ' + sigH6m + 'px; max-width: ' + sigW6m + 'px; opacity: ' + sigOp6m + '; object-fit: contain; mix-blend-mode: multiply; z-index: 5; pointer-events: none;">' : '';
         
         const safeTitle = this.config && this.config.title ? esc6mTop(this.config.title) : '';
         const safeSub = this.config && this.config.sub ? '<br>' + esc6mTop(this.config.sub) : '';
@@ -24278,17 +24991,19 @@ setTimeout(() => {
     };
 
     // 💎 ESTÉTICA CLEAN DA FOLHA DE EXAMES 💎
-    const masterExams = function(pageIndex) {
+    const masterExams = function(pageIndex, showDate) {
         if (!this.selectedExams || this.selectedExams.size === 0) return;
 
         const isHidden = pageIndex !== this.currentPage ? 'hidden' : '';
+        const shouldShowDate = showDate !== undefined ? Boolean(showDate) : (this.pageDateStates && this.pageDateStates[pageIndex] !== undefined ? Boolean(this.pageDateStates[pageIndex]) : true);
+        const dateVisClass = shouldShowDate ? '' : 'invisible';
 
         const dateRaw = new Date();
         const monthName = dateRaw.toLocaleDateString('pt-BR', {month: 'long'});
         const monthCap = monthName.charAt(0).toUpperCase() + monthName.slice(1);
         const city = this.config && this.config.city ? this.config.city : "Feira de Santana";
-        const dataExtenso = `${city}, ${dateRaw.getDate()} de ${monthCap} de ${dateRaw.getFullYear()}`;
         const escEx = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (App.escapeHtml ? App.escapeHtml(v) : String(v ?? '')));
+        const dataExtenso = escEx(`${city}, ${dateRaw.getDate()} de ${monthCap} de ${dateRaw.getFullYear()}`);
         const safeName = escEx((this.DOM.patientInput ? this.DOM.patientInput.value : "").toUpperCase());
 
         const examsHtml = Array.from(this.selectedExams).map(ex => `<li style="margin-bottom: 8px;">${escEx(ex)}</li>`).join('');
@@ -24337,7 +25052,7 @@ setTimeout(() => {
             </div>
 
             <div style="flex-shrink: 0; margin-top: 40px; margin-bottom: 20px;">
-                <div style="text-align: right; font-size: 12pt; margin-bottom: 40px;">${dataExtenso}</div>
+                <div class="${dateVisClass}" style="text-align: right; font-size: 12pt; margin-bottom: 40px;">${dataExtenso}</div>
                 <div style="text-align: center; font-size: 12pt; position: relative;">
                     ${signatureHtml}
                     <div style="width: 10cm; border-top: 1px solid #000; margin: 0 auto 5px;"></div>
@@ -24391,23 +25106,52 @@ setTimeout(() => {
                 medRows += `<div class="ward-item-text" style="position: absolute; top: ${y}%; left: 6.8%; width: 85%; display: flex; align-items: center; white-space: normal !important;"><span style="font-size: ${fMedSos}px; font-weight: 800; color: #000; line-height: 1.1;">${sosText}</span></div>`;
             } else {
                 const isInject = (item.data && item.data.type === 'INJECT') || medName.match(/\b(INJ|INJET[AÁ]VEL|AMPOLA|DECANOATO)\b/i);
+                const isCustomPoso = Boolean(item.data && (item.data.type === 'CUSTOM_POSO' || item.data.isCustomPoso));
                 if (isInject) {
-                    const qty = parseFloat(item.data?.m) || 0;
-                    const days = parseFloat(item.data?.t) || 0;
+                    const qty = parseFloat(item.data?.m) || 1;
+                    const days = parseFloat(item.data?.intervalDays || item.data?.t) || 0;
+                    const freqInj = parseFloat(item.data?.freq) || 0;
                     const ampLabel = qty > 1 ? "AMPOLAS" : "AMPOLA";
                     let via = "INTRAMUSCULAR";
                     if (medName.match(/\bIV\b|\bEV\b|\bINTRAVENOSA\b/i)) via = "INTRAVENOSA";
                     else if (medName.match(/\bSC\b|\bSUBCUT[AÂ]NEA\b/i)) via = "SUBCUTÂNEA";
-                    const posoInject = `USO: ${formatNum(qty)} ${ampLabel} POR VIA ${via} A CADA ${formatNum(days)} DIAS.`;
+                    let posoInject = '';
+                    if (days > 0) {
+                        posoInject = `USO: ${formatNum(qty)} ${ampLabel} POR VIA ${via} A CADA ${formatNum(days)} DIAS.`;
+                    } else if (freqInj > 0) {
+                        posoInject = `USO: ${formatNum(qty)} ${ampLabel} POR VIA ${via} A CADA ${freqInj}/${freqInj} HORAS.`;
+                    } else {
+                        posoInject = `USO: ${formatNum(qty)} ${ampLabel} POR VIA ${via} (DOSE ÚNICA / IMEDIATO).`;
+                    }
                     
                     let fMedInj = 11;
                     if (medName.length > 25) fMedInj = 9.5;
                     if (medName.length > 32) fMedInj = 8.5;
 
                     medRows += `<div class="ward-item-text" style="position: absolute; top: ${y}%; left: 6.8%; width: 44%; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; white-space: normal !important;"><span style="font-size: ${fMedInj}px; font-weight: 900; color: #000; line-height: 1.1; max-width: 100%; word-break: break-word;">${escW(medName)}</span><span style="font-size: 8px; font-weight: normal; color: #000; margin-top: 1px;">${escW(posoInject)}</span></div>`;
+                } else if (isCustomPoso && !(parseFloat(item.data?.m) > 0 || parseFloat(item.data?.t) > 0 || parseFloat(item.data?.n) > 0)) {
+                    const customDesc = String(item.data?.customPoso || item.poso || '').replace(/<br\s*\/?>/gi, ' ').replace(/^Uso:\s*/i, '').trim().toUpperCase();
+                    let fMedCust = 11;
+                    if (medName.length > 25) fMedCust = 9.5;
+                    medRows += `<div class="ward-item-text" style="position: absolute; top: ${y}%; left: 6.8%; width: 44%; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; white-space: normal !important;"><span style="font-size: ${fMedCust}px; font-weight: 900; color: #000; line-height: 1.1; max-width: 100%; word-break: break-word;">${escW(medName)}</span><span style="font-size: 8px; font-weight: normal; color: #000; margin-top: 1px;">${escW(customDesc)}</span></div>`;
                 } else {
-                    let m = formatNum(item.data?.m); let t = formatNum(item.data?.t); let n = formatNum(item.data?.n);
-                    let posoCompacta = `${m} &nbsp;&nbsp;-&nbsp;&nbsp; ${t} &nbsp;&nbsp;-&nbsp;&nbsp; ${n}`;
+                    const freqVal = parseFloat(item.data?.freq) || 0;
+                    let posoCompacta = '';
+                    if (Array.isArray(item.data?.q4) && item.data.q4.length === 4) {
+                        posoCompacta = item.data.q4.map(formatNum).join(' &nbsp;-&nbsp; ');
+                    } else if (freqVal === 12) {
+                        const d = formatNum(item.data?.m);
+                        posoCompacta = `${d} &nbsp;&nbsp;-&nbsp;&nbsp; 00 &nbsp;&nbsp;-&nbsp;&nbsp; ${d}`;
+                    } else if (freqVal === 8) {
+                        const d = formatNum(item.data?.m);
+                        posoCompacta = `${d} &nbsp;&nbsp;-&nbsp;&nbsp; ${d} &nbsp;&nbsp;-&nbsp;&nbsp; ${d}`;
+                    } else if (freqVal > 0) {
+                        const d = formatNum(item.data?.m);
+                        posoCompacta = `${d} (${freqVal}/${freqVal}H)`;
+                    } else {
+                        let m = formatNum(item.data?.m); let t = formatNum(item.data?.t); let n = formatNum(item.data?.n);
+                        posoCompacta = `${m} &nbsp;&nbsp;-&nbsp;&nbsp; ${t} &nbsp;&nbsp;-&nbsp;&nbsp; ${n}`;
+                    }
                     let fMedPill = 12;
                     if (medName.length > 22) fMedPill = 10.5;
                     if (medName.length > 30) fMedPill = 9.0;
@@ -24458,8 +25202,6 @@ setTimeout(() => {
                 this.pageDateStates = {}; 
                 const wardBtn = document.getElementById('btn-ward-sheet') || document.querySelector('[onclick*="toggleWard"]');
                 if (wardBtn) { wardBtn.classList.remove('active'); wardBtn.style.backgroundColor = ''; }
-                const patName = document.getElementById('patient-name'); if (patName) patName.value = '';
-                const prontInputs = document.querySelectorAll('.ward-prontuario-input'); prontInputs.forEach(inp => inp.value = '');
             }
             this._lastItemCount = currentCount; 
 
@@ -24590,6 +25332,7 @@ setTimeout(() => {
                 if (typeof App.applyEditorRules === 'function') App.applyEditorRules();
                 if (typeof App.applyFinalLockRules === 'function') App.applyFinalLockRules();
                 if (typeof App.applyCadeadoRules === 'function') App.applyCadeadoRules();
+                if (typeof App.__prescriptAfterRenderViaSync === 'function') App.__prescriptAfterRenderViaSync();
             }, 50);
         };
         // Exclusão e Desfazer sincronizam a prévia antes do próximo quadro do FLIP.
@@ -24612,6 +25355,7 @@ setTimeout(() => {
         }
     };
 
+    App.__vmaxLocked = true;
     lock('render', ultimateRender);
     lock('renderPrescriptionPage', masterPrescription);
     lock('renderSixMonthRecipe', masterSixMonth);
@@ -24897,6 +25641,44 @@ const __titanV4Timer = setInterval(() => {
     if (window.App.isTitanV4) { clearInterval(__titanV4Timer); return; }
     window.App.isTitanV4 = true;
     clearInterval(__titanV4Timer);
+
+    // Se VMAX 2.6 já está travado, instala apenas troca de página compatível com .a4-page/.hidden (sem CSS .a4-page-pro conflitante)
+    if (window.App.__vmaxLocked) {
+        window.App.goToPage = function(targetIndex) {
+            if (typeof this.syncDOMToItems === 'function') this.syncDOMToItems();
+            if (!this.DOM || !this.DOM.outputContainer) return;
+            const pages = Array.from(this.DOM.outputContainer.children);
+            if (pages.length === 0) return;
+            const newPage = Math.max(0, Math.min(targetIndex, pages.length - 1));
+            this.changePage(newPage - this.currentPage);
+        };
+        window.App.changePage = function(dir) {
+            if (typeof this.syncDOMToItems === 'function') this.syncDOMToItems();
+            if (!this.DOM || !this.DOM.outputContainer) return;
+            const pages = Array.from(this.DOM.outputContainer.children);
+            if (pages.length === 0) return;
+            this.currentPage = Math.max(0, Math.min(this.currentPage + dir, pages.length - 1));
+            pages.forEach((p, idx) => {
+                p.classList.toggle('hidden', idx !== this.currentPage);
+                p.classList.remove('page-inactive-pro');
+                p.style.display = '';
+            });
+            const navControls = document.getElementById('nav-controls');
+            if (navControls) navControls.classList.remove('hidden');
+            const pageInd = document.getElementById('page-indicator');
+            if (pageInd) pageInd.innerText = `Página ${this.currentPage + 1} de ${pages.length}`;
+            const prevPage = document.getElementById('prev-page');
+            if (prevPage) prevPage.disabled = this.currentPage === 0;
+            const nextPage = document.getElementById('next-page');
+            if (nextPage) nextPage.disabled = this.currentPage >= pages.length - 1;
+            if (this.DOM.dateCheck) this.DOM.dateCheck.checked = !!this.pageDateStates[this.currentPage];
+            if (window.PreviewZoom && typeof window.PreviewZoom.syncVisibleLayout === 'function') {
+                window.PreviewZoom.syncVisibleLayout(true);
+            }
+            if (window.updatePageNavPills) window.updatePageNavPills();
+        };
+        return;
+    }
 
     // 1. INJETA CSS DO BOTÃO 'X' E DA ILUSÃO ÓTICA ANTI-PISCAR
     const style = document.createElement('style');
@@ -25210,6 +25992,306 @@ setTimeout(() => {
     if (typeof App === 'undefined') return;
 
     // 1. MOTOR CANÔNICO UNIFICADO DE SALVAMENTO (Lote estrito + Manual + Superdosagem + OU + SOS + 0/0/0)
+    // =========================================================================
+    // MOTOR FARMACOTÉCNICO ÚNICO DE SOBREDOSAGEM (Fonte única de verdade)
+    // =========================================================================
+    const OVERDOSE_MAX_DOSES = [
+        { key: "CARBONATO DE LÍTIO", rx: /\b(CARBONATO\s+DE\s+LITIO|LITIO)\b/, max: 1800 },
+        { key: "METILFENIDATO", rx: /\b(METILFENIDATO|RITALINA|CONCERTA|ATTENZE|RAGIONE|FOQ)\b/, max: 80 },
+        { key: "LISDEXANFETAMINA", rx: /\b(LISDEXANFETAMINA|VENVANSE|JUNEVE|LYBERDIA)\b/, max: 70 },
+        // Bula oficial ANVISA Clonazepam 2,5 mg/mL: 25 gotas/mL = 0,1 mg/gota (20 gts = 2 mg; 200 gts = 20 mg)
+        { key: "CLONAZEPAM", rx: /\b(CLONAZEPAM|RIVOTRIL)\b/, max: 20, dropsPerMl: 25 },
+        { key: "DIAZEPAM", rx: /\b(DIAZEPAM|VALIUM)\b/, max: 40 },
+        { key: "ALPRAZOLAM", rx: /\b(ALPRAZOLAM|FRONTAL)\b/, max: 10 },
+        { key: "BROMAZEPAM", rx: /\b(BROMAZEPAM|LEXOTAN)\b/, max: 36 },
+        { key: "LORAZEPAM", rx: /\b(LORAZEPAM|LORAX)\b/, max: 10 },
+        { key: "FLUOXETINA", rx: /\b(FLUOXETINA|PROZAC|DAFORIN)\b/, max: 80, dropsPerMl: 20 },
+        { key: "SERTRALINA", rx: /\b(SERTRALINA|ZOLOFT)\b/, max: 200 },
+        { key: "ESCITALOPRAM", rx: /\b(ESCITALOPRAM|LEXAPRO|EXODUS)\b/, max: 20, dropsPerMl: 20 },
+        { key: "CITALOPRAM", rx: /\bCITALOPRAM\b/, max: 40 },
+        { key: "PAROXETINA", rx: /\bPAROXETINA\b/, max: 60 },
+        { key: "VENLAFAXINA", rx: /\bVENLAFAXINA\b/, max: 375 },
+        { key: "DESVENLAFAXINA", rx: /\bDESVENLAFAXINA\b/, max: 200 },
+        { key: "DULOXETINA", rx: /\bDULOXETINA\b/, max: 120 },
+        { key: "BUPROPIONA", rx: /\bBUPROPIONA\b/, max: 450 },
+        { key: "MIRTAZAPINA", rx: /\bMIRTAZAPINA\b/, max: 60 },
+        { key: "TRAZODONA", rx: /\bTRAZODONA\b/, max: 600 },
+        { key: "AMITRIPTILINA", rx: /\bAMITRIPTILINA\b/, max: 300 },
+        { key: "NORTRIPTILINA", rx: /\bNORTRIPTILINA\b/, max: 150 },
+        { key: "CLOMIPRAMINA", rx: /\bCLOMIPRAMINA\b/, max: 250 },
+        { key: "HALOPERIDOL", rx: /\bHALOPERIDOL\b(?!\s+DECANOATO)/, max: 30, dropsPerMl: 20 },
+        // Bula oficial ANVISA soluções 4% (40 mg/mL): 40 gotas/mL = 1 mg/gota
+        { key: "CLORPROMAZINA", rx: /\b(CLORPROMAZINA|AMPLICTIL)\b/, max: 1000, dropsPerMl: 40 },
+        { key: "LEVOMEPROMAZINA", rx: /\b(LEVOMEPROMAZINA|NEOZINE)\b/, max: 600, dropsPerMl: 40 },
+        { key: "PERICIAZINA", rx: /\b(PERICIAZINA|NEULEPTIL)\b/, max: 100, dropsPerMl: 40 },
+        { key: "QUETIAPINA", rx: /\bQUETIAPINA\b/, max: 800 },
+        { key: "RISPERIDONA", rx: /\bRISPERIDONA\b/, max: 16, dropsPerMl: 20 },
+        { key: "OLANZAPINA", rx: /\bOLANZAPINA\b/, max: 20 },
+        { key: "CLOZAPINA", rx: /\bCLOZAPINA\b/, max: 900 },
+        { key: "ARIPIPRAZOL", rx: /\bARIPIPRAZOL\b/, max: 30, dropsPerMl: 20 },
+        { key: "CARBAMAZEPINA", rx: /\b(CARBAMAZEPINA|TEGRETOL)\b/, max: 1600 },
+        { key: "VALPROATO DE SÓDIO", rx: /\b(VALPROATO|DIVALPROATO|DEPAKENE|DEPAKOTE)\b/, max: 3000 },
+        { key: "LAMOTRIGINA", rx: /\bLAMOTRIGINA\b/, max: 500 },
+        { key: "TOPIRAMATO", rx: /\bTOPIRAMATO\b/, max: 400 },
+        { key: "PREGABALINA", rx: /\bPREGABALINA\b/, max: 600 },
+        { key: "FENOBARBITAL", rx: /\b(FENOBARBITAL|GARDENAL)\b/, max: 400, dropsPerMl: 40 },
+        { key: "FENITOÍNA", rx: /\b(FENITOINA|HIDANTAL)\b/, max: 600 },
+        { key: "LEVETIRACETAM", rx: /\bLEVETIRACETAM\b/, max: 3000 },
+        { key: "BIPERIDENO", rx: /\b(BIPERIDENO|AKINETON)\b/, max: 16 },
+        { key: "PROMETAZINA", rx: /\b(PROMETAZINA|FENERGAN)\b/, max: 150 },
+        { key: "ZOLPIDEM", rx: /\bZOLPIDEM\b/, max: 10 },
+        { key: "ZOPICLONA", rx: /\bZOPICLONA\b/, max: 15 },
+        { key: "DIPIRONA", rx: /\bDIPIRONA\b/, max: 4000, dropsPerMl: 20 },
+        { key: "PARACETAMOL", rx: /\bPARACETAMOL\b/, max: 4000, dropsPerMl: 20 },
+        { key: "IBUPROFENO", rx: /\bIBUPROFENO\b/, max: 3200, dropsPerMl: 20 },
+        { key: "TRAMADOL", rx: /\b(TRAMADOL|TRAMAL)\b/, max: 400, dropsPerMl: 40 },
+        { key: "AMOXICILINA", rx: /\bAMOXICILINA\b/, max: 4000 }
+    ];
+
+    App.evaluateOverdose = function(medName, m, t, n, medType, extraMeta = {}) {
+        const rawStr = String(medName || '').trim();
+        if (!rawStr) return { exceeded: false, reason: 'empty' };
+        const normStr = rawStr.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+
+        const explicitUnit = String(extraMeta.unit || '').trim().toLowerCase();
+        const typeUpper = String(medType || '').trim().toUpperCase();
+
+        // Ignora formas não-sistêmicas/sem equivalência direta em mg/dia oral (UI, jato, colírio, creme/pomada, adesivo)
+        if (typeUpper === 'UI' || typeUpper === 'JATOS' || typeUpper === 'EYEDROP' || typeUpper === 'TOPICAL' || typeUpper === 'SPRAY') {
+            return { exceeded: false, reason: 'non-systemic-type' };
+        }
+        if (explicitUnit === 'ui' || explicitUnit === 'jato' || explicitUnit === 'aplicação' || explicitUnit === 'aplicacao') {
+            return { exceeded: false, reason: 'non-mg-unit' };
+        }
+        if (/\b\d+(?:[.,]\d+)?\s*(?:UI|U)\s*\/\s*ML\b/i.test(normStr) || /\b\d+(?:[.,]\d+)?\s*MG\s*\/\s*G\b/i.test(normStr) || /\b\d+(?:[.,]\d+)?\s*(?:MCG|UG)\s*\/\s*(?:H|24H|JATO|DOSE)\b/i.test(normStr)) {
+            return { exceeded: false, reason: 'non-oral-concentration' };
+        }
+        if (/\b(COLIRIO|POMADA|CREME|GEL\s+TOPICO|ADESIVO|SPRAY\s+NASAL)\b/.test(normStr)) {
+            return { exceeded: false, reason: 'topical-or-local' };
+        }
+        // Ignora microgramas puros (MCG/UG) para não confundir com MG
+        if (/\b\d+(?:[.,]\d+)?\s*(?:MCG|µG|UG)\b/i.test(rawStr) && !/\b\d+(?:[.,]\d+)?\s*(?:MG|G)\b/i.test(rawStr) && !/%/.test(rawStr)) {
+            return { exceeded: false, reason: 'mcg-only' };
+        }
+
+        const matchedRule = OVERDOSE_MAX_DOSES.find(rule => rule.rx.test(normStr));
+        if (!matchedRule) return { exceeded: false, reason: 'no-rule' };
+
+        const fmtD = (v) => {
+            const num = Number(v) || 0;
+            return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
+        };
+
+        // 1. Extração da concentração do princípio ativo correspondente (suporta associações X/Y, MG/ML, MG/5ML, G/2ML, %, MG, G)
+        let massMg = 0;
+        let mlDen = 1;
+        let isLiquidConc = false;
+        let presentation = '';
+
+        // Verifica associações com "+" e barra de concentração (ex.: AMOXICILINA + CLAVULANATO 400/57 MG/5ML ou 875/125 MG; ESCOPOLAMINA + DIPIRONA 4/500 MG/ML)
+        const comboSlashMatch = normStr.match(/(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)\s*(MG|G)(?:\s*\/\s*(\d+(?:[.,]\d+)?)?\s*ML)?\b/i);
+        const comboNames = normStr.split(/\d/)[0].split('+').map(s => s.trim()).filter(Boolean);
+        if (comboSlashMatch && comboNames.length >= 2) {
+            const matchIdx = comboNames.findIndex(part => matchedRule.rx.test(part));
+            const pickedRaw = (matchIdx === 1) ? comboSlashMatch[2] : comboSlashMatch[1];
+            const pickedUnit = comboSlashMatch[3].toUpperCase();
+            const parsedMass = parseFloat(pickedRaw.replace(',', '.'));
+            massMg = pickedUnit === 'G' ? parsedMass * 1000 : parsedMass;
+            const hasPerMl = /\/\s*(?:\d+(?:[.,]\d+)?)?\s*ML\b/i.test(comboSlashMatch[0]);
+            if (hasPerMl) {
+                isLiquidConc = true;
+                mlDen = comboSlashMatch[4] ? parseFloat(comboSlashMatch[4].replace(',', '.')) : 1;
+                if (!(mlDen > 0)) mlDen = 1;
+                presentation = `${fmtD(parsedMass)} ${pickedUnit.toLowerCase()}/${mlDen === 1 ? '' : fmtD(mlDen)}mL`;
+            } else {
+                presentation = `${fmtD(parsedMass)} ${pickedUnit.toLowerCase()}`;
+            }
+        } else {
+            // Para associações com "+" e concentrações individuais (ex.: DIHIDROERGOTAMINA 1 MG + PARACETAMOL 450 MG),
+            // isola o segmento correspondente ao princípio ativo antes de ler a concentração
+            let concTarget = normStr;
+            if (normStr.includes('+')) {
+                const plusSegs = normStr.split('+').map(s => s.trim()).filter(Boolean);
+                const matchedSeg = plusSegs.find(seg => matchedRule.rx.test(seg));
+                if (matchedSeg && /\d+(?:[.,]\d+)?\s*(?:MG|G|%)\b/i.test(matchedSeg)) {
+                    concTarget = matchedSeg;
+                }
+            }
+            const liquidMatch = concTarget.match(/(\d+(?:[.,]\d+)?)\s*(MG|G)\s*\/\s*(\d+(?:[.,]\d+)?)?\s*ML\b/i);
+            const pctMatch = concTarget.match(/(\d+(?:[.,]\d+)?)\s*%/);
+            const mgMatch = concTarget.match(/(\d+(?:[.,]\d+)?)\s*MG\b/i);
+            const gMatch = concTarget.match(/(\d+(?:[.,]\d+)?)\s*G\b/i);
+
+            if (liquidMatch) {
+                const rawVal = parseFloat(liquidMatch[1].replace(',', '.'));
+                const unitMass = liquidMatch[2].toUpperCase();
+                massMg = unitMass === 'G' ? rawVal * 1000 : rawVal;
+                mlDen = liquidMatch[3] ? parseFloat(liquidMatch[3].replace(',', '.')) : 1;
+                if (!(mlDen > 0)) mlDen = 1;
+                isLiquidConc = true;
+                presentation = `${fmtD(rawVal)} ${unitMass.toLowerCase()}/${mlDen === 1 ? '' : fmtD(mlDen)}mL`;
+            } else if (pctMatch) {
+                // Em soluções farmacêuticas (% p/v): 1% = 10 mg/mL, 4% = 40 mg/mL
+                const pctVal = parseFloat(pctMatch[1].replace(',', '.'));
+                massMg = pctVal * 10;
+                mlDen = 1;
+                isLiquidConc = true;
+                presentation = `${fmtD(pctVal)}% (${fmtD(massMg)} mg/mL)`;
+            } else if (mgMatch) {
+                const rawVal = parseFloat(mgMatch[1].replace(',', '.'));
+                massMg = rawVal;
+                presentation = `${fmtD(rawVal)} mg`;
+            } else if (gMatch) {
+                const rawVal = parseFloat(gMatch[1].replace(',', '.'));
+                massMg = rawVal * 1000;
+                presentation = `${fmtD(rawVal)} g`;
+            }
+        }
+
+        if (!(massMg > 0)) return { exceeded: false, reason: 'no-concentration' };
+
+        // 2. Determinação rigorosa da unidade real da dose (ampola vs mL vs gota vs sólido)
+        const inferredType = (typeUpper && typeUpper !== 'CUSTOM' && typeUpper !== 'CUSTOM_POSO')
+            ? typeUpper
+            : ((typeof this.getMedType === 'function') ? this.getMedType(rawStr) : 'PILL');
+
+        const isInjectable = (
+            inferredType === 'INJECT' ||
+            explicitUnit === 'ampola' ||
+            (/\b(INJETAVEL|INJET|DEPOT|AMPOLA|AMP|DECANOATO|PALMITATO)\b/.test(normStr))
+        ) && explicitUnit !== 'gota' && typeUpper !== 'GTS';
+
+        let doseMode = 'solid'; // 'solid' | 'drops' | 'ml' | 'ampola'
+        let mgPerUnit = massMg;
+        let dropsPerMl = matchedRule.dropsPerMl || 20;
+
+        if (isLiquidConc) {
+            const mgPerMl = massMg / mlDen;
+            const isExplicitMl = (explicitUnit === 'ml' || typeUpper === 'ML');
+            const isExplicitDrops = (explicitUnit === 'gota' || typeUpper === 'GTS');
+            const isMultiMlSuspension = (mlDen > 1 || /\b(XAROPE|SUSPENSAO|ELIXIR)\b/.test(normStr));
+
+            if (isInjectable && !isExplicitMl) {
+                // Ampola com volume total (ex.: DIAZEPAM 10 MG/2ML = 10 mg/ampola; DIPIRONA 1 G/2ML = 1000 mg/ampola)
+                doseMode = 'ampola';
+                mgPerUnit = massMg;
+            } else if (isExplicitMl || (isMultiMlSuspension && !isExplicitDrops)) {
+                // Medido em mL (explícito ou suspensão/xarope MG/5ML, MG/10ML, etc.)
+                doseMode = 'ml';
+                mgPerUnit = mgPerMl;
+            } else {
+                // Solução oral em gotas (MG/ML ou % não-injetável, sem unidade explícita em mL):
+                // SEMPRE converte gotas -> mL -> mg usando fator oficial ANVISA/Farmacopeia (jamais multiplica gota como mL!)
+                doseMode = 'drops';
+                mgPerUnit = mgPerMl / dropsPerMl;
+            }
+        } else if (isInjectable) {
+            doseMode = 'ampola';
+            mgPerUnit = massMg;
+        }
+
+        // 3. Quantidade diária total (intervalo em dias, intervalo em horas, 4 turnos ou M-T-N / ao dia / momento)
+        let dailyUnits = 0;
+        let scheduleKind = 'mtn';
+        const intervalDaysVal = parseFloat(extraMeta.intervalDays || 0);
+        const freqVal = Number(extraMeta.freq || 0);
+        const isSingleMoment = !!(extraMeta.doseUnica || extraMeta.momento);
+
+        if (intervalDaysVal > 0 || (doseMode === 'ampola' && !freqVal && !isSingleMoment && (parseFloat(t) || 0) > 0)) {
+            const qtd = parseFloat(m || 0);
+            const dias = intervalDaysVal > 0 ? intervalDaysVal : (parseFloat(t || 1) || 1);
+            dailyUnits = qtd / dias;
+            scheduleKind = 'intervalDays';
+        } else if (freqVal > 0) {
+            const perDose = parseFloat(m || 0);
+            dailyUnits = perDose * (24 / freqVal);
+            scheduleKind = 'freq';
+        } else if (Array.isArray(extraMeta.q4) && extraMeta.q4.length === 4) {
+            dailyUnits = extraMeta.q4.reduce((a, b) => a + (parseFloat(b) || 0), 0);
+            scheduleKind = 'q4';
+        } else {
+            dailyUnits = (parseFloat(m) || 0) + (parseFloat(t) || 0) + (parseFloat(n) || 0);
+            scheduleKind = extraMeta.aoDia ? 'aoDia' : (isSingleMoment ? 'momento' : 'mtn');
+        }
+
+        const dailyDose = Math.round((mgPerUnit * dailyUnits) * 100) / 100;
+        const exceeded = dailyDose > (matchedRule.max + 1e-6);
+
+        // 4. Memória de cálculo clínica transparente (exibida no alerta)
+        const unitShort = doseMode === 'drops' ? 'gotas' : (doseMode === 'ml' ? 'mL' : (doseMode === 'ampola' ? 'amp.' : 'comp.'));
+        const mgPerDropStr = `${fmtD(Math.round(mgPerUnit * 1000) / 1000)} mg/gota`;
+        const mgPerMlStr = `${fmtD(Math.round((massMg / mlDen) * 100) / 100)} mg/mL`;
+        let calcSummary = '';
+
+        if (scheduleKind === 'intervalDays') {
+            const qtd = parseFloat(m || 0);
+            const dias = intervalDaysVal > 0 ? intervalDaysVal : (parseFloat(t || 1) || 1);
+            const perUnitLabel = doseMode === 'ampola' ? `${fmtD(massMg)} mg/amp.` : presentation;
+            calcSummary = `${fmtD(qtd)} ${unitShort} × ${perUnitLabel} a cada ${fmtD(dias)} ${dias === 1 ? 'dia' : 'dias'}`;
+        } else if (scheduleKind === 'freq') {
+            const perDose = parseFloat(m || 0);
+            const totalUnits = Math.round(dailyUnits * 100) / 100;
+            const freqTag = `${extraMeta.ate ? 'até ' : ''}${fmtD(perDose)} a cada ${freqVal}h`;
+            if (doseMode === 'drops') {
+                calcSummary = `${fmtD(totalUnits)} gotas × ${mgPerDropStr} (${freqTag} · ${dropsPerMl} gts/mL)`;
+            } else if (doseMode === 'ml') {
+                calcSummary = `${fmtD(totalUnits)} mL × ${mgPerMlStr}/dia (${freqTag})`;
+            } else {
+                calcSummary = `${fmtD(totalUnits)} ${unitShort} × ${presentation}/dia (${freqTag})`;
+            }
+        } else if (scheduleKind === 'q4') {
+            const totalUnits = Math.round(dailyUnits * 100) / 100;
+            const turns = extraMeta.q4.map(fmtD).join('-');
+            if (doseMode === 'drops') {
+                calcSummary = `${fmtD(totalUnits)} gotas × ${mgPerDropStr} (${turns} · ${dropsPerMl} gts/mL)`;
+            } else if (doseMode === 'ml') {
+                calcSummary = `${fmtD(totalUnits)} mL × ${mgPerMlStr}/dia (${turns})`;
+            } else {
+                calcSummary = `${fmtD(totalUnits)} ${unitShort} × ${presentation}/dia (${turns})`;
+            }
+        } else {
+            const mv = parseFloat(m) || 0, tv = parseFloat(t) || 0, nv = parseFloat(n) || 0;
+            const totalUnits = Math.round(dailyUnits * 100) / 100;
+            const turns = `${fmtD(mv)}-${fmtD(tv)}-${fmtD(nv)}`;
+            const ctxSuffix = scheduleKind === 'aoDia' ? 'ao dia' : (scheduleKind === 'momento' ? 'dose única' : turns);
+            if (doseMode === 'drops') {
+                calcSummary = `${fmtD(totalUnits)} gotas × ${mgPerDropStr} (${ctxSuffix} · ${dropsPerMl} gts/mL)`;
+            } else if (doseMode === 'ml') {
+                calcSummary = `${fmtD(totalUnits)} mL × ${mgPerMlStr}/dia (${ctxSuffix})`;
+            } else if (doseMode === 'ampola') {
+                calcSummary = `${fmtD(totalUnits)} amp. × ${fmtD(massMg)} mg/amp. (${ctxSuffix})`;
+            } else {
+                calcSummary = `${fmtD(totalUnits)} ${unitShort} × ${presentation}/dia (${ctxSuffix})`;
+            }
+        }
+
+        return {
+            exceeded,
+            medKey: matchedRule.key,
+            dailyDose,
+            maxDose: matchedRule.max,
+            doseMode,
+            mgPerUnit,
+            dropsPerMl: doseMode === 'drops' ? dropsPerMl : null,
+            presentation,
+            calcSummary,
+            fullName: rawStr
+        };
+    };
+
+    App.checkOverdose = async function(medName, m, t, n, medType, extraMeta = {}) {
+        if (typeof this.showOverdoseWarning !== 'function') return true;
+        const evalRes = this.evaluateOverdose(medName, m, t, n, medType, extraMeta);
+        if (evalRes && evalRes.exceeded) {
+            return await this.showOverdoseWarning(evalRes.medKey, evalRes.dailyDose, evalRes.maxDose, {
+                fullName: evalRes.fullName,
+                presentation: evalRes.presentation,
+                calcSummary: evalRes.calcSummary
+            });
+        }
+        return true;
+    };
+
     App.handleSave = async function() {
         if(!this.DOM.patientInput || !this.DOM.patientInput.value.trim()) { 
             if(this.showNotification) this.showNotification("⚠️ Por favor, preencha o nome do paciente primeiro.", "warning"); 
@@ -25217,51 +26299,60 @@ setTimeout(() => {
             return; 
         }
         
-        const usageText = (this.DOM.packType && this.DOM.packType.value === "Uso contínuo") ? "CONTÍNUO" : `${this.DOM.packQty ? this.DOM.packQty.value : 0} ${this.DOM.packType ? this.DOM.packType.value : ''}`;
+        const isLoteMode = !!(this.DOM.modeFast && this.DOM.modeFast.checked && this.editingIndex === -1 && this.DOM.fastInput);
+        // Em Modo Lote o seletor Embalagem fica oculto: usa sempre "Uso contínuo" limpo (sem herdar valor oculto do Modo Padrão)
+        const usageText = isLoteMode
+            ? "Uso contínuo"
+            : ((this.DOM.packType && this.DOM.packType.value === "Uso contínuo")
+                ? "Uso contínuo"
+                : `${this.DOM.packQty ? this.DOM.packQty.value : 0} ${this.DOM.packType ? this.DOM.packType.value : ''}`);
 
         const checkOverdose = async (medName, m, t, n, medType, extraMeta = {}) => {
-            if (typeof this.showOverdoseWarning !== 'function') return true;
-            const concMatch = String(medName || '').match(/(\d+(?:[\.,]\d+)?)\s*MG\b/i);
-            if (!concMatch) return true;
-            const mgPerUnit = parseFloat(concMatch[1].replace(',', '.'));
-            if (!(mgPerUnit > 0)) return true;
-            let dailyDose = 0;
-            if (medType === "INJECT" || extraMeta.intervalDays) {
-                const qtd = parseFloat(m || 0);
-                const dias = parseFloat(extraMeta.intervalDays || t || 1) || 1;
-                dailyDose = (mgPerUnit * qtd) / dias;
-            } else if (extraMeta.freq && Number(extraMeta.freq) > 0) {
-                dailyDose = mgPerUnit * (parseFloat(m || 0) * (24 / Number(extraMeta.freq)));
-            } else if (Array.isArray(extraMeta.q4) && extraMeta.q4.length === 4) {
-                dailyDose = mgPerUnit * extraMeta.q4.reduce((a, b) => a + (parseFloat(b) || 0), 0);
-            } else {
-                dailyDose = mgPerUnit * ((parseFloat(m) || 0) + (parseFloat(t) || 0) + (parseFloat(n) || 0));
-            }
-            dailyDose = Math.round(dailyDose * 100) / 100;
-            const baseName = String(medName).split(' ')[0].toUpperCase();
-            const maxDoses = {
-                "CLONAZEPAM": 20, "DIAZEPAM": 40, "FLUOXETINA": 80, "SERTRALINA": 200, "ESCITALOPRAM": 20, "CITALOPRAM": 40,
-                "HALOPERIDOL": 30, "QUETIAPINA": 800, "RISPERIDONA": 16, "OLANZAPINA": 20, "AMITRIPTILINA": 300, "LITIO": 1800,
-                "CARBAMAZEPINA": 1600, "ZOLPIDEM": 10, "DIPIRONA": 4000, "PARACETAMOL": 4000, "IBUPROFENO": 3200, "AMOXICILINA": 4000,
-                "RITALINA": 80, "VENVANSE": 70
-            };
-            if (maxDoses[baseName] && dailyDose > maxDoses[baseName]) {
-                return await this.showOverdoseWarning(baseName, dailyDose, maxDoses[baseName]);
-            }
-            return true;
+            return await this.checkOverdose(medName, m, t, n, medType, extraMeta);
         };
 
         const SUPPORTED_FREQ = new Set([4, 6, 8, 12, 24]);
+        const HAS_CONC_RE = /\d+(?:[.,]\d+)?\s*(?:(?:MG|MCG|µG|UG|G|UI|U|MEQ|MMOL|ML)\s*\/\s*(?:[\d.,]+\s*)?(?:ML|L|G|MG|DOSE|JATO(?:-DOSE)?|PUFF|GOTA(?:S)?|AMP(?:OLA)?|FRASCO|SACH[EÊ]|CAPS(?:ULA)?|COMP(?:RIMIDO)?|H|24H|DIA)|MG|MCG|µG|UG|G|KG|ML|L|UI|U|%|MEQ|MMOL|UFC|KCAL)\b/i;
+        const NO_CONC_ALLOWED_RE = /\b(COMPLEXO\s*B|POLIVITAM[IÍ]NICO|MULTIVITAM[IÍ]NICO|SAIS\s+PARA\s+REIDRATA[CÇ][AÃ]O|SORO\s+FISIOL[OÓ]GICO|AGULHA|SERINGA|CURATIVO|FRALDA|LANCETA|TIRA\s+REAGENTE|GAZE|ATADURA|ESPARADRAPO)\b/i;
         const U_TOK = '(?:COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U)';
         const D_TOK = '((?:\\d+\\s+E\\s+)?\\d+\\/\\d+|\\d+(?:[.,]\\d+)?)(?!\\s*(?:MG|MCG|µG|UG|G|KG|%|MEQ|MMOL)\\b)(?:\\s*' + U_TOK + '\\b)?';
         const SEP = '(?:\\s*[-xX]\\s*|\\s+)';
         const ROUTE_OPT = '(?:\\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?';
         const PILL4_RE = new RegExp('^(.*?)\\s+(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + ROUTE_OPT + '(?:[\\s,;—-]+(.*))?$', 'i');
         const PILL3_RE = new RegExp('^(.*?)\\s+(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + SEP + '(' + D_TOK + ')' + ROUTE_OPT + '(?:[\\s,;—-]+(.*))?$', 'i');
-        const FREQ_RE = /^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?\s*(?:A\s+CADA\s+|DE\s+)?(\d+)(?:\s*\/\s*(\d+)|\s+EM\s+(\d+))?\s*H(?:ORAS?)?(?:[\s,;—-]+(.*))?$/i;
+        const FREQ_RE = /^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U|AMPOLAS?|AMP|FRASCOS?|FR)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?\s*(?:(AT[EÉ])\s+)?(?:A\s+CADA\s+|DE\s+)?(\d+)(?:\s*\/\s*(\d+)|\s+EM\s+(\d+))?\s*H(?:ORAS?)?(?:[\s,;—-]+(.*))?$/i;
         const INJ_RE = /^(.*?)[\s]+(\d+(?:[.,]\d+)?)\s*(AMPOLAS?|AMP|FRASCOS?|FR|ML)(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?\s*(?:A\s+CADA|DE\s+CADA|CADA)\s+(\d+)\s*(?:DIAS?|D)(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?(?:[\s,;—-]+(.*))?$/i;
-        const MOMENTO_RE = /^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|CP|ML|GOTAS?|GTS?|AMPOLAS?|AMP|FRASCOS?|FR|JATOS?|SACH[EÊ]S?|UI|U)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?[\s,;—-]*(?:NO\s+MOMENTO|MOMENTO|AGORA|IMEDIATO|AGR)(?:[\s,;—-]+(.*))?$/i;
-        const COND_TRAILING_RE = /(?:[\s,;—-]+)(SE\s+NECESS[AÁ]RIO|S\s*\/\s*N|S\.?O\.?S\.?|PRN|SE\s+DOR|SE\s+FEBRE|SE\s+AGITA[CÇ][AÃ]O|SE\s+INS[OÔ]NIA|SE\s+N[AÁ]USEA|SE\s+ANSIEDADE|SE\s+CRISE|SE\s+APM|SE\s+PRECISAR|SE\s+HOUVER\s+[^.;]+|EM\s+CASO\s+DE\s+[^.;]+)\s*$/i;
+        const SINGLE_PERIOD_RE = /^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)(?!\s*(?:MG|MCG|µG|UG|G|KG|%|MEQ|MMOL)\b)\s*(COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U|AMPOLAS?|AMP|FRASCOS?|FR)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?\s+(PELA\s+MANH[AÃ]|DE\s+MANH[AÃ]|EM\s+JEJUM|MATUTINO|NO\s+CAF[EÉ]|PELA\s+TARDE|[AÀ]\s+TARDE|DE\s+TARDE|NO\s+ALMO[CÇ]O|AP[OÓ]S\s+O\s+ALMO[CÇ]O|VESPERTINO|[AÀ]\s+NOITE|DE\s+NOITE|AO\s+DORMIR|AO\s+DEITAR|NOTURNO|MANH[AÃ]\s+E\s+NOITE|PELA\s+MANH[AÃ]\s+E\s+[AÀ]\s+NOITE|(?:[1-4]\s*(?:X|VEZ(?:ES)?)\s+)?(?:AO|POR)\s+DIA|[1-4]\s*X\s*\/\s*DIA|DI[AÁ]RIO|DIARIAMENTE)(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?(?:[\s,;—-]+(.*))?$/i;
+        const MOMENTO_RE = /^(.*?)[\s]+((?:\d+\s+E\s+)?\d+\/\d+|\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|CP|ML|GOTAS?|GTS?|AMPOLAS?|AMP|FRASCOS?|FR|JATOS?|SACH[EÊ]S?|UI|U)?(?:\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL))?[\s,;—-]*(NO\s+MOMENTO|MOMENTO|AGORA|IMEDIATO|AGR|DOSE\s+[UÚ]NICA)(?:[\s,;—-]+(.*))?$/i;
+        const COND_TRAILING_RE = /(?:[\s,;—-]+)(SE\s+NECESS[AÁ]RIO|S\s*\/\s*N|S\.?O\.?S\.?|PRN|SE\s+DOR(?:\s+OU\s+FEBRE)?|SE\s+FEBRE(?:\s+OU\s+DOR)?|SE\s+AGITA[CÇ][AÃ]O|SE\s+INS[OÔ]NIA|SE\s+N[AÁ]USEA(?:\s+OU\s+V[OÔ]MITO)?|SE\s+ANSIEDADE|SE\s+CRISE|SE\s+APM|SE\s+PRECISAR|SE\s+HOUVER\s+[^.;]+|EM\s+CASO\s+DE\s+[^.;]+)\s*$/i;
+
+        // Extrai estimativa estruturada de dose diária a partir de texto livre (evita bypass silencioso de superdosagem)
+        const checkCustomPosoOverdose = async (medNameStr, customBodyStr) => {
+            const bodyU = String(customBodyStr || '').toUpperCase();
+            const mFreq = bodyU.match(/(\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|C[AÁ]PSULAS?|CAPS?|CP|GOTAS?|GTS?|ML|AMPOLAS?|AMP)\b.*?(?:A\s+CADA|DE)\s+(\d+)(?:\s*\/\s*\d+)?\s*H/i);
+            if (mFreq) {
+                const d = parseFloat(mFreq[1].replace(',', '.'));
+                const h = parseInt(mFreq[3], 10);
+                if (d > 0 && h > 0 && h <= 24) {
+                    const u = mFreq[2].toUpperCase();
+                    const uType = /^AMP/.test(u) ? 'INJECT' : (/^ML/.test(u) ? 'ML' : (/^(GT|GOTA)/.test(u) ? 'GTS' : 'PILL'));
+                    const uName = uType === 'INJECT' ? 'ampola' : (uType === 'ML' ? 'ml' : (uType === 'GTS' ? 'gota' : 'comprimido'));
+                    return await checkOverdose(medNameStr, d, 0, 0, uType, { freq: h, unit: uName });
+                }
+            }
+            const mDay = bodyU.match(/(\d+(?:[.,]\d+)?)\s*(COMPRIMIDOS?|COMP|C[AÁ]PSULAS?|CAPS?|CP|GOTAS?|GTS?|ML|AMPOLAS?|AMP)\b(?:\s+POR\s+VIA\s+\w+)?\s*(?:(\d+)\s*(?:X|VEZES)\s*(?:AO|POR)\s*DIA|(?:AO|POR)\s+DIA|PELA\s+MANH[AÃ]|[AÀ]\s+NOITE|AO\s+DEITAR|AO\s+DORMIR)/i);
+            if (mDay) {
+                const d = parseFloat(mDay[1].replace(',', '.'));
+                const mult = mDay[3] ? (parseInt(mDay[3], 10) || 1) : 1;
+                if (d > 0) {
+                    const u = mDay[2].toUpperCase();
+                    const uType = /^AMP/.test(u) ? 'INJECT' : (/^ML/.test(u) ? 'ML' : (/^(GT|GOTA)/.test(u) ? 'GTS' : 'PILL'));
+                    const uName = uType === 'INJECT' ? 'ampola' : (uType === 'ML' ? 'ml' : (uType === 'GTS' ? 'gota' : 'comprimido'));
+                    return await checkOverdose(medNameStr, d * mult, 0, 0, uType, { aoDia: true, unit: uName });
+                }
+            }
+            return true;
+        };
 
         const mapRouteVerb = (rawRoute) => {
             if (!rawRoute) return null;
@@ -25305,37 +26396,51 @@ setTimeout(() => {
             return c.toLowerCase();
         };
 
-        if (this.DOM.modeFast && this.DOM.modeFast.checked && this.editingIndex === -1 && this.DOM.fastInput) {
-            const rawLines = this.DOM.fastInput.value.split(/[\n;]+/);
+        if (isLoteMode) {
+            // T01.9: só divide por ";" quando a linha NÃO for texto livre com ":" / "—" / "USO:"
+            const CUSTOM_FREE_LINE_RE = /^(.*?)(?:\s*:\s+|\s+—\s+|\s+USO:\s*)(.+)$/i;
+            const rawLines = this.DOM.fastInput.value.split(/\r?\n/).flatMap((ln) =>
+                CUSTOM_FREE_LINE_RE.test(ln.trim()) ? [ln] : ln.split(';')
+            );
             let itemsToAdd = [];
             let rejectedLines = [];
             let hasError = false;
             let routeConfirmWarned = false;
 
             for (let rawLine of rawLines) {
-                let text = rawLine.replace(/^[\s\-•*]+/, '').replace(/[.;]+$/, '').trim().toUpperCase();
+                const trimmedRaw = rawLine.trim();
+                if (!trimmedRaw) continue;
+                // Pré-normaliza em memória via LotePro (sem corromper o textarea caso o usuário cancele superdosagem)
+                let normalizedForParse = trimmedRaw;
+                if (typeof window !== 'undefined' && window.LotePro && typeof window.LotePro.normalizeFullLine === 'function') {
+                    const nObj = window.LotePro.normalizeFullLine(trimmedRaw);
+                    if (nObj && nObj.normalized) normalizedForParse = nObj.normalized;
+                }
+                let text = normalizedForParse.replace(/^[\s\-•*]+/, '').replace(/[.;]+$/, '').trim().toUpperCase();
                 if (!text) continue;
 
-                // Grupo OU: processa todas as alternativas em bloco atômico
+                // Grupo OU: processa todas as alternativas em bloco atômico (protege "SE DOR OU FEBRE" e "VO OU IM")
                 let ouGroup = false;
                 let ouGroupId = null;
                 let subTexts = [text];
+                const OU_PROTECT_SAVE_RE = /\b(SE\s+(?:DOR|FEBRE|N[AÁ]USEA|V[OÔ]MITOS?|AGITA[CÇ][AÃ]O|ANSIEDADE|INS[OÔ]NIA|C[OÓ]LICA|MAL[\s-]ESTAR|ESPASMO|TONTURA|TOSSE))\s+OU\s+((?:DOR|FEBRE|N[AÁ]USEA|V[OÔ]MITOS?|AGITA[CÇ][AÃ]O|ANSIEDADE|INS[OÔ]NIA|C[OÓ]LICA|MAL[\s-]ESTAR|ESPASMO|TONTURA|TOSSE)\b)|\b(VO|IM|IV|EV|SC|SL|VR|ORAL|SUBLINGUAL|INTRAMUSCULAR|INTRAVENOSA|SUBCUT[AÂ]NEA)\s+OU\s+(VO|IM|IV|EV|SC|SL|VR|ORAL|SUBLINGUAL|INTRAMUSCULAR|INTRAVENOSA|SUBCUT[AÂ]NEA)\b/gi;
+                const protectedSaveOu = text.replace(OU_PROTECT_SAVE_RE, (m) => m.replace(/\s+OU\s+/i, ' __PRESCRIPT_OU_KEEP__ '));
 
-                if (/\s+OU\s+/.test(text)) {
+                if (/\s+OU\s+/.test(protectedSaveOu)) {
                     ouGroup = true;
                     ouGroupId = 'ou_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-                    subTexts = text.split(/\s+OU\s+/).map(s => s.trim()).filter(Boolean);
+                    subTexts = protectedSaveOu.split(/\s+OU\s+/).map(s => s.replace(/__PRESCRIPT_OU_KEEP__/g, 'OU').trim()).filter(Boolean);
                     if (subTexts.length < 2) {
-                        if (this.showNotification) this.showNotification(`⚠️ Grupo "OU" incompleto: "${rawLine.trim().substring(0, 50)}"`, "warning");
-                        rejectedLines.push(rawLine.trim());
+                        if (this.showNotification) this.showNotification(`⚠️ Grupo "OU" incompleto: "${trimmedRaw.substring(0, 50)}"`, "warning");
+                        rejectedLines.push(trimmedRaw);
                         continue;
                     }
                     const lastPart = subTexts[subTexts.length - 1];
-                    const concRegexSplit = /((?:MG|G|MCG|µG|UG|UI|U)\/(?:[\d.,]+)?ML|MG|MCG|µG|UG|G|UI|U|%)\s+(.+)$/i;
-                    const matchEnd = lastPart.match(concRegexSplit);
-                    const sharedPoso = matchEnd ? (" " + matchEnd[2]) : "";
+                    const posoTailSplit = /\s+((?:\d+\s+E\s+)?\d+\/\d+\s*[-xX\s]|\d+(?:[.,]\d+)?\s*(?:[-xX]\s*\d|(?:COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U|AMPOLAS?|AMP|FRASCOS?|FR)?\s*(?:(?:SC|SL|IV|EV|IM|VO|ORAL)\s+)?(?:(?:AT[EÉ]\s+)?(?:A\s+CADA\s+|DE\s+)?\d+(?:\s*\/\s*\d+)?\s*H|A\s+CADA\s+\d+\s*D|PELA\s+MANH[AÃ]|[AÀ]\s+TARDE|[AÀ]\s+NOITE|AO\s+DORMIR|AO\s+DEITAR|AO\s+DIA|DI[AÁ]RIO|NO\s+MOMENTO|DOSE\s+[UÚ]NICA|\d+(?:[.,]\d+)?\s+\d))).*$/i;
+                    const matchEnd = lastPart.match(posoTailSplit);
+                    const sharedPoso = matchEnd ? matchEnd[0] : "";
                     for (let i = 0; i < subTexts.length; i++) {
-                        if (!subTexts[i].match(concRegexSplit) && sharedPoso !== "") {
+                        if (!posoTailSplit.test(subTexts[i]) && !/^(.*?)(?:\s*:\s+|\s+—\s+|\s+USO:\s*)(.+)$/i.test(subTexts[i]) && sharedPoso !== "") {
                             subTexts[i] = subTexts[i] + sharedPoso;
                         }
                     }
@@ -25348,8 +26453,8 @@ setTimeout(() => {
                 for (let sIdx = 0; sIdx < subTexts.length; sIdx++) {
                     let subText = subTexts[sIdx].replace(/[.;]+$/, '').trim();
 
-                    // Linha livre explícita (ex.: DIPIRONA 500 MG : TOMAR 1 CP SE DOR)
-                    const mCustomDirect = subText.match(/^(.*?)(?:\s*[:—]\s*|\s+USO:\s*)(.+)$/i);
+                    // Linha livre explícita (ex.: AEROLIN SPRAY : INALAR 2 JATOS SE CRISE) — exige espaço após ":" (nunca divide 20:00 ou 1:1000)
+                    const mCustomDirect = subText.match(/^(.*?)(?:\s*:\s+|\s+—\s+|\s+USO:\s*)(.+)$/i);
                     if (mCustomDirect && !/^[\d\s\-xX.,/]+$/.test(mCustomDirect[2].trim())) {
                         let medName = (typeof this.expandMedName === 'function')
                             ? this.expandMedName(mCustomDirect[1].replace(/^[-•*]+\s*/, '').trim())
@@ -25357,15 +26462,17 @@ setTimeout(() => {
                         let customTextLote = mCustomDirect[2].trim();
                         if (!medName || !customTextLote) {
                             lineFailed = true;
-                            lineFailMsg = `⚠️ Linha ignorada (formato não reconhecido): "${rawLine.trim().substring(0, 50)}..."`;
+                            lineFailMsg = `⚠️ Linha ignorada (formato não reconhecido): "${trimmedRaw.substring(0, 50)}..."`;
                             break;
                         }
+                        const isSafeCustom = await checkCustomPosoOverdose(medName, customTextLote);
+                        if (!isSafeCustom) { hasError = true; lineFailed = true; break; }
                         let finalPoso = /^uso:\s*/i.test(customTextLote) ? customTextLote : `Uso: ${customTextLote}`;
                         if (!finalPoso.endsWith('.') && !finalPoso.endsWith('!')) finalPoso += '.';
                         const isCond = /\b(SOS|S\.?O\.?S\.?|PRN|S\/N|SE\s+NECESS[AÁ]RIO|SE\s+DOR|SE\s+FEBRE|SE\s+AGITA)/i.test(customTextLote);
                         const finalData = {
                             type: "CUSTOM_POSO", isCustomPoso: true, customPoso: customTextLote,
-                            m: 0, t: 0, n: 0, qty: (this.DOM.packQty ? this.DOM.packQty.value : 0),
+                            m: 0, t: 0, n: 0, qty: 0,
                             sos: isCond,
                             ouGroupId: ouGroup ? ouGroupId : null,
                             ouGroupStart: ouGroup && (sIdx === 0),
@@ -25386,26 +26493,41 @@ setTimeout(() => {
 
                     let durationDays = null;
                     const durMatch = subText.match(/(?:POR DURANTE|POR|DURANTE)\s*(\d+)\s*DIAS?/i);
-                    if (durMatch) { durationDays = durMatch[1]; subText = subText.replace(durMatch[0], '').trim(); }
+                    if (durMatch) {
+                        if (parseInt(durMatch[1], 10) <= 0) {
+                            lineFailed = true;
+                            lineFailMsg = `⚠️ Duração em dias deve ser maior que zero: "${trimmedRaw.substring(0, 50)}"`;
+                            break;
+                        }
+                        durationDays = durMatch[1];
+                        subText = subText.replace(durMatch[0], '').trim();
+                    }
 
                     let isCustomSchedule = false; let customPairs = []; let customMedName = ""; let customVia = null;
                     const customViaRegex = /\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL|T[OÓ]PICO|CREME|POMADA|INALAT[OÓ]RIO|INALAR)\s*$/i;
                     const matchVia = subText.match(customViaRegex);
                     if (matchVia) { customVia = matchVia[1]; subText = subText.replace(customViaRegex, '').trim(); }
 
-                    const pairsPattern = /(\s+\d{1,2}h?\s+\d+(?:[.,]\d+)?\s*[A-Z]+)+$/i;
+                    const VALID_PAIR_UNIT_RE = /^(?:COMPRIMIDOS?|COMP|CAPS?(?:ULAS?)?|CP|ML|GOTAS?|GTS?|JATOS?|SACH[EÊ]S?|UI|U|AMPOLAS?|AMP|FRASCOS?|FR)$/i;
+                    const pairsPattern = /(\s+\d{1,2}h\s+\d+(?:[.,]\d+)?\s*[A-ZÀ-Ú]+)+$/i;
                     const pairsMatch = subText.match(pairsPattern);
                     if (pairsMatch) {
                         customMedName = subText.replace(pairsPattern, '').trim();
-                        const individualPairRegex = /(\d{1,2})h?\s+(\d+(?:[.,]\d+)?)\s*([A-Z]+)/gi;
+                        const individualPairRegex = /(\d{1,2})h\s+(\d+(?:[.,]\d+)?)\s*([A-ZÀ-Ú]+)/gi;
                         customPairs = [...pairsMatch[0].trim().matchAll(individualPairRegex)];
-                        if (customPairs.length > 1 || (customPairs.length === 1 && customVia)) isCustomSchedule = true;
+                        const allPairsValid = customPairs.every((cp) => {
+                            const hr = parseInt(cp[1], 10);
+                            const dv = parseFloat(cp[2].replace(',', '.'));
+                            return hr >= 0 && hr <= 23 && dv > 0 && VALID_PAIR_UNIT_RE.test(cp[3]);
+                        });
+                        if (allPairsValid && (customPairs.length > 1 || (customPairs.length === 1 && customVia))) isCustomSchedule = true;
                     }
 
                     const freqMatch = subText.match(FREQ_RE);
                     const matchInj = subText.match(INJ_RE);
                     const matchPill4 = subText.match(PILL4_RE);
                     const matchPill = subText.match(PILL3_RE);
+                    const matchSinglePeriod = subText.match(SINGLE_PERIOD_RE);
                     const matchMomento = subText.match(MOMENTO_RE);
 
                     let medName = ""; let finalPoso = ""; let finalData = {}; let obsExtra = "";
@@ -25421,6 +26543,8 @@ setTimeout(() => {
                         medName = (typeof this.expandMedName === 'function') ? this.expandMedName(customMedName.replace(/^[-•*]+\s*/, '').trim() || "MEDICAÇÃO") : customMedName;
                         let verbStr = viaExtra || "Tomar por via oral";
                         let linesPoso = [`Uso: ${verbStr}:`]; let totalDose = 0;
+                        let detectedSchedUnit = null;
+                        let detectedSchedType = null;
                         customPairs.forEach(pair => {
                             let hourRaw = parseInt(pair[1], 10); let doseRaw = parseFloat(pair[2].replace(',', '.')); let unitRaw = pair[3].toUpperCase();
                             totalDose += doseRaw;
@@ -25430,49 +26554,60 @@ setTimeout(() => {
                             else timeStr = `${hFormat}:00 HORAS DA NOITE`;
 
                             let unitStr = unitRaw;
-                            if (unitRaw === 'UI' || unitRaw === 'U') unitStr = doseRaw > 1 ? 'UNIDADES' : 'UNIDADE';
-                            else if (unitRaw === 'ML') unitStr = 'ML';
-                            else if (unitRaw === 'GT' || unitRaw === 'GTS' || unitRaw === 'GOTA' || unitRaw === 'GOTAS') unitStr = doseRaw > 1 ? 'GOTAS' : 'GOTA';
-                            else if (unitRaw === 'CP' || unitRaw === 'COMP') unitStr = doseRaw > 1 ? 'COMPRIMIDOS' : 'COMPRIMIDO';
-                            else if (unitRaw === 'JATO' || unitRaw === 'JATOS') unitStr = doseRaw > 1 ? 'JATOS' : 'JATO';
-                            else if (unitRaw === 'SACH' || unitRaw === 'SACHE') unitStr = doseRaw > 1 ? 'SACHÊS' : 'SACHÊ';
+                            if (unitRaw === 'UI' || unitRaw === 'U') { unitStr = doseRaw > 1 ? 'UNIDADES' : 'UNIDADE'; detectedSchedUnit = detectedSchedUnit || 'UI'; detectedSchedType = detectedSchedType || 'UI'; }
+                            else if (unitRaw === 'ML') { unitStr = 'ML'; detectedSchedUnit = detectedSchedUnit || 'ml'; detectedSchedType = detectedSchedType || 'ML'; }
+                            else if (unitRaw === 'GT' || unitRaw === 'GTS' || unitRaw === 'GOTA' || unitRaw === 'GOTAS') { unitStr = doseRaw > 1 ? 'GOTAS' : 'GOTA'; detectedSchedUnit = detectedSchedUnit || 'gota'; detectedSchedType = detectedSchedType || 'GTS'; }
+                            else if (unitRaw === 'CP' || unitRaw === 'COMP') { unitStr = doseRaw > 1 ? 'COMPRIMIDOS' : 'COMPRIMIDO'; detectedSchedUnit = detectedSchedUnit || 'comprimido'; detectedSchedType = detectedSchedType || 'PILL'; }
+                            else if (unitRaw === 'JATO' || unitRaw === 'JATOS') { unitStr = doseRaw > 1 ? 'JATOS' : 'JATO'; detectedSchedUnit = detectedSchedUnit || 'jato'; detectedSchedType = detectedSchedType || 'JATOS'; }
+                            else if (unitRaw === 'SACH' || unitRaw === 'SACHE') { unitStr = doseRaw > 1 ? 'SACHÊS' : 'SACHÊ'; detectedSchedUnit = detectedSchedUnit || 'sachê'; detectedSchedType = detectedSchedType || 'SACHE'; }
+                            else if (unitRaw === 'AMP' || unitRaw === 'AMPOLA' || unitRaw === 'AMPOLAS') { unitStr = doseRaw > 1 ? 'AMPOLAS' : 'AMPOLA'; detectedSchedUnit = detectedSchedUnit || 'ampola'; detectedSchedType = detectedSchedType || 'INJECT'; }
 
                             let doseStr = (doseRaw < 10 && doseRaw % 1 === 0) ? `0${doseRaw}` : doseRaw.toString().replace('.', ',');
                             linesPoso.push(`${doseStr} ${unitStr} ÀS ${timeStr}`);
                         });
-                        if (!(totalDose > 0)) { lineFailed = true; lineFailMsg = `⚠️ Dose zerada ignorada: "${rawLine.trim().substring(0, 50)}"`; break; }
+                        if (!(totalDose > 0)) { lineFailed = true; lineFailMsg = `⚠️ Dose zerada ignorada: "${trimmedRaw.substring(0, 50)}"`; break; }
                         finalPoso = linesPoso.join('<br>');
                         if (durationDays) finalPoso += `<br>POR DURANTE ${durationDays} DIAS.`;
-                        finalData = { m: totalDose, t: 0, n: 0, qty: (this.DOM.packQty ? this.DOM.packQty.value : 0), type: "CUSTOM" };
+                        finalData = { m: totalDose, t: 0, n: 0, qty: 0, unit: detectedSchedUnit || undefined, type: detectedSchedType || (this.getMedType ? this.getMedType(medName) : "CUSTOM") };
                     }
                     else if (freqMatch) {
                         const dose = parseStrictDose(freqMatch[2]);
-                        const h1 = parseInt(freqMatch[5], 10);
-                        const h2Raw = freqMatch[6] || freqMatch[7];
+                        const hasAte = !!freqMatch[5];
+                        const h1 = parseInt(freqMatch[6], 10);
+                        const h2Raw = freqMatch[7] || freqMatch[8];
                         const h2 = h2Raw != null ? parseInt(h2Raw, 10) : h1;
                         if (!(dose > 0) || !SUPPORTED_FREQ.has(h1) || h1 !== h2) {
                             lineFailed = true;
-                            lineFailMsg = `⚠️ Intervalo de horas inválido (${freqMatch[5]}${h2Raw ? '/' + h2Raw : ''}h): "${rawLine.trim().substring(0, 50)}"`;
+                            lineFailMsg = `⚠️ Intervalo de horas inválido (${freqMatch[6]}${h2Raw ? '/' + h2Raw : ''}h): "${trimmedRaw.substring(0, 50)}"`;
                             break;
                         }
                         medName = (typeof this.expandMedName === 'function') ? this.expandMedName(freqMatch[1].replace(/^[-•*]+\s*/, '').trim()) : freqMatch[1].trim();
                         const unitRaw = freqMatch[3] ? freqMatch[3].toUpperCase() : "";
                         if (freqMatch[4]) viaExtra = mapRouteVerb(freqMatch[4]) || viaExtra;
-                        obsExtra = freqMatch[8] ? freqMatch[8].trim() : "";
-                        if (unitRaw.includes('ML')) unitExtra = 'ml';
-                        else if (unitRaw.includes('GT') || unitRaw.includes('GOTA')) unitExtra = 'gota';
-                        else if (unitRaw.includes('JATO')) unitExtra = 'jato';
-                        else if (unitRaw.includes('SACH')) unitExtra = 'sachê';
-                        else if (unitRaw === 'UI' || unitRaw === 'U') unitExtra = 'UI';
-                        else if (unitRaw.includes('CAPS')) unitExtra = 'cápsula';
-                        finalPoso = this.calcPoso(dose, 0, 0, medName, unitExtra ? (unitExtra === 'ml' ? 'ML' : (unitExtra === 'gota' ? 'GTS' : 'CUSTOM')) : "PILL", { freq: h1, duration: durationDays, via: viaExtra, unit: unitExtra });
+                        obsExtra = freqMatch[9] ? freqMatch[9].trim() : "";
+                        let itemType = this.getMedType ? this.getMedType(medName) : "PILL";
+                        if (unitRaw.startsWith('AMP')) { unitExtra = 'ampola'; itemType = 'INJECT'; }
+                        else if (unitRaw.startsWith('FR')) { unitExtra = 'frasco'; itemType = (viaExtra && /intramuscular|intravenosa|subcutânea/i.test(viaExtra)) ? 'INJECT' : 'CUSTOM'; }
+                        else if (unitRaw.includes('ML')) { unitExtra = 'ml'; itemType = (viaExtra && /intramuscular|intravenosa|subcutânea/i.test(viaExtra)) ? 'INJECT' : 'ML'; }
+                        else if (unitRaw.includes('GT') || unitRaw.includes('GOTA')) { unitExtra = 'gota'; itemType = 'GTS'; }
+                        else if (unitRaw.includes('JATO')) { unitExtra = 'jato'; itemType = 'JATOS'; }
+                        else if (unitRaw.includes('SACH')) { unitExtra = 'sachê'; itemType = 'SACHE'; }
+                        else if (unitRaw === 'UI' || unitRaw === 'U') { unitExtra = 'UI'; itemType = 'UI'; }
+                        else if (unitRaw.includes('CAPS')) { unitExtra = 'cápsula'; itemType = 'PILL'; }
+                        else if (unitRaw.includes('CP') || unitRaw.includes('COMP')) { unitExtra = 'comprimido'; itemType = 'PILL'; }
+                        else if (viaExtra && /intramuscular|intravenosa|subcutânea/i.test(viaExtra)) { unitExtra = 'ampola'; itemType = 'INJECT'; }
+                        else if (itemType === 'LIQUID' || itemType === 'GTS') { unitExtra = 'gota'; itemType = 'GTS'; }
+                        else if (itemType === 'ML') { unitExtra = 'ml'; }
+                        else { unitExtra = 'comprimido'; itemType = 'PILL'; }
+                        finalPoso = this.calcPoso(dose, 0, 0, medName, itemType, { freq: h1, ate: hasAte, duration: durationDays, via: viaExtra, unit: unitExtra });
                         finalData = {
                             m: dose, t: 0, n: 0,
                             freq: h1,
+                            ate: hasAte,
                             dailyDose: dose * (24 / h1),
                             unit: unitExtra || 'comprimido',
-                            qty: (this.DOM.packQty ? this.DOM.packQty.value : 0),
-                            type: unitExtra ? "CUSTOM" : "PILL"
+                            qty: 0,
+                            type: itemType
                         };
                     }
                     else if (matchInj) {
@@ -25480,7 +26615,7 @@ setTimeout(() => {
                         const tVal = parseInt(matchInj[5], 10);
                         if (!(mVal > 0) || !(tVal > 0)) {
                             lineFailed = true;
-                            lineFailMsg = `⚠️ Quantidade ou intervalo em dias inválido: "${rawLine.trim().substring(0, 50)}"`;
+                            lineFailMsg = `⚠️ Quantidade ou intervalo em dias inválido: "${trimmedRaw.substring(0, 50)}"`;
                             break;
                         }
                         medName = (typeof this.expandMedName === 'function') ? this.expandMedName(matchInj[1].replace(/^[-•*]+\s*/, '').trim()) : matchInj[1].trim();
@@ -25516,7 +26651,7 @@ setTimeout(() => {
                             intervalDays: tVal,
                             unit: injUnit,
                             needsRouteConfirmation,
-                            qty: (this.DOM.packQty ? this.DOM.packQty.value : 0),
+                            qty: 0,
                             type: itemType
                         };
                         if (needsRouteConfirmation && !routeConfirmWarned && this.showNotification) {
@@ -25529,7 +26664,7 @@ setTimeout(() => {
                         const vals = rawSlots.map(parseStrictDose);
                         if (vals.some(v => !Number.isFinite(v) || v < 0) || vals.reduce((a, b) => a + b, 0) <= 0) {
                             lineFailed = true;
-                            lineFailMsg = `⚠️ Posologia zerada ou inválida: "${rawLine.trim().substring(0, 50)}"`;
+                            lineFailMsg = `⚠️ Posologia zerada ou inválida: "${trimmedRaw.substring(0, 50)}"`;
                             break;
                         }
                         medName = (typeof this.expandMedName === 'function') ? this.expandMedName(matchPill4[1].replace(/^[-•*]+\s*/, '').trim()) : matchPill4[1].trim();
@@ -25543,7 +26678,7 @@ setTimeout(() => {
                         else if (/\bSACH[EÊ]S?\b/.test(combinedRaw)) { type = "SACHE"; unitExtra = "sachê"; }
                         else if (/\bUI\b|\bU\b/.test(combinedRaw)) { type = "UI"; unitExtra = "UI"; }
                         finalPoso = this.calcPoso(d1, d2, d3, medName, type, { q4: [d1, d2, d3, d4], duration: durationDays, via: viaExtra, unit: unitExtra });
-                        finalData = { m: d1, t: d2 + d3, n: d4, q4: [d1, d2, d3, d4], qty: (this.DOM.packQty ? this.DOM.packQty.value : 0), type: type };
+                        finalData = { m: d1, t: d2 + d3, n: d4, q4: [d1, d2, d3, d4], unit: unitExtra || undefined, qty: 0, type: type };
                         obsExtra = matchPill4[11] ? matchPill4[11].trim() : "";
                     }
                     else if (matchPill) {
@@ -25551,7 +26686,7 @@ setTimeout(() => {
                         const vals = rawSlots.map(parseStrictDose);
                         if (vals.some(v => !Number.isFinite(v) || v < 0) || vals.reduce((a, b) => a + b, 0) <= 0) {
                             lineFailed = true;
-                            lineFailMsg = `⚠️ Posologia zerada ou inválida: "${rawLine.trim().substring(0, 50)}"`;
+                            lineFailMsg = `⚠️ Posologia zerada ou inválida: "${trimmedRaw.substring(0, 50)}"`;
                             break;
                         }
                         medName = (typeof this.expandMedName === 'function') ? this.expandMedName(matchPill[1].replace(/^[-•*]+\s*/, '').trim()) : matchPill[1].trim();
@@ -25565,12 +26700,54 @@ setTimeout(() => {
                         else if (/\bSACH[EÊ]S?\b/.test(combinedRaw)) { type = "SACHE"; unitExtra = "sachê"; }
                         else if (/\bUI\b|\bU\b/.test(combinedRaw)) { type = "UI"; unitExtra = "UI"; }
                         finalPoso = this.calcPoso(mVal, tVal, nVal, medName, type, { duration: durationDays, via: viaExtra, unit: unitExtra });
-                        finalData = { m: mVal, t: tVal, n: nVal, qty: (this.DOM.packQty ? this.DOM.packQty.value : 0), type: type };
+                        finalData = { m: mVal, t: tVal, n: nVal, unit: unitExtra || undefined, qty: 0, type: type };
                         obsExtra = matchPill[9] ? matchPill[9].trim() : "";
+                    }
+                    else if (matchSinglePeriod) {
+                        const dose = parseStrictDose(matchSinglePeriod[2]);
+                        if (!(dose > 0)) {
+                            lineFailed = true;
+                            lineFailMsg = `⚠️ Dose inválida no período informado: "${trimmedRaw.substring(0, 50)}"`;
+                            break;
+                        }
+                        medName = (typeof this.expandMedName === 'function')
+                            ? this.expandMedName(matchSinglePeriod[1].replace(/^[-•*]+\s*/, '').trim())
+                            : matchSinglePeriod[1].trim();
+                        const unitRaw = matchSinglePeriod[3] ? matchSinglePeriod[3].toUpperCase() : "";
+                        const routeInMatch = matchSinglePeriod[4] || matchSinglePeriod[6] || null;
+                        if (routeInMatch) viaExtra = mapRouteVerb(routeInMatch) || viaExtra;
+                        const periodPhrase = matchSinglePeriod[5].toUpperCase();
+                        obsExtra = matchSinglePeriod[7] ? matchSinglePeriod[7].trim() : "";
+
+                        let type = this.getMedType ? this.getMedType(medName) : "PILL";
+                        if (unitRaw.includes('ML')) { type = "ML"; unitExtra = "ml"; }
+                        else if (unitRaw.includes('GT') || unitRaw.includes('GOTA')) { type = "GTS"; unitExtra = "gota"; }
+                        else if (unitRaw.includes('JATO')) { type = "JATOS"; unitExtra = "jato"; }
+                        else if (unitRaw.includes('SACH')) { type = "SACHE"; unitExtra = "sachê"; }
+                        else if (unitRaw === 'UI' || unitRaw === 'U') { type = "UI"; unitExtra = "UI"; }
+                        else if (unitRaw.includes('AMP')) { type = "INJECT"; unitExtra = "ampola"; }
+                        else if (unitRaw.includes('FR')) { type = "CUSTOM"; unitExtra = "frasco"; }
+                        else if (unitRaw.includes('CAPS')) { type = "PILL"; unitExtra = "cápsula"; }
+                        else if (unitRaw.includes('CP') || unitRaw.includes('COMP')) { type = "PILL"; unitExtra = "comprimido"; }
+
+                        let mVal = 0, tVal = 0, nVal = 0;
+                        let isAoDia = false;
+                        let multiFreq = null;
+                        if (/^4\s*(?:X|VEZ(?:ES)?)/.test(periodPhrase)) { mVal = dose; multiFreq = 6; }
+                        else if (/^3\s*(?:X|VEZ(?:ES)?)/.test(periodPhrase)) { mVal = dose; tVal = dose; nVal = dose; }
+                        else if (/^2\s*(?:X|VEZ(?:ES)?)/.test(periodPhrase)) { mVal = dose; nVal = dose; }
+                        else if (/(?:AO|POR)\s+DIA|1\s*X\s*\/\s*DIA|DI[AÁ]RIO|DIARIAMENTE/.test(periodPhrase)) { mVal = dose; isAoDia = true; }
+                        else if (/MANH[AÃ].*NOITE/.test(periodPhrase)) { mVal = dose; nVal = dose; }
+                        else if (/MANH[AÃ]|JEJUM|MATUTINO|CAF[EÉ]/.test(periodPhrase)) { mVal = dose; }
+                        else if (/TARDE|ALMO[CÇ]O|VESPERTINO/.test(periodPhrase)) { tVal = dose; }
+                        else { nVal = dose; }
+
+                        finalPoso = this.calcPoso(mVal, tVal, nVal, medName, type, { duration: durationDays, via: viaExtra, unit: unitExtra, aoDia: isAoDia, freq: multiFreq || undefined });
+                        finalData = { m: mVal, t: tVal, n: nVal, freq: multiFreq || undefined, aoDia: isAoDia || undefined, unit: unitExtra || undefined, qty: 0, type: type };
                     }
                     else if (matchMomento) {
                         const dose = parseStrictDose(matchMomento[2]);
-                        if (!(dose > 0)) { lineFailed = true; lineFailMsg = `⚠️ Dose inválida: "${rawLine.trim().substring(0, 50)}"`; break; }
+                        if (!(dose > 0)) { lineFailed = true; lineFailMsg = `⚠️ Dose inválida: "${trimmedRaw.substring(0, 50)}"`; break; }
                         medName = (typeof this.expandMedName === 'function') ? this.expandMedName(matchMomento[1].replace(/^[-•*]+\s*/, '').trim() || "MEDICAÇÃO") : matchMomento[1].trim();
                         const viaTrailingInMed = /\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL)$/i;
                         const mViaTrailing = medName.match(viaTrailingInMed);
@@ -25580,7 +26757,8 @@ setTimeout(() => {
                         }
                         const unitRaw = matchMomento[3] ? matchMomento[3].toUpperCase() : "";
                         if (matchMomento[4]) viaExtra = mapRouteVerb(matchMomento[4]) || viaExtra;
-                        obsExtra = matchMomento[5] ? matchMomento[5].trim() : "";
+                        const isDoseUnica = /DOSE\s+[UÚ]NICA/i.test(matchMomento[5] || '');
+                        obsExtra = matchMomento[6] ? matchMomento[6].trim() : "";
 
                         if (unitRaw.includes('ML')) unitExtra = 'ml';
                         else if (unitRaw.includes('GT') || unitRaw.includes('GOTA')) unitExtra = 'gota';
@@ -25592,37 +26770,36 @@ setTimeout(() => {
                         else if (unitRaw.includes('CP') || unitRaw.includes('COMP')) unitExtra = 'comprimido';
 
                         let type = this.getMedType ? this.getMedType(medName) : "PILL";
-                        if (unitExtra === 'ampola' || (viaExtra && /intramuscular|intravenosa|subcutânea/i.test(viaExtra))) type = "INJECT";
+                        if (unitExtra === 'ampola' || (viaExtra && /intramuscular|intravenosa|subcutânea/i.test(viaExtra) && unitExtra !== 'ml')) type = "INJECT";
+                        else if (unitExtra === 'gota') type = "GTS";
+                        else if (unitExtra === 'ml') type = "ML";
+                        else if (unitExtra === 'jato') type = "JATOS";
+                        else if (unitExtra === 'sachê') type = "SACHE";
+                        else if (unitExtra === 'UI') type = "UI";
                         else if (unitExtra && unitExtra !== 'comprimido') type = "CUSTOM";
 
-                        const concRegexAuto = /[\d.,]+\s*(?:MG|MCG|µG|UG|G|KG|ML|L|UI|U|%|MEQ|MMOL|UFC|KCAL)(?:\s*\/\s*(?:[\d.,]+\s*)?(?:ML|L|G|MG|DOSE|JATO(?:-DOSE)?|PUFF|GOTA(?:S)?|AMP(?:OLA)?|FRASCO|SACH[EÊ]|CAPS(?:ULA)?|COMP(?:RIMIDO)?|H|24H|DIA))?\s*$/i;
-                        if (!concRegexAuto.test(medName) && typeof MED_LIBRARY !== 'undefined') {
-                            if (unitExtra === 'ampola' || type === 'INJECT') {
-                                const injects = MED_LIBRARY['💉 INJETÁVEIS / DEPOT'] || [];
-                                const found = injects.find(it => it.toUpperCase().startsWith(medName.toUpperCase() + ' ') && !it.toUpperCase().includes('DECANOATO'));
-                                if (found) medName = found;
-                            } else if (unitExtra === 'comprimido' || type === 'PILL') {
-                                const pills = MED_LIBRARY['💊 COMPRIMIDOS / CÁPSULAS'] || [];
-                                const found = pills.find(it => it.toUpperCase().startsWith(medName.toUpperCase() + ' '));
-                                if (found) medName = found;
-                            }
-                        }
-
-                        finalPoso = this.calcPoso(dose, 0, 0, medName, type, { momento: true, duration: durationDays, via: viaExtra, unit: unitExtra });
-                        finalData = { m: dose, t: 0, n: 0, qty: (this.DOM.packQty ? this.DOM.packQty.value : 0), type: type };
+                        finalPoso = this.calcPoso(dose, 0, 0, medName, type, { momento: !isDoseUnica, doseUnica: isDoseUnica, duration: durationDays, via: viaExtra, unit: unitExtra });
+                        finalData = { m: dose, t: 0, n: 0, unit: unitExtra || undefined, momento: !isDoseUnica, doseUnica: isDoseUnica, qty: 0, type: type };
                     }
                     else {
                         lineFailed = true;
-                        lineFailMsg = `⚠️ Linha ignorada (formato não reconhecido): "${rawLine.trim().substring(0, 50)}..."`;
+                        lineFailMsg = `⚠️ Linha ignorada (formato não reconhecido): "${trimmedRaw.substring(0, 50)}..."`;
                         break;
                     }
 
-                    // Limpa sigla de via residual no final do nome do medicamento
-                    medName = medName.replace(/\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL)$/i, '').trim();
+                    // Limpa sigla de via ou hífen residual no final do nome do medicamento
+                    medName = medName.replace(/[\s\-–—]+$/, '').replace(/\s+(SC|SUBCUT[AÂ]NEA|SL|SUBLINGUAL|IV|EV|INTRAVENOSA|IM|INTRAMUSCULAR|VO|ORAL|VR|RETAL)$/i, '').trim();
 
                     if (!medName || !finalPoso || !finalPoso.trim()) {
                         lineFailed = true;
-                        lineFailMsg = `⚠️ Linha incompleta ignorada: "${rawLine.trim().substring(0, 50)}"`;
+                        lineFailMsg = `⚠️ Linha incompleta ignorada: "${trimmedRaw.substring(0, 50)}"`;
+                        break;
+                    }
+
+                    // Segurança clínica: bloqueia linha estruturada sem concentração explícita (nunca inventa dosagem!)
+                    if (!HAS_CONC_RE.test(medName) && !NO_CONC_ALLOWED_RE.test(medName)) {
+                        lineFailed = true;
+                        lineFailMsg = `⚠️ Falta concentração em "${medName}" (ex.: 2 MG, 50 MG/ML). Linha mantida para revisão.`;
                         break;
                     }
 
@@ -25669,7 +26846,7 @@ setTimeout(() => {
                 if (hasError) return;
                 if (lineFailed) {
                     if (lineFailMsg && this.showNotification) this.showNotification(lineFailMsg, "warning");
-                    rejectedLines.push(rawLine.trim());
+                    rejectedLines.push(trimmedRaw);
                     continue;
                 }
                 itemsToAdd.push(...lineItems);
@@ -25686,13 +26863,13 @@ setTimeout(() => {
             itemsToAdd.forEach(item => this.addItem(item.name, item.poso, item.usage, item.data));
 
             // Mantém apenas linhas rejeitadas no editor para correção imediata
+            this.resetInputs();
             this.DOM.fastInput.value = rejectedLines.length > 0 ? rejectedLines.join('\n') : "";
             const event = new Event('input', { bubbles: true });
             this.DOM.fastInput.dispatchEvent(event);
             const highlights = document.getElementById('fast-input-highlights');
-            if (highlights && rejectedLines.length === 0) { highlights.innerHTML = ""; App.loteHasErrors = false; }
+            if (highlights && rejectedLines.length === 0) { highlights.innerHTML = ""; App.loteHasErrors = false; App.loteFirstErrorReason = ''; }
 
-            this.resetInputs();
             this.render();
             if (this.showNotification) {
                 if (rejectedLines.length > 0) {
@@ -25724,6 +26901,8 @@ setTimeout(() => {
                 if (!customText) {
                     return this.showNotification("⚠️ Digite o texto da forma de uso própria ou selecione um modelo rápido!", "warning");
                 }
+                const isSafeManualCustom = await checkCustomPosoOverdose(med, customText);
+                if (!isSafeManualCustom) return;
                 finalPoso = /^uso:\s*/i.test(customText) ? customText : `Uso: ${customText}`;
                 if (!finalPoso.endsWith('.') && !finalPoso.endsWith('!')) finalPoso += '.';
                 
@@ -25785,6 +26964,7 @@ setTimeout(() => {
         }
     };
     App.handleSave._isCanonicalSave = true;
+    App.__canonicalSaveInstalled = true;
 })();
 
 // =========================================================================
@@ -25865,20 +27045,55 @@ setTimeout(() => {
                 obsExtra = "SE NECESSÁRIO";
             }
 
-            // 2. Injetáveis (Ampolas com intervalo de dias)
+            // 2. Injetáveis (Ampolas com intervalo de dias ou dose única/imediata)
             const isInject = (it.data && it.data.type === "INJECT") || posoUpper.includes("AMPOLA") || posoUpper.includes("DECANOATO") || posoUpper.includes("DEPOT");
             if (isInject) {
                 let ampQty = (it.data && isNonZero(it.data.m)) ? it.data.m : 1;
-                let daysInterval = (it.data && isNonZero(it.data.t)) ? it.data.t : 30;
+                let daysInterval = (it.data && isNonZero(it.data.intervalDays || it.data.t)) ? (it.data.intervalDays || it.data.t) : 0;
+                const freqInj = (it.data && Number(it.data.freq) > 0) ? Number(it.data.freq) : 0;
                 const injMatch = posoUpper.match(/(\d+(?:[,\.]\d+)?)\s*(?:AMPOLA|AMP).*?(?:A CADA|DE)?\s*(\d+)\s*DIAS/i);
                 if (injMatch) {
                     ampQty = injMatch[1];
                     daysInterval = injMatch[2];
                 }
-                let res = `${medName} ${formatDose(ampQty)} amp a cada ${daysInterval} dias`;
+                const isMomentoInj = Boolean((it.data && (it.data.doseUnica || it.data.momento)) || /DOSE\s+[UÚ]NICA|NO\s+MOMENTO|IMEDIAT/i.test(posoUpper));
+                let res = '';
+                if (daysInterval > 0) {
+                    res = `${medName} ${formatDose(ampQty)} amp a cada ${daysInterval} dias`;
+                } else if (freqInj > 0) {
+                    res = `${medName} ${formatDose(ampQty)} amp ${freqInj}/${freqInj}h`;
+                } else if (isMomentoInj || (it.data && !isNonZero(it.data.t))) {
+                    res = `${medName} ${formatDose(ampQty)} amp dose única`;
+                } else {
+                    res = `${medName} ${formatDose(ampQty)} amp a cada 30 dias`;
+                }
                 if (obsExtra && !res.toUpperCase().includes(obsExtra.toUpperCase())) {
                     res += ` — ${obsExtra}`;
                 }
+                return res;
+            }
+
+            // 2.5 Esquemas por frequência horária (freq) e 4 tomadas (q4)
+            if (it.data && Array.isArray(it.data.q4) && it.data.q4.length === 4) {
+                let res = `${medName} ${it.data.q4.map(formatDose).join('-')}`;
+                if (it.data.ouGroupMiddle && !res.startsWith("OU ")) res = `OU ${res}`;
+                if (obsExtra && !res.toUpperCase().includes(obsExtra.toUpperCase())) res += ` ${obsExtra}`;
+                return res;
+            }
+            if (it.data && Number(it.data.freq) > 0) {
+                const freqH = Number(it.data.freq);
+                const doseM = isNonZero(it.data.m) ? it.data.m : 1;
+                let res = '';
+                if (freqH === 12) {
+                    res = `${medName} ${formatDose(doseM)}-00-${formatDose(doseM)}`;
+                } else if (freqH === 8) {
+                    res = `${medName} ${formatDose(doseM)}-${formatDose(doseM)}-${formatDose(doseM)}`;
+                } else {
+                    const unitTok = it.data.unit ? ` ${it.data.unit}` : '';
+                    res = `${medName} ${formatDose(doseM)}${unitTok} ${freqH}/${freqH}h`;
+                }
+                if (it.data.ouGroupMiddle && !res.startsWith("OU ")) res = `OU ${res}`;
+                if (obsExtra && !res.toUpperCase().includes(obsExtra.toUpperCase())) res += ` ${obsExtra}`;
                 return res;
             }
 
@@ -26023,31 +27238,20 @@ setTimeout(() => {
             checkSvg.setAttribute('viewBox', '0 0 24 24');
             checkSvg.setAttribute('fill', 'none');
             checkSvg.setAttribute('stroke', 'currentColor');
-            checkSvg.setAttribute('stroke-width', '2.35');
+            checkSvg.setAttribute('stroke-width', '1.9');
             checkSvg.setAttribute('stroke-linecap', 'round');
             checkSvg.setAttribute('stroke-linejoin', 'round');
             checkSvg.setAttribute('class', 'rx-copy-svg-check');
             checkSvg.setAttribute('aria-hidden', 'true');
 
             const path = document.createElementNS(ns, 'path');
-            path.setAttribute('d', 'M5 12.8l4.4 4.4L19 7.8');
+            path.setAttribute('d', 'M5.5 12.6l4.1 4.1L18.5 7.8');
             path.setAttribute('pathLength', '1');
             path.setAttribute('class', 'rx-copy-check-path');
             checkSvg.appendChild(path);
             stage.appendChild(checkSvg);
 
-            const ring = document.createElement('span');
-            ring.className = 'rx-copy-ring';
-            ring.setAttribute('aria-hidden', 'true');
-
-            const badge = document.createElement('span');
-            badge.className = 'rx-copy-badge';
-            badge.setAttribute('aria-hidden', 'true');
-            badge.textContent = 'Copiado';
-
             btn.appendChild(stage);
-            btn.appendChild(ring);
-            btn.appendChild(badge);
         }
 
         targetApp.animateCopyButton = function(mode) {
@@ -26065,14 +27269,14 @@ setTimeout(() => {
                     btn._rxEmptyTimer = setTimeout(() => {
                         btn.classList.remove('is-copy-empty');
                         btn._rxEmptyTimer = null;
-                    }, 340);
+                    }, 260);
                     return;
                 }
 
                 ensureCopyMorphDOM(btn);
                 if (btn._rxCopyTimer) clearTimeout(btn._rxCopyTimer);
                 btn.classList.remove('copied', 'is-copy-empty');
-                // Força reflow para reiniciar desenho do check + pulso esmeralda em cliques consecutivos
+                // Reinicia suavemente o traço do check em cliques consecutivos
                 void btn.offsetWidth;
                 btn.classList.add('copied');
 
@@ -26080,15 +27284,14 @@ setTimeout(() => {
                 const iconEl = btn.querySelector('.btn-icon-symbol, .copy-btn-icon, .pill-icon');
                 if (textEl && !btn.dataset.rxOrigText) btn.dataset.rxOrigText = textEl.textContent;
                 if (iconEl && !btn.dataset.rxOrigIcon) btn.dataset.rxOrigIcon = iconEl.textContent;
-                if (textEl) textEl.textContent = 'Copiado!';
-                if (iconEl) iconEl.textContent = '✅';
+                if (textEl) textEl.textContent = 'Copiado';
 
                 btn._rxCopyTimer = setTimeout(() => {
                     btn.classList.remove('copied');
                     if (textEl && btn.dataset.rxOrigText !== undefined) textEl.textContent = btn.dataset.rxOrigText;
                     if (iconEl && btn.dataset.rxOrigIcon !== undefined) iconEl.textContent = btn.dataset.rxOrigIcon;
                     btn._rxCopyTimer = null;
-                }, 1750);
+                }, 1350);
             });
         };
 
@@ -26199,12 +27402,30 @@ setTimeout(() => {
                 return;
             }
 
-            let fullText = lines.join('\n');
+            const copyFormat = localStorage.getItem('cerebrum_copy_format') || 'plain';
+            const formattedLines = lines.map((line, idx) => {
+                if (copyFormat === 'num') return `${idx + 1}. ${line}`;
+                if (copyFormat === 'bullet') return `• ${line}`;
+                if (copyFormat === 'hyphen') return `- ${line}`;
+                return line;
+            });
+
+            let fullText = formattedLines.join('\n');
             const isHeaderEnabled = targetApp.isCopyHeaderEnabled();
             const headerText = targetApp.getCopyHeaderText();
+            const includeDateTime = localStorage.getItem('cerebrum_copy_datetime') === 'true';
 
             if (isHeaderEnabled && headerText && headerText.trim()) {
                 fullText = `${headerText.trim()}\n\n${fullText}`;
+            }
+            if (includeDateTime) {
+                const now = new Date();
+                const dd = String(now.getDate()).padStart(2, '0');
+                const mm = String(now.getMonth() + 1).padStart(2, '0');
+                const yyyy = now.getFullYear();
+                const hh = String(now.getHours()).padStart(2, '0');
+                const mi = String(now.getMinutes()).padStart(2, '0');
+                fullText = `[${dd}/${mm}/${yyyy} às ${hh}:${mi}]\n${fullText}`;
             }
 
             const ok = await this.copyToClipboard(fullText);
@@ -26247,6 +27468,7 @@ setTimeout(() => {
 
                 const enabled = targetApp.isCopyHeaderEnabled();
                 const currentText = targetApp.getCopyHeaderText();
+                const escCopy = (v) => (window.PrescriptSanitize ? window.PrescriptSanitize.escapeHtml(v) : (targetApp.escapeHtml ? targetApp.escapeHtml(v) : String(v ?? '')));
 
                 const card = document.createElement('div');
                 card.id = 'ent-copy-header-card';
@@ -26280,7 +27502,7 @@ setTimeout(() => {
                             <span style="font-size: 0.72rem; color: #64748b;">Cole direto no prontuário</span>
                         </div>
 
-                        <textarea id="ent-cfg-copy-header-text" class="ent-textarea" rows="2" placeholder="Ex: Paciente solicita renovação de receituário." style="resize: vertical; min-height: 52px; font-size: 0.9rem; line-height: 1.4; background: #0b1120; border: 1px solid rgba(56, 189, 248, 0.3); color: #f8fafc; border-radius: 8px; padding: 10px;">${currentText}</textarea>
+                        <textarea id="ent-cfg-copy-header-text" class="ent-textarea" rows="2" placeholder="Ex: Paciente solicita renovação de receituário." style="resize: vertical; min-height: 52px; font-size: 0.9rem; line-height: 1.4; background: #0b1120; border: 1px solid rgba(56, 189, 248, 0.3); color: #f8fafc; border-radius: 8px; padding: 10px;">${escCopy(currentText)}</textarea>
 
                         <div style="display: flex; flex-direction: column; gap: 6px;">
                             <span style="font-size: 0.74rem; color: #94a3b8; font-weight: 600;">Modelos rápidos sugeridos (clique para preencher):</span>
@@ -26359,6 +27581,7 @@ setTimeout(() => {
 
         if (window.__prescriptCopyModuleReady) return;
         window.__prescriptCopyModuleReady = true;
+        targetApp.injectCopyHeaderSettingsUI = injectSettingsUI;
 
         // Hook supremo para saveEnterpriseSettings
         const origSaveEnt = targetApp.saveEnterpriseSettings;
@@ -26864,7 +28087,9 @@ setTimeout(() => {
                 if (panel) panel.classList.remove('hidden');
                 if (toggleLink) {
                     toggleLink.classList.add('is-active');
-                    toggleLink.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg><span>Voltar às doses padrões</span>';
+                    toggleLink.title = 'Voltar às doses padrões (Manhã / Tarde / Noite)';
+                    toggleLink.setAttribute('aria-label', 'Voltar às doses padrões');
+                    toggleLink.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg><span>Doses padrão</span>';
                 }
 
                 // 3. Atualiza a sugestão de posologia clínica para a medicação atual
@@ -26886,7 +28111,9 @@ setTimeout(() => {
                 if (panel) panel.classList.add('hidden');
                 if (toggleLink) {
                     toggleLink.classList.remove('is-active');
-                    toggleLink.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg><span>Forma de uso livre</span>';
+                    toggleLink.title = 'Digitar forma de uso própria / livre';
+                    toggleLink.setAttribute('aria-label', 'Forma de uso livre');
+                    toggleLink.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg><span>Uso livre</span>';
                 }
 
                 // 2. Restaura a posologia padrão (Manhã, Tarde e Noite) ou injetáveis
@@ -26982,8 +28209,15 @@ setTimeout(() => {
             // Atualiza a sugestão para a medicação carregada
             targetApp.updatePosologySuggestion(item.med);
 
-            // Verifica se este item possui forma de uso personalizada
-            const isCustom = (item.data && (item.data.isCustomPoso || item.data.type === "CUSTOM_POSO")) ||
+            // Verifica se este item possui forma de uso personalizada ou metadados avançados (T01.7)
+            const dMeta = item.data || {};
+            const hasAdvancedMeta = dMeta.type !== 'INJECT' && Boolean(
+                dMeta.isCustomPoso || dMeta.type === 'CUSTOM_POSO' || dMeta.type === 'SOS' || dMeta.type === 'CONDUTA' || dMeta.type === 'OU_GROUP' ||
+                dMeta.freq || dMeta.duration || dMeta.q4 || dMeta.momento || dMeta.doseUnica || dMeta.aoDia || dMeta.condition || dMeta.sos || dMeta.ouGroupId ||
+                (dMeta.via && !/^(VO|ORAL)$/i.test(String(dMeta.via).trim())) ||
+                (dMeta.unit && !/^(comprimido|comprimidos|cp|comp|gota|gotas|gt|gts|ampola|ampolas|amp|ml|cápsula|capsula|cápsulas|capsulas)$/i.test(String(dMeta.unit).trim()))
+            );
+            const isCustom = hasAdvancedMeta ||
                              (item.poso && !item.poso.includes("01-00-00") && !item.poso.includes("00-00-01") && !item.poso.includes("01-00-01") && !item.poso.includes("01-01-01") && (!item.data || (item.data.m === 0 && item.data.t === 0 && item.data.n === 0)));
 
             if (isCustom) {
@@ -27070,7 +28304,7 @@ setTimeout(() => {
         // Hook supremo consolidado no App.handleSave canônico (Bug #28)
         function hookCustomPosoHandleSave() {
             const currentSave = targetApp.handleSave;
-            if (currentSave && (currentSave._isCustomPosoHook || currentSave._isCanonicalSave)) return;
+            if (targetApp.__canonicalSaveInstalled || (currentSave && (currentSave._isCustomPosoHook || currentSave._isCanonicalSave))) return;
 
             const newHandleSave = async function() {
                 const customInput = document.getElementById('custom-poso-text');
@@ -27385,18 +28619,24 @@ setTimeout(() => {
             }
         }, true);
 
-        // Gancho no App.render para reconectar observadores e sincronizar logo após gerar páginas
-        const originalRenderSync = targetApp.render;
-        const viaSyncRenderWrapper = function() {
-            const res = originalRenderSync ? originalRenderSync.apply(this, arguments) : undefined;
-            setTimeout(() => {
-                targetApp.initViaSyncObserver();
-                targetApp.syncAllPrescriptionVias();
-            }, 80);
-            return res;
+        // Registra gancho pós-render consumido diretamente pelo ultimateRender travado do VMAX 2.6
+        targetApp.__prescriptAfterRenderViaSync = () => {
+            targetApp.initViaSyncObserver();
+            targetApp.syncAllPrescriptionVias();
         };
-        viaSyncRenderWrapper.__isRenderWrapper = true;
-        targetApp.render = viaSyncRenderWrapper;
+        const originalRenderSync = targetApp.render;
+        if (!targetApp.__vmaxLocked) {
+            const viaSyncRenderWrapper = function() {
+                const res = originalRenderSync ? originalRenderSync.apply(this, arguments) : undefined;
+                setTimeout(() => {
+                    targetApp.initViaSyncObserver();
+                    targetApp.syncAllPrescriptionVias();
+                }, 80);
+                return res;
+            };
+            viaSyncRenderWrapper.__isRenderWrapper = true;
+            targetApp.render = viaSyncRenderWrapper;
+        }
 
         // Inicializa observadores imediatamente
         targetApp.initViaSyncObserver();
@@ -27516,6 +28756,8 @@ setTimeout(() => {
 
         updateCollapsedAffordance() {
             const compact = this.sidebar.classList.contains('is-collapsed');
+            document.body.classList.toggle('sidebar-collapsed', compact);
+            document.documentElement.setAttribute('data-sidebar', compact ? 'collapsed' : 'expanded');
             const label = compact ? 'Expandir barra lateral' : 'Recolher barra lateral';
             this.collapseBtn.setAttribute('aria-expanded', String(!compact));
             this.collapseBtn.setAttribute('aria-label', label);
@@ -27549,6 +28791,8 @@ setTimeout(() => {
             if (!this.sidebar) return;
             const finish = window.PrescriptSidebarMotion?.beginResize();
             const isCollapsed = this.sidebar.classList.toggle('is-collapsed');
+            document.body.classList.toggle('sidebar-collapsed', isCollapsed);
+            document.documentElement.setAttribute('data-sidebar', isCollapsed ? 'collapsed' : 'expanded');
             this.sidebar.dispatchEvent(new CustomEvent('prescript:rail-change'));
             finish?.();
             try {
@@ -27606,7 +28850,17 @@ setTimeout(() => {
                         avatarEl.style.background = PrescriptProfileCarousel.getProfileGradient(p.name);
                     }
                     if (p.photo) {
-                        avatarEl.innerHTML = `<img src="${p.photo}" style="width:100%; height:100%; border-radius:inherit; object-fit:cover;">`;
+                        const safeSidebarPhoto = (window.PrescriptSanitize && typeof window.PrescriptSanitize.safeUrl === 'function')
+                            ? window.PrescriptSanitize.safeUrl(p.photo, { allowDataImage: true })
+                            : (/^(https?:\/\/|data:image\/(?:png|jpeg|jpg|webp|gif);base64,|assets\/)/i.test(String(p.photo).trim()) ? String(p.photo).trim() : '');
+                        if (safeSidebarPhoto) {
+                            avatarEl.textContent = '';
+                            const img = document.createElement('img');
+                            img.src = safeSidebarPhoto;
+                            img.alt = 'Avatar do profissional';
+                            img.style.cssText = 'width:100%; height:100%; border-radius:inherit; object-fit:cover;';
+                            avatarEl.appendChild(img);
+                        }
                     }
                 }
             }

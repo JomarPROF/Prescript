@@ -16,13 +16,14 @@ function normalizeOrigin(raw) {
 }
 
 function isOriginAllowed(req) {
-  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
-  const proto = String(req.headers['x-forwarded-proto'] || (host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https')).split(',')[0].trim();
+  const host = String((process.env.VERCEL ? (req.headers['x-forwarded-host'] || req.headers.host) : req.headers.host) || '').split(',')[0].trim().toLowerCase();
+  const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+  const proto = isLocal ? 'http' : 'https';
   const selfOrigin = host ? `${proto}://${host}` : '';
 
   const secFetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
   if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
-    // Ainda verifica lista explícita de origens permitidas antes de rejeitar
+    return false;
   }
 
   const origin = normalizeOrigin(req.headers.origin || '');
@@ -50,7 +51,7 @@ function isOriginAllowed(req) {
 
   // Ambiente local de desenvolvimento
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(candidate)) {
-    return host.startsWith('localhost') || host.startsWith('127.0.0.1');
+    return isLocal;
   }
 
   return false;

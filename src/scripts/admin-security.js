@@ -17,9 +17,36 @@
 
   const MAX_ATTEMPTS = 5;
   const LOCKOUT_MS = 60000;
+  const LOCK_STORAGE_KEY = 'prescript_admin_lock_v1';
 
   let failedAttempts = 0;
   let lockedUntil = 0;
+
+  function loadLockState() {
+    try {
+      const raw = sessionStorage.getItem(LOCK_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.lockedUntil === 'number' && parsed.lockedUntil > Date.now()) {
+        lockedUntil = parsed.lockedUntil;
+      }
+      if (parsed && typeof parsed.failedAttempts === 'number') {
+        failedAttempts = Math.max(0, Math.min(MAX_ATTEMPTS, parsed.failedAttempts));
+      }
+    } catch (_) {}
+  }
+
+  function saveLockState() {
+    try {
+      if (lockedUntil <= Date.now() && failedAttempts === 0) {
+        sessionStorage.removeItem(LOCK_STORAGE_KEY);
+      } else {
+        sessionStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify({ failedAttempts, lockedUntil }));
+      }
+    } catch (_) {}
+  }
+
+  loadLockState();
 
   function hexToBytes(hex) {
     const out = new Uint8Array(hex.length / 2);
@@ -68,9 +95,14 @@
   async function verifyViaServer(candidate) {
     if (typeof fetch !== 'function') return null;
     try {
+      const headers = { 'Content-Type': 'application/json' };
+      try {
+        const token = await global.__prescriptFirestoreBridge?.getIdToken?.();
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+      } catch (_) {}
       const resp = await fetch('/api/admin/verify', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ credential: String(candidate || '') }),
         cache: 'no-store'
       });
@@ -80,6 +112,7 @@
       if (resp.status === 429) {
         const sec = Math.max(1, Number(data.retryAfterSec) || 60);
         lockedUntil = Date.now() + sec * 1000;
+        saveLockState();
         return { ok: false, locked: true, retryAfterSec: sec };
       }
       return {
@@ -94,6 +127,7 @@
   }
 
   async function verifyPassword(candidate) {
+    loadLockState();
     const now = Date.now();
     if (lockedUntil > now) {
       return { ok: false, locked: true, retryAfterSec: Math.ceil((lockedUntil - now) / 1000) };
@@ -107,6 +141,7 @@
       } else if (serverRes.locked) {
         lockedUntil = Date.now() + (serverRes.retryAfterSec || 60) * 1000;
       }
+      saveLockState();
       return serverRes;
     }
 
@@ -114,6 +149,7 @@
     if (ok) {
       failedAttempts = 0;
       lockedUntil = 0;
+      saveLockState();
       return { ok: true };
     }
 
@@ -121,8 +157,10 @@
     if (failedAttempts >= MAX_ATTEMPTS) {
       failedAttempts = 0;
       lockedUntil = Date.now() + LOCKOUT_MS;
+      saveLockState();
       return { ok: false, locked: true, retryAfterSec: Math.ceil(LOCKOUT_MS / 1000) };
     }
+    saveLockState();
     return { ok: false, locked: false, attemptsLeft: MAX_ATTEMPTS - failedAttempts };
   }
 
@@ -175,7 +213,7 @@
 
         <label class="pag-field-label" for="pag-pass-input">Senha administrativa</label>
         <div class="pag-input-wrap">
-          <input type="password" id="pag-pass-input" class="pag-input" placeholder="Digite a senha de proteção…" autocomplete="off" spellcheck="false" inputmode="numeric">
+          <input type="password" id="pag-pass-input" class="pag-input" placeholder="Digite a senha de proteção…" autocomplete="off" spellcheck="false">
           <button type="button" class="pag-eye-btn" id="pag-eye-btn" aria-label="Mostrar ou ocultar senha" title="Mostrar/ocultar">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>

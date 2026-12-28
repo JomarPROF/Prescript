@@ -943,9 +943,23 @@
   function exportStyles() {
     const sheet=[...document.styleSheets].find(s=>s.href?.includes('visual-schedule-guide.css'));
     // O HTML exportado é autônomo e não consulta o endereço do paciente ou do servidor.
+    // T01.20: percorre também CSSMediaRule (@media print) para não perder o layout de impressão.
+    const matchesGuide = (sel) => typeof sel === 'string' && /(\.pv-paper|\.pq-sheet|\.pq-half|\.vsg-a4-page)/.test(sel);
+    const collectRules = (ruleList) => {
+      const out = [];
+      for (const rule of [...(ruleList || [])]) {
+        if (rule.type === CSSRule.MEDIA_RULE && rule.cssRules) {
+          const inner = collectRules(rule.cssRules);
+          if (inner.length) out.push(`@media ${rule.conditionText || rule.media?.mediaText || 'all'} {\n${inner.join('\n')}\n}`);
+        } else if (matchesGuide(rule.selectorText)) {
+          out.push(rule.cssText);
+        }
+      }
+      return out;
+    };
     let styles='';
     try {
-      styles=[...sheet.cssRules].filter(rule=>rule.selectorText?.includes('.pv-paper')).map(r=>r.cssText).join('\n');
+      if (sheet && sheet.cssRules) styles = collectRules(sheet.cssRules).join('\n');
     } catch { /* Uma folha local pode estar inacessível em file://. */ }
     return styles+'\n.a4-page.vsg-a4-page{display:block!important;zoom:1!important;padding:0!important;transform:none!important}';
   }

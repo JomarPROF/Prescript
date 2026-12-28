@@ -111,7 +111,16 @@ export function createPrescriptConsole(app) {
   let pane='quick', selected=0, options=[], list=null, returnFocus, epoch=0;
   let pendingTitle='';
   const events=[];
-  const signedIn=()=>Boolean(app.currentProfile) && !app.DOM?.appInterface?.classList.contains('hidden');
+  const isLgpdBlocked=()=>Boolean(
+    window.PrescriptLGPD?.isLocked ||
+    window.PrescriptLGPD?.termsModalOpen ||
+    document.body.classList.contains('lgpd-global-locked') ||
+    document.body.classList.contains('lgpd-terms-open') ||
+    document.getElementById('prescript-global-lgpd-lock')?.classList.contains('is-open') ||
+    document.getElementById('prescript-terms-modal')?.classList.contains('is-open') ||
+    document.getElementById('prescript-pending-approval-overlay')
+  );
+  const signedIn=()=>!isLgpdBlocked() && Boolean(app.currentProfile) && !app.DOM?.appInterface?.classList.contains('hidden');
 
   function record(text,type='sys') {
     events.unshift({text,type,time:timeFormat.format(new Date())});
@@ -137,20 +146,40 @@ export function createPrescriptConsole(app) {
       addAppointment:'Cadastro na agenda solicitado',cancelAppointment:'Cancelamento de agendamento solicitado',
       addItem:'Inclusão de medicamento solicitada',clearItems:'Limpeza da receita solicitada',
       printAndSave:'Impressão solicitada',executeLogin:'Acesso ao perfil solicitado',
-      switchProfile:'Troca de perfil solicitada',openBatchLME:'Abertura de alto custo solicitada'
+      switchProfile:'Troca de perfil solicitada',logout:'Encerramento de sessão solicitado',
+      openBatchLME:'Abertura de alto custo solicitada'
     };
-    for(const [key,label] of Object.entries(operations)) {
-      const original=app[key];
-      if(typeof original!=='function') continue;
-      app[key]=function(...args) {
-        if(key==='switchProfile'||key==='executeLogin') {
-          if(dialog.open) close();
+    const wrapOps=()=>{
+      for(const [key,label] of Object.entries(operations)) {
+        const original=app[key];
+        if(typeof original!=='function' || original.__pcObserved) continue;
+        const wrapped=function(...args) {
+          if(key==='switchProfile'||key==='executeLogin'||key==='logout') {
+            if(dialog?.open) close();
+            events.length=0;
+            if(count) count.textContent='0';
+          }
+          if(key!=='logout') record(label);
+          return original.apply(this,args);
+        };
+        wrapped.__pcObserved=true;
+        Object.keys(original).forEach((k)=>{ if(!(k in wrapped)) wrapped[k]=original[k]; });
+        app[key]=wrapped;
+      }
+    };
+    wrapOps();
+    // T09.20: reaplica wrappers leves após patches tardios de script.js sem empilhar duplicatas
+    [1500, 4200, 10200].forEach((ms)=>setTimeout(wrapOps,ms));
+    window.addEventListener('prescript:audit-logged',ev=>{
+      const acao=ev?.detail?.acao;
+      if(acao==='bloqueio_lgpd'||acao==='logout') {
+        if(dialog?.open) close();
+        if(acao==='logout') {
           events.length=0;
+          if(count) count.textContent='0';
         }
-        record(label);
-        return original.apply(this,args);
-      };
-    }
+      }
+    });
   }
 
   function init() {
@@ -195,6 +224,10 @@ export function createPrescriptConsole(app) {
     observeApp();
   }
   function toggle() {
+    if(isLgpdBlocked()) {
+      if(dialog?.open) close();
+      return;
+    }
     init();
     if(dialog.open) return close();
     epoch++;
@@ -219,6 +252,7 @@ export function createPrescriptConsole(app) {
     const shortcut=(e.code==='Backquote'||e.key==="'") && e.code!=='Quote' &&
       !['~','^','Dead'].includes(e.key) && !(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey);
     if(!dialog.open) {
+      if(isLgpdBlocked()) return;
       if(!shortcut||e.repeat||e.target.isContentEditable||e.target.closest?.('input,textarea,select')) return;
       e.preventDefault();e.stopPropagation();toggle();return;
     }
@@ -490,22 +524,50 @@ export function createPrescriptConsole(app) {
             if(!app.exportBackup) return fail('A exportação não está disponível.');
             app.exportBackup();message('done','Exportação iniciada','Confira os downloads do navegador.','green');return;
           case 'rm_patient': {
-            const key=arg.toUpperCase();
-            if(!Object.hasOwn(app.db||{},key)) return fail('Paciente não encontrado.');
-            delete app.db[key];
-            localStorage.setItem('caps_pro_master_db',JSON.stringify(app.db));
-            app.syncToCloud?.();
+            const dbObj=app.db||{};
+            const matchedKey=Object.keys(dbObj).find(k=>fold(k)===fold(arg)) || (Object.hasOwn(dbObj,arg.toUpperCase())?arg.toUpperCase():null);
+            if(!matchedKey) return fail('Paciente não encontrado.');
+            const isCloud=Boolean(window.PrescriptRealtimeSync?.isCloudActive?.());
+            if(isCloud) {
+              const firstRec=Array.isArray(dbObj[matchedKey])?dbObj[matchedKey][0]:null;
+              const targetId=firstRec?.pacienteId || matchedKey;
+              const res=await window.PrescriptRealtimeSync.archivePatient(targetId,'Arquivado via console administrativo');
+              if(!res?.ok) return fail('Não foi possível arquivar o paciente na nuvem.');
+            } else {
+              delete dbObj[matchedKey];
+              if(!app.isAnonymous) {
+                try { localStorage.setItem('caps_pro_master_db',JSON.stringify(dbObj)); } catch {}
+              }
+              window.PrescriptAudit?.log?.('arquivou_paciente',{
+                entidade:'paciente',
+                entidadeId:matchedKey.slice(0,80),
+                detalhesResumidos:'Paciente removido via console local'
+              });
+            }
             app.renderHistory?.();
             break;
           }
           case 'clean_agenda':
+            if(window.PrescriptRealtimeSync?.isCloudActive?.()) {
+              return fail('No modo nuvem, arquive os agendamentos diretamente no módulo Agenda para preservar auditoria.');
+            }
             app.appointments=[];
             app.saveAppointments?.();
             app.renderSchedule?.();
             break;
           case 'reset_db':
-            localStorage.setItem('caps_pro_master_db','{}');
+            if(window.PrescriptRealtimeSync?.isCloudActive?.()) {
+              return fail('No modo nuvem, o reset global é bloqueado por conformidade LGPD/CFM (use arquivamento individual).');
+            }
+            if(!app.isAnonymous) {
+              try { localStorage.setItem('caps_pro_master_db','{}'); } catch {}
+            }
             app.db={};
+            window.PrescriptAudit?.log?.('arquivou_paciente',{
+              entidade:'paciente',
+              entidadeId:'reset_local_db',
+              detalhesResumidos:'Base local de pacientes limpa via console administrativo'
+            });
             app.renderHistory?.();
             break;
           case 'rm_unit':
@@ -579,5 +641,5 @@ export function createPrescriptConsole(app) {
       }
     } catch { fail('Não foi possível consultar o aplicativo. Tente novamente.'); }
   }
-  return {init,toggle,execute,print:record,get isOpen(){return !!dialog?.open},get isInitialized(){return !!dialog}};
+  return {init,toggle,close,execute,print:record,get isOpen(){return !!dialog?.open},get isInitialized(){return !!dialog}};
 }

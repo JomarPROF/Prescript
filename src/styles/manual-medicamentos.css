@@ -933,25 +933,47 @@ html body.manual-mode-active.sidebar-collapsed #app-interface #manual-workspace.
   #manual-workspace[data-mobile-tab="safety"] .mn-col-right { display: flex !important; }
 }
 
-/* Impressão limpa SOMENTE da ficha do Manual (nunca afeta a impressão da receita A4) */
-@media print {
-  body.manual-printing-monograph #prescript-nav-sidebar,
-  body.manual-printing-monograph #manual-workspace .mn-header,
-  body.manual-printing-monograph #manual-workspace .mn-col-left,
-  body.manual-printing-monograph #manual-workspace .mn-toc-bar,
-  body.manual-printing-monograph #manual-workspace .mn-mobile-tabs,
-  body.manual-printing-monograph #manual-workspace .mn-report-link,
-  body.manual-printing-monograph #manual-workspace .mn-dose-calc,
-  body.manual-printing-monograph #manual-workspace .mn-star-btn {
-    display: none !important;
+/* Responsividade (<= 900px: evita sobreposição pela topbar recolhida z-index 200 — T10.27) */
+@media (max-width: 900px) {
+  #manual-workspace {
+    top: 64px !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: 8px !important;
   }
+}
+
+/* Impressão limpa SOMENTE da ficha do Manual (nunca afeta a impressão da receita A4 — T10.8) */
+@media print {
+  html[data-theme] body.manual-printing-monograph #prescript-nav-sidebar,
+  html[data-theme] body.manual-printing-monograph #app-interface .preview-pane,
+  html[data-theme] body.manual-printing-monograph #manual-workspace .mn-header,
+  html[data-theme] body.manual-printing-monograph #manual-workspace .mn-col-left,
+  html[data-theme] body.manual-printing-monograph #manual-workspace .mn-col-right,
+  html[data-theme] body.manual-printing-monograph #manual-workspace .mn-footer,
+  html[data-theme] body.manual-printing-monograph #manual-workspace .mn-example-banner,
+  html[data-theme] body.manual-printing-monograph #manual-workspace .mn-menu-popover,
+  html[data-theme] body.manual-printing-monograph #manual-workspace .mn-modal-backdrop,
+  html[data-theme] body.manual-printing-monograph #manual-workspace .mn-toc-bar,
+  html[data-theme] body.manual-printing-monograph #manual-workspace .mn-mobile-tabs,
+  html[data-theme] body.manual-printing-monograph #manual-workspace .mn-report-link,
+  html[data-theme] body.manual-printing-monograph #manual-workspace .mn-dose-calc,
+  html[data-theme] body.manual-printing-monograph #manual-workspace .mn-star-btn {
+    display: none !important;
+    visibility: hidden !important;
+  }
+  html[data-theme] body.manual-printing-monograph #app-interface #manual-workspace,
   body.manual-printing-monograph #manual-workspace,
   body.manual-printing-monograph #manual-workspace .mn-body,
   body.manual-printing-monograph #manual-workspace .mn-col-center,
   body.manual-printing-monograph #manual-workspace .mn-mono-scroll {
     display: block !important;
+    position: static !important;
+    width: 100% !important;
     height: auto !important;
     max-height: none !important;
+    opacity: 1 !important;
+    visibility: visible !important;
     overflow: visible !important;
     background: #ffffff !important;
     color: #000000 !important;

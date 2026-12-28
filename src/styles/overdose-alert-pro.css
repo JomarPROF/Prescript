@@ -1,0 +1,597 @@
+/* ==========================================================================
+   ALERTA CLÍNICO DE SOBREDOSAGEM — DARK LIQUID GLASS & SEGURANÇA CLÍNICA
+   Escala dinâmica Âmbar (101–130%) / Crítico (>130%) · Botões invertidos
+   Dark Liquid Glass + Classic Light · WCAG AA · Responsivo · 180ms 60fps
+   ========================================================================== */
+
+#overdose-modal-pro.od-overlay {
+  --od-sev: #ef4444;
+  --od-sev-soft: #fca5a5;
+  --od-sev-rgb: 239, 68, 68;
+  --od-glow-opacity: 0.14;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483100 !important;
+  pointer-events: none;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+}
+
+#overdose-modal-pro.od-overlay[data-severity="warning"] {
+  --od-sev: #f59e0b;
+  --od-sev-soft: #fcd34d;
+  --od-sev-rgb: 245, 158, 11;
+  --od-glow-opacity: 0.14;
+}
+
+#overdose-modal-pro.od-overlay[data-severity="critical"] {
+  --od-sev: #ef4444;
+  --od-sev-soft: #fca5a5;
+  --od-sev-rgb: 239, 68, 68;
+  --od-glow-opacity: 0.15;
+}
+
+#overdose-modal-pro.od-overlay.is-open {
+  pointer-events: auto !important;
+}
+
+/* Scrim escurecido suave */
+.od-scrim {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+  background: rgba(3, 6, 14, 0.62) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  opacity: 0;
+  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: auto !important;
+}
+
+#overdose-modal-pro.is-open .od-scrim {
+  opacity: 1 !important;
+}
+
+#overdose-modal-pro.is-exiting .od-scrim {
+  opacity: 0 !important;
+  transition: opacity 150ms cubic-bezier(0.7, 0, 0.84, 0) !important;
+}
+
+.od-stage {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 18px !important;
+  pointer-events: none;
+}
+
+/* Superfície Dark Liquid Glass com borda especular e glow radial de severidade no topo */
+#od-modal-card.od-card {
+  position: relative !important;
+  width: min(408px, 92vw) !important;
+  border-radius: 24px !important;
+  overflow: hidden !important;
+  background:
+    radial-gradient(280px 150px at 50% -18px, rgba(var(--od-sev-rgb), var(--od-glow-opacity)) 0%, transparent 74%),
+    rgba(15, 19, 28, 0.88) !important;
+  backdrop-filter: blur(24px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 24px 60px rgba(0, 0, 0, 0.55) !important;
+  color: #f8fafc !important;
+  pointer-events: auto !important;
+  opacity: 0;
+  transform: translate3d(0, 8px, 0) scale(0.968);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+#overdose-modal-pro.is-open #od-modal-card.od-card {
+  opacity: 1 !important;
+  transform: translate3d(0, 0, 0) scale(1) !important;
+  will-change: auto;
+}
+
+#overdose-modal-pro.is-exiting #od-modal-card.od-card {
+  opacity: 0 !important;
+  transform: translate3d(0, 5px, 0) scale(0.975) !important;
+  transition:
+    transform 140ms cubic-bezier(0.7, 0, 0.84, 0),
+    opacity 140ms ease !important;
+}
+
+.od-inner {
+  position: relative !important;
+  z-index: 2 !important;
+  padding: 26px 24px 22px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  gap: 16px !important;
+}
+
+/* Cabeçalho: Ícone em anel duplo translúcido + Título + Chip do Fármaco + Memória de Cálculo */
+.od-head {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+.od-icon-ring {
+  width: 52px !important;
+  height: 52px !important;
+  border-radius: 999px !important;
+  display: grid !important;
+  place-items: center !important;
+  background: rgba(var(--od-sev-rgb), 0.10) !important;
+  border: 1px solid rgba(var(--od-sev-rgb), 0.18) !important;
+  margin-bottom: 2px !important;
+}
+
+.od-icon-core {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 999px !important;
+  display: grid !important;
+  place-items: center !important;
+  background: rgba(var(--od-sev-rgb), 0.16) !important;
+  border: 1px solid rgba(var(--od-sev-rgb), 0.30) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  color: var(--od-sev-soft) !important;
+}
+
+.od-icon-core svg {
+  width: 18px !important;
+  height: 18px !important;
+}
+
+.od-title {
+  margin: 0 !important;
+  font-size: 17.5px !important;
+  font-weight: 650 !important;
+  letter-spacing: -0.02em !important;
+  line-height: 1.25 !important;
+  color: #f8fafc !important;
+}
+
+.od-med-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  max-width: 100% !important;
+  padding: 5px 12px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.025em !important;
+  color: #e2e8f0 !important;
+  line-height: 1.2 !important;
+}
+
+.od-med-sep {
+  opacity: 0.38 !important;
+}
+
+.od-med-pres {
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  color: #94a3b8 !important;
+}
+
+.od-calc-memory {
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  color: #94a3b8 !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1.35 !important;
+}
+
+/* Bloco comparativo: números tabulares + badge de excesso + barra ultrafina */
+.od-metrics-block {
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  padding: 15px 0 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.od-compare {
+  width: 100% !important;
+  display: grid !important;
+  grid-template-columns: 1fr 1px 1fr !important;
+  align-items: center !important;
+}
+
+.od-divider {
+  width: 1px !important;
+  height: 32px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.od-stat {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 3px !important;
+  padding: 0 8px !important;
+}
+
+.od-stat-val {
+  display: inline-flex !important;
+  align-items: baseline !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  font-size: 21px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.025em !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1.15 !important;
+  white-space: nowrap !important;
+}
+
+.od-stat-unit {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  opacity: 0.76 !important;
+}
+
+.od-stat--calc .od-stat-val {
+  color: var(--od-sev-soft) !important;
+}
+
+.od-stat--max .od-stat-val {
+  color: #e2e8f0 !important;
+}
+
+.od-stat-lbl {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  color: #64748b !important;
+}
+
+/* Linha da barra ultrafina + badge dinâmico de excesso */
+.od-ratio-row {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 0 4px !important;
+}
+
+.od-ratio-meta {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+.od-ratio-caption {
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  color: #64748b !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+.od-excess-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 3px 8px !important;
+  border-radius: 999px !important;
+  background: rgba(var(--od-sev-rgb), 0.14) !important;
+  border: 1px solid rgba(var(--od-sev-rgb), 0.26) !important;
+  color: var(--od-sev-soft) !important;
+  font-size: 10.5px !important;
+  font-weight: 650 !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: -0.01em !important;
+  white-space: nowrap !important;
+}
+
+.od-bar-track {
+  position: relative !important;
+  width: 100% !important;
+  height: 5px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  overflow: visible !important;
+}
+
+.od-bar-fill {
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: 999px !important;
+  background: linear-gradient(
+    90deg,
+    rgba(226, 232, 240, 0.34) 0%,
+    rgba(226, 232, 240, 0.34) var(--od-limit-pct, 40%),
+    var(--od-sev) var(--od-limit-pct, 40%),
+    var(--od-sev) 100%
+  ) !important;
+  transform-origin: left center !important;
+  transform: scaleX(0);
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1) 60ms !important;
+}
+
+#overdose-modal-pro.is-open .od-bar-fill {
+  transform: scaleX(1) !important;
+}
+
+.od-bar-tick {
+  position: absolute !important;
+  top: -3px !important;
+  bottom: -3px !important;
+  left: var(--od-limit-pct, 40%) !important;
+  width: 2px !important;
+  border-radius: 999px !important;
+  background: #f8fafc !important;
+  box-shadow: 0 0 0 2px rgba(15, 19, 28, 0.90) !important;
+  transform: translateX(-50%) !important;
+}
+
+/* Hierarquia invertida de segurança clínica:
+   - Secundário (esquerda): Manter mesmo assim (fantasma na cor da severidade)
+   - Primário (direita, autofocus): Revisar dose (alto contraste sólido #f8fafc) */
+.od-actions {
+  width: 100% !important;
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 10px !important;
+}
+
+.od-btn {
+  min-height: 42px !important;
+  padding: 0 14px !important;
+  border-radius: 12px !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  white-space: nowrap !important;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 110ms ease, box-shadow 140ms ease !important;
+}
+
+.od-btn:active {
+  transform: scale(0.98) !important;
+}
+
+.od-btn:focus-visible {
+  outline: 2px solid rgba(248, 250, 252, 0.52) !important;
+  outline-offset: 2px !important;
+}
+
+/* Primário seguro: alto contraste sólido #f8fafc + texto #0b0f19 */
+.od-btn--primary-safe {
+  background: #f8fafc !important;
+  border: 1px solid #f8fafc !important;
+  color: #0b0f19 !important;
+  box-shadow: 0 4px 16px -4px rgba(248, 250, 252, 0.24) !important;
+}
+
+.od-btn--primary-safe:hover {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  box-shadow: 0 6px 20px -4px rgba(255, 255, 255, 0.30) !important;
+}
+
+/* Secundário de risco (override): botão fantasma translúcido na cor da severidade */
+.od-btn--ghost-risk {
+  background: rgba(var(--od-sev-rgb), 0.10) !important;
+  border: 1px solid rgba(var(--od-sev-rgb), 0.30) !important;
+  color: var(--od-sev-soft) !important;
+}
+
+.od-btn--ghost-risk:hover {
+  background: rgba(var(--od-sev-rgb), 0.18) !important;
+  border-color: rgba(var(--od-sev-rgb), 0.48) !important;
+  color: #ffffff !important;
+}
+
+/* Micro-texto de respaldo institucional (>150% do limite) */
+.od-footnote {
+  margin: -4px 0 0 0 !important;
+  font-size: 11px !important;
+  font-weight: 450 !important;
+  line-height: 1.4 !important;
+  color: #64748b !important;
+  max-width: 44ch !important;
+}
+
+/* ==========================================================================
+   CLASSIC LIGHT THEME
+   ========================================================================== */
+html[data-theme="classic-light"] #overdose-modal-pro.od-overlay[data-severity="warning"] {
+  --od-sev: #d97706;
+  --od-sev-soft: #b45309;
+  --od-sev-rgb: 217, 119, 6;
+  --od-glow-opacity: 0.11;
+}
+
+html[data-theme="classic-light"] #overdose-modal-pro.od-overlay[data-severity="critical"] {
+  --od-sev: #dc2626;
+  --od-sev-soft: #b91c1c;
+  --od-sev-rgb: 220, 38, 38;
+  --od-glow-opacity: 0.10;
+}
+
+html[data-theme="classic-light"] .od-scrim {
+  background: rgba(15, 23, 42, 0.32) !important;
+}
+
+html[data-theme="classic-light"] #od-modal-card.od-card {
+  background:
+    radial-gradient(280px 150px at 50% -18px, rgba(var(--od-sev-rgb), var(--od-glow-opacity)) 0%, transparent 74%),
+    rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 24px 60px rgba(15, 23, 42, 0.22) !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] .od-title,
+html[data-theme="classic-light"] .od-stat--max .od-stat-val {
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] .od-med-chip {
+  background: rgba(15, 23, 42, 0.05) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+  color: #1e293b !important;
+}
+
+html[data-theme="classic-light"] .od-med-pres,
+html[data-theme="classic-light"] .od-calc-memory,
+html[data-theme="classic-light"] .od-stat-lbl,
+html[data-theme="classic-light"] .od-ratio-caption,
+html[data-theme="classic-light"] .od-footnote {
+  color: #64748b !important;
+}
+
+html[data-theme="classic-light"] .od-metrics-block,
+html[data-theme="classic-light"] .od-divider {
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="classic-light"] .od-divider {
+  background: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="classic-light"] .od-bar-track {
+  background: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="classic-light"] .od-bar-fill {
+  background: linear-gradient(
+    90deg,
+    rgba(100, 116, 139, 0.34) 0%,
+    rgba(100, 116, 139, 0.34) var(--od-limit-pct, 40%),
+    var(--od-sev) var(--od-limit-pct, 40%),
+    var(--od-sev) 100%
+  ) !important;
+}
+
+html[data-theme="classic-light"] .od-bar-tick {
+  background: #0f172a !important;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.94) !important;
+}
+
+html[data-theme="classic-light"] .od-btn:focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.62) !important;
+  outline-offset: 2px !important;
+}
+
+html[data-theme="classic-light"] .od-btn--primary-safe {
+  background: #0f172a !important;
+  border-color: #0f172a !important;
+  color: #f8fafc !important;
+  box-shadow: 0 6px 18px -4px rgba(15, 23, 42, 0.28) !important;
+}
+
+html[data-theme="classic-light"] .od-btn--primary-safe:hover {
+  background: #1e293b !important;
+  border-color: #1e293b !important;
+}
+
+html[data-theme="classic-light"] .od-btn--ghost-risk {
+  background: rgba(var(--od-sev-rgb), 0.08) !important;
+  border-color: rgba(var(--od-sev-rgb), 0.28) !important;
+  color: var(--od-sev-soft) !important;
+}
+
+html[data-theme="classic-light"] .od-btn--ghost-risk:hover {
+  background: rgba(var(--od-sev-rgb), 0.14) !important;
+  border-color: rgba(var(--od-sev-rgb), 0.44) !important;
+  color: var(--od-sev-soft) !important;
+}
+
+/* ==========================================================================
+   MODO PC FRACO, ACESSIBILIDADE, RESPONSIVIDADE E IMPRESSÃO
+   ========================================================================== */
+html[data-gpu-tier="low"] .od-scrim,
+html[data-gpu-tier="low"] #od-modal-card.od-card,
+html[data-low-spec="true"] .od-scrim,
+html[data-low-spec="true"] #od-modal-card.od-card {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-gpu-tier="low"] #od-modal-card.od-card,
+html[data-low-spec="true"] #od-modal-card.od-card {
+  background:
+    radial-gradient(280px 150px at 50% -18px, rgba(var(--od-sev-rgb), var(--od-glow-opacity)) 0%, transparent 74%),
+    rgba(15, 19, 28, 0.95) !important;
+}
+
+html[data-theme="classic-light"][data-gpu-tier="low"] #od-modal-card.od-card,
+html[data-theme="classic-light"][data-low-spec="true"] #od-modal-card.od-card {
+  background:
+    radial-gradient(280px 150px at 50% -18px, rgba(var(--od-sev-rgb), var(--od-glow-opacity)) 0%, transparent 74%),
+    rgba(255, 255, 255, 0.97) !important;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .od-scrim,
+  #od-modal-card.od-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  #od-modal-card.od-card {
+    background: #0f131c !important;
+  }
+  html[data-theme="classic-light"] #od-modal-card.od-card {
+    background: #ffffff !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-scrim,
+  #od-modal-card.od-card,
+  .od-bar-fill,
+  .od-btn {
+    transition: none !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .od-inner {
+    padding: 22px 18px 18px !important;
+    gap: 14px !important;
+  }
+  .od-stat-val {
+    font-size: 18.5px !important;
+  }
+  .od-actions {
+    grid-template-columns: 1fr !important;
+  }
+  /* No mobile estreito, ação segura primária fica no topo */
+  .od-btn--primary-safe {
+    order: 1 !important;
+  }
+  .od-btn--ghost-risk {
+    order: 2 !important;
+  }
+}
+
+@media print {
+  #overdose-modal-pro {
+    display: none !important;
+  }
+}

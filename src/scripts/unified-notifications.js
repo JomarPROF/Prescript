@@ -83,17 +83,46 @@
     progress.style.animationDuration = `${duration}ms`;
     toast.appendChild(progress);
 
+    const AL = window.PrescriptAnimatedList;
+    const useAnimatedList = Boolean(AL && !AL.isDisabled());
+    if (useAnimatedList) {
+      toast.classList.add('ps-al-managed');
+    }
+
     let dismissed = false;
     let autoTimer = null;
+    let remainingMs = duration;
+    let timerStartedAt = 0;
+    const pauseOnHover = options.pauseOnHover !== undefined ? Boolean(options.pauseOnHover) : hasAction;
 
-    const dismissToast = (fast) => {
-      if (dismissed) return;
-      dismissed = true;
+    const clearAutoTimer = () => {
       if (autoTimer) {
         clearTimeout(autoTimer);
         autoTimer = null;
       }
+    };
+
+    const dismissToast = (fast, reason = 'manual') => {
+      if (dismissed) return;
+      dismissed = true;
+      clearAutoTimer();
       toast.style.pointerEvents = 'none';
+      if (typeof options.onDismiss === 'function') {
+        try { options.onDismiss(reason); } catch (err) { console.error('[UnifiedToast]', err); }
+      }
+
+      if (AL && !AL.isDisabled()) {
+        toast.classList.add('hiding');
+        AL.animateExit(toast, { fast: Boolean(fast) }).then(() => {
+          if (!toast.parentNode) return;
+          const siblings = Array.from(container.querySelectorAll(':scope > .cyber-toast')).filter((el) => el !== toast);
+          const prevRects = AL.captureElements(siblings);
+          toast.remove();
+          AL.flipElements(prevRects);
+        });
+        return;
+      }
+
       toast.classList.add('hiding');
       if (fast) toast.classList.add('is-fast-exit');
       const exitMs = fast ? 145 : 265;
@@ -107,22 +136,60 @@
       setTimeout(() => { if (toast.parentNode) toast.remove(); }, exitMs + 80);
     };
 
+    const startAutoTimer = () => {
+      if (dismissed) return;
+      clearAutoTimer();
+      timerStartedAt = performance.now();
+      progress.style.animationPlayState = 'running';
+      autoTimer = setTimeout(() => dismissToast(false, 'timeout'), Math.max(50, remainingMs));
+    };
+
+    const pauseAutoTimer = () => {
+      if (dismissed || !autoTimer) return;
+      clearAutoTimer();
+      remainingMs = Math.max(80, remainingMs - (performance.now() - timerStartedAt));
+      progress.style.animationPlayState = 'paused';
+    };
+
+    toast._dismissToast = dismissToast;
+
+    if (pauseOnHover) {
+      toast.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'mouse') pauseAutoTimer();
+      });
+      toast.addEventListener('pointerleave', () => {
+        if (!toast.matches(':focus-within')) startAutoTimer();
+      });
+      toast.addEventListener('focusin', pauseAutoTimer);
+      toast.addEventListener('focusout', () => {
+        requestAnimationFrame(() => {
+          if (!toast.matches(':hover, :focus-within')) startAutoTimer();
+        });
+      });
+    }
+
     if (actionBtn) {
       actionBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
       actionBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        dismissToast(true);
         try { options.onAction(); } catch (err) { console.error('[UnifiedToast]', err); }
+        dismissToast(true, 'action');
       });
     }
 
     toast.addEventListener('pointerdown', (e) => {
       if (e.button === 0 && !e.target.closest('.cyber-toast-action-btn')) {
         e.stopPropagation();
-        dismissToast(true);
+        dismissToast(true, 'manual');
       }
     });
+
+    // FLIP (FIRST): captura posição atual dos toasts existentes antes de empilhar o novo no topo
+    const existingBefore = useAnimatedList
+      ? Array.from(container.querySelectorAll(':scope > .cyber-toast:not(.hiding)'))
+      : [];
+    const prevToastRects = useAnimatedList ? AL.captureElements(existingBefore) : null;
 
     container.prepend(toast);
 
@@ -132,7 +199,12 @@
       for (let i = 4; i < active.length; i++) active[i].remove();
     }
 
-    autoTimer = setTimeout(() => dismissToast(false), duration);
+    if (useAnimatedList) {
+      AL.animateEnter(toast, { fromScale: 0.25, fromY: -8 });
+      AL.flipElements(prevToastRects);
+    }
+
+    startAutoTimer();
     return toast;
   }
 
@@ -141,8 +213,25 @@
   function installUnifiedNotifications() {
     window.PrescriptNotify = renderUnifiedNotification;
     if (window.App) {
-      if (!window.App.showNotification || !window.App.showNotification.__unifiedTopRight) {
-        window.App.showNotification = renderUnifiedNotification;
+      // T01.12: trava App.showNotification para impedir que patches tardios do script.js (V96) sobrescrevam a função
+      const desc = Object.getOwnPropertyDescriptor(window.App, 'showNotification');
+      if (!desc || typeof desc.get !== 'function' || !desc.get.__unifiedTopRightGetter) {
+        const getter = function () { return renderUnifiedNotification; };
+        getter.__unifiedTopRightGetter = true;
+        try {
+          Object.defineProperty(window.App, 'showNotification', {
+            configurable: true,
+            enumerable: true,
+            get: getter,
+            set(nextFn) {
+              if (nextFn && nextFn.__unifiedTopRight) {
+                // Permite atualização apenas por versões compatíveis do motor unificado
+              }
+            }
+          });
+        } catch (_) {
+          window.App.showNotification = renderUnifiedNotification;
+        }
       }
       window.App.notify = renderUnifiedNotification;
     }

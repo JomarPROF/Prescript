@@ -157,6 +157,7 @@
   }
 
   function updateTarget(target) {
+    if (window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec()) return;
     const el = document.getElementById(target.cardId);
     if (!el) return;
 
@@ -186,7 +187,30 @@
     el.setAttribute('data-ws-lens-ready', 'true');
   }
 
+  function disableAllLenses() {
+    TARGETS.forEach((t) => {
+      if (t.raf) {
+        cancelAnimationFrame(t.raf);
+        t.raf = null;
+      }
+      t.lastKey = '';
+      const el = document.getElementById(t.cardId);
+      if (el) {
+        el.removeAttribute('data-ws-lens-ready');
+        const spot = el.querySelector(':scope > .ws-lens-specular-spot');
+        if (spot) spot.style.opacity = '0';
+      }
+    });
+  }
+
   function scheduleTarget(target) {
+    if (window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec()) {
+      if (target.raf) {
+        cancelAnimationFrame(target.raf);
+        target.raf = null;
+      }
+      return;
+    }
     if (target.raf) cancelAnimationFrame(target.raf);
     target.raf = requestAnimationFrame(() => {
       target.raf = null;
@@ -195,6 +219,10 @@
   }
 
   function refreshAll() {
+    if (window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec()) {
+      disableAllLenses();
+      return;
+    }
     ensureSvgFilters();
     ensureBackdrop();
     TARGETS.forEach(scheduleTarget);
@@ -228,8 +256,16 @@
       spot.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
     };
 
+    const invalidateRect = () => { cachedRect = null; };
+    window.addEventListener('resize', invalidateRect, { passive: true });
+    el.addEventListener('prescript:rail-change', invalidateRect);
+
     el.addEventListener('pointerenter', (e) => {
       if (e.pointerType === 'touch') return;
+      if (window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec()) {
+        spot.style.opacity = '0';
+        return;
+      }
       cachedRect = el.getBoundingClientRect();
       isInside = true;
       lastX = e.clientX;
@@ -240,6 +276,10 @@
 
     el.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') return;
+      if (window.PrescriptGraphics && window.PrescriptGraphics.isLowSpec()) {
+        spot.style.opacity = '0';
+        return;
+      }
       if (!cachedRect) cachedRect = el.getBoundingClientRect();
       isInside = true;
       lastX = e.clientX;
@@ -285,6 +325,14 @@
     }
 
     window.addEventListener('resize', refreshAll, { passive: true });
+    window.PrescriptGraphics?.onChange?.((_tier, _mode, lowSpec) => {
+      if (lowSpec) {
+        disableAllLenses();
+      } else {
+        TARGETS.forEach((t) => { t.lastKey = ''; });
+        refreshAll();
+      }
+    });
     window.PrescriptWorkspaceLens = { refresh: refreshAll };
     refreshAll();
   }

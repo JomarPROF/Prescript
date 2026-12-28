@@ -317,6 +317,26 @@ body.theme-light .rx-drag-floating {
     0 0 0 3px rgba(37, 99, 235, 0.12) !important;
 }
 
+/* T10.13: texto escuro legível no card flutuante de reordenação no Classic Light */
+html[data-theme="classic-light"] .rx-drag-floating .rx-item-name,
+html[data-theme="light"] .rx-drag-floating .rx-item-name,
+body.theme-light .rx-drag-floating .rx-item-name {
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] .rx-drag-floating .rx-item-poso,
+html[data-theme="light"] .rx-drag-floating .rx-item-poso,
+body.theme-light .rx-drag-floating .rx-item-poso {
+  color: #334155 !important;
+}
+
+@media print {
+  .rx-drag-floating,
+  .rx-drag-placeholder {
+    display: none !important;
+  }
+}
+
 html[data-theme="classic-light"] .rx-drag-placeholder,
 html[data-theme="light"] .rx-drag-placeholder,
 html[data-theme="apple-light"] .rx-drag-placeholder,

@@ -21,7 +21,7 @@
             sub: 'Secretaria Municipal de Saúde',
             addr: 'Avenida Getúlio Vargas, n 2751.\nTelefone (75) 3612-6600',
             city: 'Feira de Santana - BA',
-            cnes: '',
+            cnes: '3427234',
             tel: '(75) 3612-6600',
             logoPref: 'assets/img/prefeitura.png',
             logoFarm: 'assets/img/farmacia.png',
@@ -158,57 +158,9 @@
     }
 
     // ======================================================================
-    // 1. ÁUDIO DE INTERFACE WEB AUDIO API (INALTERADO)
+    // 1. FEEDBACK SILENCIOSO (ÁUDIO DE CONFIGURAÇÕES REMOVIDO)
     // ======================================================================
-    let audioCtx = null;
-    function playProSound(type) {
-        if (localStorage.getItem('cerebrum_sound_enabled') !== 'true') return;
-        try {
-            if (!audioCtx) {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (AudioContext) audioCtx = new AudioContext();
-            }
-            if (!audioCtx) return;
-            if (audioCtx.state === 'suspended') audioCtx.resume();
-
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-
-            const now = audioCtx.currentTime;
-            if (type === 'click') {
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(800, now);
-                osc.frequency.exponentialRampToValueAtTime(400, now + 0.05);
-                gain.gain.setValueAtTime(0.04, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-                osc.start(now); osc.stop(now + 0.05);
-            } else if (type === 'toggle') {
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(520, now);
-                osc.frequency.exponentialRampToValueAtTime(980, now + 0.07);
-                gain.gain.setValueAtTime(0.05, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-                osc.start(now); osc.stop(now + 0.07);
-            } else if (type === 'success') {
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(523.25, now);
-                osc.frequency.setValueAtTime(659.25, now + 0.08);
-                osc.frequency.setValueAtTime(783.99, now + 0.16);
-                gain.gain.setValueAtTime(0.08, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-                osc.start(now); osc.stop(now + 0.35);
-            } else if (type === 'delete') {
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(320, now);
-                osc.frequency.exponentialRampToValueAtTime(140, now + 0.08);
-                gain.gain.setValueAtTime(0.05, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-                osc.start(now); osc.stop(now + 0.08);
-            }
-        } catch (e) {}
-    }
+    function playProSound() {}
 
     // ======================================================================
     // 2. SISTEMA DE ÍCONES SVG 1.5px (TRAÇO ÚNICO + DUOTONE — ZERO EMOJIS)
@@ -218,7 +170,7 @@
     }
 
     const ICONS = {
-        brand: svgIcon('<path d="M8 20V5a1 1 0 0 1 1-1h5a4.5 4.5 0 0 1 0 9H8"/>', 18),
+        brand: '<img src="assets/splash/prescript-logo-mark.png" alt="" class="sp-brand-logo-img" width="26" height="26">',
         search: svgIcon('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 15),
         close: svgIcon('<path d="M18 6 6 18M6 6l12 12"/>', 16),
         check: svgIcon('<polyline points="20 6 9 17 4 12"/>', 14),
@@ -261,7 +213,8 @@
         navLme: svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><path d="M12 12v5M9.5 14.5h5"/>', 16),
         navMeds: svgIcon('<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>', 16),
         navFavoritos: svgIcon('<polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/>', 16),
-        navBackup: svgIcon('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>', 16)
+        navSeguranca: svgIcon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>', 16),
+        lock: svgIcon('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', 15)
     };
 
     // Ícones Duotone (para esfera de vidro do cabeçalho da página)
@@ -272,17 +225,14 @@
     const DUOTONE_ICONS = {
         'tab-aparencia': duotoneIcon('<path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6Z" fill="currentColor" fill-opacity="0.16"/><circle cx="8.5" cy="8.5" r="1.1" fill="currentColor"/><circle cx="13.5" cy="7" r="1.1" fill="currentColor"/><circle cx="17" cy="11" r="1.1" fill="currentColor"/>'),
         'tab-lote': duotoneIcon('<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" fill="currentColor" fill-opacity="0.18"/>'),
-        'tab-interacao': duotoneIcon('<rect x="2" y="5" width="20" height="14" rx="3" fill="currentColor" fill-opacity="0.14"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 13h.01M11 13h.01M15 13h.01M8 16h8"/>'),
         'tab-atalhos': duotoneIcon('<rect x="2" y="5" width="20" height="14" rx="3" fill="currentColor" fill-opacity="0.14"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 13h.01M11 13h.01M15 13h.01M8 16h8"/>'),
         'tab-medico': duotoneIcon('<circle cx="12" cy="8" r="4" fill="currentColor" fill-opacity="0.18"/><path d="M20 21a8 8 0 0 0-16 0" fill="currentColor" fill-opacity="0.10"/>'),
         'tab-unidade': duotoneIcon('<path d="M5 21V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14" fill="currentColor" fill-opacity="0.14"/><path d="M3 21h18M12 9v4M10 11h4M9 21v-4h6v4"/>'),
         'tab-assinatura': duotoneIcon('<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" fill="currentColor" fill-opacity="0.16"/><path d="M15 5l4 4M12 20h9"/>'),
         'tab-receita': duotoneIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" fill="currentColor" fill-opacity="0.14"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/>'),
         'tab-pep': duotoneIcon('<rect x="8" y="2" width="8" height="4" rx="1" fill="currentColor" fill-opacity="0.22"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" fill="currentColor" fill-opacity="0.12"/><path d="M9 12h6M9 16h4"/>'),
-        'tab-lme': duotoneIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" fill="currentColor" fill-opacity="0.14"/><polyline points="14 2 14 8 20 8"/><path d="M12 12v5M9.5 14.5h5"/>'),
-        'tab-custom-meds': duotoneIcon('<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" fill="currentColor" fill-opacity="0.15"/><path d="m8.5 8.5 7 7"/>'),
         'tab-favoritos': duotoneIcon('<polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2" fill="currentColor" fill-opacity="0.18"/>'),
-        'tab-backup': duotoneIcon('<ellipse cx="12" cy="5" rx="9" ry="3" fill="currentColor" fill-opacity="0.20"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5" fill="currentColor" fill-opacity="0.09"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>')
+        'tab-seguranca': duotoneIcon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" fill="currentColor" fill-opacity="0.16"/><path d="m9 12 2 2 4-4"/>')
     };
 
     // ======================================================================
@@ -307,35 +257,38 @@
     ];
 
     const SETTINGS_TABS = [
-        { id: 'tab-aparencia',   category: 'Sistema & Design',       dot: 'is-blue',   icon: ICONS.navAparencia,  label: 'Aparência & Tema',      title: 'Aparência & Tema',      desc: 'Personalize o tema, a cor de destaque em todo o app, a escala da receita e o desfoque.', resettable: true },
-        { id: 'tab-lote',        category: 'Sistema & Design',       dot: 'is-blue',   icon: ICONS.navLote,       label: 'Modo Lote & IA',        title: 'Modo Lote & IA',        desc: 'Configure autocompletar, higienização automática ao colar e conversão de marcas para DCB.', resettable: true },
-        { id: 'tab-interacao',  category: 'Sistema & Design', dot: 'is-blue', icon: ICONS.navAtalhos, label: 'Interação', title: 'Interação', desc: 'Escolha como remover medicamentos da receita neste dispositivo.', resettable: false },
-        { id: 'tab-atalhos',     category: 'Sistema & Design',       dot: 'is-blue',   icon: ICONS.navAtalhos,    label: 'Teclas de Atalho',      title: 'Teclas de Atalho',      desc: 'Personalize as teclas de disparo rápido para acelerar a prescrição ambulatorial.', resettable: true },
+        { id: 'tab-aparencia',  category: 'Sistema & Design',       dot: 'is-blue',   icon: ICONS.navAparencia,  label: 'Aparência & Tema',      title: 'Aparência & Tema',      desc: 'Personalize o tema, a cor de destaque, a escala e o desempenho gráfico do aplicativo.', resettable: true },
+        { id: 'tab-lote',       category: 'Sistema & Design',       dot: 'is-blue',   icon: ICONS.navLote,       label: 'Modo Lote & IA',        title: 'Modo Lote & IA',        desc: 'Configure autocompletar, higienização automática ao colar e conversão de marcas para DCB.', resettable: true },
+        { id: 'tab-atalhos',    category: 'Sistema & Design',       dot: 'is-blue',   icon: ICONS.navAtalhos,    label: 'Atalhos & Interação',   title: 'Atalhos & Interação',   desc: 'Personalize teclas rápidas, gestos do mouse e confirmação de exclusão de itens.', resettable: true },
 
-        { id: 'tab-medico',      category: 'Corpo Clínico',          dot: 'is-mint',   icon: ICONS.navMedico,     label: 'Dados do Médico',       title: 'Dados do Médico',       desc: 'Identificação profissional impressa nos rodapés, carimbos e laudos oficiais.', resettable: false },
-        { id: 'tab-unidade',     category: 'Corpo Clínico',          dot: 'is-mint',   icon: ICONS.navUnidade,    label: 'Unidade de Saúde',      title: 'Unidade de Saúde',      desc: 'Gerencie estabelecimentos, cabeçalhos timbrados e brasões sincronizados com a impressão.', resettable: false },
-        { id: 'tab-assinatura',  category: 'Corpo Clínico',          dot: 'is-mint',   icon: ICONS.navAssinatura, label: 'Assinatura & Carimbo',  title: 'Assinatura & Carimbo',  desc: 'Adicione sua assinatura e ajuste proporção, intensidade de tinta e alinhamento na folha A4.', resettable: true },
+        { id: 'tab-medico',     category: 'Corpo Clínico',          dot: 'is-mint',   icon: ICONS.navMedico,     label: 'Dados do Médico',       title: 'Dados do Médico',       desc: 'Identificação profissional exibida no perfil, carimbos e laudos LME oficiais.', resettable: false },
+        { id: 'tab-unidade',    category: 'Corpo Clínico',          dot: 'is-mint',   icon: ICONS.navUnidade,    label: 'Unidade de Saúde',      title: 'Unidade de Saúde',      desc: 'Gerencie estabelecimentos, cabeçalhos timbrados e brasões sincronizados com a impressão.', resettable: false },
+        { id: 'tab-assinatura', category: 'Corpo Clínico',          dot: 'is-mint',   icon: ICONS.navAssinatura, label: 'Assinatura & Carimbo',  title: 'Assinatura & Carimbo',  desc: 'Adicione sua assinatura e ajuste proporção, intensidade de tinta e alinhamento na folha A4.', resettable: true },
 
-        { id: 'tab-receita',     category: 'Prescrição & Integração',dot: 'is-violet', icon: ICONS.navReceita,    label: 'Receituário & Folhas',  title: 'Receituário & Folhas',  desc: 'Defina paginação automática, formato de data, Print Hub e comportamento do editor.', resettable: true },
-        { id: 'tab-pep',         category: 'Prescrição & Integração',dot: 'is-violet', icon: ICONS.navPep,        label: 'Cópia Prontuário (PEP)',title: 'Cópia Prontuário (PEP)',desc: 'Formate o texto copiado para o prontuário eletrônico e a ação após imprimir.', resettable: true },
-        { id: 'tab-lme',         category: 'Prescrição & Integração',dot: 'is-violet', icon: ICONS.navLme,        label: 'Formulário LME',        title: 'Formulário LME',        desc: 'Configure a folha oficial A4 usada no preenchimento de medicamentos de alto custo.', resettable: false },
+        { id: 'tab-receita',    category: 'Prescrição & Integração',dot: 'is-violet', icon: ICONS.navReceita,    label: 'Receituário & Folhas',  title: 'Receituário & Folhas',  desc: 'Defina paginação automática, formato de data, Print Hub e comportamento do editor.', resettable: true },
+        { id: 'tab-pep',        category: 'Prescrição & Integração',dot: 'is-violet', icon: ICONS.navPep,        label: 'Cópia Prontuário (PEP)',title: 'Cópia Prontuário (PEP)',desc: 'Formate o texto copiado para o prontuário eletrônico e a ação após imprimir.', resettable: true },
+        { id: 'tab-favoritos',  category: 'Prescrição & Integração',dot: 'is-violet', icon: ICONS.navFavoritos,  label: 'Favoritos Clínicos',    title: 'Favoritos Clínicos',    desc: 'Defina as medicações mais prescritas para aparecerem com prioridade no topo da busca.', resettable: false },
 
-        { id: 'tab-custom-meds', category: 'Banco & Segurança',      dot: 'is-amber',  icon: ICONS.navMeds,       label: 'Medicamentos Base',     title: 'Medicamentos Base',     desc: 'Cadastre fórmulas magistrais, apresentações extras e medicações específicas da unidade.', resettable: false },
-        { id: 'tab-favoritos',   category: 'Banco & Segurança',      dot: 'is-amber',  icon: ICONS.navFavoritos,  label: 'Favoritos Clínicos',    title: 'Favoritos Clínicos',    desc: 'Defina as medicações mais prescritas para aparecerem com prioridade no topo da busca.', resettable: false },
-        { id: 'tab-backup',      category: 'Banco & Segurança',      dot: 'is-amber',  icon: ICONS.navBackup,     label: 'Backup & Armazenamento',title: 'Backup & Armazenamento',desc: 'Acompanhe o uso local, exporte cópias de segurança em JSON ou restaure seus dados.', resettable: false }
+        { id: 'tab-seguranca',  category: 'Privacidade & LGPD',     dot: 'is-amber',  icon: ICONS.navSeguranca,  label: 'Segurança, PIN & LGPD', title: 'Segurança, PIN & LGPD', desc: 'Gerencie seu PIN de 4 dígitos, encarregado (DPO), termos de uso e bloqueio de sessão.', resettable: false }
     ];
 
+    const LEGACY_TAB_ALIASES = {
+        'tab-interacao': 'tab-atalhos',
+        'tab-backup': 'tab-seguranca',
+        'tab-custom-meds': 'tab-favoritos',
+        'tab-lme': 'tab-receita'
+    };
+
     // Estado interno do modal
-    let tempCustomMeds = [];
     let tempSignatureImg = null;
     let sigPasteHandler = null;
-    let tempLmeBg = null;
     let tempUnitLogoPref = null;
     let tempUnitLogoFarm = null;
     let activeTabId = 'tab-aparencia';
     let pendingTargetUnitId = null;
     let lastFocusedTrigger = null;
     let initialSnapshot = null;
+    let initialLivePreviewState = null;
     let unitFilterQuery = '';
 
     // ======================================================================
@@ -397,16 +350,19 @@
     function applySignatureSettings(size, opacity) {
         localStorage.setItem('cerebrum_sig_size', size);
         localStorage.setItem('cerebrum_sig_opacity', opacity);
+        if (window.App && typeof window.App.render === 'function') window.App.render();
     }
 
-    function applyLockSettings(isUnlockDefault, isLockHidden) {
-        localStorage.setItem('cerebrum_lock_hidden', isLockHidden ? 'true' : 'false');
+    function applyLockSettings(isUnlockDefault) {
         localStorage.setItem('cerebrum_lock_unlocked', isUnlockDefault ? 'true' : 'false');
         localStorage.setItem('pz_unlock_default', isUnlockDefault ? '1' : '0');
-        document.body.classList.toggle('hide-lock-master', isLockHidden);
+        localStorage.setItem('pz_preview_locked', isUnlockDefault ? '0' : '1');
         if (window.App) {
             window.App.isEditorLocked = !isUnlockDefault;
             if (typeof window.App.refreshEditorState === 'function') window.App.refreshEditorState();
+        }
+        if (window.PreviewZoom && typeof window.PreviewZoom.setLocked === 'function') {
+            window.PreviewZoom.setLocked(!isUnlockDefault);
         }
     }
 
@@ -565,10 +521,74 @@
     // ======================================================================
     // 6. ABERTURA & FECHAMENTO DO MODAL (COM FOCO PRESO E RESTAURADO)
     // ======================================================================
+    function captureLivePreviewState() {
+        return {
+            themeMode: localStorage.getItem('prescript_theme_mode'),
+            theme: localStorage.getItem('cerebrum_theme'),
+            accent: localStorage.getItem('cerebrum_accent_color'),
+            fontScale: localStorage.getItem('cerebrum_preview_font_scale'),
+            uiScale: localStorage.getItem('prescript_ui_scale'),
+            motionMode: localStorage.getItem('prescript_motion_mode'),
+            gpuMode: localStorage.getItem('prescript_gpu_mode'),
+            sigSize: localStorage.getItem('cerebrum_sig_size'),
+            sigOpacity: localStorage.getItem('cerebrum_sig_opacity'),
+            sigAlign: localStorage.getItem('cerebrum_sig_align'),
+            hideHeader: localStorage.getItem('cerebrum_hide_header_print'),
+            hideFooter: localStorage.getItem('cerebrum_hide_footer_print')
+        };
+    }
+
+    function revertUnsavedLivePreview(snap) {
+        if (!snap) return;
+        const restoreKey = (k, v) => {
+            try {
+                if (v === null || v === undefined) localStorage.removeItem(k);
+                else localStorage.setItem(k, v);
+            } catch (_) {}
+        };
+        restoreKey('prescript_theme_mode', snap.themeMode);
+        restoreKey('cerebrum_theme', snap.theme);
+        restoreKey('cerebrum_accent_color', snap.accent);
+        restoreKey('cerebrum_preview_font_scale', snap.fontScale);
+        restoreKey('prescript_ui_scale', snap.uiScale);
+        restoreKey('prescript_motion_mode', snap.motionMode);
+        restoreKey('prescript_gpu_mode', snap.gpuMode);
+        restoreKey('cerebrum_sig_size', snap.sigSize);
+        restoreKey('cerebrum_sig_opacity', snap.sigOpacity);
+        restoreKey('cerebrum_sig_align', snap.sigAlign);
+        restoreKey('cerebrum_hide_header_print', snap.hideHeader);
+        restoreKey('cerebrum_hide_footer_print', snap.hideFooter);
+
+        try {
+            if (snap.themeMode === 'auto' && window.PrescriptTheme?.setMode) {
+                window.PrescriptTheme.setMode('auto', { save: false, silent: true });
+            } else if (snap.theme) {
+                applySystemTheme(snap.theme);
+            }
+            if (snap.accent) applyAccentColor(snap.accent);
+            if (snap.fontScale) applyPreviewScale(snap.fontScale);
+            if (snap.uiScale && window.PrescriptUIScale?.setMode) window.PrescriptUIScale.setMode(snap.uiScale);
+            if (snap.motionMode && window.PrescriptMotion?.setMode) window.PrescriptMotion.setMode(snap.motionMode);
+            if (snap.gpuMode && window.PrescriptGraphics?.setMode) window.PrescriptGraphics.setMode(snap.gpuMode);
+            if (snap.sigSize != null || snap.sigOpacity != null) {
+                applySignatureSettings(snap.sigSize || 80, snap.sigOpacity || 95);
+            }
+            if (document.body) {
+                document.body.classList.toggle('sp-hide-header-print', snap.hideHeader === 'true');
+                document.body.classList.toggle('sp-hide-footer-print', snap.hideFooter === 'true');
+            }
+            if (window.App && typeof window.App.render === 'function') window.App.render();
+        } catch (_) {}
+    }
+
     function openSettingsPro(targetTab, targetUnitId) {
-        if (targetTab) activeTabId = targetTab;
+        if (targetTab) {
+            activeTabId = LEGACY_TAB_ALIASES[targetTab] || targetTab;
+        }
+        if (!SETTINGS_TABS.some(t => t.id === activeTabId)) activeTabId = 'tab-aparencia';
         if (targetUnitId !== undefined) pendingTargetUnitId = targetUnitId;
 
+        initialLivePreviewState = captureLivePreviewState();
         lastFocusedTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         document.body.classList.add('hide-floating-menu', 'sp-settings-open');
         document.body.classList.remove('show-action-icons');
@@ -607,8 +627,13 @@
         });
     }
 
-    function closeSettingsPro() {
+    function closeSettingsPro(options = {}) {
+        const wasSaved = Boolean(options && options.saved === true);
         if (window.PrescriptTheme) window.PrescriptTheme.clearPreview();
+        if (!wasSaved && initialLivePreviewState) {
+            revertUnsavedLivePreview(initialLivePreviewState);
+        }
+        initialLivePreviewState = null;
         document.body.classList.remove('hide-floating-menu', 'sp-settings-open');
         const overlay = document.getElementById('settings-pro-overlay');
         if (overlay) overlay.classList.remove('is-open');
@@ -617,7 +642,6 @@
             sigPasteHandler = null;
         }
         tempSignatureImg = null;
-        tempLmeBg = null;
         playProSound('click');
 
         if (lastFocusedTrigger && document.contains(lastFocusedTrigger) && typeof lastFocusedTrigger.focus === 'function') {
@@ -690,9 +714,7 @@
                 fontScale: segVal('sp-seg-font-scale'),
                 uiScale: segVal('sp-seg-ui-scale'),
                 motionMode: segVal('sp-seg-motion-mode'),
-                gpuMode: segVal('sp-seg-gpu-mode'),
-                blur: val('sp-cfg-blur'),
-                sounds: val('sp-cfg-sounds')
+                gpuMode: segVal('sp-seg-gpu-mode')
             },
             'tab-lote': {
                 intellisense: val('sp-cfg-lote-intellisense'),
@@ -706,15 +728,14 @@
                 fraction: val('sp-cfg-sc-fraction').toUpperCase(),
                 lote: val('sp-cfg-sc-lote').toUpperCase(),
                 space: val('sp-cfg-spacetoggle'),
-                radialWheel: val('sp-cfg-radialwheel')
+                radialWheel: val('sp-cfg-radialwheel'),
+                holdDelete: val('sp-cfg-hold-delete')
             },
             'tab-medico': {
                 name: val('sp-cfg-docname').trim(),
                 crm: val('sp-cfg-doccrm').trim(),
                 specialty: val('sp-cfg-docspecialty').trim(),
-                cns: val('sp-cfg-doccns').trim(),
-                tel: val('sp-cfg-doctel').trim(),
-                footer: val('sp-cfg-docfooter').trim()
+                cns: val('sp-cfg-doccns').trim()
             },
             'tab-unidade': {
                 id: val('sp-cfg-unitid'),
@@ -731,8 +752,7 @@
                 sigImg: tempSignatureImg === null ? '__unchanged__' : tempSignatureImg,
                 sigSize: val('sp-sig-size'),
                 sigOpacity: val('sp-sig-opacity'),
-                sigAlign: segVal('sp-seg-sig-align'),
-                sigBlend: val('sp-sig-blend-mode')
+                sigAlign: segVal('sp-seg-sig-align')
             },
             'tab-receita': {
                 medsLimit: segVal('sp-seg-meds-limit'),
@@ -740,12 +760,9 @@
                 printHub: val('sp-cfg-printhub'),
                 autoDate: val('sp-cfg-autodate'),
                 firstDate: val('sp-cfg-firstdate'),
-                dividerLines: val('sp-cfg-dividerlines'),
-                pageNums: val('sp-cfg-pagenums'),
                 hideHeader: val('sp-cfg-hideheader'),
                 hideFooter: val('sp-cfg-hidefooter'),
-                unlockDefault: val('sp-cfg-unlockdefault'),
-                lockHidden: val('sp-cfg-lockhidden')
+                unlockDefault: val('sp-cfg-unlockdefault')
             },
             'tab-pep': {
                 copyFormat: segVal('sp-seg-copyformat'),
@@ -754,12 +771,6 @@
                 copyHeaderText: val('sp-cfg-copyheader-text'),
                 postPrint: val('sp-cfg-postprint'),
                 printMotion: val('sp-cfg-print-motion')
-            },
-            'tab-lme': {
-                lmeBg: tempLmeBg === null ? '__unchanged__' : tempLmeBg
-            },
-            'tab-custom-meds': {
-                meds: JSON.stringify(tempCustomMeds)
             },
             'tab-favoritos': {
                 favs: val('sp-cfg-favs')
@@ -815,15 +826,11 @@
         const uiScaleVal = window.PrescriptUIScale ? window.PrescriptUIScale.getMode() : (localStorage.getItem('prescript_ui_scale') || 'compact');
         const motionModeVal = window.PrescriptMotion ? window.PrescriptMotion.getMode() : (localStorage.getItem('prescript_motion_mode') || 'full');
         const gpuModeVal = window.PrescriptGraphics ? window.PrescriptGraphics.getMode() : (localStorage.getItem('prescript_gpu_mode') || 'auto');
-        const blurActive = themeState ? themeState.blurEnabled : (localStorage.getItem('cerebrum_blur_disabled') !== 'true');
-        const soundActive = localStorage.getItem('cerebrum_sound_enabled') === 'true';
 
         const docName = cfg.docname || profile.name || '';
         const docCrm = cfg.doccrm || profile.crm || '';
         const docSpecialty = cfg.docspecialty || profile.specialty || '';
         const docCns = cfg.doccns || profile.cns || '';
-        const docTel = cfg.doctel || '';
-        const docFooter = cfg.docfooter || '';
 
         const unitsList = (window.App && window.App.UnitsDB && typeof window.App.UnitsDB.get === 'function') ? window.App.UnitsDB.get() : [];
         const currentActiveUnit = (window.App && window.App.UnitsDB)
@@ -849,27 +856,24 @@
 
         const medsLimit = parseInt(localStorage.getItem('cerebrum_meds_limit')) || 5;
         const dateFormat = localStorage.getItem('cerebrum_date_format') || 'extenso';
-        const autoDate = cfg.autoDateDefault !== false;
+        const lsAutoDate = localStorage.getItem('cerebrum_auto_date');
+        const autoDate = lsAutoDate !== null ? lsAutoDate !== 'false' : (cfg.autoDateDefault !== false);
         const onlyFirstDate = cfg.onlyFirstDate !== false;
-        const hideHeaderPrint = cfg.hideHeaderPrint === true;
-        const hideFooterPrint = cfg.hideFooterPrint === true;
+        const hideHeaderPrint = localStorage.getItem('cerebrum_hide_header_print') === 'true' || cfg.hideHeaderPrint === true;
+        const hideFooterPrint = localStorage.getItem('cerebrum_hide_footer_print') === 'true' || cfg.hideFooterPrint === true;
         const printHubEnabled = localStorage.getItem('cerebrum_print_hub_enabled') !== 'false' && cfg.printHubEnabled !== false;
-        const dividerLines = localStorage.getItem('cerebrum_divider_lines') === 'true';
-        const showPageNums = localStorage.getItem('cerebrum_page_nums') !== 'false';
         const unlockDefault = localStorage.getItem('pz_unlock_default') === '1' || cfg.defaultEditorUnlocked === true;
-        const lockHidden = localStorage.getItem('cerebrum_lock_hidden') === 'true' || cfg.hideEditorBtn === true;
 
         const signatureSrc = cfg.signature || cfg.signatureImg || localStorage.getItem('cerebrum_signature_img') || '';
         const sigSize = parseInt(localStorage.getItem('cerebrum_sig_size')) || 80;
         const sigOpacity = parseInt(localStorage.getItem('cerebrum_sig_opacity')) || 95;
         const sigAlign = localStorage.getItem('cerebrum_sig_align') || 'center';
-        const sigBlend = localStorage.getItem('cerebrum_sig_blend') !== 'false';
 
         const copyHeaderEnabled = localStorage.getItem('pz_copy_header_enabled') === 'true' || cfg.copyHeaderEnable === true;
         const copyHeaderText = localStorage.getItem('pz_copy_header_text') || cfg.copyHeaderText || 'Paciente solicita renovação de receituário.';
         const copyDateTime = localStorage.getItem('cerebrum_copy_datetime') === 'true';
-        const copyFormat = localStorage.getItem('cerebrum_copy_format') || 'num';
-        const postPrint = localStorage.getItem('cerebrum_post_print') || 'clear';
+        const copyFormat = localStorage.getItem('cerebrum_copy_format') || 'plain';
+        const postPrint = localStorage.getItem('cerebrum_post_print') || (cfg.autoClearAfterPrint === false ? 'keep' : 'clear');
         const printMotion = localStorage.getItem('prescript_print_motion') || 'full';
 
         const loteIntellisense = localStorage.getItem('cerebrum_lote_intellisense') !== 'false';
@@ -880,14 +884,17 @@
         const scClear = cfg.shortcutClear || 'X';
         const scDate = cfg.shortcutDate || 'D';
         const scFraction = cfg.shortcutFraction || 'F';
-        const scLote = cfg.shortcutLote || 'L';
+        const rawScLote = (cfg.shortcutLote || 'B').toUpperCase();
+        const scLote = rawScLote === 'L' ? 'B' : rawScLote;
         const scSpace = cfg.spaceToggle !== false;
         const lsRadial = localStorage.getItem('prescript_radial_wheel_enabled');
         const radialWheelOn = lsRadial !== null ? lsRadial !== 'false' : (cfg.radialWheelEnabled !== false);
+        const holdDeleteOn = window.RxSwipeItem ? window.RxSwipeItem.getMode() !== 'clicar' : true;
 
-        tempCustomMeds = Array.isArray(cfg.customMeds) ? JSON.parse(JSON.stringify(cfg.customMeds)) : [];
         const favsText = Array.isArray(cfg.favorites) ? cfg.favorites.join('\n') : '';
-        const lmeBgSrc = cfg.lmeBg || 'assets/img/lme-bg.jpg';
+        const hasPersonalPin = !!window.PrescriptSecurity?.hasPersonalPin?.();
+        const dpoInfo = window.PrescriptSecurity?.getDpoContact?.() || {};
+        const isOfflineSession = !app.userUID;
         unitFilterQuery = '';
 
         // Iniciais e nome do médico para o User Chip
@@ -1004,7 +1011,7 @@
 
                         <div class="sp-content-area" id="sp-content-area">
                             <div id="sp-search-empty" style="display: none;">
-                                ${renderEmptyState(ICONS.search, 'Nenhuma configuração encontrada', 'Tente outro termo como "tema", "assinatura", "atalho", "unidade" ou "backup".')}
+                                ${renderEmptyState(ICONS.search, 'Nenhuma configuração encontrada', 'Tente outro termo como "tema", "assinatura", "atalho", "unidade" ou "PIN".')}
                             </div>
 
                             <!-- ══ 1. APARÊNCIA & TEMA ══ -->
@@ -1152,35 +1159,15 @@
 
                                         <div class="sp-row">
                                             <div class="sp-row-info">
-                                                <div class="sp-row-label">Desempenho gráfico (GPU)</div>
-                                                <div class="sp-row-desc">Preserva o design Liquid Glass e todas as animações reduzindo passes pesados de GPU em PCs mais fracos.</div>
+                                                <div class="sp-row-label">Modo PC Fraco (Desempenho gráfico)</div>
+                                                <div class="sp-row-desc">No modo <strong>PC Fraco</strong>, desativa refração SVG, blur, parallax 3D, partículas e WebGL2 para rodar liso em notebooks antigos.</div>
                                             </div>
                                             <div class="sp-row-control">
                                                 ${renderSegmented('sp-seg-gpu-mode', [
                                                     { value: 'auto', label: 'Automático' },
-                                                    { value: 'high', label: 'Máxima' },
+                                                    { value: 'high', label: 'Completo' },
                                                     { value: 'turbo', label: 'PC Fraco' }
-                                                ], gpuModeVal, { ariaLabel: 'Desempenho gráfico' })}
-                                            </div>
-                                        </div>
-
-                                        <div class="sp-row">
-                                            <div class="sp-row-info">
-                                                <div class="sp-row-label">Efeitos de desfoque (Glassmorphism)</div>
-                                                <div class="sp-row-desc">Alterna entre vidro translúcido e superfícies sólidas escurecidas mantendo a mesma hierarquia.</div>
-                                            </div>
-                                            <div class="sp-row-control">
-                                                ${renderSwitch('sp-cfg-blur', blurActive, 'Efeitos de desfoque Glassmorphism')}
-                                            </div>
-                                        </div>
-
-                                        <div class="sp-row">
-                                            <div class="sp-row-info">
-                                                <div class="sp-row-label">Sons de interface</div>
-                                                <div class="sp-row-desc">Reproduz feedback sonoro discreto ao alternar controles e salvar alterações.</div>
-                                            </div>
-                                            <div class="sp-row-control">
-                                                ${renderSwitch('sp-cfg-sounds', soundActive, 'Sons de interface')}
+                                                ], gpuModeVal, { ariaLabel: 'Modo PC Fraco e desempenho gráfico' })}
                                             </div>
                                         </div>
                                     </div>
@@ -1188,23 +1175,6 @@
                             </div>
 
                             <!-- ══ 2. MODO LOTE & IA ══ -->
-                            <div class="sp-tab-pane ${activeTabId === 'tab-interacao' ? 'is-active' : ''}" id="pane-tab-interacao" role="tabpanel" aria-labelledby="nav-tab-interacao">
-                                <div class="sp-section">
-                                    <div class="sp-section-head"><span class="sp-section-label">Itens da receita</span></div>
-                                    <div class="sp-card">
-                                        <div class="sp-row">
-                                            <div class="sp-row-info">
-                                                <div class="sp-row-label">Confirmar exclusão segurando o botão</div>
-                                                <div class="sp-row-desc">Segure a lixeira por 0,6 segundo para remover um item. Desative para remover com um clique. Para limpar a lista inteira, sempre segure por 0,9 segundo. Você pode desfazer por 6 segundos.</div>
-                                            </div>
-                                            <div class="sp-row-control">
-                                                ${renderSwitch('sp-cfg-hold-delete', window.RxSwipeItem?.getMode() !== 'clicar', 'Confirmar exclusão segurando o botão')}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
                             <div class="sp-tab-pane ${activeTabId === 'tab-lote' ? 'is-active' : ''}" id="pane-tab-lote" role="tabpanel" aria-labelledby="nav-tab-lote">
                                 <div class="sp-section">
                                     <div class="sp-section-head">
@@ -1260,7 +1230,7 @@
                                             { id: 'sp-cfg-sc-clear',    val: scClear,    label: 'Limpar prescrição atual',                   desc: 'Esvazia os itens ativos para iniciar um novo atendimento.' },
                                             { id: 'sp-cfg-sc-date',     val: scDate,     label: 'Inserir data de hoje',                      desc: 'Aplica a data atual no receituário ativo.' },
                                             { id: 'sp-cfg-sc-fraction', val: scFraction, label: 'Alternar modo fracionado (1/2, 1/4)',       desc: 'Ativa ou desativa dosagens fracionadas nos seletores de horário.' },
-                                            { id: 'sp-cfg-sc-lote',     val: scLote,     label: 'Alternar para o Modo Lote',                 desc: 'Alterna entre a prescrição item a item e o editor em lote.' }
+                                            { id: 'sp-cfg-sc-lote',     val: scLote,     label: 'Alternar para o Modo Lote',                 desc: 'Alterna entre a prescrição item a item e o editor em lote (padrão Alt+B).' }
                                         ].map(sc => `
                                             <div class="sp-row">
                                                 <div class="sp-row-info">
@@ -1276,12 +1246,25 @@
                                                 </div>
                                             </div>
                                         `).join('')}
+
+                                        <div class="sp-row">
+                                            <div class="sp-row-info">
+                                                <div class="sp-row-label">
+                                                    <span>Bloqueio imediato de privacidade (LGPD)</span>
+                                                    ${renderChip('Reservado', 'amber')}
+                                                </div>
+                                                <div class="sp-row-desc">Tranca a sessão exigindo PIN de 4 dígitos imediatamente em computadores compartilhados.</div>
+                                            </div>
+                                            <div class="sp-row-control">
+                                                ${renderKeyCap(['Alt', 'L'])}
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
                                 <div class="sp-section">
                                     <div class="sp-section-head">
-                                        <span class="sp-section-label">Navegação e gestos</span>
+                                        <span class="sp-section-label">Navegação, gestos e exclusão</span>
                                     </div>
                                     <div class="sp-card">
                                         <div class="sp-row">
@@ -1302,6 +1285,15 @@
                                                 ${renderSwitch('sp-cfg-radialwheel', radialWheelOn, 'Roda de utilitários com botão direito')}
                                             </div>
                                         </div>
+                                        <div class="sp-row">
+                                            <div class="sp-row-info">
+                                                <div class="sp-row-label">Confirmar exclusão segurando o botão</div>
+                                                <div class="sp-row-desc">Segure a lixeira por 0,6 s para remover um item da receita (ou desative para excluir em um clique, sempre com Desfazer por 6 s).</div>
+                                            </div>
+                                            <div class="sp-row-control">
+                                                ${renderSwitch('sp-cfg-hold-delete', holdDeleteOn, 'Confirmar exclusão segurando o botão')}
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1311,6 +1303,7 @@
                                 <div class="sp-section">
                                     <div class="sp-section-head">
                                         <span class="sp-section-label">Identificação profissional</span>
+                                        ${renderChip('Alteração crítica · senha', 'amber', { icon: ICONS.lock })}
                                     </div>
                                     <div class="sp-card">
                                         <div class="sp-row">
@@ -1347,24 +1340,6 @@
                                             </div>
                                             <div class="sp-row-control">
                                                 <input type="text" class="sp-input is-mono" id="sp-cfg-doccns" value="${escapeHtml(docCns)}" placeholder="Ex.: 700000000000000">
-                                            </div>
-                                        </div>
-                                        <div class="sp-row">
-                                            <div class="sp-row-info">
-                                                <div class="sp-row-label">Telefone profissional</div>
-                                                <div class="sp-row-desc">Contato opcional para dúvidas da farmácia ou da equipe clínica.</div>
-                                            </div>
-                                            <div class="sp-row-control">
-                                                <input type="text" class="sp-input is-mono" id="sp-cfg-doctel" value="${escapeHtml(docTel)}" placeholder="Ex.: (75) 99999-9999">
-                                            </div>
-                                        </div>
-                                        <div class="sp-row">
-                                            <div class="sp-row-info">
-                                                <div class="sp-row-label">Frase personalizada no rodapé</div>
-                                                <div class="sp-row-desc">Nota discreta exibida abaixo do carimbo (ex.: "Atendimento pelo SUS").</div>
-                                            </div>
-                                            <div class="sp-row-control">
-                                                <input type="text" class="sp-input is-wide" id="sp-cfg-docfooter" value="${escapeHtml(docFooter)}" placeholder="Ex.: Não dobre ou rasure este receituário">
                                             </div>
                                         </div>
                                     </div>
@@ -1432,7 +1407,10 @@
                                 <div class="sp-section" id="sp-unit-editor-section">
                                     <div class="sp-section-head">
                                         <span class="sp-section-label">Dados institucionais da unidade</span>
-                                        ${renderChip(selectedUnit.id || 'novo', 'neutral', { id: 'sp-editing-unit-id-badge' })}
+                                        <div class="sp-section-tools">
+                                            ${renderChip('Alteração crítica · senha', 'amber', { icon: ICONS.lock })}
+                                            ${renderChip(selectedUnit.id || 'novo', 'neutral', { id: 'sp-editing-unit-id-badge' })}
+                                        </div>
                                     </div>
                                     <div class="sp-card">
                                         <input type="hidden" id="sp-cfg-unitid" value="${escapeHtml(selectedUnit.id)}">
@@ -1575,7 +1553,7 @@
                                                         <img id="sp-sig-preview-img"
                                                              src="${escapeHtml(signatureSrc)}"
                                                              alt="Assinatura e carimbo do médico"
-                                                             style="display: ${signatureSrc ? 'inline-block' : 'none'}; max-height: ${sigSize}px; opacity: ${sigOpacity / 100}; mix-blend-mode: ${sigBlend ? 'multiply' : 'normal'};">
+                                                             style="display: ${signatureSrc ? 'inline-block' : 'none'}; max-height: ${sigSize}px; opacity: ${sigOpacity / 100}; mix-blend-mode: multiply;">
 
                                                         <div id="sp-sig-empty-placeholder" class="sp-upload-well on-paper" role="button" tabindex="0" aria-label="Carregar imagem de assinatura e carimbo" style="display: ${signatureSrc ? 'none' : 'flex'};">
                                                             <span class="sp-upload-art">${ICONS.stampArt}</span>
@@ -1667,7 +1645,7 @@
                                         <div class="sp-row">
                                             <div class="sp-row-info">
                                                 <div class="sp-row-label">Alinhamento sobre a linha</div>
-                                                <div class="sp-row-desc">Posição horizontal da assinatura em relação ao centro do rodapé.</div>
+                                                <div class="sp-row-desc">Posição horizontal da assinatura sobre o rodapé da receita A4.</div>
                                             </div>
                                             <div class="sp-row-control">
                                                 ${renderSegmented('sp-seg-sig-align', [
@@ -1675,16 +1653,6 @@
                                                     { value: 'center', label: 'Centralizado', icon: ICONS.alignCenter },
                                                     { value: 'right', label: 'Direita', icon: ICONS.alignRight }
                                                 ], sigAlign, { ariaLabel: 'Alinhamento da assinatura' })}
-                                            </div>
-                                        </div>
-
-                                        <div class="sp-row">
-                                            <div class="sp-row-info">
-                                                <div class="sp-row-label">Modo tinta pura (remoção de fundo)</div>
-                                                <div class="sp-row-desc">Mescla os traços da caneta na folha branca, eliminando sombras cinza da digitalização.</div>
-                                            </div>
-                                            <div class="sp-row-control">
-                                                ${renderSwitch('sp-sig-blend-mode', sigBlend, 'Modo tinta pura')}
                                             </div>
                                         </div>
                                     </div>
@@ -1759,12 +1727,9 @@
                                         ${[
                                             { id: 'sp-cfg-autodate',      val: autoDate,        label: 'Data ativa por padrão',                   desc: 'Mantém a data habilitada automaticamente ao iniciar uma nova receita.' },
                                             { id: 'sp-cfg-firstdate',     val: onlyFirstDate,   label: 'Data em branco a partir da 2ª via',       desc: 'Exibe traços (___/___/____) na segunda e demais vias mensais.' },
-                                            { id: 'sp-cfg-dividerlines',  val: dividerLines,    label: 'Linhas divisórias entre medicamentos',    desc: 'Insere um separador sutil entre cada item prescrito para leitura rápida.' },
-                                            { id: 'sp-cfg-pagenums',      val: showPageNums,    label: 'Numeração de páginas no rodapé',          desc: 'Adiciona o indicador discreto de página em cada via emitida.' },
-                                            { id: 'sp-cfg-hideheader',    val: hideHeaderPrint, label: 'Ocultar cabeçalho na impressão',          desc: 'Ideal para receituários físicos já pré-impressos com timbre.' },
-                                            { id: 'sp-cfg-hidefooter',    val: hideFooterPrint, label: 'Ocultar rodapé na impressão',             desc: 'Remove a área de assinatura ao imprimir em papel pré-timbrado.' },
-                                            { id: 'sp-cfg-unlockdefault', val: unlockDefault,   label: 'Iniciar editor livre destrancado',        desc: 'Permite editar textos diretamente no papel sem destravar o cadeado.' },
-                                            { id: 'sp-cfg-lockhidden',    val: lockHidden,      label: 'Ocultar botão do cadeado na barra',       desc: 'Remove o controle do cadeado na barra inferior da prévia.' }
+                                            { id: 'sp-cfg-hideheader',    val: hideHeaderPrint, label: 'Ocultar cabeçalho na impressão',          desc: 'Preserva o espaço superior sem imprimir o timbre — ideal para receituário pré-impresso.' },
+                                            { id: 'sp-cfg-hidefooter',    val: hideFooterPrint, label: 'Ocultar rodapé na impressão',             desc: 'Preserva a margem inferior sem imprimir a linha de assinatura em papel pré-timbrado.' },
+                                            { id: 'sp-cfg-unlockdefault', val: unlockDefault,   label: 'Iniciar edição livre destrancada',        desc: 'Permite editar textos diretamente no papel A4 sem precisar clicar em "Edição travada".' }
                                         ].map(sw => `
                                             <div class="sp-row">
                                                 <div class="sp-row-info">
@@ -1794,6 +1759,7 @@
                                             </div>
                                             <div class="sp-row-control">
                                                 ${renderSegmented('sp-seg-copyformat', [
+                                                    { value: 'plain', label: 'Limpo' },
                                                     { value: 'num', label: '1. 2. 3.' },
                                                     { value: 'bullet', label: '• Marcador' },
                                                     { value: 'hyphen', label: '- Hífen' }
@@ -1860,82 +1826,7 @@
                                 </div>
                             </div>
 
-                            <!-- ══ 9. FORMULÁRIO LME ══ -->
-                            <div class="sp-tab-pane ${activeTabId === 'tab-lme' ? 'is-active' : ''}" id="pane-tab-lme" role="tabpanel" aria-labelledby="nav-tab-lme">
-                                <div class="sp-section">
-                                    <div class="sp-section-head">
-                                        <span class="sp-section-label">Folha de fundo A4 do LME</span>
-                                        <span id="sp-lme-status-slot">
-                                            ${lmeBgSrc && lmeBgSrc !== 'assets/img/lme-bg.jpg'
-                                                ? renderChip('Fundo personalizado', 'blue')
-                                                : renderChip('Fundo padrão integrado', 'mint', { dot: true })}
-                                        </span>
-                                    </div>
-                                    <div class="sp-card is-padded">
-                                        <div class="sp-lme-layout">
-                                            <div class="sp-lme-sheet-wrap">
-                                                <img id="sp-lme-preview-thumb" src="${escapeHtml(lmeBgSrc)}" alt="Prévia da folha LME" style="display: ${lmeBgSrc ? 'block' : 'none'};">
-                                                <span id="sp-lme-thumb-placeholder" class="sp-a4-logo-empty" style="display: ${lmeBgSrc ? 'none' : 'block'};">Sem formulário carregado</span>
-                                            </div>
-
-                                            <div class="sp-lme-controls">
-                                                <div class="sp-upload-well" id="sp-lme-dropzone" role="button" tabindex="0" aria-label="Substituir imagem de fundo do LME">
-                                                    <span class="sp-upload-art">${ICONS.docArt}</span>
-                                                    <span class="sp-upload-title">Arraste uma nova folha LME ou clique para selecionar</span>
-                                                    <span class="sp-upload-sub">O formulário padrão já vem integrado automaticamente. Aceita PNG ou JPG.</span>
-                                                    <span class="sp-upload-err" id="sp-lme-upload-err">Envie apenas imagens PNG ou JPG válidas.</span>
-                                                </div>
-
-                                                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                                                    <input type="file" id="sp-lme-file-input" accept="image/png, image/jpeg" style="display: none;">
-                                                    <button type="button" class="sp-btn sp-btn-secondary" id="sp-btn-upload-lme">
-                                                        ${ICONS.upload}<span>Substituir fundo LME</span>
-                                                    </button>
-                                                    <button type="button" class="sp-btn sp-btn-danger" id="sp-btn-del-lme" style="display: ${lmeBgSrc && lmeBgSrc !== 'assets/img/lme-bg.jpg' ? 'inline-flex' : 'none'};">
-                                                        ${ICONS.rotateCcw}<span>Restaurar padrão</span>
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- ══ 10. MEDICAMENTOS BASE ══ -->
-                            <div class="sp-tab-pane ${activeTabId === 'tab-custom-meds' ? 'is-active' : ''}" id="pane-tab-custom-meds" role="tabpanel" aria-labelledby="nav-tab-custom-meds">
-                                <div class="sp-section">
-                                    <div class="sp-section-head">
-                                        <span class="sp-section-label">Novo medicamento personalizado</span>
-                                    </div>
-                                    <div class="sp-card is-padded">
-                                        <div class="sp-meds-form">
-                                            <input type="text" class="sp-input" id="sp-new-med-name" placeholder="Ex.: PREGABALINA 75MG" aria-label="Nome e concentração do medicamento" style="flex: 2 1 220px !important; text-transform: uppercase !important;">
-                                            <div style="flex: 1 1 200px;">
-                                                ${renderCustomSelect('sp-new-med-type', [
-                                                    { value: 'COMP',   label: 'Comprimido / Cápsula' },
-                                                    { value: 'LIQUID', label: 'Gotas / Solução' },
-                                                    { value: 'INJECT', label: 'Injetável / Depot' }
-                                                ], 'COMP', 'Forma farmacêutica')}
-                                            </div>
-                                            <button type="button" class="sp-btn sp-btn-mint" id="sp-btn-add-med">
-                                                ${ICONS.plus}<span>Adicionar</span>
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="sp-section">
-                                    <div class="sp-section-head">
-                                        <span class="sp-section-label">Medicamentos cadastrados</span>
-                                        <input type="text" class="sp-input is-sm" id="sp-filter-custom-meds" placeholder="Filtrar medicamentos…" aria-label="Filtrar medicamentos cadastrados" style="width: 210px !important;">
-                                    </div>
-                                    <div class="sp-card is-clipped">
-                                        <div class="sp-table-scroll" id="sp-custom-meds-table"></div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- ══ 11. FAVORITOS CLÍNICOS ══ -->
+                            <!-- ══ 9. FAVORITOS CLÍNICOS ══ -->
                             <div class="sp-tab-pane ${activeTabId === 'tab-favoritos' ? 'is-active' : ''}" id="pane-tab-favoritos" role="tabpanel" aria-labelledby="nav-tab-favoritos">
                                 <div class="sp-section">
                                     <div class="sp-section-head">
@@ -1948,60 +1839,114 @@
                                         </div>
                                     </div>
                                     <div class="sp-card is-padded">
-                                        <textarea class="sp-textarea is-mono is-fluid" id="sp-cfg-favs" style="min-height: 290px !important;" placeholder="CLONAZEPAM 2MG&#10;DIPIRONA 500MG&#10;SERTRALINA 50MG&#10;RISPERIDONA 2MG" aria-label="Lista de medicamentos favoritos">${escapeHtml(favsText)}</textarea>
+                                        <textarea class="sp-textarea is-mono is-fluid" id="sp-cfg-favs" style="min-height: 260px !important;" placeholder="CLONAZEPAM 2MG&#10;DIPIRONA 500MG&#10;SERTRALINA 50MG&#10;RISPERIDONA 2MG" aria-label="Lista de medicamentos favoritos">${escapeHtml(favsText)}</textarea>
                                         <div style="margin-top: 10px; font-size: 12px; color: var(--sp-ink-3); display: flex; justify-content: space-between; gap: 10px;">
                                             <span>Exibidos com prioridade na busca de medicamentos.</span>
                                             <span>Pressione Enter para adicionar uma nova linha</span>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-
-                            <!-- ══ 12. BACKUP & ARMAZENAMENTO ══ -->
-                            <div class="sp-tab-pane ${activeTabId === 'tab-backup' ? 'is-active' : ''}" id="pane-tab-backup" role="tabpanel" aria-labelledby="nav-tab-backup">
-                                <div class="sp-section">
-                                    <div class="sp-section-head">
-                                        <span class="sp-section-label">Métricas de armazenamento local</span>
-                                    </div>
-                                    <div class="sp-card is-padded">
-                                        <div class="sp-metrics-grid">
-                                            <div class="sp-metric-tile">
-                                                <div class="sp-metric-value is-blue" id="sp-stat-kb">0 KB</div>
-                                                <div class="sp-metric-label">Memória local utilizada</div>
-                                            </div>
-                                            <div class="sp-metric-tile">
-                                                <div class="sp-metric-value is-mint" id="sp-stat-profiles">0</div>
-                                                <div class="sp-metric-label">Perfis cadastrados</div>
-                                            </div>
-                                            <div class="sp-metric-tile">
-                                                <div class="sp-metric-value is-violet" id="sp-stat-patients">0</div>
-                                                <div class="sp-metric-label">Pacientes no histórico</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
 
                                 <div class="sp-section">
                                     <div class="sp-section-head">
-                                        <span class="sp-section-label">Exportação e restauração</span>
+                                        <span class="sp-section-label">Medicações personalizadas e fórmulas</span>
                                     </div>
                                     <div class="sp-card">
                                         <div class="sp-row">
                                             <div class="sp-row-info">
-                                                <div class="sp-row-label">Exportar backup completo (JSON)</div>
-                                                <div class="sp-row-desc">Salva perfis, histórico clínico, atalhos, favoritos e preferências em um arquivo seguro.</div>
+                                                <div class="sp-row-label">Gerenciar Minhas medicações</div>
+                                                <div class="sp-row-desc">Cadastre apresentações, concentrações e formas farmacêuticas personalizadas sincronizadas com sua conta.</div>
                                             </div>
                                             <div class="sp-row-control">
-                                                <button type="button" class="sp-btn sp-btn-secondary" id="sp-btn-export-backup">
-                                                    ${ICONS.download}<span>Exportar backup</span>
+                                                <button type="button" class="sp-btn sp-btn-secondary" id="sp-btn-open-custom-meds">
+                                                    ${ICONS.navMeds}<span>Abrir Minhas medicações</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- ══ 10. SEGURANÇA, PIN & LGPD ══ -->
+                            <div class="sp-tab-pane ${activeTabId === 'tab-seguranca' ? 'is-active' : ''}" id="pane-tab-seguranca" role="tabpanel" aria-labelledby="nav-tab-seguranca">
+                                <div class="sp-section">
+                                    <div class="sp-section-head">
+                                        <span class="sp-section-label">Privacidade e conformidade LGPD</span>
+                                        ${renderChip(hasPersonalPin ? 'PIN personalizado ativo' : 'PIN padrão inicial (1308)', hasPersonalPin ? 'mint' : 'amber', { dot: true })}
+                                    </div>
+                                    <div class="sp-card">
+                                        <div class="sp-row is-featured">
+                                            <div class="sp-row-info">
+                                                <div class="sp-row-label">PIN pessoal de 4 dígitos e Encarregado (DPO)</div>
+                                                <div class="sp-row-desc">
+                                                    ${hasPersonalPin
+                                                        ? 'Altere seu PIN criptografado (SHA-256) ou atualize o contato do Encarregado de Dados.'
+                                                        : 'Defina seu PIN pessoal de 4 dígitos para substituir o PIN inicial (1308) no desbloqueio de tela.'}
+                                                    ${dpoInfo.nome ? ` DPO atual: ${escapeHtml(dpoInfo.nome)}.` : ''}
+                                                </div>
+                                            </div>
+                                            <div class="sp-row-control">
+                                                <button type="button" class="sp-btn sp-btn-secondary" id="sp-btn-open-lgpd-pin">
+                                                    ${ICONS.shield}<span>Configurar PIN e DPO</span>
                                                 </button>
                                             </div>
                                         </div>
 
                                         <div class="sp-row">
                                             <div class="sp-row-info">
-                                                <div class="sp-row-label">Restaurar de arquivo de backup</div>
-                                                <div class="sp-row-desc">Importa um arquivo JSON gerado pelo Prescript para recuperar todos os seus dados.</div>
+                                                <div class="sp-row-label">
+                                                    <span>Termo de Uso &amp; Política de Privacidade</span>
+                                                    ${renderChip('v1.0.0', 'blue')}
+                                                </div>
+                                                <div class="sp-row-desc">Releia as 5 cláusulas de sigilo profissional, LGPD e uso institucional no CAPS III.</div>
+                                            </div>
+                                            <div class="sp-row-control">
+                                                <button type="button" class="sp-btn sp-btn-tertiary" id="sp-btn-open-lgpd-terms">
+                                                    ${ICONS.navReceita}<span>Ver Termos &amp; LGPD</span>
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div class="sp-row">
+                                            <div class="sp-row-info">
+                                                <div class="sp-row-label">
+                                                    <span>Bloqueio de tela por inatividade</span>
+                                                    ${renderKeyCap(['Alt', 'L'])}
+                                                </div>
+                                                <div class="sp-row-desc">Ocultação visual após 5 min, bloqueio com PIN após 15 min e encerramento automático após 60 min sem atividade.</div>
+                                            </div>
+                                            <div class="sp-row-control">
+                                                <button type="button" class="sp-btn sp-btn-tertiary" id="sp-btn-lock-now">
+                                                    ${ICONS.lock}<span>Bloquear agora</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                ${isOfflineSession ? `
+                                <div class="sp-section">
+                                    <div class="sp-section-head">
+                                        <span class="sp-section-label">Backup de perfis locais (Modo Offline)</span>
+                                        ${renderChip('Apenas neste dispositivo', 'neutral')}
+                                    </div>
+                                    <div class="sp-card">
+                                        <div class="sp-row">
+                                            <div class="sp-row-info">
+                                                <div class="sp-row-label">Exportar cópia local (JSON)</div>
+                                                <div class="sp-row-desc">Salva seus perfis offline, favoritos e preferências locais em arquivo JSON.</div>
+                                            </div>
+                                            <div class="sp-row-control">
+                                                <button type="button" class="sp-btn sp-btn-secondary" id="sp-btn-export-backup">
+                                                    ${ICONS.download}<span>Exportar JSON</span>
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div class="sp-row">
+                                            <div class="sp-row-info">
+                                                <div class="sp-row-label">Restaurar backup local</div>
+                                                <div class="sp-row-desc">Importa um arquivo JSON gerado pelo Prescript neste dispositivo.</div>
                                             </div>
                                             <div class="sp-row-control">
                                                 <input type="file" id="sp-import-db-input" accept=".json" style="display: none;">
@@ -2012,25 +1957,17 @@
                                         </div>
                                     </div>
                                 </div>
-
+                                ` : `
                                 <div class="sp-section">
-                                    <div class="sp-section-head">
-                                        <span class="sp-section-label is-danger">Zona de perigo</span>
-                                    </div>
-                                    <div class="sp-card is-danger">
-                                        <div class="sp-row">
-                                            <div class="sp-row-info">
-                                                <div class="sp-row-label" style="color: #fca5a5 !important;">Apagar histórico de pacientes e prontuários</div>
-                                                <div class="sp-row-desc">Remove todas as evoluções clínicas locais deste dispositivo. Perfis médicos e receitas ativas não são apagados.</div>
-                                            </div>
-                                            <div class="sp-row-control">
-                                                <button type="button" class="sp-btn sp-btn-danger" id="sp-btn-wipe-db">
-                                                    ${ICONS.trash}<span>Limpar banco de dados</span>
-                                                </button>
-                                            </div>
+                                    <div class="sp-callout">
+                                        <div class="sp-callout-icon">${ICONS.shield}</div>
+                                        <div>
+                                            <div class="sp-callout-title">Sincronização segura em nuvem (LGPD)</div>
+                                            <div class="sp-callout-text">Pacientes, prescrições, LME e agenda são sincronizados em tempo real pelo Firestore sem gravar prontuários no disco deste computador compartilhado.</div>
                                         </div>
                                     </div>
                                 </div>
+                                `}
                             </div>
                         </div>
 
@@ -2075,9 +2012,7 @@
         `;
 
         try { setupSettingsEvents(overlay); } catch (e) { console.error('Erro em setupSettingsEvents:', e); }
-        try { renderCustomMedsTable(); } catch (e) { console.error('Erro em renderCustomMedsTable:', e); }
         try { updateFavoritesCount(); } catch (e) { console.error('Erro em updateFavoritesCount:', e); }
-        try { updateStorageMetrics(); } catch (e) { console.error('Erro em updateStorageMetrics:', e); }
 
         initialSnapshot = readFormSnapshot(overlay);
         updateDirtyState(overlay);
@@ -2244,8 +2179,11 @@
                         if (pill) pill.textContent = '';
                     });
                     if (searchEmpty) searchEmpty.style.display = 'none';
-                    const activePane = overlay.querySelector(`#pane-${activeTabId}`);
-                    if (activePane) activePane.style.display = '';
+                    // T08.9: restaura .is-active na aba ativa ao limpar busca sem resultados
+                    panes.forEach(p => {
+                        p.style.display = '';
+                        p.classList.toggle('is-active', p.id === `pane-${activeTabId}`);
+                    });
                     return;
                 }
 
@@ -2390,7 +2328,6 @@
         const themeInput = overlay.querySelector('#sp-cfg-theme');
         const themePicker = overlay.querySelector('#sp-theme-picker');
         const themeCards = Array.from(overlay.querySelectorAll('#sp-theme-picker .sp-theme-card'));
-        const blurToggle = overlay.querySelector('#sp-cfg-blur');
 
         const commitThemeCard = (card, { focusCard = false } = {}) => {
             const t = card.dataset.themeOption;
@@ -2403,11 +2340,6 @@
             });
             if (focusCard) card.focus();
             applySystemTheme(t);
-            if (blurToggle && window.PrescriptTheme) {
-                const st = window.PrescriptTheme.getState();
-                blurToggle.checked = st.blurEnabled;
-                blurToggle.setAttribute('aria-checked', st.blurEnabled ? 'true' : 'false');
-            }
             playProSound('click');
             markDirty();
         };
@@ -2491,23 +2423,22 @@
             markDirty();
         });
 
-        if (blurToggle) {
-            blurToggle.addEventListener('change', (e) => {
-                applyBlurEffect(e.target.checked);
-                playProSound('toggle');
-            });
-        }
-
-        overlay.querySelector('#sp-cfg-hold-delete')?.addEventListener('change', e => {
-            window.RxSwipeItem.setMode(e.target.checked ? 'segurar' : 'clicar');
+        overlay.querySelector('#sp-cfg-hold-delete')?.addEventListener('change', (e) => {
+            if (window.RxSwipeItem && typeof window.RxSwipeItem.setMode === 'function') {
+                window.RxSwipeItem.setMode(e.target.checked ? 'segurar' : 'clicar');
+            }
             e.target.setAttribute('aria-checked', String(e.target.checked));
+            markDirty();
         });
 
-        const soundToggle = overlay.querySelector('#sp-cfg-sounds');
-        if (soundToggle) {
-            soundToggle.addEventListener('change', (e) => {
-                localStorage.setItem('cerebrum_sound_enabled', e.target.checked ? 'true' : 'false');
-                playProSound('toggle');
+        const scLoteInput = overlay.querySelector('#sp-cfg-sc-lote');
+        if (scLoteInput) {
+            scLoteInput.addEventListener('input', () => {
+                const v = (scLoteInput.value || '').trim().toUpperCase();
+                if (v === 'L') {
+                    scLoteInput.value = 'B';
+                    showProToast('Alt + L é reservado para o bloqueio de privacidade LGPD. Use outra tecla (padrão: B).', 'warning');
+                }
             });
         }
 
@@ -2584,25 +2515,30 @@
             markDirty();
         });
 
-        const dividerToggle = overlay.querySelector('#sp-cfg-dividerlines');
-        if (dividerToggle) dividerToggle.addEventListener('change', (e) => {
-            localStorage.setItem('cerebrum_divider_lines', e.target.checked ? 'true' : 'false');
-            playProSound('toggle');
-        });
-        const pageNumsToggle = overlay.querySelector('#sp-cfg-pagenums');
-        if (pageNumsToggle) pageNumsToggle.addEventListener('change', (e) => {
-            localStorage.setItem('cerebrum_page_nums', e.target.checked ? 'true' : 'false');
-            playProSound('toggle');
+        const autoDateToggle = overlay.querySelector('#sp-cfg-autodate');
+        if (autoDateToggle) autoDateToggle.addEventListener('change', (e) => {
+            const on = !!e.target.checked;
+            localStorage.setItem('cerebrum_auto_date', on ? 'true' : 'false');
+            if (window.App) {
+                if (!window.App.config) window.App.config = {};
+                window.App.config.autoDateDefault = on;
+                window.App.pageDateStates = {};
+                if (typeof window.App.render === 'function') window.App.render();
+            }
         });
         const hideHeaderToggle = overlay.querySelector('#sp-cfg-hideheader');
         if (hideHeaderToggle) hideHeaderToggle.addEventListener('change', (e) => {
             document.body.classList.toggle('sp-hide-header-print', e.target.checked);
-            playProSound('toggle');
+            localStorage.setItem('cerebrum_hide_header_print', e.target.checked ? 'true' : 'false');
         });
         const hideFooterToggle = overlay.querySelector('#sp-cfg-hidefooter');
         if (hideFooterToggle) hideFooterToggle.addEventListener('change', (e) => {
             document.body.classList.toggle('sp-hide-footer-print', e.target.checked);
-            playProSound('toggle');
+            localStorage.setItem('cerebrum_hide_footer_print', e.target.checked ? 'true' : 'false');
+        });
+        const unlockDefaultToggle = overlay.querySelector('#sp-cfg-unlockdefault');
+        if (unlockDefaultToggle) unlockDefaultToggle.addEventListener('change', (e) => {
+            applyLockSettings(e.target.checked);
         });
 
         // ── 6. STUDIO DE ASSINATURA & CARIMBO ──
@@ -2618,7 +2554,6 @@
         const btnDelSig = overlay.querySelector('#sp-btn-del-sig');
         const sigPaperDropzone = overlay.querySelector('#sp-paper-dropzone');
         const paperFooterArea = overlay.querySelector('#sp-paper-footer-area');
-        const sigBlendToggle = overlay.querySelector('#sp-sig-blend-mode');
 
         const updateSigDisplay = (src) => {
             if (sigPlaceholder) sigPlaceholder.classList.remove('is-error');
@@ -2698,18 +2633,10 @@
         setupSegmentedControl(overlay, '#sp-seg-sig-align', (val) => {
             if (paperFooterArea) paperFooterArea.dataset.align = val;
             localStorage.setItem('cerebrum_sig_align', val);
+            if (window.App && typeof window.App.render === 'function') window.App.render();
             playProSound('click');
             markDirty();
         });
-
-        if (sigBlendToggle) {
-            sigBlendToggle.addEventListener('change', (e) => {
-                const isMultiply = e.target.checked;
-                if (sigPreview) sigPreview.style.mixBlendMode = isMultiply ? 'multiply' : 'normal';
-                localStorage.setItem('cerebrum_sig_blend', isMultiply ? 'true' : 'false');
-                playProSound('toggle');
-            });
-        }
 
         const processSigFile = (file) => {
             if (!file) return;
@@ -2771,14 +2698,13 @@
         if (sigPasteHandler) window.removeEventListener('paste', sigPasteHandler);
         sigPasteHandler = (e) => {
             const activePane = overlay.querySelector('.sp-tab-pane.is-active');
-            if (!activePane || (activePane.id !== 'pane-tab-assinatura' && activePane.id !== 'pane-tab-lme')) return;
+            if (!activePane || activePane.id !== 'pane-tab-assinatura') return;
             const items = (e.clipboardData || e.originalEvent?.clipboardData)?.items;
             if (!items) return;
             for (let i = 0; i < items.length; i++) {
                 if (items[i].type.indexOf('image') !== -1) {
                     const blob = items[i].getAsFile();
-                    if (activePane.id === 'pane-tab-assinatura') processSigFile(blob);
-                    else processLmeFile(blob);
+                    processSigFile(blob);
                     e.preventDefault();
                     break;
                 }
@@ -2810,120 +2736,18 @@
             };
         }
 
-        // ── 9. FORMULÁRIO LME (UploadWell + Drag/Drop/Paste + ConfirmDialog) ──
-        const btnUploadLme = overlay.querySelector('#sp-btn-upload-lme');
-        const lmeFileInput = overlay.querySelector('#sp-lme-file-input');
-        const lmeThumb = overlay.querySelector('#sp-lme-preview-thumb');
-        const lmePlaceholder = overlay.querySelector('#sp-lme-thumb-placeholder');
-        const btnDelLme = overlay.querySelector('#sp-btn-del-lme');
-        const lmeDropzone = overlay.querySelector('#sp-lme-dropzone');
-        const lmeStatusSlot = overlay.querySelector('#sp-lme-status-slot');
+        // ── 9. FAVORITOS CLÍNICOS + ATALHO MINHAS MEDICAÇÕES ──
+        overlay.querySelector('#sp-btn-open-custom-meds')?.addEventListener('click', () => {
+            closeSettingsPro();
+            setTimeout(() => {
+                if (window.PrescriptCustomMeds && typeof window.PrescriptCustomMeds.open === 'function') {
+                    window.PrescriptCustomMeds.open();
+                } else {
+                    document.getElementById('nav-item-custom-meds')?.click();
+                }
+            }, 60);
+        });
 
-        const setLmeDisplay = (src) => {
-            if (lmeThumb) { lmeThumb.src = src; lmeThumb.style.display = 'block'; }
-            if (lmePlaceholder) lmePlaceholder.style.display = 'none';
-            const isCustom = !!(src && src !== 'assets/img/lme-bg.jpg');
-            if (btnDelLme) btnDelLme.style.display = isCustom ? 'inline-flex' : 'none';
-            if (lmeStatusSlot) {
-                lmeStatusSlot.innerHTML = isCustom
-                    ? renderChip('Fundo personalizado', 'blue')
-                    : renderChip('Fundo padrão integrado', 'mint', { dot: true });
-            }
-        };
-
-        const processLmeFile = (file) => {
-            if (!file) return;
-            if (!file.type || !file.type.startsWith('image/')) {
-                lmeDropzone?.classList.add('is-error');
-                showProToast('Formato inválido. Envie PNG ou JPG para o fundo LME.', 'warning');
-                return;
-            }
-            lmeDropzone?.classList.remove('is-error');
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-                tempLmeBg = ev.target.result;
-                setLmeDisplay(tempLmeBg);
-                playProSound('success');
-                showProToast('Novo fundo LME carregado na prévia.', 'success');
-                markDirty();
-            };
-            reader.readAsDataURL(file);
-        };
-
-        if (btnUploadLme && lmeFileInput) {
-            btnUploadLme.onclick = () => lmeFileInput.click();
-            lmeFileInput.onchange = (e) => { if (e.target.files[0]) processLmeFile(e.target.files[0]); };
-        }
-        if (lmeDropzone && lmeFileInput) {
-            lmeDropzone.onclick = () => lmeFileInput.click();
-            lmeDropzone.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lmeFileInput.click(); } };
-            lmeDropzone.ondragover = (e) => { e.preventDefault(); lmeDropzone.classList.add('is-dragover'); };
-            lmeDropzone.ondragleave = () => lmeDropzone.classList.remove('is-dragover');
-            lmeDropzone.ondrop = (e) => {
-                e.preventDefault();
-                lmeDropzone.classList.remove('is-dragover');
-                if (e.dataTransfer?.files?.[0]) processLmeFile(e.dataTransfer.files[0]);
-            };
-        }
-        if (btnDelLme) {
-            btnDelLme.onclick = () => {
-                const prevLme = tempLmeBg || lmeThumb?.getAttribute('src') || 'assets/img/lme-bg.jpg';
-                openConfirmDialog(overlay, {
-                    title: 'Restaurar fundo padrão do LME?',
-                    message: 'A imagem personalizada será substituída pelo formulário oficial integrado ao aplicativo.',
-                    confirmLabel: 'Restaurar padrão',
-                    tone: 'amber',
-                    onConfirm: () => {
-                        tempLmeBg = 'assets/img/lme-bg.jpg';
-                        setLmeDisplay('assets/img/lme-bg.jpg');
-                        playProSound('delete');
-                        markDirty();
-                        showProToast('Fundo padrão LME restaurado.', 'info', () => {
-                            tempLmeBg = prevLme;
-                            setLmeDisplay(prevLme);
-                            markDirty();
-                        });
-                    }
-                });
-            };
-        }
-
-        // ── 10. MEDICAMENTOS BASE ──
-        const btnAddMed = overlay.querySelector('#sp-btn-add-med');
-        const newMedName = overlay.querySelector('#sp-new-med-name');
-        const newMedType = overlay.querySelector('#sp-new-med-type');
-        const addMed = () => {
-            const name = (newMedName?.value || '').trim().toUpperCase();
-            const type = newMedType?.value || 'COMP';
-            if (!name) {
-                showProToast('Informe o nome da medicação e a concentração.', 'warning');
-                newMedName?.focus();
-                return;
-            }
-            if (tempCustomMeds.some(m => m.name === name)) {
-                showProToast('Esta medicação já está cadastrada.', 'warning');
-                return;
-            }
-            tempCustomMeds.unshift({ name, type });
-            newMedName.value = '';
-            renderCustomMedsTable();
-            playProSound('success');
-            showProToast(`Medicamento "${name}" adicionado.`, 'success');
-            markDirty();
-            if (window.App) {
-                if (!window.App.config) window.App.config = {};
-                window.App.config.customMeds = tempCustomMeds;
-                if (typeof window.App.invalidateMedsCache === 'function') window.App.invalidateMedsCache();
-                if (typeof window.App.renderCustomMedsList === 'function') window.App.renderCustomMedsList();
-            }
-        };
-        if (btnAddMed) btnAddMed.onclick = addMed;
-        if (newMedName) newMedName.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addMed(); } };
-
-        const filterMedsInput = overlay.querySelector('#sp-filter-custom-meds');
-        if (filterMedsInput) filterMedsInput.oninput = (e) => renderCustomMedsTable(e.target.value.toLowerCase().trim());
-
-        // ── 11. FAVORITOS CLÍNICOS ──
         const btnSortFavs = overlay.querySelector('#sp-btn-sort-favs');
         const favsArea = overlay.querySelector('#sp-cfg-favs');
         if (btnSortFavs && favsArea) {
@@ -2937,6 +2761,20 @@
             };
             favsArea.oninput = () => { updateFavoritesCount(); markDirty(); };
         }
+
+        // ── 10. SEGURANÇA, PIN & LGPD ──
+        overlay.querySelector('#sp-btn-open-lgpd-pin')?.addEventListener('click', () => {
+            closeSettingsPro();
+            setTimeout(() => window.PrescriptLGPD?.openSecuritySettingsModal?.(), 60);
+        });
+        overlay.querySelector('#sp-btn-open-lgpd-terms')?.addEventListener('click', () => {
+            closeSettingsPro();
+            setTimeout(() => window.PrescriptLGPD?.openTermsModal?.({ mandatory: false }), 60);
+        });
+        overlay.querySelector('#sp-btn-lock-now')?.addEventListener('click', () => {
+            closeSettingsPro();
+            setTimeout(() => window.PrescriptLGPD?.lock?.(2, 'manual_config'), 60);
+        });
 
         // ── 5. ESTÚDIO DE UNIDADE DE SAÚDE ──
         function updateLivePaperSimulator() {
@@ -3001,15 +2839,23 @@
             if (!uId || !window.App || !window.App.UnitsDB) return;
             const src = window.App.UnitsDB.getUnit(uId);
             if (!src) return;
-            const dup = JSON.parse(JSON.stringify(src));
-            dup.id = 'unit_custom_' + Date.now();
-            dup.name = (src.name || 'Unidade') + ' (Cópia)';
-            dup.badge = 'Cópia';
-            window.App.UnitsDB.saveUnit(dup);
-            populateUnitForm(dup);
-            renderSettingsProUnitCards();
-            playProSound('success');
-            showProToast(`Unidade duplicada: ${dup.name}`, 'success');
+            const runDup = () => {
+                const dup = JSON.parse(JSON.stringify(src));
+                dup.id = 'unit_custom_' + Date.now();
+                dup.name = (src.name || 'Unidade') + ' (Cópia)';
+                dup.badge = 'Cópia';
+                window.App.UnitsDB.saveUnit(dup);
+                populateUnitForm(dup);
+                renderSettingsProUnitCards();
+                playProSound('success');
+                showProToast(`Unidade duplicada: ${dup.name}`, 'success');
+            };
+            // T08.2: exige autorização administrativa para duplicar unidade de saúde
+            if (window.PrescriptAdminGuard && typeof window.PrescriptAdminGuard.requireAuth === 'function') {
+                window.PrescriptAdminGuard.requireAuth(`Duplicar unidade "${src.name || uId}"`, runDup);
+            } else {
+                runDup();
+            }
         }
 
         function deleteUnitById(uId) {
@@ -3233,6 +3079,7 @@
                     const existing = window.App.UnitsDB.getUnit(id) || {};
                     const unitObj = {
                         id, name, sub, cnes, city, tel, addr,
+                        _cnesUserEdited: true,
                         logoPref: tempUnitLogoPref !== null ? tempUnitLogoPref : existing.logoPref,
                         logoFarm: tempUnitLogoFarm !== null ? tempUnitLogoFarm : existing.logoFarm,
                         badge: existing.badge || (id === 'unit_caps3_joao_carlos' ? 'Padrão / Saúde Mental' : 'Personalizada')
@@ -3242,6 +3089,9 @@
                         if (typeof window.App.applyActiveUnit === 'function') window.App.applyActiveUnit(saved);
                         renderSettingsProUnitCards();
                         updateLivePaperSimulator();
+                        // T08.12: sincroniza initialSnapshot após salvar unidade imediatamente
+                        initialSnapshot = readFormSnapshot(overlay);
+                        markDirty();
                         playProSound('success');
                         showProToast(`Unidade "${name}" salva e ativada na receita.`, 'success');
                     };
@@ -3314,76 +3164,88 @@
             fileImport.onchange = (e) => executeFullBackupImport(e);
         }
 
-        overlay.querySelector('#sp-btn-wipe-db')?.addEventListener('click', () => {
-            const openWipe = () => {
-                openConfirmDialog(overlay, {
-                    title: 'Limpar histórico clínico local?',
-                    message: 'Esta ação apaga permanentemente o histórico de pacientes salvo neste dispositivo. Digite RESETAR abaixo para confirmar.',
-                    confirmLabel: 'Apagar histórico',
-                    tone: 'danger',
-                    requireWord: 'RESETAR',
-                    onConfirm: () => {
-                        localStorage.removeItem('caps_pro_master_db');
-                        if (window.App && window.App.db) window.App.db = {};
-                        playProSound('delete');
-                        updateStorageMetrics();
-                        showProToast('Banco de dados histórico reiniciado.', 'info');
-                    }
-                });
-            };
-            if (window.PrescriptAdminGuard) {
-                window.PrescriptAdminGuard.requireAuth('Apagar permanentemente o banco de dados clínico', openWipe);
-            } else {
-                openWipe();
-            }
-        });
-
-        // ── RESTAURAR PADRÕES DA PÁGINA ATUAL (COM CONFIRMDIALOG + DESFAZER) ──
+        // ── RESTAURAR PADRÕES DA PÁGINA ATUAL (PREFERÊNCIAS: SEM SENHA, COM DESFAZER) ──
         if (resetPageBtn) {
             resetPageBtn.onclick = () => {
                 const tabId = activeTabId;
                 const tabMeta = SETTINGS_TABS.find(t => t.id === tabId);
                 const before = readFormSnapshot(overlay)[tabId];
-                const runReset = () => {
-                    openConfirmDialog(overlay, {
-                        title: `Restaurar padrões de ${tabMeta?.title || 'esta página'}?`,
-                        message: 'Os controles desta seção voltarão aos valores recomendados pelo Prescript.',
-                        confirmLabel: 'Restaurar padrões',
-                        tone: 'amber',
-                        onConfirm: () => {
-                            applyPageDefaults(overlay, tabId);
+                openConfirmDialog(overlay, {
+                    title: `Restaurar padrões de ${tabMeta?.title || 'esta página'}?`,
+                    message: 'Os controles desta seção voltarão aos valores recomendados pelo Prescript.',
+                    confirmLabel: 'Restaurar padrões',
+                    tone: 'amber',
+                    onConfirm: () => {
+                        applyPageDefaults(overlay, tabId);
+                        markDirty();
+                        playProSound('toggle');
+                        showProToast(`Padrões restaurados em ${tabMeta?.title || 'configurações'}.`, 'info', () => {
+                            restorePageSnapshot(overlay, tabId, before);
                             markDirty();
-                            playProSound('toggle');
-                            showProToast(`Padrões restaurados em ${tabMeta?.title || 'configurações'}.`, 'info', () => {
-                                restorePageSnapshot(overlay, tabId, before);
-                                markDirty();
-                            });
-                        }
-                    });
-                };
-                if (window.PrescriptAdminGuard) {
-                    window.PrescriptAdminGuard.requireAuth(`Restaurar padrões em ${tabMeta?.title || 'configurações'}`, runReset);
-                } else {
-                    runReset();
-                }
+                        });
+                    }
+                });
             };
         }
 
-        // ── BOTÃO SALVAR (COM AUTORIZAÇÃO CRIPTOGRAFADA + TOAST) ──
+        // Detecta se há alterações em seções críticas (Unidade de Saúde, Dados do Médico ou Assinatura & Carimbo — T08.2)
+        function getPendingCriticalSections() {
+            const critical = [];
+            const current = readFormSnapshot(overlay);
+            const baseMed = initialSnapshot ? initialSnapshot['tab-medico'] : null;
+            const nowMed = current['tab-medico'];
+            if (baseMed && nowMed && Object.keys(baseMed).some(k => baseMed[k] !== nowMed[k])) {
+                critical.push('Dados do Médico');
+            }
+            if (tempSignatureImg !== null) {
+                const origSig = (window.App && window.App.config && (window.App.config.signature || window.App.config.signatureImg)) || localStorage.getItem('cerebrum_signature_img') || '';
+                if (tempSignatureImg !== origSig) {
+                    critical.push('Assinatura & Carimbo');
+                }
+            }
+            const nowUnit = current['tab-unidade'];
+            if (nowUnit) {
+                const storedUnit = (window.App && window.App.UnitsDB && nowUnit.id)
+                    ? window.App.UnitsDB.getUnit(nowUnit.id)
+                    : null;
+                if (!storedUnit) {
+                    if (nowUnit.title) critical.push('Unidade de Saúde');
+                } else {
+                    const unitChanged =
+                        (storedUnit.name || '').trim() !== nowUnit.title ||
+                        (storedUnit.sub || '').trim() !== nowUnit.sub ||
+                        (storedUnit.cnes || '').trim() !== nowUnit.cnes ||
+                        (storedUnit.city || '').trim() !== nowUnit.city ||
+                        (storedUnit.tel || '').trim() !== nowUnit.tel ||
+                        (storedUnit.addr || '').trim() !== nowUnit.addr ||
+                        (storedUnit.logoPref || '') !== nowUnit.logoPref ||
+                        (storedUnit.logoFarm || '') !== nowUnit.logoFarm;
+                    if (unitChanged) critical.push('Unidade de Saúde');
+                }
+            }
+            return critical;
+        }
+
+        // ── BOTÃO SALVAR (LIVRE PARA PREFERÊNCIAS · SENHA APENAS PARA ALTERAÇÕES CRÍTICAS) ──
         const btnSave = overlay.querySelector('#sp-btn-save-all');
         if (btnSave) {
             btnSave.onclick = () => {
                 if (btnSave.disabled) return;
+                const criticalSections = getPendingCriticalSections();
+                const saveUnitChanges = criticalSections.includes('Unidade de Saúde');
                 const runSave = () => {
                     btnSave.classList.add('is-loading');
                     btnSave.disabled = true;
                     setTimeout(() => {
                         btnSave.classList.remove('is-loading');
-                        saveSettingsPro();
+                        saveSettingsPro({ saveUnitChanges });
                     }, 180);
                 };
-                if (window.PrescriptAdminGuard) {
-                    window.PrescriptAdminGuard.requireAuth('Salvar edições críticas nas configurações do sistema', runSave);
+                if (criticalSections.length > 0 && window.PrescriptAdminGuard) {
+                    window.PrescriptAdminGuard.requireAuth(
+                        `Salvar alterações críticas em ${criticalSections.join(' e ')}`,
+                        runSave
+                    );
                 } else {
                     runSave();
                 }
@@ -3423,17 +3285,16 @@
             if (window.PrescriptMotion) window.PrescriptMotion.setMode('full');
             setSegmentedValue(overlay, '#sp-seg-gpu-mode', 'auto');
             if (window.PrescriptGraphics) window.PrescriptGraphics.setMode('auto');
-            setSwitchValue(overlay, 'sp-cfg-blur', true);
-            setSwitchValue(overlay, 'sp-cfg-sounds', false);
         } else if (tabId === 'tab-lote') {
             setSwitchValue(overlay, 'sp-cfg-lote-intellisense', true);
             setSwitchValue(overlay, 'sp-cfg-lote-sanitize', true);
             setSwitchValue(overlay, 'sp-cfg-lote-tradenames', true);
         } else if (tabId === 'tab-atalhos') {
-            const map = { 'sp-cfg-sc-drawer': 'I', 'sp-cfg-sc-clear': 'X', 'sp-cfg-sc-date': 'D', 'sp-cfg-sc-fraction': 'F', 'sp-cfg-sc-lote': 'L' };
+            const map = { 'sp-cfg-sc-drawer': 'I', 'sp-cfg-sc-clear': 'X', 'sp-cfg-sc-date': 'D', 'sp-cfg-sc-fraction': 'F', 'sp-cfg-sc-lote': 'B' };
             Object.entries(map).forEach(([id, v]) => { const el = overlay.querySelector('#' + id); if (el) el.value = v; });
             setSwitchValue(overlay, 'sp-cfg-spacetoggle', true);
             setSwitchValue(overlay, 'sp-cfg-radialwheel', true);
+            setSwitchValue(overlay, 'sp-cfg-hold-delete', true);
         } else if (tabId === 'tab-assinatura') {
             const sizeEl = overlay.querySelector('#sp-sig-size');
             const opEl = overlay.querySelector('#sp-sig-opacity');
@@ -3442,21 +3303,19 @@
             setSegmentedValue(overlay, '#sp-seg-sig-align', 'center');
             const area = overlay.querySelector('#sp-paper-footer-area');
             if (area) area.dataset.align = 'center';
-            setSwitchValue(overlay, 'sp-sig-blend-mode', true);
+            localStorage.setItem('cerebrum_sig_align', 'center');
+            if (window.App && typeof window.App.render === 'function') window.App.render();
         } else if (tabId === 'tab-receita') {
             setSegmentedValue(overlay, '#sp-seg-meds-limit', '5');
             setSegmentedValue(overlay, '#sp-seg-date-format', 'extenso');
             setSwitchValue(overlay, 'sp-cfg-printhub', true);
             setSwitchValue(overlay, 'sp-cfg-autodate', true);
             setSwitchValue(overlay, 'sp-cfg-firstdate', true);
-            setSwitchValue(overlay, 'sp-cfg-dividerlines', false);
-            setSwitchValue(overlay, 'sp-cfg-pagenums', true);
             setSwitchValue(overlay, 'sp-cfg-hideheader', false);
             setSwitchValue(overlay, 'sp-cfg-hidefooter', false);
             setSwitchValue(overlay, 'sp-cfg-unlockdefault', false);
-            setSwitchValue(overlay, 'sp-cfg-lockhidden', false);
         } else if (tabId === 'tab-pep') {
-            setSegmentedValue(overlay, '#sp-seg-copyformat', 'num');
+            setSegmentedValue(overlay, '#sp-seg-copyformat', 'plain');
             setSwitchValue(overlay, 'sp-cfg-copydatetime', false);
             setSwitchValue(overlay, 'sp-cfg-copyheader-enable', false);
             const ta = overlay.querySelector('#sp-cfg-copyheader-text');
@@ -3485,8 +3344,6 @@
                 setSegmentedValue(overlay, '#sp-seg-gpu-mode', snap.gpuMode);
                 if (window.PrescriptGraphics) window.PrescriptGraphics.setMode(snap.gpuMode);
             }
-            setSwitchValue(overlay, 'sp-cfg-blur', snap.blur);
-            setSwitchValue(overlay, 'sp-cfg-sounds', snap.sounds);
         } else if (tabId === 'tab-lote') {
             setSwitchValue(overlay, 'sp-cfg-lote-intellisense', snap.intellisense);
             setSwitchValue(overlay, 'sp-cfg-lote-sanitize', snap.sanitize);
@@ -3496,25 +3353,24 @@
             Object.entries(map).forEach(([id, v]) => { const el = overlay.querySelector('#' + id); if (el) el.value = v; });
             setSwitchValue(overlay, 'sp-cfg-spacetoggle', snap.space);
             setSwitchValue(overlay, 'sp-cfg-radialwheel', snap.radialWheel !== false);
+            setSwitchValue(overlay, 'sp-cfg-hold-delete', snap.holdDelete !== false);
         } else if (tabId === 'tab-assinatura') {
             const sizeEl = overlay.querySelector('#sp-sig-size');
             const opEl = overlay.querySelector('#sp-sig-opacity');
             if (sizeEl) { sizeEl.value = snap.sigSize; sizeEl.dispatchEvent(new Event('input')); }
             if (opEl) { opEl.value = snap.sigOpacity; opEl.dispatchEvent(new Event('input')); }
             setSegmentedValue(overlay, '#sp-seg-sig-align', snap.sigAlign);
-            setSwitchValue(overlay, 'sp-sig-blend-mode', snap.sigBlend);
+            localStorage.setItem('cerebrum_sig_align', snap.sigAlign || 'center');
+            if (window.App && typeof window.App.render === 'function') window.App.render();
         } else if (tabId === 'tab-receita') {
             setSegmentedValue(overlay, '#sp-seg-meds-limit', snap.medsLimit);
             setSegmentedValue(overlay, '#sp-seg-date-format', snap.dateFormat);
             setSwitchValue(overlay, 'sp-cfg-printhub', snap.printHub);
             setSwitchValue(overlay, 'sp-cfg-autodate', snap.autoDate);
             setSwitchValue(overlay, 'sp-cfg-firstdate', snap.firstDate);
-            setSwitchValue(overlay, 'sp-cfg-dividerlines', snap.dividerLines);
-            setSwitchValue(overlay, 'sp-cfg-pagenums', snap.pageNums);
             setSwitchValue(overlay, 'sp-cfg-hideheader', snap.hideHeader);
             setSwitchValue(overlay, 'sp-cfg-hidefooter', snap.hideFooter);
             setSwitchValue(overlay, 'sp-cfg-unlockdefault', snap.unlockDefault);
-            setSwitchValue(overlay, 'sp-cfg-lockhidden', snap.lockHidden);
         } else if (tabId === 'tab-pep') {
             setSegmentedValue(overlay, '#sp-seg-copyformat', snap.copyFormat);
             setSwitchValue(overlay, 'sp-cfg-copydatetime', snap.copyDateTime);
@@ -3544,73 +3400,6 @@
         positionSegLens(seg);
     }
 
-    // Tabela de Medicamentos Personalizados
-    function renderCustomMedsTable(filterQuery = '') {
-        const tableBody = document.getElementById('sp-custom-meds-table');
-        if (!tableBody) return;
-
-        const filtered = filterQuery
-            ? tempCustomMeds.filter(m => m.name.toLowerCase().includes(filterQuery))
-            : tempCustomMeds;
-
-        if (filtered.length === 0) {
-            tableBody.innerHTML = renderEmptyState(
-                ICONS.navMeds,
-                filterQuery ? 'Nenhum medicamento encontrado' : 'Nenhum medicamento personalizado',
-                filterQuery ? 'Tente outro nome ou limpe o campo de filtro.' : 'Adicione fórmulas magistrais ou apresentações especiais no campo acima.'
-            );
-            return;
-        }
-
-        tableBody.innerHTML = filtered.map((med) => {
-            const realIdx = tempCustomMeds.indexOf(med);
-            const typeLabel = med.type === 'LIQUID' ? 'Gotas / Solução' : (med.type === 'INJECT' ? 'Injetável' : 'Comprimido');
-            const variant = med.type === 'LIQUID' ? 'mint' : (med.type === 'INJECT' ? 'coral' : 'blue');
-            return `
-                <div class="sp-med-row">
-                    <div class="sp-med-name">${escapeHtml(med.name)}</div>
-                    ${renderChip(typeLabel, variant)}
-                    <button type="button" class="sp-btn sp-btn-danger is-sm" data-del-med-idx="${realIdx}">
-                        ${ICONS.trash}<span>Excluir</span>
-                    </button>
-                </div>
-            `;
-        }).join('');
-
-        tableBody.querySelectorAll('[data-del-med-idx]').forEach(btn => {
-            btn.onclick = () => deleteCustomMed(parseInt(btn.dataset.delMedIdx, 10));
-        });
-    }
-
-    function deleteCustomMed(idx, _authorized) {
-        if (isNaN(idx) || idx < 0 || idx >= tempCustomMeds.length) return;
-        const removed = tempCustomMeds[idx];
-        if (!_authorized && window.PrescriptAdminGuard) {
-            window.PrescriptAdminGuard.requireAuth(`Remover medicamento personalizado "${removed?.name || ''}"`, () => {
-                deleteCustomMed(idx, true);
-            });
-            return;
-        }
-        tempCustomMeds.splice(idx, 1);
-        renderCustomMedsTable();
-        playProSound('delete');
-        const overlay = document.getElementById('settings-pro-overlay');
-        if (overlay) updateDirtyState(overlay);
-        if (window.App) {
-            if (!window.App.config) window.App.config = {};
-            window.App.config.customMeds = tempCustomMeds;
-            if (typeof window.App.invalidateMedsCache === 'function') window.App.invalidateMedsCache();
-        }
-        if (window.PrescriptCustomMeds && typeof window.PrescriptCustomMeds.removeByName === 'function') {
-            window.PrescriptCustomMeds.removeByName(removed.name);
-        }
-        showProToast(`Medicamento "${removed.name}" removido.`, 'info', () => {
-            tempCustomMeds.splice(idx, 0, removed);
-            renderCustomMedsTable();
-            if (overlay) updateDirtyState(overlay);
-        });
-    }
-
     function updateFavoritesCount() {
         const area = document.getElementById('sp-cfg-favs');
         const countEl = document.getElementById('sp-favs-count');
@@ -3620,47 +3409,22 @@
         countEl.textContent = total === 1 ? '1 favorito' : `${total} favoritos`;
     }
 
-    function updateStorageMetrics() {
-        const statKb = document.getElementById('sp-stat-kb');
-        const statProfiles = document.getElementById('sp-stat-profiles');
-        const statPatients = document.getElementById('sp-stat-patients');
-
-        let totalBytes = 0;
-        for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            const val = localStorage.getItem(key);
-            totalBytes += (key.length + (val ? val.length : 0)) * 2;
-        }
-        if (statKb) statKb.textContent = `${(totalBytes / 1024).toFixed(1)} KB`;
-
-        try {
-            const profiles = JSON.parse(localStorage.getItem('caps_pro_profiles') || '[]');
-            if (statProfiles) statProfiles.textContent = String(profiles.length);
-        } catch (e) {}
-
-        try {
-            const masterDb = JSON.parse(localStorage.getItem('caps_pro_master_db') || '{}');
-            if (statPatients) statPatients.textContent = String(Object.keys(masterDb).length);
-        } catch (e) {}
-    }
-
     // ======================================================================
-    // 10. EXPORTAÇÃO, IMPORTAÇÃO & SALVAMENTO GLOBAL (PERSISTÊNCIA INALTERADA)
+    // 10. EXPORTAÇÃO/IMPORTAÇÃO OFFLINE & SALVAMENTO GLOBAL + SYNC FIRESTORE
     // ======================================================================
     function executeFullBackupExport() {
         const backupData = {
             suite: 'Prescript',
             exportedAt: new Date().toISOString(),
-            masterDb: JSON.parse(localStorage.getItem('caps_pro_master_db') || '{}'),
             profiles: JSON.parse(localStorage.getItem('caps_pro_profiles') || '[]'),
-            customMeds: tempCustomMeds,
             favorites: (document.getElementById('sp-cfg-favs')?.value || '').split('\n').map(l => l.trim().toUpperCase()).filter(Boolean),
             accentColor: localStorage.getItem('cerebrum_accent_color') || '#38bdf8',
             medsLimit: localStorage.getItem('cerebrum_meds_limit') || '5',
             dateFormat: localStorage.getItem('cerebrum_date_format') || 'extenso',
             sigSize: localStorage.getItem('cerebrum_sig_size') || '80',
             sigOpacity: localStorage.getItem('cerebrum_sig_opacity') || '95',
-            copyFormat: localStorage.getItem('cerebrum_copy_format') || 'num',
+            sigAlign: localStorage.getItem('cerebrum_sig_align') || 'center',
+            copyFormat: localStorage.getItem('cerebrum_copy_format') || 'plain',
             copyDateTime: localStorage.getItem('cerebrum_copy_datetime') || 'false'
         };
 
@@ -3680,11 +3444,25 @@
         reader.onload = (e) => {
             try {
                 const data = JSON.parse(e.target.result);
-                if (data.masterDb) localStorage.setItem('caps_pro_master_db', JSON.stringify(data.masterDb));
                 if (data.profiles) localStorage.setItem('caps_pro_profiles', JSON.stringify(data.profiles));
                 if (data.accentColor) localStorage.setItem('cerebrum_accent_color', data.accentColor);
                 if (data.medsLimit) localStorage.setItem('cerebrum_meds_limit', data.medsLimit);
                 if (data.dateFormat) localStorage.setItem('cerebrum_date_format', data.dateFormat);
+                if (data.sigSize) localStorage.setItem('cerebrum_sig_size', data.sigSize);
+                if (data.sigOpacity) localStorage.setItem('cerebrum_sig_opacity', data.sigOpacity);
+                if (data.sigAlign) localStorage.setItem('cerebrum_sig_align', data.sigAlign);
+                if (data.copyFormat) localStorage.setItem('cerebrum_copy_format', data.copyFormat);
+                if (data.copyDateTime) localStorage.setItem('cerebrum_copy_datetime', data.copyDateTime);
+                if (Array.isArray(data.favorites) && window.App && window.App.config) {
+                    window.App.config.favorites = data.favorites.map(f => String(f || '').trim().toUpperCase()).filter(Boolean);
+                    if (window.App.currentProfile) {
+                        window.App.currentProfile.config = window.App.config;
+                        if (Array.isArray(window.App.profiles) && typeof window.App.currentProfileIndex === 'number' && window.App.currentProfileIndex >= 0) {
+                            window.App.profiles[window.App.currentProfileIndex] = window.App.currentProfile;
+                            localStorage.setItem('caps_pro_profiles', JSON.stringify(window.App.profiles));
+                        }
+                    }
+                }
                 showProToast('Backup importado. Recarregando o Prescript…', 'success');
                 setTimeout(() => location.reload(), 900);
             } catch (err) {
@@ -3694,7 +3472,7 @@
         reader.readAsText(file);
     }
 
-    function saveSettingsPro() {
+    function saveSettingsPro(options = {}) {
         const app = window.App || {};
         if (!app.config) app.config = {};
         const profile = app.currentProfile || {};
@@ -3709,50 +3487,43 @@
         const activeScaleBtn = document.querySelector('#sp-seg-font-scale .sp-segment-btn.is-active');
         if (activeScaleBtn) applyPreviewScale(activeScaleBtn.dataset.val);
 
-        const activeUiScaleBtn = document.querySelector('#sp-seg-ui-scale .sp-seg-btn.is-active');
+        const activeUiScaleBtn = document.querySelector('#sp-seg-ui-scale .sp-segment-btn.is-active');
         if (activeUiScaleBtn && activeUiScaleBtn.dataset.val) {
             if (window.PrescriptUIScale) window.PrescriptUIScale.setMode(activeUiScaleBtn.dataset.val);
             else try { localStorage.setItem('prescript_ui_scale', activeUiScaleBtn.dataset.val); } catch (e) {}
         }
 
-        const activeMotionBtn = document.querySelector('#sp-seg-motion-mode .sp-seg-btn.is-active');
+        const activeMotionBtn = document.querySelector('#sp-seg-motion-mode .sp-segment-btn.is-active');
         if (activeMotionBtn && activeMotionBtn.dataset.val) {
             if (window.PrescriptMotion) window.PrescriptMotion.setMode(activeMotionBtn.dataset.val);
             else try { localStorage.setItem('prescript_motion_mode', activeMotionBtn.dataset.val); } catch (e) {}
         }
 
-        const activeGpuBtn = document.querySelector('#sp-seg-gpu-mode .sp-seg-btn.is-active');
+        const activeGpuBtn = document.querySelector('#sp-seg-gpu-mode .sp-segment-btn.is-active');
         if (activeGpuBtn && activeGpuBtn.dataset.val) {
             if (window.PrescriptGraphics) window.PrescriptGraphics.setMode(activeGpuBtn.dataset.val);
             else try { localStorage.setItem('prescript_gpu_mode', activeGpuBtn.dataset.val); } catch (e) {}
         }
 
-        const blurCheckbox = document.getElementById('sp-cfg-blur');
-        if (blurCheckbox) applyBlurEffect(blurCheckbox.checked);
-
-        const soundCheckbox = document.getElementById('sp-cfg-sounds');
-        if (soundCheckbox) localStorage.setItem('cerebrum_sound_enabled', soundCheckbox.checked ? 'true' : 'false');
-
-        // 2. Médico
+        // 2. Médico (T08.12: permite limpar campos opcionais Especialidade/RQE e CNS)
         const docName = (document.getElementById('sp-cfg-docname')?.value || '').trim();
         const docCrm = (document.getElementById('sp-cfg-doccrm')?.value || '').trim();
         const docSpecialty = (document.getElementById('sp-cfg-docspecialty')?.value || '').trim();
         const docCns = (document.getElementById('sp-cfg-doccns')?.value || '').trim();
-        const docTel = (document.getElementById('sp-cfg-doctel')?.value || '').trim();
-        const docFooter = (document.getElementById('sp-cfg-docfooter')?.value || '').trim();
 
         if (docName) { app.config.docname = docName; profile.name = docName; }
         if (docCrm) { app.config.doccrm = docCrm; profile.crm = docCrm; }
-        if (docSpecialty) { app.config.docspecialty = docSpecialty; profile.specialty = docSpecialty; }
-        if (docCns) { app.config.doccns = docCns; profile.cns = docCns; }
-        app.config.doctel = docTel;
-        app.config.docfooter = docFooter;
+        app.config.docspecialty = docSpecialty;
+        profile.specialty = docSpecialty;
+        app.config.doccns = docCns;
+        profile.cns = docCns;
 
         document.querySelectorAll('.sp-user-pill-name, #active-profile-name, .profile-name').forEach(el => {
             if (el && docName) el.innerText = docName.startsWith('Dr') ? docName : `Dr(a). ${docName}`;
         });
 
-        // 3. Unidade de Atendimento
+        // 3. Unidade de Atendimento (somente salva se houve edição institucional)
+        const shouldSaveUnit = options.saveUnitChanges !== false;
         const unitId = document.getElementById('sp-cfg-unitid')?.value || 'unit_caps3_joao_carlos';
         const unitTitle = (document.getElementById('sp-cfg-unittitle')?.value || '').trim();
         const unitSub = (document.getElementById('sp-cfg-unitsub')?.value || '').trim();
@@ -3761,35 +3532,38 @@
         const unitTel = (document.getElementById('sp-cfg-unittel')?.value || '').trim();
         const unitAddr = (document.getElementById('sp-cfg-unitaddr')?.value || '').trim();
 
-        if (window.App && window.App.UnitsDB) {
-            const existingUnit = window.App.UnitsDB.getUnit(unitId) || {};
-            const savedUnit = window.App.UnitsDB.saveUnit({
-                id: unitId,
-                name: unitTitle || existingUnit.name || 'Unidade de Atendimento',
-                sub: unitSub,
-                cnes: unitCnes,
-                city: unitCity,
-                tel: unitTel,
-                addr: unitAddr,
-                logoPref: tempUnitLogoPref !== null ? tempUnitLogoPref : existingUnit.logoPref,
-                logoFarm: tempUnitLogoFarm !== null ? tempUnitLogoFarm : existingUnit.logoFarm,
-                badge: existingUnit.badge || (unitId === 'unit_caps3_joao_carlos' ? 'Padrão / Saúde Mental' : 'Personalizada')
-            });
-            if (typeof window.App.applyActiveUnit === 'function') window.App.applyActiveUnit(savedUnit, { silent: true });
-        } else {
-            app.config.title = unitTitle;
-            app.config.sub = unitSub;
-            app.config.cnes = unitCnes;
-            app.config.city = unitCity;
-            app.config.tel = unitTel;
-            app.config.addr = unitAddr;
-            profile.unit = unitTitle;
+        if (shouldSaveUnit) {
+            if (window.App && window.App.UnitsDB) {
+                const existingUnit = window.App.UnitsDB.getUnit(unitId) || {};
+                const savedUnit = window.App.UnitsDB.saveUnit({
+                    id: unitId,
+                    name: unitTitle || existingUnit.name || 'Unidade de Atendimento',
+                    sub: unitSub,
+                    cnes: unitCnes,
+                    _cnesUserEdited: true,
+                    city: unitCity,
+                    tel: unitTel,
+                    addr: unitAddr,
+                    logoPref: tempUnitLogoPref !== null ? tempUnitLogoPref : existingUnit.logoPref,
+                    logoFarm: tempUnitLogoFarm !== null ? tempUnitLogoFarm : existingUnit.logoFarm,
+                    badge: existingUnit.badge || (unitId === 'unit_caps3_joao_carlos' ? 'Padrão / Saúde Mental' : 'Personalizada')
+                });
+                if (typeof window.App.applyActiveUnit === 'function') window.App.applyActiveUnit(savedUnit, { silent: true });
+            } else {
+                app.config.title = unitTitle;
+                app.config.sub = unitSub;
+                app.config.cnes = unitCnes;
+                app.config.city = unitCity;
+                app.config.tel = unitTel;
+                app.config.addr = unitAddr;
+                profile.unit = unitTitle;
+            }
         }
 
         // 4. Receituário & Impressão
         const activeLimitBtn = document.querySelector('#sp-seg-meds-limit .sp-segment-btn.is-active');
         if (activeLimitBtn) {
-            const limit = parseInt(activeLimitBtn.dataset.val);
+            const limit = parseInt(activeLimitBtn.dataset.val, 10);
             localStorage.setItem('cerebrum_meds_limit', limit);
             app.config.medsLimit = limit;
         }
@@ -3797,9 +3571,13 @@
         if (activeDateBtn) localStorage.setItem('cerebrum_date_format', activeDateBtn.dataset.val);
 
         app.config.autoDateDefault = document.getElementById('sp-cfg-autodate')?.checked !== false;
+        localStorage.setItem('cerebrum_auto_date', app.config.autoDateDefault ? 'true' : 'false');
         app.config.onlyFirstDate = document.getElementById('sp-cfg-firstdate')?.checked !== false;
         app.config.hideHeaderPrint = document.getElementById('sp-cfg-hideheader')?.checked === true;
         app.config.hideFooterPrint = document.getElementById('sp-cfg-hidefooter')?.checked === true;
+
+        localStorage.setItem('cerebrum_hide_header_print', app.config.hideHeaderPrint ? 'true' : 'false');
+        localStorage.setItem('cerebrum_hide_footer_print', app.config.hideFooterPrint ? 'true' : 'false');
 
         const printHubChecked = document.getElementById('sp-cfg-printhub')?.checked !== false;
         localStorage.setItem('cerebrum_print_hub_enabled', printHubChecked ? 'true' : 'false');
@@ -3808,13 +3586,7 @@
         document.body.classList.toggle('sp-hide-header-print', app.config.hideHeaderPrint);
         document.body.classList.toggle('sp-hide-footer-print', app.config.hideFooterPrint);
 
-        localStorage.setItem('cerebrum_divider_lines', document.getElementById('sp-cfg-dividerlines')?.checked === true ? 'true' : 'false');
-        localStorage.setItem('cerebrum_page_nums', document.getElementById('sp-cfg-pagenums')?.checked !== false ? 'true' : 'false');
-
-        applyLockSettings(
-            document.getElementById('sp-cfg-unlockdefault')?.checked === true,
-            document.getElementById('sp-cfg-lockhidden')?.checked === true
-        );
+        applyLockSettings(document.getElementById('sp-cfg-unlockdefault')?.checked === true);
 
         // 5. Assinatura Digital
         if (tempSignatureImg !== null) {
@@ -3827,14 +3599,12 @@
                 previewImg.style.display = tempSignatureImg ? 'inline-block' : 'none';
             }
         }
+        const activeAlignBtn = document.querySelector('#sp-seg-sig-align .sp-segment-btn.is-active');
+        if (activeAlignBtn) localStorage.setItem('cerebrum_sig_align', activeAlignBtn.dataset.val);
         applySignatureSettings(
             document.getElementById('sp-sig-size')?.value || 80,
             document.getElementById('sp-sig-opacity')?.value || 95
         );
-        const activeAlignBtn = document.querySelector('#sp-seg-sig-align .sp-segment-btn.is-active');
-        if (activeAlignBtn) localStorage.setItem('cerebrum_sig_align', activeAlignBtn.dataset.val);
-        const sigBlendCheck = document.getElementById('sp-sig-blend-mode');
-        if (sigBlendCheck) localStorage.setItem('cerebrum_sig_blend', sigBlendCheck.checked ? 'true' : 'false');
 
         // 6. Cópia PEP
         const copyHeaderEnabled = document.getElementById('sp-cfg-copyheader-enable')?.checked === true;
@@ -3864,31 +3634,35 @@
         localStorage.setItem('cerebrum_lote_autoclean', loteSanitize ? 'true' : 'false');
         localStorage.setItem('cerebrum_lote_tradename_convert', loteTrades ? 'true' : 'false');
 
-        // 8. Teclas de Atalho
-        app.config.shortcutDrawer = (document.getElementById('sp-cfg-sc-drawer')?.value || 'I').toUpperCase();
-        app.config.shortcutClear = (document.getElementById('sp-cfg-sc-clear')?.value || 'X').toUpperCase();
-        app.config.shortcutDate = (document.getElementById('sp-cfg-sc-date')?.value || 'D').toUpperCase();
-        app.config.shortcutFraction = (document.getElementById('sp-cfg-sc-fraction')?.value || 'F').toUpperCase();
-        app.config.shortcutLote = (document.getElementById('sp-cfg-sc-lote')?.value || 'L').toUpperCase();
+        // 8. Atalhos & Interação (T08.12: evita conflitos de atalhos duplicados)
+        const scVals = {
+            shortcutDrawer: (document.getElementById('sp-cfg-sc-drawer')?.value || 'I').toUpperCase(),
+            shortcutClear: (document.getElementById('sp-cfg-sc-clear')?.value || 'X').toUpperCase(),
+            shortcutDate: (document.getElementById('sp-cfg-sc-date')?.value || 'D').toUpperCase(),
+            shortcutFraction: (document.getElementById('sp-cfg-sc-fraction')?.value || 'F').toUpperCase(),
+            shortcutLote: ((document.getElementById('sp-cfg-sc-lote')?.value || 'B').toUpperCase() === 'L' ? 'B' : (document.getElementById('sp-cfg-sc-lote')?.value || 'B').toUpperCase())
+        };
+        const scKeys = Object.values(scVals);
+        if (new Set(scKeys).size < scKeys.length) {
+            showProToast('Há teclas de atalho duplicadas. Escolha letras diferentes para cada atalho.', 'warning');
+            return;
+        }
+        Object.assign(app.config, scVals);
         app.config.spaceToggle = document.getElementById('sp-cfg-spacetoggle')?.checked !== false;
         const radialWheelEnabled = document.getElementById('sp-cfg-radialwheel')?.checked !== false;
         app.config.radialWheelEnabled = radialWheelEnabled;
         localStorage.setItem('prescript_radial_wheel_enabled', radialWheelEnabled ? 'true' : 'false');
         window.dispatchEvent(new CustomEvent('prescript:radial-wheel-config', { detail: { enabled: radialWheelEnabled } }));
+        const holdDeleteEl = document.getElementById('sp-cfg-hold-delete');
+        if (holdDeleteEl && window.RxSwipeItem && typeof window.RxSwipeItem.setMode === 'function') {
+            window.RxSwipeItem.setMode(holdDeleteEl.checked ? 'segurar' : 'clicar');
+        }
 
-        // 9. Medicamentos & Favoritos
-        app.config.customMeds = tempCustomMeds;
+        // 9. Favoritos
         const favsArea = document.getElementById('sp-cfg-favs');
         if (favsArea) app.config.favorites = favsArea.value.split('\n').map(m => m.trim().toUpperCase()).filter(Boolean);
 
-        // 10. LME
-        if (tempLmeBg !== null) {
-            app.config.lmeBg = tempLmeBg;
-            app.tempLmeBg = tempLmeBg;
-            if (typeof app.checkBgImage === 'function') app.checkBgImage();
-        }
-
-        // 11. Persistência de Perfis
+        // 10. Persistência de Perfis + Sincronização em Nuvem (Firestore)
         if (app.currentProfile) {
             app.currentProfile.config = app.config;
             if (app.profiles && typeof app.currentProfileIndex === 'number') {
@@ -3896,15 +3670,17 @@
                 localStorage.setItem('caps_pro_profiles', JSON.stringify(app.profiles));
             }
         }
+        if (typeof app.syncToCloud === 'function' && app.userUID) {
+            try { app.syncToCloud(); } catch (e) {}
+        }
 
         if (typeof app.invalidateMedsCache === 'function') app.invalidateMedsCache();
         if (typeof app.refreshEditorState === 'function') app.refreshEditorState();
-        if (typeof app.renderCustomMedsList === 'function') app.renderCustomMedsList();
         if (typeof app.renderFavoritesList === 'function') app.renderFavoritesList();
         if (typeof app.render === 'function') app.render();
 
         playProSound('success');
-        closeSettingsPro();
+        closeSettingsPro({ saved: true });
         showProToast('Configurações salvas e aplicadas.', 'success');
     }
 
@@ -4019,8 +3795,14 @@
 
     function restoreInitialSettings() {
         try {
-            const savedTheme = localStorage.getItem('cerebrum_theme') || (window.App && window.App.config && window.App.config.theme) || 'theme-modern';
-            applySystemTheme(savedTheme);
+            // T08.8: preserva modo de tema Automático ('auto') gerenciado por theme-engine.js
+            const themeMode = localStorage.getItem('prescript_theme_mode');
+            if (themeMode === 'auto' && window.PrescriptTheme && typeof window.PrescriptTheme.setMode === 'function') {
+                window.PrescriptTheme.setMode('auto', { save: false, silent: true });
+            } else {
+                const savedTheme = localStorage.getItem('cerebrum_theme') || (window.App && window.App.config && window.App.config.theme) || 'theme-modern';
+                applySystemTheme(savedTheme);
+            }
 
             const savedScale = localStorage.getItem('cerebrum_preview_font_scale') || '100';
             const numScale = parseFloat(savedScale) || 100;
@@ -4029,8 +3811,10 @@
             const savedAccent = localStorage.getItem('cerebrum_accent_color');
             if (savedAccent) applyAccentColor(savedAccent);
 
-            const blurActive = localStorage.getItem('cerebrum_blur_disabled') !== 'true';
-            applyBlurEffect(blurActive);
+            if (document.body) {
+                document.body.classList.toggle('sp-hide-header-print', localStorage.getItem('cerebrum_hide_header_print') === 'true');
+                document.body.classList.toggle('sp-hide-footer-print', localStorage.getItem('cerebrum_hide_footer_print') === 'true');
+            }
         } catch (e) {}
     }
 
@@ -4051,13 +3835,548 @@
         setTimeout(hookAppSettings, 3000);
     }
 
+    // ======================================================================
+    // 12. INTERAÇÃO DO CABEÇALHO DO RECEITUÁRIO (SELETOR RÁPIDO DE UNIDADE)
+    // ======================================================================
+    const HeaderUnitPicker = (function () {
+        let menuEl = null;
+        let anchorHeaderEl = null;
+        let previewSnapshots = null;
+        let previewedUnitId = null;
+        let activeHighlightIndex = -1;
+        let currentQuery = '';
+        let openOrigin = 'click';
+
+        const iconSearch = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+        const iconEyeOff = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
+
+        function normText(s) {
+            return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        }
+
+        function sanitizeLogoUrl(raw, fallback) {
+            if (raw === '') return '';
+            const chosen = (typeof raw === 'string' && raw.trim()) ? raw.trim() : (fallback || '');
+            if (!chosen) return '';
+            const fixed = (typeof window.__prescriptFixImgPath === 'function') ? window.__prescriptFixImgPath(chosen) : chosen;
+            if (window.PrescriptSanitize && typeof window.PrescriptSanitize.safeUrl === 'function') {
+                return window.PrescriptSanitize.safeUrl(fixed, { allowDataImage: true });
+            }
+            return fixed;
+        }
+
+        function getUnitsList() {
+            const udb = window.App && window.App.UnitsDB;
+            const list = (udb && typeof udb.get === 'function') ? udb.get() : DEFAULT_UNITS_DATA;
+            return Array.isArray(list) && list.length ? list : DEFAULT_UNITS_DATA;
+        }
+
+        function getActiveUnitId() {
+            const udb = window.App && window.App.UnitsDB;
+            if (udb && typeof udb.getActive === 'function') return udb.getActive();
+            return localStorage.getItem('cerebrum_active_unit_id') || 'unit_caps3_joao_carlos';
+        }
+
+        function getActiveUnit() {
+            const list = getUnitsList();
+            const actId = getActiveUnitId();
+            return list.find(u => u.id === actId || u.name === actId) || list[0] || null;
+        }
+
+        function getVisiblePreviewHeaders() {
+            const container = document.getElementById('preview-container');
+            if (!container) return [];
+            return Array.from(container.querySelectorAll('.header-mini'));
+        }
+
+        function captureHeaderSnapshots() {
+            if (previewSnapshots) return;
+            const headers = getVisiblePreviewHeaders();
+            previewSnapshots = headers.map(hdr => {
+                const textEl = hdr.querySelector('.header-text-center');
+                const prefImg = hdr.querySelector('img[data-unit-logo="pref"]');
+                const farmImg = hdr.querySelector('img[data-unit-logo="farm"]');
+                return {
+                    hdr,
+                    textEl,
+                    textHtml: textEl ? textEl.innerHTML : null,
+                    prefImg,
+                    prefSrc: prefImg ? prefImg.getAttribute('src') : null,
+                    prefStyle: prefImg ? prefImg.getAttribute('style') : null,
+                    farmImg,
+                    farmSrc: farmImg ? farmImg.getAttribute('src') : null,
+                    farmStyle: farmImg ? farmImg.getAttribute('style') : null
+                };
+            });
+        }
+
+        function applyPreviewImage(img, src) {
+            if (!img) return;
+            if (!src) {
+                img.style.opacity = '0';
+                img.style.visibility = 'hidden';
+                return;
+            }
+            if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+            img.style.opacity = '1';
+            img.style.visibility = 'visible';
+            img.style.display = 'inline-block';
+        }
+
+        function previewUnitOnSheet(unit) {
+            if (!unit) return;
+            const actId = getActiveUnitId();
+            if (unit.id === actId) {
+                restoreHeaderPreview();
+                return;
+            }
+            if (previewedUnitId === unit.id) return;
+            captureHeaderSnapshots();
+            previewedUnitId = unit.id;
+
+            const safeTitle = escapeHtml(unit.name || '');
+            const safeSub = unit.sub ? `<br>${escapeHtml(unit.sub)}` : '';
+            const safeAddr = unit.addr ? `<br>${escapeHtml(unit.addr).replace(/\r\n|\r|\n/g, '<br>')}` : '';
+            const nextHtml = `${safeTitle}${safeSub}${safeAddr}`;
+            const logoPref = sanitizeLogoUrl(unit.logoPref, 'assets/img/prefeitura.png');
+            const logoFarm = sanitizeLogoUrl(unit.logoFarm, 'assets/img/farmacia.png');
+
+            (previewSnapshots || []).forEach(snap => {
+                if (!snap.hdr || !document.contains(snap.hdr)) return;
+                if (snap.textEl) snap.textEl.innerHTML = nextHtml;
+                applyPreviewImage(snap.prefImg, logoPref);
+                applyPreviewImage(snap.farmImg, logoFarm);
+                snap.hdr.classList.add('is-header-previewing');
+            });
+        }
+
+        function restoreHeaderPreview() {
+            if (!previewSnapshots) {
+                previewedUnitId = null;
+                return;
+            }
+            previewSnapshots.forEach(snap => {
+                if (!snap.hdr || !document.contains(snap.hdr)) return;
+                if (snap.textEl && snap.textHtml !== null) snap.textEl.innerHTML = snap.textHtml;
+                if (snap.prefImg) {
+                    if (snap.prefSrc !== null) snap.prefImg.setAttribute('src', snap.prefSrc);
+                    if (snap.prefStyle !== null) snap.prefImg.setAttribute('style', snap.prefStyle);
+                }
+                if (snap.farmImg) {
+                    if (snap.farmSrc !== null) snap.farmImg.setAttribute('src', snap.farmSrc);
+                    if (snap.farmStyle !== null) snap.farmImg.setAttribute('style', snap.farmStyle);
+                }
+                snap.hdr.classList.remove('is-header-previewing');
+            });
+            previewSnapshots = null;
+            previewedUnitId = null;
+        }
+
+        function commitUnitSelection(unitId) {
+            if (!unitId) return;
+            const currentId = getActiveUnitId();
+            // Descarta snapshot sem restaurar o cabeçalho antigo (será re-renderizado com a nova unidade)
+            if (previewSnapshots) {
+                previewSnapshots.forEach(snap => snap.hdr && snap.hdr.classList.remove('is-header-previewing'));
+                previewSnapshots = null;
+                previewedUnitId = null;
+            }
+            close({ restorePreview: false });
+
+            if (unitId === currentId) {
+                playProSound('click');
+                return;
+            }
+
+            try {
+                if (window.App && typeof window.App.applyActiveUnit === 'function') {
+                    window.App.applyActiveUnit(unitId);
+                } else if (window.App && typeof window.App.setGlobalActiveUnit === 'function') {
+                    window.App.setGlobalActiveUnit(unitId);
+                } else if (window.App && window.App.UnitsDB && typeof window.App.UnitsDB.setActive === 'function') {
+                    window.App.UnitsDB.setActive(unitId);
+                    if (typeof window.App.render === 'function') window.App.render();
+                }
+                playProSound('success');
+            } catch (err) {
+                console.error('Erro ao aplicar unidade selecionada no cabeçalho:', err);
+            }
+        }
+
+        function toggleHideHeaderPrint(nextHidden) {
+            const isHidden = Boolean(nextHidden);
+            try {
+                localStorage.setItem('cerebrum_hide_header_print', isHidden ? 'true' : 'false');
+            } catch (_) {}
+            if (document.body) {
+                document.body.classList.toggle('sp-hide-header-print', isHidden);
+            }
+            if (window.App && window.App.config) {
+                window.App.config.hideHeaderPrint = isHidden;
+            }
+            playProSound('toggle');
+            showProToast(
+                isHidden
+                    ? 'Cabeçalho oculto na impressão (modo papel timbrado).'
+                    : 'Cabeçalho institucional visível na impressão.',
+                'info'
+            );
+        }
+
+        function getFilteredUnits(query) {
+            const units = getUnitsList();
+            const q = normText(query);
+            if (!q) return units;
+            return units.filter(u => {
+                const hay = normText([u.name, u.sub, u.badge, u.city, u.cnes, u.addr].filter(Boolean).join(' '));
+                return hay.includes(q);
+            });
+        }
+
+        function renderUnitRows(listEl, query) {
+            if (!listEl) return;
+            const units = getFilteredUnits(query);
+            const activeId = getActiveUnitId();
+
+            if (!units.length) {
+                listEl.innerHTML = `<div class="ucm-empty">Nenhuma unidade encontrada.</div>`;
+                activeHighlightIndex = -1;
+                return;
+            }
+
+            listEl.innerHTML = units.map((u, idx) => {
+                const isAct = u.id === activeId;
+                const safeId = escapeHtml(u.id || '');
+                const safeName = escapeHtml(u.name || 'Unidade sem nome');
+
+                return `
+                    <div class="ucm-row-wrap ${isAct ? 'is-active' : ''}" data-unit-idx="${idx}" data-unit-id="${safeId}" role="option" aria-selected="${isAct ? 'true' : 'false'}" tabindex="-1">
+                        <button type="button" class="ucm-item ${isAct ? 'is-active' : ''}" data-ucm-select="${safeId}" title="${safeName}">
+                            <span class="ucm-check-slot" aria-hidden="true">${isAct ? ICONS.checkBold : ''}</span>
+                            <span class="ucm-item-name">${safeName}</span>
+                        </button>
+                        <button type="button" class="ucm-item-edit" data-ucm-edit="${safeId}" title="Editar ${safeName}" aria-label="Editar ${safeName}">
+                            ${ICONS.edit}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            activeHighlightIndex = units.findIndex(u => u.id === activeId);
+        }
+
+        function setKeyboardHighlight(nextIdx) {
+            if (!menuEl) return;
+            const rows = Array.from(menuEl.querySelectorAll('.ucm-row-wrap'));
+            if (!rows.length) return;
+            const wrapped = ((nextIdx % rows.length) + rows.length) % rows.length;
+            activeHighlightIndex = wrapped;
+            rows.forEach((r, i) => r.classList.toggle('is-kbd-focus', i === wrapped));
+            const row = rows[wrapped];
+            if (row) {
+                row.scrollIntoView({ block: 'nearest' });
+                const uid = row.getAttribute('data-unit-id');
+                const unit = getUnitsList().find(u => u.id === uid);
+                if (unit) previewUnitOnSheet(unit);
+            }
+        }
+
+        function positionMenu(anchorEl, pointerCoords) {
+            if (!menuEl) return;
+            const margin = 12;
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const rect = menuEl.getBoundingClientRect();
+            const mw = rect.width || 336;
+            const mh = rect.height || 360;
+
+            let left = margin;
+            let top = margin;
+
+            if (pointerCoords && typeof pointerCoords.x === 'number' && typeof pointerCoords.y === 'number') {
+                left = pointerCoords.x + 4;
+                top = pointerCoords.y + 6;
+                if (left + mw > vw - margin) left = Math.max(margin, pointerCoords.x - mw - 4);
+                if (top + mh > vh - margin) top = Math.max(margin, pointerCoords.y - mh - 6);
+            } else if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
+                const ar = anchorEl.getBoundingClientRect();
+                // Centraliza horizontalmente sob o cabeçalho do receituário
+                left = ar.left + (ar.width - mw) / 2;
+                const spaceBelow = vh - ar.bottom - margin;
+                const spaceAbove = ar.top - margin;
+                if (spaceBelow >= mh || spaceBelow >= spaceAbove) {
+                    top = ar.bottom + 8;
+                    menuEl.style.transformOrigin = 'top center';
+                } else {
+                    top = ar.top - mh - 8;
+                    menuEl.style.transformOrigin = 'bottom center';
+                }
+            }
+
+            left = Math.max(margin, Math.min(vw - mw - margin, left));
+            top = Math.max(margin, Math.min(vh - mh - margin, top));
+
+            menuEl.style.left = `${Math.round(left)}px`;
+            menuEl.style.top = `${Math.round(top)}px`;
+        }
+
+        function open(headerEl, opts = {}) {
+            if (!headerEl) return;
+            const isSameToggle = menuEl && anchorHeaderEl === headerEl && opts.origin === 'click' && openOrigin === 'click';
+            if (isSameToggle) {
+                close({ restorePreview: true });
+                return;
+            }
+            close({ restorePreview: true });
+
+            anchorHeaderEl = headerEl;
+            openOrigin = opts.origin || 'click';
+            currentQuery = '';
+
+            getVisiblePreviewHeaders().forEach(h => h.classList.toggle('is-header-picker-open', h === headerEl));
+
+            const units = getUnitsList();
+            const hideHeaderPrint = localStorage.getItem('cerebrum_hide_header_print') === 'true'
+                || Boolean(document.body && document.body.classList.contains('sp-hide-header-print'));
+            const showSearch = units.length >= 10;
+
+            const el = document.createElement('div');
+            el.id = 'rx-header-unit-popover';
+            el.className = 'unit-context-menu ucm-minimal';
+            el.setAttribute('role', 'dialog');
+            el.setAttribute('aria-modal', 'false');
+            el.setAttribute('aria-label', 'Selecionar unidade do receituário');
+
+            el.innerHTML = `
+                <div class="ucm-section-label">Unidade</div>
+                ${showSearch ? `
+                    <div class="ucm-search-wrap">
+                        <span class="ucm-search-ico" aria-hidden="true">${iconSearch}</span>
+                        <input type="text" class="ucm-search-input" id="ucm-unit-search" placeholder="Filtrar..." autocomplete="off" spellcheck="false" aria-label="Filtrar unidades">
+                    </div>
+                ` : ''}
+                <div class="ucm-list" id="ucm-units-list" role="listbox" aria-label="Unidades de atendimento"></div>
+                <div class="ucm-divider"></div>
+                <div class="ucm-actions-list">
+                    <button type="button" class="ucm-menu-action ${hideHeaderPrint ? 'is-checked' : ''}" data-ucm-action="toggle-print-hide" role="menuitemcheckbox" aria-checked="${hideHeaderPrint ? 'true' : 'false'}">
+                        <span class="ucm-check-slot" aria-hidden="true">${hideHeaderPrint ? ICONS.checkBold : iconEyeOff}</span>
+                        <span class="ucm-item-name">Ocultar na impressão</span>
+                    </button>
+                    <button type="button" class="ucm-menu-action" data-ucm-action="edit-current">
+                        <span class="ucm-check-slot" aria-hidden="true">${ICONS.edit}</span>
+                        <span class="ucm-item-name">Editar cabeçalho…</span>
+                    </button>
+                    <button type="button" class="ucm-menu-action" data-ucm-action="new-unit">
+                        <span class="ucm-check-slot" aria-hidden="true">${ICONS.plus}</span>
+                        <span class="ucm-item-name">Nova unidade…</span>
+                    </button>
+                </div>
+            `;
+
+            document.body.appendChild(el);
+            menuEl = el;
+
+            const listEl = el.querySelector('#ucm-units-list');
+            renderUnitRows(listEl, '');
+
+            // Posicionamento inteligente relativo ao cabeçalho ou cursor
+            positionMenu(headerEl, opts.coords || null);
+
+            // Eventos internos delegados (sem onclick inline)
+            const searchInput = el.querySelector('#ucm-unit-search');
+            if (searchInput) {
+                searchInput.addEventListener('input', (ev) => {
+                    currentQuery = ev.target.value || '';
+                    restoreHeaderPreview();
+                    renderUnitRows(listEl, currentQuery);
+                    positionMenu(headerEl, opts.coords || null);
+                });
+                if (!window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) {
+                    setTimeout(() => {
+                        try { searchInput.focus({ preventScroll: true }); } catch (_) {}
+                    }, 20);
+                }
+            }
+
+            if (listEl) {
+                listEl.addEventListener('mouseover', (ev) => {
+                    const row = ev.target.closest('.ucm-row-wrap');
+                    if (!row) return;
+                    const uid = row.getAttribute('data-unit-id');
+                    const unit = getUnitsList().find(u => u.id === uid);
+                    if (unit) previewUnitOnSheet(unit);
+                });
+                listEl.addEventListener('mouseleave', () => {
+                    restoreHeaderPreview();
+                });
+            }
+
+            el.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+
+                const editBtn = ev.target.closest('[data-ucm-edit]');
+                if (editBtn) {
+                    const targetId = editBtn.getAttribute('data-ucm-edit');
+                    close({ restorePreview: true });
+                    openSettingsPro('tab-unidade', targetId);
+                    return;
+                }
+
+                const selectBtn = ev.target.closest('[data-ucm-select]');
+                if (selectBtn) {
+                    const targetId = selectBtn.getAttribute('data-ucm-select');
+                    commitUnitSelection(targetId);
+                    return;
+                }
+
+                const actionBtn = ev.target.closest('[data-ucm-action]');
+                if (actionBtn) {
+                    const act = actionBtn.getAttribute('data-ucm-action');
+                    if (act === 'toggle-print-hide') {
+                        const currentlyHidden = actionBtn.getAttribute('aria-checked') === 'true';
+                        const nextHidden = !currentlyHidden;
+                        toggleHideHeaderPrint(nextHidden);
+                        actionBtn.classList.toggle('is-checked', nextHidden);
+                        actionBtn.setAttribute('aria-checked', nextHidden ? 'true' : 'false');
+                        const slot = actionBtn.querySelector('.ucm-check-slot');
+                        if (slot) slot.innerHTML = nextHidden ? ICONS.checkBold : iconEyeOff;
+                        return;
+                    }
+                    const actUnit = getActiveUnit();
+                    close({ restorePreview: true });
+                    if (act === 'edit-current') {
+                        openSettingsPro('tab-unidade', actUnit ? actUnit.id : undefined);
+                    } else if (act === 'new-unit') {
+                        openSettingsPro('tab-unidade', 'new');
+                    }
+                }
+            });
+
+            playProSound('click');
+        }
+
+        function close(opts = {}) {
+            if (opts.restorePreview !== false) {
+                restoreHeaderPreview();
+            }
+            if (menuEl) {
+                menuEl.remove();
+                menuEl = null;
+            }
+            getVisiblePreviewHeaders().forEach(h => {
+                h.classList.remove('is-header-picker-open', 'is-header-previewing');
+            });
+            anchorHeaderEl = null;
+            activeHighlightIndex = -1;
+            currentQuery = '';
+        }
+
+        function isHeaderInteractionAllowed(headerEl) {
+            if (!headerEl) return false;
+            const preview = document.getElementById('preview-container');
+            if (!preview || !preview.contains(headerEl)) return false;
+            // Não dispara dentro de overlays de impressão/configurações
+            if (headerEl.closest('#print-hub-modal, #settings-pro-overlay, #ph-lightbox-modal')) return false;
+            return true;
+        }
+
+        function bindGlobalListeners() {
+            if (window.__prescriptHeaderUnitPickerBound) return;
+            window.__prescriptHeaderUnitPickerBound = true;
+
+            // Clique esquerdo no cabeçalho do receituário
+            document.addEventListener('click', (e) => {
+                // Clique fora fecha o popover se estiver aberto
+                if (menuEl && !menuEl.contains(e.target)) {
+                    const clickedHeader = e.target && e.target.closest ? e.target.closest('#preview-container .header-mini') : null;
+                    if (!clickedHeader || clickedHeader !== anchorHeaderEl) {
+                        close({ restorePreview: true });
+                    }
+                    if (!clickedHeader) return;
+                }
+
+                const headerEl = e.target && e.target.closest ? e.target.closest('#preview-container .header-mini') : null;
+                if (!headerEl || !isHeaderInteractionAllowed(headerEl)) return;
+
+                // Se Edição Livre estiver destravada e o usuário clicar diretamente no texto editável, preserva edição inline
+                const isFreeEditActive = window.App && window.App.isEditorLocked === false;
+                const clickedEditableText = e.target.closest('.header-text-center[contenteditable="true"]');
+                if (isFreeEditActive && clickedEditableText) return;
+
+                e.preventDefault();
+                e.stopPropagation();
+                open(headerEl, { origin: 'click' });
+            });
+
+            // Botão direito no cabeçalho (funciona tanto travado quanto em Edição Livre)
+            document.addEventListener('contextmenu', (e) => {
+                const headerEl = e.target && e.target.closest ? e.target.closest('#preview-container .header-mini') : null;
+                if (!headerEl || !isHeaderInteractionAllowed(headerEl)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                open(headerEl, { origin: 'contextmenu', coords: { x: e.clientX, y: e.clientY } });
+            }, true);
+
+            // Navegação por teclado (↑ / ↓ / Enter / Esc)
+            document.addEventListener('keydown', (e) => {
+                if (!menuEl) return;
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.stopImmediatePropagation();
+                    close({ restorePreview: true });
+                    return;
+                }
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setKeyboardHighlight(activeHighlightIndex + 1);
+                    return;
+                }
+                if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setKeyboardHighlight(activeHighlightIndex <= 0 ? getFilteredUnits(currentQuery).length - 1 : activeHighlightIndex - 1);
+                    return;
+                }
+                if (e.key === 'Enter' && activeHighlightIndex >= 0) {
+                    const rows = menuEl.querySelectorAll('.ucm-row-wrap');
+                    const row = rows[activeHighlightIndex];
+                    if (row) {
+                        e.preventDefault();
+                        commitUnitSelection(row.getAttribute('data-unit-id'));
+                    }
+                }
+            }, true);
+
+            // Fecha automaticamente ao dar zoom/scroll fora do menu, redimensionar ou imprimir
+            window.addEventListener('wheel', (e) => {
+                if (menuEl && !menuEl.contains(e.target)) close({ restorePreview: true });
+            }, { passive: true });
+            window.addEventListener('resize', () => { if (menuEl) close({ restorePreview: true }); });
+            window.addEventListener('beforeprint', () => { if (menuEl) close({ restorePreview: true }); });
+            window.addEventListener('prescript:unit-change', () => {
+                if (menuEl && !previewedUnitId) {
+                    const listEl = menuEl.querySelector('#ucm-units-list');
+                    if (listEl) renderUnitRows(listEl, currentQuery);
+                }
+            });
+        }
+
+        bindGlobalListeners();
+
+        return {
+            open,
+            close,
+            isOpen: () => Boolean(menuEl)
+        };
+    })();
+
+    window.PrescriptHeaderUnitPicker = HeaderUnitPicker;
     window.openSettingsPro = openSettingsPro;
     window.closeSettingsPro = closeSettingsPro;
     window.saveSettingsPro = saveSettingsPro;
     window.SettingsPro = {
         open: openSettingsPro,
         close: closeSettingsPro,
-        save: saveSettingsPro,
-        deleteCustomMed: deleteCustomMed
+        save: saveSettingsPro
     };
 })();

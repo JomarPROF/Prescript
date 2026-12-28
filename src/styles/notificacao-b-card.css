@@ -1173,6 +1173,27 @@ html[data-theme="classic-light"] .nb-compact-card {
   }
 }
 
+/* T10.32: piso mínimo de legibilidade em smartphones (< 500px) no talão expandido */
+@media (max-width: 500px) {
+  .notificacao-b-wrapper.is-expanded .nb-card-shell {
+    width: 96vw !important;
+    max-width: 96vw !important;
+    overflow-x: auto !important;
+  }
+  .notificacao-b-wrapper.is-expanded .nb-paper {
+    min-width: 520px !important;
+  }
+  .nb-esp-val-qty {
+    font-size: max(1.94cqw, 11px) !important;
+  }
+  .nb-esp-val-poso {
+    font-size: max(1.74cqw, 10px) !important;
+  }
+  .nb-esp-under-lbl {
+    font-size: max(1.14cqw, 8.5px) !important;
+  }
+}
+
 @media print {
   .notificacao-b-overlay,
   .notificacao-b-wrapper,

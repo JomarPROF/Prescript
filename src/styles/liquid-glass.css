@@ -3824,10 +3824,11 @@ body.logged-in .parallax-layer {
   pointer-events: none !important;
 }
 
+/* T10.5: sem z-index: 20 no #app-interface para não aprisionar os 8 modais clínicos internos */
 #app-interface {
   background: transparent !important;
   position: relative !important;
-  z-index: 20 !important;
+  z-index: auto !important;
   display: flex !important;
   flex-direction: row !important;
   height: 100dvh !important;
@@ -5550,6 +5551,7 @@ body.show-action-icons .float-action-btn {
   opacity: 0;
   pointer-events: none;
   touch-action: none;
+  transition: none !important;
   box-sizing: border-box !important;
 }
 
@@ -5563,7 +5565,7 @@ body.show-action-icons .float-action-btn {
   pointer-events: none;
   z-index: 10;
   opacity: 0.85;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.2s ease;
 }
 
 /* Borda de Luz 135deg */
@@ -5587,34 +5589,60 @@ body.show-action-icons .float-action-btn {
   pointer-events: auto !important;
 }
 
-/* Estado Durante Arraste */
-.chat-container.is-dragging {
-  cursor: grabbing !important;
+/* Transição suave exclusiva para snap nas bordas / redefinição de posição */
+.chat-container.is-snapping,
+#chatWindow.is-snapping {
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1) !important;
   will-change: transform !important;
-  box-shadow: 0 38px 80px -12px rgba(0, 0, 0, 0.75), 0 0 32px rgba(80, 160, 232, 0.35) !important;
+}
+
+/* Estado Durante Arraste — 1:1 com o cursor (zero transition lutando contra pointermove) */
+.chat-container.is-dragging,
+#chatWindow.is-dragging {
+  cursor: grabbing !important;
+  transition: none !important;
+  will-change: transform !important;
+  contain: layout style;
+  box-shadow: 0 34px 72px -12px rgba(0, 0, 0, 0.72), 0 0 24px rgba(80, 160, 232, 0.24) !important;
+}
+
+.chat-container.is-dragging .chat-header,
+.chat-container.is-dragging .chat-drag-handle {
+  cursor: grabbing !important;
 }
 
 body.chat-window-dragging {
   user-select: none !important;
+  -webkit-user-select: none !important;
   cursor: grabbing !important;
 }
 
 /* 2. ALÇA DISCRETA DE ARRASTE */
 .chat-drag-handle {
-  width: 28px;
+  width: 36px;
   height: 4px;
-  background: rgba(255, 255, 255, 0.25);
-  border-radius: 2px;
-  margin: 7px auto 0 auto;
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  margin: 8px auto 0 auto;
   cursor: grab;
-  transition: background 0.2s ease, opacity 0.2s ease;
+  touch-action: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  transition: background 0.18s ease, opacity 0.18s ease;
   flex-shrink: 0;
-  z-index: 20;
+  position: relative;
+  z-index: 31;
+}
+
+.chat-drag-handle::after {
+  content: '';
+  position: absolute;
+  inset: -8px -28px;
 }
 
 .chat-header:hover .chat-drag-handle,
 .chat-drag-handle:hover {
-  background: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.50);
 }
 
 /* 3. CABEÇALHO (64PX, ÁREA DE ARRASTE) */
@@ -5630,6 +5658,8 @@ body.chat-window-dragging {
   align-items: center !important;
   cursor: grab !important;
   touch-action: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
   position: relative !important;
   z-index: 30 !important;
   outline: none !important;
@@ -5662,9 +5692,10 @@ body.chat-window-dragging {
 }
 
 .chat-header-logo-img {
-  width: 15px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
+  display: block;
   filter: drop-shadow(0 0 6px rgba(80, 160, 232, 0.55));
 }
 
@@ -6017,9 +6048,10 @@ body.chat-window-dragging {
 }
 
 .chat-msg-avatar img {
-  width: 10px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   object-fit: contain;
+  display: block;
   filter: drop-shadow(0 0 4px rgba(80, 160, 232, 0.5));
 }
 
@@ -8931,9 +8963,8 @@ button#add-btn.editing {
 
 
 /* ==========================================================================
-   TRANSIÇÃO ULTRA-FLUIDA APPLE LIQUID GLASS (ENTRADA NO GERADOR)
-   Entrada síncrona: Navbar, Sidebar e Preview surgem juntos sem atrasos
-   (Sem travar transform/animation em #preview-container nem na HUD de zoom)
+   TRANSIÇÃO ULTRA-FLUIDA APPLE LIQUID GLASS (ENTRADA NO GERADOR — T10.31)
+   Bloco único consolidado (sem duplicação nem !important dentro de @keyframes)
    ========================================================================== */
 #app-interface {
   display: flex !important;
@@ -9010,69 +9041,6 @@ button#add-btn.editing {
     opacity: 1;
     transform: translateY(0) scale(1);
     filter: blur(0);
-  }
-}
-
-
-
-/* ==========================================================================
-   TRANSIÇÃO ULTRA-FLUIDA APPLE LIQUID GLASS (ENTRADA NO GERADOR)
-   Entrada síncrona: Navbar, Sidebar e Preview surgem juntos sem atrasos
-   ========================================================================== */
-#app-interface {
-  display: flex !important;
-}
-
-#app-interface.hidden {
-  display: none !important;
-  opacity: 0 !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-}
-
-#app-interface.app-fade-in {
-  display: flex !important;
-  opacity: 1 !important;
-  visibility: visible !important;
-  pointer-events: auto !important;
-  animation: liquidAppReveal 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
-}
-
-#app-interface.app-fade-in #prescript-nav-sidebar,
-#app-interface.app-fade-in .prescript-nav-sidebar,
-#app-interface.app-fade-in #prescription-pro-sidebar,
-#app-interface.app-fade-in .sidebar.pro-sidebar,
-#app-interface.app-fade-in .sidebar,
-#app-interface.app-fade-in .sidebar > *,
-#app-interface.app-fade-in #preview-container,
-#app-interface.app-fade-in .preview-pane,
-#app-interface.app-fade-in .preview-pane > * {
-  opacity: 1 !important;
-  visibility: visible !important;
-  animation: liquidPanelsEnter 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
-  animation-delay: 0s !important;
-  transform: none !important;
-}
-
-@keyframes liquidAppReveal {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes liquidPanelsEnter {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.99) !important;
-    filter: blur(4px) !important;
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1) !important;
-    filter: blur(0) !important;
   }
 }
 

@@ -47,7 +47,10 @@
 
     let dragStartPointer = { x: 0, y: 0 };
     let dragStartChat = { x: 0, y: 0 };
+    let dragBounds = null;
     let activePointerId = null;
+    let activeDragTarget = null;
+    let snapTimer = null;
     let rafMoveId = null;
     let pendingX = 0;
     let pendingY = 0;
@@ -203,12 +206,13 @@
         }
     }
 
-    // Aplica a posição atual no elemento DOM com GPU translate3d
+    // Aplica a posição atual no elemento DOM com GPU translate3d (sem transition brigando durante arraste)
     function applyTransform(x, y, withAnimation = false, scale = 1) {
         if (!chatWindow) return;
 
         if (window.innerWidth < BREAKPOINT_SHEET) {
             // Modo Sheet: posicionado exclusivamente por CSS
+            chatWindow.classList.remove('is-snapping');
             chatWindow.style.transform = '';
             chatWindow.style.left = '';
             chatWindow.style.top = '';
@@ -217,16 +221,24 @@
             return;
         }
 
-        if (withAnimation && !prefersReducedMotion()) {
-            chatWindow.style.transition = 'transform 0.32s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
-            setTimeout(() => {
-                if (chatWindow && !isDragging) chatWindow.style.transition = '';
-            }, 340);
-        } else {
-            chatWindow.style.transition = '';
+        if (snapTimer) {
+            clearTimeout(snapTimer);
+            snapTimer = null;
         }
 
-        chatWindow.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) scale(${scale})`;
+        if (withAnimation && !prefersReducedMotion()) {
+            chatWindow.classList.add('is-snapping');
+            snapTimer = setTimeout(() => {
+                snapTimer = null;
+                if (chatWindow && !isDragging) chatWindow.classList.remove('is-snapping');
+            }, 280);
+        } else {
+            chatWindow.classList.remove('is-snapping');
+        }
+
+        chatWindow.style.transform = scale === 1
+            ? `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`
+            : `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${scale})`;
     }
 
     // Anuncia posição no leitor de tela (aria-live)
@@ -246,13 +258,17 @@
         chatAriaLive.textContent = `Janela do suporte movida para ${desc}.`;
     }
 
-    // Configuração dos eventos de arraste com Pointer Events
+    // Configuração dos eventos de arraste com Pointer Events (cabeçalho + alça superior)
     function setupDragEvents() {
         if (!chatHeader) return;
 
-        chatHeader.style.touchAction = 'none';
+        const dragHandle = chatWindow.querySelector('.chat-drag-handle');
+        const dragZones = [chatHeader, dragHandle].filter(Boolean);
 
-        chatHeader.addEventListener('pointerdown', (e) => {
+        const onDragStart = (e) => {
+            // Apenas botão principal do mouse (toque/caneta passam direto)
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+
             // Ignora cliques que começam em botões, campos de texto, links ou menu
             if (e.target.closest('button, input, textarea, a, select, [role="button"]:not(.chat-header), .chat-menu-dropdown')) {
                 return;
@@ -266,20 +282,42 @@
                 return;
             }
 
+            // Evita seleção acidental de texto ("Suporte inteligente") ao arrastar
+            e.preventDefault();
+
+            // Se interromper um snap animado no meio, lê a posição real instantânea
+            if (chatWindow.classList.contains('is-snapping')) {
+                const liveRect = chatWindow.getBoundingClientRect();
+                currentX = liveRect.left;
+                currentY = liveRect.top;
+                chatWindow.classList.remove('is-snapping');
+                if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
+                applyTransform(currentX, currentY, false, 1);
+            }
+
             activePointerId = e.pointerId;
+            activeDragTarget = e.currentTarget;
+            dragBounds = getViewportBounds();
             dragStartPointer = { x: e.clientX, y: e.clientY };
             dragStartChat = { x: currentX, y: currentY };
+            pendingX = currentX;
+            pendingY = currentY;
             isDragging = false;
 
             window.addEventListener('pointermove', onPointerMove, { passive: false });
             window.addEventListener('pointerup', onPointerUp, { passive: false });
             window.addEventListener('pointercancel', onPointerUp, { passive: false });
-        });
+        };
 
-        // Duplo clique no cabeçalho restaura para o canto padrão
-        chatHeader.addEventListener('dblclick', (e) => {
+        const onDragDblClick = (e) => {
             if (e.target.closest('button, input, textarea, a, .chat-menu-dropdown')) return;
             resetToDefault(true);
+        };
+
+        dragZones.forEach((zone) => {
+            zone.style.touchAction = 'none';
+            zone.addEventListener('pointerdown', onDragStart);
+            zone.addEventListener('dblclick', onDragDblClick);
         });
 
         // Controle por Teclado na Janela (Alt + Setas, Esc)
@@ -297,14 +335,14 @@
 
         const deltaX = e.clientX - dragStartPointer.x;
         const deltaY = e.clientY - dragStartPointer.y;
-        const dist = Math.hypot(deltaX, deltaY);
 
         if (!isDragging) {
-            if (dist >= LIMIAR_ARRASTE) {
+            if (Math.hypot(deltaX, deltaY) >= LIMIAR_ARRASTE) {
                 isDragging = true;
                 try {
-                    chatHeader.setPointerCapture(activePointerId);
+                    (activeDragTarget || chatHeader).setPointerCapture(activePointerId);
                 } catch (err) { }
+                chatWindow.classList.remove('is-snapping');
                 chatWindow.classList.add('is-dragging');
                 document.body.classList.add('chat-window-dragging');
             } else {
@@ -314,7 +352,7 @@
 
         e.preventDefault();
 
-        const { minX, maxX, minY, maxY } = getViewportBounds();
+        const { minX, maxX, minY, maxY } = dragBounds || getViewportBounds();
         let targetX = dragStartChat.x + deltaX;
         let targetY = dragStartChat.y + deltaY;
 
@@ -336,8 +374,11 @@
 
         if (!rafMoveId) {
             rafMoveId = requestAnimationFrame(() => {
-                applyTransform(pendingX, pendingY, false, 1.012);
                 rafMoveId = null;
+                if (!isDragging) return;
+                currentX = pendingX;
+                currentY = pendingY;
+                applyTransform(currentX, currentY, false, 1);
             });
         }
     }
@@ -356,18 +397,22 @@
 
         if (!isDragging) {
             activePointerId = null;
+            activeDragTarget = null;
+            dragBounds = null;
             return;
         }
 
         isDragging = false;
         try {
-            chatHeader.releasePointerCapture(activePointerId);
+            (activeDragTarget || chatHeader).releasePointerCapture(activePointerId);
         } catch (err) { }
         chatWindow.classList.remove('is-dragging');
         document.body.classList.remove('chat-window-dragging');
         activePointerId = null;
+        activeDragTarget = null;
 
-        const { minX, maxX, minY, maxY } = getViewportBounds();
+        const { minX, maxX, minY, maxY } = dragBounds || getViewportBounds();
+        dragBounds = null;
         let finalX = pendingX;
         let finalY = pendingY;
 
@@ -384,10 +429,11 @@
         finalX = Math.max(minX, Math.min(maxX, finalX));
         finalY = Math.max(minY, Math.min(maxY, finalY));
 
+        const needsSnap = Math.hypot(finalX - currentX, finalY - currentY) > 0.5;
         currentX = finalX;
         currentY = finalY;
 
-        applyTransform(currentX, currentY, true, 1);
+        applyTransform(currentX, currentY, needsSnap, 1);
         savePosition(currentX, currentY);
         announcePosition(currentX, currentY);
     }
@@ -435,12 +481,14 @@
 
     // BOTTOM SHEET GESTURES (< 600px)
     function startSheetDrag(e) {
+        if (isSheetDragging) return;
         isSheetDragging = true;
+        const sheetPointerId = e.pointerId;
         sheetDragStartY = e.clientY;
         sheetCurrentTranslateY = 0;
 
         function onSheetMove(ev) {
-            if (!isSheetDragging) return;
+            if (!isSheetDragging || ev.pointerId !== sheetPointerId) return;
             const deltaY = ev.clientY - sheetDragStartY;
             if (deltaY > 0) {
                 // Apenas arrasta para baixo
@@ -449,8 +497,8 @@
             }
         }
 
-        function onSheetUp() {
-            if (!isSheetDragging) return;
+        function onSheetUp(ev) {
+            if (!isSheetDragging || (ev && ev.pointerId !== sheetPointerId)) return;
             isSheetDragging = false;
             window.removeEventListener('pointermove', onSheetMove);
             window.removeEventListener('pointerup', onSheetUp);
@@ -732,13 +780,25 @@
         }, 60);
     }
 
-    // Mouse Sheen / Brilho Especular (--mx, --my) no Chat
+    // Mouse Sheen / Brilho Especular (--mx, --my) no Chat (pausado durante arraste e em Modo PC Fraco)
     function setupMouseSheen() {
         if (!chatWindow) return;
+        let sheenRaf = null;
+        let lastClientX = 0;
+        let lastClientY = 0;
         chatWindow.addEventListener('mousemove', (e) => {
-            const r = chatWindow.getBoundingClientRect();
-            chatWindow.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(1)}px`);
-            chatWindow.style.setProperty('--my', `${(e.clientY - r.top).toFixed(1)}px`);
+            if (isDragging) return;
+            if (document.documentElement.getAttribute('data-graphics') === 'low') return;
+            lastClientX = e.clientX;
+            lastClientY = e.clientY;
+            if (sheenRaf) return;
+            sheenRaf = requestAnimationFrame(() => {
+                sheenRaf = null;
+                if (isDragging || !chatWindow) return;
+                const r = chatWindow.getBoundingClientRect();
+                chatWindow.style.setProperty('--mx', `${(lastClientX - r.left).toFixed(1)}px`);
+                chatWindow.style.setProperty('--my', `${(lastClientY - r.top).toFixed(1)}px`);
+            });
         }, { passive: true });
     }
 
@@ -874,11 +934,11 @@
             div.textContent = texto; // Sanitização estrita para mensagens do usuário
             row.appendChild(div);
         } else {
-            // Avatar de 24px com mini logo P
+            // Avatar de 24px com marca oficial Prescript
             const avatar = document.createElement('div');
             avatar.className = 'chat-msg-avatar';
             avatar.setAttribute('aria-hidden', 'true');
-            avatar.innerHTML = `<img src="assets/img/logo-prescript.png" alt="" width="10" height="14">`;
+            avatar.innerHTML = `<img src="assets/splash/prescript-logo-mark.png" alt="" width="18" height="18">`;
             row.appendChild(avatar);
 
             const div = document.createElement('div');
@@ -1130,8 +1190,23 @@
 
         window.enviarMensagem = enviarMensagem;
         new MutationObserver(() => {
-            if (!document.body.classList.contains('logged-in') && (owner || pending || userInput?.value)) {
-                resetConversation();
+            if (!document.body.classList.contains('logged-in')) {
+                // T01.23: fecha e limpa completamente o chat/bolha no logout mesmo sem mensagens enviadas
+                if (isOpen || chatWindow?.classList.contains('ativo')) {
+                    closeChat(null, { animate: false });
+                }
+                if (isMinimized || chatMinimizedBubble?.classList.contains('ativo')) {
+                    isMinimized = false;
+                    if (chatMinimizedBubble) {
+                        chatMinimizedBubble.removeAttribute('data-visible');
+                        chatMinimizedBubble.classList.remove('ativo');
+                        chatMinimizedBubble.style.display = 'none';
+                        chatMinimizedBubble.setAttribute('aria-hidden', 'true');
+                    }
+                }
+                if (owner || pending || userInput?.value || document.querySelector('#chatBody .chat-msg-row')) {
+                    resetConversation();
+                }
             }
         }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
