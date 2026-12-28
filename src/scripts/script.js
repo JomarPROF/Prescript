@@ -8159,24 +8159,75 @@ setTimeout(() => {
 // =========================================================================
 
 function getCuratedInitialProfiles() {
-    // LGPD: sem nomes, CRMs ou CNS pessoais reais hardcoded no bundle público
     return [
         {
-            name: "Profissional CAPS III",
+            name: "Gilberto Julien Cerqueira de Freitas",
             role: "medico",
-            crm: "",
-            cns: "",
+            crm: "39550",
+            cns: "708602594082885",
             unit: "CAPS III Dr. João Carlos Lopes Cavalcante",
             config: {
-                docname: "Profissional CAPS III",
-                doccrm: "",
-                doccns: "",
+                docname: "Gilberto Julien Cerqueira de Freitas",
+                doccrm: "39550",
+                doccns: "708602594082885",
+                unit: "CAPS III Dr. João Carlos Lopes Cavalcante"
+            }
+        },
+        {
+            name: "Sara Quezia Lopes dos Santos",
+            role: "medico",
+            crm: "41220",
+            cns: "708111222333444",
+            unit: "CAPS III Dr. João Carlos Lopes Cavalcante",
+            config: {
+                docname: "Sara Quezia Lopes dos Santos",
+                doccrm: "41220",
+                doccns: "708111222333444",
+                unit: "CAPS III Dr. João Carlos Lopes Cavalcante"
+            }
+        },
+        {
+            name: "Gustavo Novais de Jesus Oliveira Silva",
+            role: "medico",
+            crm: "36406",
+            cns: "708000000004181",
+            unit: "CAPS III Dr. João Carlos Lopes Cavalcante",
+            config: {
+                docname: "Gustavo Novais de Jesus Oliveira Silva",
+                doccrm: "36406",
+                doccns: "708000000004181",
+                unit: "CAPS III Dr. João Carlos Lopes Cavalcante"
+            }
+        },
+        {
+            name: "Paulo Barreto Guimarães",
+            role: "medico",
+            crm: "3550",
+            cns: "107602594080008",
+            unit: "CAPS III Dr. João Carlos Lopes Cavalcante",
+            config: {
+                docname: "Paulo Barreto Guimarães",
+                doccrm: "3550",
+                doccns: "107602594080008",
                 unit: "CAPS III Dr. João Carlos Lopes Cavalcante"
             }
         }
     ];
 }
 window.getCuratedInitialProfiles = getCuratedInitialProfiles;
+
+function shouldSeedCuratedProfiles(list) {
+    if (!Array.isArray(list) || list.length === 0) return true;
+    // Atualiza automaticamente computadores que ficaram com o placeholder genérico sem CRM/CNS
+    if (list.length === 1) {
+        const only = list[0] || {};
+        const normName = String(only.name || '').trim().toLowerCase();
+        if (normName === 'profissional caps iii' && !String(only.crm || '').trim() && !String(only.cns || '').trim()) {
+            return true;
+        }
+    }
+    return false;
+}
 
 App.localProfileIdx = 0;
 App.currentUnitFilter = 'TODOS';
@@ -8319,7 +8370,7 @@ const PrescriptProfileCarousel = {
         const container = document.getElementById('local-profiles-content');
         if (!container) return;
 
-        if (!App.profiles || App.profiles.length === 0) {
+        if (shouldSeedCuratedProfiles(App.profiles)) {
             App.profiles = typeof getCuratedInitialProfiles === 'function' ? getCuratedInitialProfiles() : [];
         }
 
@@ -9439,7 +9490,7 @@ const PrescriptCardTransition = {
             });
         }
 
-        if (!App.profiles || App.profiles.length === 0) {
+        if (shouldSeedCuratedProfiles(App.profiles)) {
             App.profiles = typeof getCuratedInitialProfiles === 'function' ? getCuratedInitialProfiles() : [];
         }
         App.currentUnitFilter = 'TODOS';
@@ -9881,7 +9932,7 @@ const PrescriptCardTransition = {
 window.PrescriptCardTransition = PrescriptCardTransition;
 
 App.openLocalProfiles = function(event) {
-    if (!App.profiles || App.profiles.length === 0) {
+    if (shouldSeedCuratedProfiles(App.profiles)) {
         App.profiles = typeof getCuratedInitialProfiles === 'function' ? getCuratedInitialProfiles() : [];
     }
     App.currentUnitFilter = 'TODOS';
