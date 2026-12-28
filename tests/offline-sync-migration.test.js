@@ -574,4 +574,9 @@ test('Parser de Service Account (/api/_service-account.js) trata JSON com aspas,
   // revealDestinationScreen preserva State B sem zerar botões do menu no F5
   assert.match(indexHtml, /alreadyInStateB/);
   assert.match(introJs, /cardInStateB/);
+
+  // .vercelignore NUNCA pode remover package.json / package-lock.json (necessários para instalar firebase-admin na Vercel)
+  const vercelIgnore = read('.vercelignore');
+  assert.doesNotMatch(vercelIgnore, /^\s*package\.json\s*$/m);
+  assert.doesNotMatch(vercelIgnore, /^\s*package-lock\.json\s*$/m);
 });

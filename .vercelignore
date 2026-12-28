@@ -12,13 +12,13 @@ chrome_temp_profile/
 backup_sistema_estavel/
 
 # Servidor local de desenvolvimento, regras internas, docs e backups/temporarios
+# NOTA: package.json e package-lock.json NÃO podem ser ignorados, pois a Vercel
+# precisa deles no build para instalar firebase-admin usado por /api/unit-auth e /api/ai-gemini.
 server.js
 firestore.rules
 firestore.indexes.json
 firebase.json
 auditoria-funcional.cjs
-package.json
-package-lock.json
 README.md
 *.md
 *.bak
