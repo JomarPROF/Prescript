@@ -944,7 +944,15 @@ const App = {
             this._unitLoginOnEsc = null;
         }
         const ov = document.getElementById('unit-sync-login-modal');
-        if (ov) ov.remove();
+        if (ov) {
+            const card = ov.querySelector('.usl-card');
+            try {
+                if (card && window.LiquidGlass && typeof window.LiquidGlass.destroy === 'function') {
+                    window.LiquidGlass.destroy(card);
+                }
+            } catch (_) {}
+            ov.remove();
+        }
     },
 
     openUnitCloudLoginModal(opts = {}) {
@@ -952,11 +960,14 @@ const App = {
         const fromWorkspace = Boolean(opts && opts.fromWorkspace);
         const localCount = Number(window.PrescriptRealtimeSync?.countLocalOfflinePatients?.() || 0);
         const migrateHint = localCount > 0
-            ? `<div class="usl-migrate-note">${localCount} paciente(s) salvos localmente serão enviados automaticamente para a nuvem ao conectar.</div>`
+            ? `<div class="usl-migrate-note">${localCount} paciente(s) locais serão sincronizados ao entrar.</div>`
             : '';
 
-        const iconEye = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
-        const iconEyeOff = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
+        const iconEye = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
+        const iconEyeOff = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
+
+        const isLight = document.documentElement.getAttribute('data-theme') === 'classic-light' ||
+            document.body.classList.contains('theme-light');
 
         const overlay = document.createElement('div');
         overlay.id = 'unit-sync-login-modal';
@@ -965,37 +976,33 @@ const App = {
         overlay.setAttribute('aria-modal', 'true');
         overlay.setAttribute('aria-labelledby', 'usl-title');
         overlay.innerHTML = `
-            <div class="usl-card">
-                <div class="usl-head">
-                    <div class="usl-head-copy">
-                        <span class="usl-eyebrow">Acesso protegido · Multi-PC</span>
-                        <h3 class="usl-title" id="usl-title">Senha da Unidade</h3>
-                        <p class="usl-desc">Digite a senha institucional para liberar os perfis da equipe e sincronizar pacientes entre computadores.</p>
+            <div class="usl-backdrop" aria-hidden="true"></div>
+            <div class="usl-card" data-glass-appearance="${isLight ? 'light' : 'dark'}">
+                <button type="button" class="usl-close" id="usl-close-btn" aria-label="Fechar" title="Fechar (Esc)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+                <div class="usl-hero">
+                    <div class="usl-lock-badge" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
                     </div>
-                    <button type="button" class="usl-close" id="usl-close-btn" aria-label="Fechar" title="Fechar (Esc)">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-                    </button>
+                    <h3 class="usl-title" id="usl-title">Insira a senha</h3>
                 </div>
                 ${migrateHint}
                 <div class="usl-cloud-warn hidden" id="usl-cloud-warn" role="alert" aria-live="polite"></div>
                 <form id="usl-form" class="usl-form" novalidate>
-                    <label class="usl-field">
-                        <span class="usl-label">Senha de acesso</span>
-                        <div class="usl-pass-wrap">
-                            <input type="password" id="usl-password" class="usl-input usl-input-pass" placeholder="Digite a senha institucional" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" required>
-                            <button type="button" class="usl-eye-btn" id="usl-toggle-vis" aria-label="Mostrar senha" title="Mostrar ou ocultar senha">${iconEye}</button>
-                        </div>
-                    </label>
+                    <div class="usl-pass-wrap">
+                        <input type="password" id="usl-password" class="usl-input usl-input-pass" placeholder="Senha da unidade" aria-label="Insira a senha" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" required>
+                        <button type="button" class="usl-eye-btn" id="usl-toggle-vis" aria-label="Mostrar senha" title="Mostrar ou ocultar senha">${iconEye}</button>
+                    </div>
                     <div class="usl-error" id="usl-error" role="alert" aria-live="assertive"></div>
                     <button type="submit" class="usl-submit-btn" id="usl-submit-btn">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                        <span>Entrar na unidade</span>
+                        <span class="usl-submit-label">Entrar</span>
                     </button>
                 </form>
                 <div class="usl-footer">
                     ${fromWorkspace
-                        ? `<button type="button" class="usl-link-btn" id="usl-close-footer">Fechar e continuar trabalhando</button>`
-                        : `<button type="button" class="usl-link-btn" id="usl-offline-fallback">Continuar apenas neste PC (sem nuvem)</button>`
+                        ? `<button type="button" class="usl-link-btn" id="usl-close-footer">Cancelar</button>`
+                        : `<button type="button" class="usl-link-btn" id="usl-offline-fallback">Continuar apenas neste PC</button>`
                     }
                 </div>
             </div>
@@ -1003,10 +1010,38 @@ const App = {
 
         document.body.appendChild(overlay);
 
+        const cardEl = overlay.querySelector('.usl-card');
+        const refreshGlass = () => {
+            if (!cardEl || window.PrescriptGraphics?.isLowSpec?.()) return;
+            try {
+                if (window.LiquidGlass && typeof window.LiquidGlass.refresh === 'function') {
+                    window.LiquidGlass.refresh(cardEl);
+                }
+            } catch (_) {}
+        };
+        const applyGlass = () => {
+            if (!cardEl || window.PrescriptGraphics?.isLowSpec?.()) return;
+            try {
+                if (window.LiquidGlass && typeof window.LiquidGlass.apply === 'function') {
+                    window.LiquidGlass.apply(cardEl, {
+                        variant: 'regular',
+                        appearance: isLight ? 'light' : 'dark',
+                        bezel: 22,
+                        refraction: 34,
+                        dispersion: 0.08,
+                        magnify: 1.02
+                    });
+                }
+            } catch (_) {}
+        };
+        requestAnimationFrame(applyGlass);
+        if (cardEl) {
+            cardEl.addEventListener('animationend', () => refreshGlass(), { once: true });
+            setTimeout(refreshGlass, 260);
+        }
+
         const closeModal = () => this.closeUnitCloudLoginModal();
-        overlay.addEventListener('click', (ev) => {
-            if (ev.target === overlay) closeModal();
-        });
+        overlay.querySelector('.usl-backdrop')?.addEventListener('click', closeModal);
         overlay.querySelector('#usl-close-btn')?.addEventListener('click', closeModal);
 
         overlay.querySelector('#usl-offline-fallback')?.addEventListener('click', (ev) => {
@@ -1021,33 +1056,53 @@ const App = {
         const eyeBtn = overlay.querySelector('#usl-toggle-vis');
         const errEl = overlay.querySelector('#usl-error');
         const submitBtn = overlay.querySelector('#usl-submit-btn');
+        const submitLabel = overlay.querySelector('.usl-submit-label');
         const cloudWarnEl = overlay.querySelector('#usl-cloud-warn');
+
+        const setLoading = (busy) => {
+            if (submitBtn) {
+                submitBtn.disabled = busy;
+                submitBtn.classList.toggle('is-loading', busy);
+            }
+            if (submitLabel) submitLabel.textContent = busy ? 'Verificando...' : 'Entrar';
+        };
+
+        const showError = (msg) => {
+            if (errEl) errEl.textContent = msg;
+            if (cardEl) {
+                cardEl.classList.remove('is-shaking');
+                void cardEl.offsetWidth;
+                cardEl.classList.add('is-shaking');
+            }
+            requestAnimationFrame(refreshGlass);
+        };
 
         const renderLocalVerifiedWarning = (cloudReason) => {
             if (!cloudWarnEl) return;
             const detailMsg = cloudReason === 'invalid_service_account'
-                ? 'A variável <code>FIREBASE_SERVICE_ACCOUNT_JSON</code> cadastrada na Vercel está com formato inválido. Revise o JSON da conta de serviço e faça Redeploy.'
+                ? 'A variável <code>FIREBASE_SERVICE_ACCOUNT_JSON</code> na Vercel está inválida. Revise o JSON e faça Redeploy.'
                 : (cloudReason === 'admin_init_error'
-                    ? 'O servidor não conseguiu inicializar a credencial do Firebase Admin na Vercel. Verifique a chave privada da conta de serviço.'
-                    : 'A senha institucional foi aceita, mas falta cadastrar a variável <code>FIREBASE_SERVICE_ACCOUNT_JSON</code> na Vercel (configuração única do administrador — nenhum médico precisa de conta Google).');
+                    ? 'O servidor não conseguiu inicializar o Firebase Admin na Vercel.'
+                    : 'Falta cadastrar <code>FIREBASE_SERVICE_ACCOUNT_JSON</code> na Vercel para sincronizar entre computadores.');
             cloudWarnEl.innerHTML = `
-                <div class="usl-warn-title">Sincronização entre PCs aguardando configuração na Vercel</div>
-                <p class="usl-warn-text">${detailMsg} Enquanto não for configurada, as receitas ficam salvas <strong>apenas neste PC</strong>.</p>
+                <div class="usl-warn-title">Sincronização indisponível no servidor</div>
+                <p class="usl-warn-text">${detailMsg}</p>
                 <div class="usl-warn-actions">
-                    <button type="button" class="usl-warn-btn-primary" id="usl-warn-local">Entrar com os perfis da equipe (apenas neste PC)</button>
+                    <button type="button" class="usl-warn-btn-primary" id="usl-warn-local">Entrar apenas neste PC</button>
                 </div>
             `;
             cloudWarnEl.classList.remove('hidden');
             if (form) form.classList.add('hidden');
+            requestAnimationFrame(refreshGlass);
             cloudWarnEl.querySelector('#usl-warn-local')?.addEventListener('click', (e) => {
                 closeModal();
                 if (!fromWorkspace) {
                     this.openLocalProfiles({ __forceOfflineLocal: true, currentTarget: e.currentTarget });
                 }
                 this.showNotification(
-                    'Sessão iniciada em Modo Local (apenas neste PC). Cadastre FIREBASE_SERVICE_ACCOUNT_JSON na Vercel para sincronizar entre PCs sem conta Google.',
+                    'Sessão iniciada apenas neste PC. Cadastre FIREBASE_SERVICE_ACCOUNT_JSON na Vercel para sincronizar entre PCs.',
                     'warning',
-                    { duration: 6500 }
+                    { duration: 6000 }
                 );
             });
         };
@@ -1066,33 +1121,24 @@ const App = {
             if (errEl) errEl.textContent = '';
             const passVal = passEl ? passEl.value : '';
             if (!passVal) {
-                if (errEl) errEl.textContent = 'Digite a senha de acesso da unidade.';
+                showError('Insira a senha para continuar.');
                 passEl?.focus();
                 return;
             }
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.classList.add('is-loading');
-            }
+            setLoading(true);
             const res = await this.loginWithUnitPasscode(passVal);
             if (passEl) passEl.value = '';
             if (res && res.ok) {
                 if (res.mode === 'local_verified') {
-                    if (submitBtn) {
-                        submitBtn.disabled = false;
-                        submitBtn.classList.remove('is-loading');
-                    }
+                    setLoading(false);
                     renderLocalVerifiedWarning(res.cloudReason);
                     return;
                 }
                 closeModal();
                 return;
             }
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.classList.remove('is-loading');
-            }
-            if (errEl) errEl.textContent = res?.message || 'Senha de acesso incorreta.';
+            setLoading(false);
+            showError(res?.message || 'Senha incorreta.');
             passEl?.focus();
         });
 
@@ -1108,7 +1154,7 @@ const App = {
 
         setTimeout(() => {
             try { passEl?.focus(); } catch (_) {}
-        }, 30);
+        }, 40);
     },
 
     handleAuthChange(user) {

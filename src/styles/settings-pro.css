@@ -3451,8 +3451,25 @@ html[data-theme="classic-light"] .unit-context-menu .ucm-item-edit:hover {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   MODAL DE ACESSO INSTITUCIONAL DA UNIDADE (MULTI-PC TEMPO REAL)
+   MODAL DE SENHA DA UNIDADE — APPLE LIQUID GLASS MINIMALISTA (iOS 26 / macOS TAHOE)
+   Sem backdrop-filter nem opacity no ancestral para manter refração SVG real.
    ══════════════════════════════════════════════════════════════════════════ */
+@keyframes uslCardIn {
+    from { transform: scale(0.95) translateY(10px); }
+    to   { transform: scale(1) translateY(0); }
+}
+
+@keyframes uslBackdropIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+@keyframes uslShake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+}
+
 .usl-overlay {
     position: fixed !important;
     inset: 0 !important;
@@ -3460,105 +3477,147 @@ html[data-theme="classic-light"] .unit-context-menu .ucm-item-edit:hover {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    padding: 16px !important;
-    background: rgba(3, 7, 18, 0.72) !important;
-    backdrop-filter: blur(14px) !important;
-    -webkit-backdrop-filter: blur(14px) !important;
-    animation: ucmFadeIn 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    padding: 18px !important;
+    background: transparent !important;
 }
 
-html.low-spec .usl-overlay {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    background: rgba(3, 7, 18, 0.86) !important;
+.usl-backdrop {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 0 !important;
+    background: rgba(4, 9, 22, 0.48) !important;
+    animation: uslBackdropIn 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+html[data-theme="classic-light"] .usl-backdrop {
+    background: rgba(15, 23, 42, 0.26) !important;
+}
+
+html.low-spec .usl-backdrop,
+html[data-low-spec="true"] .usl-backdrop {
+    background: rgba(4, 9, 22, 0.72) !important;
 }
 
 .usl-card {
+    position: relative !important;
+    z-index: 1 !important;
     width: 100% !important;
-    max-width: 392px !important;
-    padding: 20px !important;
-    border-radius: 18px !important;
-    background: linear-gradient(180deg, rgba(20, 31, 56, 0.97) 0%, rgba(10, 16, 32, 0.99) 100%) !important;
-    border: 1px solid rgba(148, 197, 255, 0.22) !important;
-    box-shadow: 0 28px 64px -14px rgba(2, 6, 23, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+    max-width: 356px !important;
+    padding: 28px 24px 22px !important;
+    border-radius: 28px !important;
     color: #f8fafc !important;
-    font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Inter', sans-serif) !important;
+    font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif) !important;
     box-sizing: border-box !important;
     display: flex !important;
     flex-direction: column !important;
-    gap: 14px !important;
+    align-items: stretch !important;
+    gap: 16px !important;
+    box-shadow: 0 32px 72px -16px rgba(2, 6, 23, 0.78), 0 0 0 0.5px rgba(255, 255, 255, 0.14) !important;
+    animation: uslCardIn 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
 }
 
-.usl-head {
-    display: flex !important;
-    align-items: flex-start !important;
-    justify-content: space-between !important;
-    gap: 12px !important;
+.usl-card.is-shaking {
+    animation: uslShake 280ms cubic-bezier(0.36, 0.07, 0.19, 0.97) !important;
 }
 
-.usl-head-copy {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 4px !important;
+/* Quando LiquidGlass.apply está ativo (refração SVG real): fundo transparente para não matar a lente */
+.usl-card.lg-ready[data-lg-mode="backdrop"] {
+    background: transparent !important;
+    border: none !important;
 }
 
-.usl-eyebrow {
-    font-size: 10.5px !important;
-    font-weight: 700 !important;
-    letter-spacing: 0.06em !important;
-    text-transform: uppercase !important;
-    color: #7cc8ff !important;
+/* Fallback elegante em vidro fosco para Modo PC Fraco, Reduced Transparency ou browsers sem filtro backdrop */
+.usl-card:not(.lg-ready),
+.usl-card.lg-ready[data-lg-mode="fallback"] {
+    background: linear-gradient(180deg, rgba(22, 34, 62, 0.76) 0%, rgba(11, 18, 36, 0.86) 100%) !important;
+    backdrop-filter: blur(28px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 32px 72px -16px rgba(2, 6, 23, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(125, 211, 252, 0.12) !important;
 }
 
-.usl-title {
-    margin: 0 !important;
-    font-size: 18px !important;
-    font-weight: 700 !important;
-    color: #ffffff !important;
-    line-height: 1.2 !important;
-}
-
-.usl-desc {
-    margin: 2px 0 0 0 !important;
-    font-size: 12.5px !important;
-    line-height: 1.45 !important;
-    color: #94a3b8 !important;
+html.low-spec .usl-card,
+html[data-low-spec="true"] .usl-card {
+    background: linear-gradient(180deg, rgba(20, 31, 56, 0.97) 0%, rgba(10, 16, 32, 0.99) 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid rgba(148, 197, 255, 0.22) !important;
 }
 
 .usl-close {
-    width: 30px !important;
-    height: 30px !important;
-    border-radius: 9px !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    background: rgba(255, 255, 255, 0.04) !important;
-    color: #94a3b8 !important;
+    position: absolute !important;
+    top: 14px !important;
+    right: 14px !important;
+    width: 28px !important;
+    height: 28px !important;
+    padding: 0 !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    background: rgba(255, 255, 255, 0.07) !important;
+    color: rgba(226, 232, 240, 0.78) !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
     cursor: pointer !important;
-    flex-shrink: 0 !important;
-    transition: background-color 140ms ease, color 140ms ease !important;
+    transition: background-color 140ms ease, color 140ms ease, transform 120ms ease !important;
 }
 
 .usl-close:hover {
-    background: rgba(255, 255, 255, 0.10) !important;
+    background: rgba(255, 255, 255, 0.16) !important;
     color: #ffffff !important;
 }
 
+.usl-close:active {
+    transform: scale(0.94) !important;
+}
+
+.usl-hero {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    gap: 11px !important;
+    padding-top: 2px !important;
+}
+
+.usl-lock-badge {
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 14px !important;
+    background: linear-gradient(180deg, rgba(96, 165, 250, 0.24) 0%, rgba(37, 99, 235, 0.14) 100%) !important;
+    border: 1px solid rgba(147, 197, 253, 0.34) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px -8px rgba(37, 99, 235, 0.55) !important;
+    color: #bfdbfe !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.usl-title {
+    margin: 0 !important;
+    font-size: 19px !important;
+    font-weight: 650 !important;
+    letter-spacing: -0.02em !important;
+    text-transform: none !important;
+    color: #ffffff !important;
+    line-height: 1.2 !important;
+}
+
 .usl-migrate-note {
-    padding: 9px 11px !important;
-    border-radius: 10px !important;
+    padding: 8px 12px !important;
+    border-radius: 12px !important;
     background: rgba(56, 189, 248, 0.12) !important;
-    border: 1px solid rgba(56, 189, 248, 0.28) !important;
+    border: 1px solid rgba(56, 189, 248, 0.24) !important;
     color: #bae6fd !important;
     font-size: 11.5px !important;
     line-height: 1.4 !important;
+    text-align: center !important;
 }
 
 .usl-cloud-warn {
     padding: 13px 14px !important;
-    border-radius: 12px !important;
-    background: rgba(245, 158, 11, 0.12) !important;
+    border-radius: 14px !important;
+    background: rgba(245, 158, 11, 0.14) !important;
     border: 1px solid rgba(251, 191, 36, 0.36) !important;
     display: flex !important;
     flex-direction: column !important;
@@ -3571,7 +3630,7 @@ html.low-spec .usl-overlay {
 
 .usl-warn-title {
     font-size: 13px !important;
-    font-weight: 700 !important;
+    font-weight: 650 !important;
     color: #fde68a !important;
     line-height: 1.3 !important;
 }
@@ -3601,10 +3660,10 @@ html.low-spec .usl-overlay {
 
 .usl-warn-btn-primary {
     width: 100% !important;
-    height: 38px !important;
-    border-radius: 10px !important;
-    border: 1px solid rgba(147, 197, 253, 0.40) !important;
-    background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%) !important;
+    height: 40px !important;
+    border-radius: 12px !important;
+    border: 1px solid rgba(147, 197, 253, 0.38) !important;
+    background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%) !important;
     color: #ffffff !important;
     font-size: 12.5px !important;
     font-weight: 600 !important;
@@ -3617,76 +3676,87 @@ html.low-spec .usl-overlay {
     filter: brightness(1.08) !important;
 }
 
-.usl-warn-btn-secondary {
-    width: 100% !important;
-    height: 36px !important;
-    border-radius: 10px !important;
-    border: 1px solid rgba(251, 191, 36, 0.34) !important;
-    background: rgba(245, 158, 11, 0.10) !important;
-    color: #fde68a !important;
-    font-size: 12px !important;
-    font-weight: 600 !important;
-    font-family: inherit !important;
-    cursor: pointer !important;
-    transition: background-color 140ms ease !important;
-}
-
-.usl-warn-btn-secondary:hover {
-    background: rgba(245, 158, 11, 0.20) !important;
-}
-
 .usl-form {
     display: flex !important;
     flex-direction: column !important;
     gap: 11px !important;
 }
 
-.usl-field {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 5px !important;
-}
-
-.usl-label {
-    font-size: 11.5px !important;
-    font-weight: 600 !important;
-    color: #cbd5e1 !important;
+.usl-form.hidden {
+    display: none !important;
 }
 
 .usl-pass-wrap {
     position: relative !important;
-    display: flex !important;
-    align-items: center !important;
+    display: block !important;
+    width: 100% !important;
 }
 
 .usl-input {
     width: 100% !important;
-    height: 40px !important;
-    padding: 0 12px !important;
-    border-radius: 10px !important;
-    background: rgba(5, 10, 22, 0.84) !important;
-    border: 1px solid rgba(148, 163, 184, 0.28) !important;
+    height: 46px !important;
+    padding: 0 16px !important;
+    border-radius: 14px !important;
+    background: rgba(5, 11, 24, 0.46) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.38) !important;
     color: #f8fafc !important;
-    font-size: 13px !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
     font-family: inherit !important;
+    text-align: left !important;
+    letter-spacing: 0.02em !important;
     outline: none !important;
     box-sizing: border-box !important;
-    transition: border-color 140ms ease, box-shadow 140ms ease !important;
+    margin: 0 !important;
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease !important;
+}
+
+.usl-input::placeholder {
+    color: rgba(203, 213, 225, 0.56) !important;
+    font-weight: 400 !important;
+    letter-spacing: 0 !important;
 }
 
 .usl-input-pass {
-    padding-right: 40px !important;
+    padding-right: 46px !important;
+}
+
+/* Remove o segundo ícone nativo de olho do Microsoft Edge / IE para exibir apenas 1 controle */
+.usl-input-pass::-ms-reveal,
+.usl-input-pass::-ms-clear {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+.usl-input-pass::-webkit-credentials-auto-fill-button,
+.usl-input-pass::-webkit-contacts-auto-fill-button {
+    visibility: hidden !important;
+    pointer-events: none !important;
+    position: absolute !important;
+    right: 0 !important;
+}
+
+.usl-input:focus {
+    background: rgba(5, 11, 24, 0.62) !important;
+    border-color: rgba(96, 165, 250, 0.72) !important;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22), inset 0 1px 2px rgba(2, 6, 23, 0.32) !important;
 }
 
 .usl-eye-btn {
     position: absolute !important;
-    right: 6px !important;
-    width: 30px !important;
-    height: 30px !important;
-    border-radius: 8px !important;
+    top: 50% !important;
+    right: 7px !important;
+    transform: translateY(-50%) !important;
+    width: 32px !important;
+    height: 32px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 10px !important;
     border: none !important;
     background: transparent !important;
-    color: #94a3b8 !important;
+    color: rgba(203, 213, 225, 0.72) !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -3695,28 +3765,19 @@ html.low-spec .usl-overlay {
 }
 
 .usl-eye-btn:hover {
-    color: #f8fafc !important;
-    background: rgba(255, 255, 255, 0.08) !important;
+    color: #ffffff !important;
+    background: rgba(255, 255, 255, 0.10) !important;
 }
 
-html[data-theme="classic-light"] .usl-eye-btn {
-    color: #475569 !important;
-}
-
-html[data-theme="classic-light"] .usl-eye-btn:hover {
-    color: #0f172a !important;
-    background: rgba(15, 23, 42, 0.07) !important;
-}
-
-.usl-input:focus {
-    border-color: #38bdf8 !important;
-    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18) !important;
+.usl-eye-btn:focus-visible {
+    outline: 2px solid rgba(96, 165, 250, 0.8) !important;
+    outline-offset: 1px !important;
 }
 
 .usl-error {
-    min-height: 16px !important;
     font-size: 12px !important;
     line-height: 1.35 !important;
+    text-align: center !important;
     color: #fca5a5 !important;
 }
 
@@ -3726,20 +3787,21 @@ html[data-theme="classic-light"] .usl-eye-btn:hover {
 
 .usl-submit-btn {
     width: 100% !important;
-    height: 42px !important;
-    border-radius: 11px !important;
-    border: 1px solid rgba(147, 197, 253, 0.40) !important;
-    background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%) !important;
+    height: 46px !important;
+    border-radius: 14px !important;
+    border: 1px solid rgba(191, 219, 254, 0.36) !important;
+    background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%) !important;
     color: #ffffff !important;
-    font-size: 13px !important;
+    font-size: 14px !important;
     font-weight: 600 !important;
+    letter-spacing: -0.01em !important;
     font-family: inherit !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
     gap: 8px !important;
     cursor: pointer !important;
-    box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.55) !important;
+    box-shadow: 0 12px 26px -8px rgba(37, 99, 235, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
     transition: filter 140ms ease, transform 120ms ease, opacity 140ms ease !important;
 }
 
@@ -3748,28 +3810,26 @@ html[data-theme="classic-light"] .usl-eye-btn:hover {
 }
 
 .usl-submit-btn:active:not(:disabled) {
-    transform: scale(0.99) !important;
+    transform: scale(0.985) !important;
 }
 
 .usl-submit-btn:disabled {
-    opacity: 0.65 !important;
+    opacity: 0.7 !important;
     cursor: wait !important;
 }
 
 .usl-footer {
     display: flex !important;
     justify-content: center !important;
-    padding-top: 2px !important;
-    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    margin-top: -4px !important;
 }
 
 .usl-link-btn {
-    margin-top: 6px !important;
-    padding: 5px 10px !important;
-    border-radius: 8px !important;
+    padding: 5px 12px !important;
+    border-radius: 999px !important;
     border: none !important;
     background: transparent !important;
-    color: #94a3b8 !important;
+    color: rgba(203, 213, 225, 0.72) !important;
     font-size: 12px !important;
     font-weight: 500 !important;
     font-family: inherit !important;
@@ -3778,27 +3838,56 @@ html[data-theme="classic-light"] .usl-eye-btn:hover {
 }
 
 .usl-link-btn:hover {
-    color: #e2e8f0 !important;
-    background: rgba(255, 255, 255, 0.06) !important;
+    color: #ffffff !important;
+    background: rgba(255, 255, 255, 0.08) !important;
 }
 
+/* ── Classic Light (WCAG AA + Liquid Glass claro) ── */
 html[data-theme="classic-light"] .usl-card {
-    background: #ffffff !important;
-    border-color: rgba(15, 23, 42, 0.14) !important;
     color: #0f172a !important;
-    box-shadow: 0 24px 56px -14px rgba(15, 23, 42, 0.28) !important;
+    box-shadow: 0 28px 64px -16px rgba(15, 23, 42, 0.26), 0 0 0 0.5px rgba(15, 23, 42, 0.08) !important;
 }
 
-html[data-theme="classic-light"] .usl-eyebrow { color: #2563eb !important; }
-html[data-theme="classic-light"] .usl-title { color: #0f172a !important; }
-html[data-theme="classic-light"] .usl-desc,
-html[data-theme="classic-light"] .usl-link-btn { color: #475569 !important; }
-html[data-theme="classic-light"] .usl-label { color: #334155 !important; }
-html[data-theme="classic-light"] .usl-input {
-    background: #f8fafc !important;
-    border-color: rgba(15, 23, 42, 0.16) !important;
+html[data-theme="classic-light"] .usl-card:not(.lg-ready),
+html[data-theme="classic-light"] .usl-card.lg-ready[data-lg-mode="fallback"] {
+    background: rgba(255, 255, 255, 0.84) !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+    box-shadow: 0 28px 64px -16px rgba(15, 23, 42, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+html[data-theme="classic-light"] .usl-close {
+    background: rgba(15, 23, 42, 0.06) !important;
+    border-color: rgba(15, 23, 42, 0.08) !important;
+    color: #475569 !important;
+}
+
+html[data-theme="classic-light"] .usl-close:hover {
+    background: rgba(15, 23, 42, 0.12) !important;
     color: #0f172a !important;
 }
+
+html[data-theme="classic-light"] .usl-lock-badge {
+    background: linear-gradient(180deg, rgba(37, 99, 235, 0.14) 0%, rgba(37, 99, 235, 0.08) 100%) !important;
+    border-color: rgba(37, 99, 235, 0.22) !important;
+    color: #2563eb !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
+}
+
+html[data-theme="classic-light"] .usl-title { color: #0f172a !important; }
+html[data-theme="classic-light"] .usl-input {
+    background: rgba(255, 255, 255, 0.72) !important;
+    border-color: rgba(15, 23, 42, 0.16) !important;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+    color: #0f172a !important;
+}
+html[data-theme="classic-light"] .usl-input::placeholder { color: #64748b !important; }
+html[data-theme="classic-light"] .usl-input:focus {
+    background: #ffffff !important;
+    border-color: #2563eb !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16) !important;
+}
+html[data-theme="classic-light"] .usl-eye-btn { color: #475569 !important; }
+html[data-theme="classic-light"] .usl-eye-btn:hover { color: #0f172a !important; background: rgba(15, 23, 42, 0.07) !important; }
 html[data-theme="classic-light"] .usl-error { color: #b91c1c !important; }
 html[data-theme="classic-light"] .usl-migrate-note {
     background: rgba(37, 99, 235, 0.08) !important;
@@ -3815,16 +3904,16 @@ html[data-theme="classic-light"] .usl-warn-text code {
     background: rgba(15, 23, 42, 0.08) !important;
     color: #1d4ed8 !important;
 }
-html[data-theme="classic-light"] .usl-warn-btn-secondary {
-    background: rgba(217, 119, 6, 0.10) !important;
-    border-color: rgba(217, 119, 6, 0.36) !important;
-    color: #92400e !important;
+html[data-theme="classic-light"] .usl-link-btn { color: #475569 !important; }
+html[data-theme="classic-light"] .usl-link-btn:hover { color: #0f172a !important; background: rgba(15, 23, 42, 0.06) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+    .usl-backdrop,
+    .usl-card,
+    .usl-card.is-shaking {
+        animation: none !important;
+    }
 }
-html[data-theme="classic-light"] .usl-warn-btn-secondary:hover {
-    background: rgba(217, 119, 6, 0.18) !important;
-}
-html[data-theme="classic-light"] .usl-footer { border-top-color: rgba(15, 23, 42, 0.10) !important; }
-html[data-theme="classic-light"] .usl-link-btn:hover { color: #0f172a !important; background: rgba(15, 23, 42, 0.05) !important; }
 
 
 
