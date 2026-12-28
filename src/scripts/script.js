@@ -896,10 +896,25 @@ const App = {
                 if(loginSec) loginSec.classList.add('hidden');
                 if(profSec) profSec.classList.remove('hidden');
 
-                // Sessão em nuvem (PCs compartilhados CAPS III): limpa resíduos clínicos/perfis do localStorage
+                // Antes de limpar o localStorage para a sessão em nuvem, captura eventual histórico salvo no Modo Offline
+                // para migrar automaticamente ao Firestore sem perder nenhum paciente ou receita.
+                const offlineDbSnapshot = safeJSONParse('caps_pro_master_db', null);
+                const offlinePinnedSnapshot = safeJSONParse('prescript_pinned_patients_v1', []);
+                const hasOfflinePatients = Boolean(
+                    offlineDbSnapshot &&
+                    typeof offlineDbSnapshot === 'object' &&
+                    !Array.isArray(offlineDbSnapshot) &&
+                    Object.keys(offlineDbSnapshot).some((k) => String(k || '').trim().length > 0)
+                );
+
+                // Sessão em nuvem (PCs compartilhados CAPS III): limpa resíduos locais não migrados
                 // e inicia listeners onSnapshot em tempo real nos 2 níveis (units/{unitId} + usuarios/{uid})
                 try {
-                    ['caps_pro_master_db', 'caps_pro_scheduling', 'caps_pro_profiles', 'prescript_lme_draft_v1', 'prescript_ward_prontuarios_v1', 'prescript_agenda_v1', 'prescript_agenda_draft_v1', 'prescript_rt_store_v2', 'prescript_custom_meds_studio_v1', 'prescript_pinned_patients_v1', 'prescript_last_prescription_v1'].forEach((k) => localStorage.removeItem(k));
+                    const keysToClearNow = ['caps_pro_scheduling', 'caps_pro_profiles', 'prescript_lme_draft_v1', 'prescript_ward_prontuarios_v1', 'prescript_agenda_v1', 'prescript_agenda_draft_v1', 'prescript_rt_store_v2', 'prescript_custom_meds_studio_v1', 'prescript_last_prescription_v1'];
+                    if (!hasOfflinePatients) {
+                        keysToClearNow.push('caps_pro_master_db', 'prescript_pinned_patients_v1');
+                    }
+                    keysToClearNow.forEach((k) => localStorage.removeItem(k));
                 } catch (e) {}
                 this.db = {};
                 this.appointments = [];
@@ -909,12 +924,21 @@ const App = {
                     try { this.UnitsDB.setActive(userDoc.unitId); } catch (e) {}
                 }
                 if (window.PrescriptRealtimeSync && typeof window.PrescriptRealtimeSync.start === 'function') {
-                    window.PrescriptRealtimeSync.start({
+                    Promise.resolve(window.PrescriptRealtimeSync.start({
                         uid: user.uid,
                         unitId,
                         nomeProfissional: userDoc?.nomeCompleto || user.displayName || '',
                         crm: userDoc?.crm || '',
                         role: userDoc?.role || 'equipe_apoio'
+                    })).then((started) => {
+                        if (started && hasOfflinePatients && typeof window.PrescriptRealtimeSync.migrateOfflineHistoryToCloud === 'function') {
+                            return window.PrescriptRealtimeSync.migrateOfflineHistoryToCloud(offlineDbSnapshot, {
+                                pinnedNames: Array.isArray(offlinePinnedSnapshot) ? offlinePinnedSnapshot : []
+                            });
+                        }
+                        return null;
+                    }).catch((err) => {
+                        console.warn('Migração automática do histórico offline adiada:', err?.code || err?.message || 'sync_migrate_warn');
                     });
                 }
                 this.loadFromCloud(userDoc, user);
@@ -1131,7 +1155,11 @@ const App = {
         window.PrescriptVisualGuide?.reset();
         try {
             window.PrescriptAudit?.log('logout', { entidade: 'sessao', entidadeId: this.userUID || 'local', detalhesResumidos: 'Encerramento seguro de sessão' });
-            window.PrescriptSecurity?.purgeSensitiveBrowserData({ keepOfflineProfiles: !this.userUID });
+            const isOfflineLocal = !this.userUID && !this.isAnonymous;
+            window.PrescriptSecurity?.purgeSensitiveBrowserData({
+                keepOfflineProfiles: isOfflineLocal,
+                keepOfflineData: isOfflineLocal
+            });
         } catch (e) {}
         try { localStorage.removeItem('prescript_auto_session'); sessionStorage.setItem('prescript_skip_splash_once', '1'); sessionStorage.removeItem('prescript_in_workspace'); } catch (e) {}
         const logoutScreen = document.getElementById('logout-glass-screen');
@@ -2985,6 +3013,11 @@ injectLoginStyles() {
             index = 0;
         }
         this.currentProfileIndex = index; this.currentProfile = this.profiles[index];
+        // Em Modo Offline (Perfis Locais), garante recarga do histórico salvo localmente caso a RAM tenha sido limpa ao trocar de perfil/sair
+        if (!this.userUID && !this.isAnonymous && (!this.db || Object.keys(this.db).length === 0)) {
+            this.db = safeJSONParse('caps_pro_master_db', {});
+        }
+        try { window.PrescriptRealtimeSync?.refreshIndicator?.(); } catch (e) {}
         // Marca entrada ativa no gerador de receituário para não repetir a Splash ao voltar ao menu inicial
         try { localStorage.removeItem('prescript_auto_session'); sessionStorage.setItem('prescript_in_workspace', '1'); } catch (e) {}
         const fallback = typeof DEFAULT_CONFIG !== 'undefined' ? DEFAULT_CONFIG : {}; this.config = { ...fallback, ...(this.currentProfile.config || {}) };
@@ -6398,11 +6431,18 @@ injectLoginStyles() {
         }
         const previous = this.db?.[name] ?? [];
         if (!Array.isArray(previous)) throw new Error('Histórico inválido');
+        if (!record.offlineId) {
+            record.offlineId = `rx_off_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        }
+        if (!record.savedAtIso) {
+            record.savedAtIso = new Date().toISOString();
+        }
         const next = { ...this.db, [name]: [record, ...previous] };
         if (!this.isAnonymous) {
             try { localStorage.setItem('caps_pro_master_db', JSON.stringify(next)); } catch (_) {}
         }
         this.db = next;
+        try { window.PrescriptRealtimeSync?.refreshIndicator?.(); } catch (_) {}
         try { this.syncToCloud(); } catch { console.warn('Sincronização pendente.'); }
         try { refresh(); } catch { console.warn('Registro salvo. Atualização da tela pendente.'); }
         return { ok: true };

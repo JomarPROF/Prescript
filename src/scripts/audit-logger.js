@@ -521,6 +521,7 @@
     /* ---- Limpeza de Dados Sensíveis & Logout Seguro Centralizado ---- */
     purgeSensitiveBrowserData(options = {}) {
       const keepOfflineProfiles = options.keepOfflineProfiles !== false;
+      const keepOfflineData = options.keepOfflineData === true;
 
       // 0. Desinscreve 100% dos listeners onSnapshot em tempo real e zera caches em RAM do sincronizador
       try {
@@ -639,6 +640,7 @@
           const k = localStorage.key(i);
           if (!k) continue;
           if (SAFE_UI_KEYS.has(k)) continue;
+          if (keepOfflineData && (k === 'caps_pro_master_db' || k === 'prescript_pinned_patients_v1')) continue;
           if (keepOfflineProfiles && (k === 'caps_pro_profiles' || k.startsWith(TERMS_LOCAL_PREFIX) || k.startsWith(PIN_LOCAL_PREFIX))) continue;
           if (!keepOfflineProfiles && (k.startsWith(TERMS_LOCAL_PREFIX) || k.startsWith(PIN_LOCAL_PREFIX))) {
             toRemove.push(k);
@@ -697,7 +699,13 @@
       } catch (e) {}
 
       // Limpeza imediata de memória, DOM, sessionStorage, localStorage sensível e IndexedDB (com teto de 600ms)
-      const idbCleanup = this.purgeSensitiveBrowserData({ keepOfflineProfiles: !global.App?.userUID });
+      // Em Modo Offline (Perfis Locais), preserva o histórico local para continuar acessível no PC e migrar ao logar com Google;
+      // Em Modo Nuvem (Google) e Modo Temporário, apaga 100% dos dados clínicos do navegador (LGPD PCs compartilhados).
+      const isOfflineLocal = !global.App?.userUID && !global.App?.isAnonymous;
+      const idbCleanup = this.purgeSensitiveBrowserData({
+        keepOfflineProfiles: isOfflineLocal,
+        keepOfflineData: isOfflineLocal
+      });
       this.currentUserDoc = null;
 
       // Encerra sessão no Firebase Auth se conectado

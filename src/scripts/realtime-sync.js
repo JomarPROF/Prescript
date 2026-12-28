@@ -106,6 +106,23 @@
     };
   }
 
+  function countLocalOfflinePatients() {
+    if (global.App?.isAnonymous || isCloudActive()) return 0;
+    try {
+      const raw = localStorage.getItem('caps_pro_master_db');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return Object.keys(parsed).filter((k) => String(k || '').trim().length > 0).length;
+        }
+      }
+    } catch {}
+    if (global.App?.db && typeof global.App.db === 'object') {
+      return Object.keys(global.App.db).filter((k) => String(k || '').trim().length > 0).length;
+    }
+    return 0;
+  }
+
   /* ========================================================================
      1. INDICADOR DE STATUS NA BARRA LATERAL + MONITORAMENTO DE REDE
      ======================================================================== */
@@ -125,6 +142,12 @@
       pill.innerHTML =
         '<span class="scsp-dot" aria-hidden="true"></span>' +
         '<span class="scsp-label">Modo local</span>';
+      pill.addEventListener('click', (ev) => {
+        if (connectionState !== 'local' || isCloudActive()) return;
+        if (global.App && typeof global.App.loginWithGoogle === 'function') {
+          global.App.loginWithGoogle(ev);
+        }
+      });
       const profileCard = footer.querySelector('.sidebar-profile-card') || document.getElementById('sidebar-profile-card');
       if (profileCard && profileCard.parentNode === footer) footer.insertBefore(pill, profileCard);
       else footer.prepend(pill);
@@ -135,12 +158,22 @@
   function renderConnectionState() {
     const pill = ensureSidebarStatusIndicator();
     const state = connectionState;
+    const localCount = state === 'local' ? countLocalOfflinePatients() : 0;
+    const localMeta = localCount > 0
+      ? {
+          label: `Local · ${localCount} pac.`,
+          tip: `${localCount} paciente(s) salvos no Modo Offline neste PC. Clique para entrar com o Google e sincronizar com outros computadores.`
+        }
+      : {
+          label: 'Modo local',
+          tip: 'Histórico salvo neste PC. Clique para entrar com o Google e sincronizar entre computadores.'
+        };
     const meta = {
       synced: { label: 'Nuvem sincronizada', tip: 'Nuvem sincronizada em tempo real' },
       syncing: { label: 'Sincronizando…', tip: 'Sincronizando alterações com a nuvem…' },
       offline: { label: 'Sem conexão', tip: 'Sem conexão com a nuvem — salvamento pausado' },
-      local: { label: 'Modo local', tip: 'Sessão local (faça login Google para sincronizar entre PCs)' }
-    }[state] || { label: 'Modo local', tip: 'Modo local' };
+      local: localMeta
+    }[state] || localMeta;
 
     if (pill) {
       const cssClass = state === 'offline' ? 'is-disconnected' : `is-${state}`;
@@ -149,6 +182,7 @@
       pill.setAttribute('data-sync-state', state);
       pill.setAttribute('title', meta.tip);
       pill.setAttribute('aria-label', meta.tip);
+      pill.style.cursor = state === 'local' ? 'pointer' : '';
       const lbl = pill.querySelector('.scsp-label');
       if (lbl) lbl.textContent = meta.label;
     }
@@ -1012,6 +1046,240 @@
     }, 'Sem conexão — não foi possível cancelar a prescrição na nuvem.');
   }
 
+  /* ========================================================================
+     6B. MIGRAÇÃO AUTOMÁTICA E IDEMPOTENTE DO HISTÓRICO OFFLINE -> FIRESTORE
+     ======================================================================== */
+  function hashDeterministicHex(input) {
+    const str = String(input || '');
+    let h1 = 0xdeadbeef ^ str.length;
+    let h2 = 0x41c6ce57 ^ str.length;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+  }
+
+  function computeOfflineRxId(pacienteId, record) {
+    const existingOfflineId = String(record?.offlineId || record?.id || '').trim();
+    if (/^rx_off_[a-z0-9_-]{6,64}$/i.test(existingOfflineId)) {
+      return existingOfflineId;
+    }
+    const items = Array.isArray(record?.items)
+      ? record.items
+      : (Array.isArray(record?.itens) ? record.itens : []);
+    const exams = Array.isArray(record?.exams)
+      ? record.exams
+      : (Array.isArray(record?.exames) ? record.exames : []);
+    const itemsSig = items.map((it) => `${it?.med || ''}|${it?.poso || ''}|${it?.usage || ''}`).join(';');
+    const examsSig = exams.map((ex) => String(ex || '')).join(';');
+    const sig = [
+      String(pacienteId || ''),
+      String(record?.d || record?.dataFormatada || ''),
+      String(record?.obs || ''),
+      String(record?.text || ''),
+      itemsSig,
+      examsSig
+    ].join('||');
+    return `rx_off_${hashDeterministicHex(sig)}`;
+  }
+
+  let offlineMigrationRunning = false;
+
+  async function migrateOfflineHistoryToCloud(offlineDb, options = {}) {
+    if (offlineMigrationRunning) {
+      return { ok: false, busy: true, migratedPatients: 0, migratedPrescriptions: 0, skippedExisting: 0, failedRecords: 0 };
+    }
+    const bridge = getBridge();
+    const P = getPaths();
+    if (!offlineDb || typeof offlineDb !== 'object' || Array.isArray(offlineDb)) {
+      return { ok: true, empty: true, migratedPatients: 0, migratedPrescriptions: 0, skippedExisting: 0, failedRecords: 0 };
+    }
+    const entries = Object.entries(offlineDb).filter(([k, v]) => String(k || '').trim() && Array.isArray(v));
+    if (!entries.length) {
+      if (options.cleanLocalStorage !== false) {
+        try { localStorage.removeItem('caps_pro_master_db'); localStorage.removeItem('prescript_pinned_patients_v1'); } catch {}
+      }
+      return { ok: true, empty: true, migratedPatients: 0, migratedPrescriptions: 0, skippedExisting: 0, failedRecords: 0 };
+    }
+    if (!isCloudActive() || !isNetworkOnline() || !bridge || !P) {
+      return { ok: false, blockedOffline: true, migratedPatients: 0, migratedPrescriptions: 0, skippedExisting: 0, failedRecords: entries.length };
+    }
+
+    offlineMigrationRunning = true;
+    const actor = getActorMeta();
+    const pinnedList = Array.isArray(options.pinnedNames) ? options.pinnedNames : [];
+    const pinnedNormSet = new Set(pinnedList.map((n) => P.normalizeTextKey(n)).filter(Boolean));
+    const remainingDb = {};
+    let migratedPatients = 0;
+    let migratedPrescriptions = 0;
+    let skippedExisting = 0;
+    let failedRecords = 0;
+    let permissionDenied = false;
+
+    pendingWrites++;
+    recomputeConnectionState();
+
+    try {
+      for (const [rawKey, rawRecords] of entries) {
+        const cleanKey = String(rawKey || '').trim();
+        const prontMatch = cleanKey.match(/\[PRONT\.\s*([^\]]+)\]/i);
+        const extractedPront = prontMatch ? prontMatch[1].trim() : '';
+        const pacienteNome = cleanKey.replace(/\s*\[PRONT\.[^\]]*\]\s*$/i, '').trim().toUpperCase();
+        if (!pacienteNome) continue;
+
+        const validRecords = rawRecords.filter((r) => r && typeof r === 'object');
+        const firstWith = (field) => {
+          const found = validRecords.find((r) => r && r[field] && String(r[field]).trim());
+          return found ? String(found[field]).trim() : '';
+        };
+        const prontuario = extractedPront || firstWith('prontuario');
+        const cns = firstWith('cns');
+        const telefone = firstWith('telefone') || firstWith('phone');
+        const cidCode = firstWith('cidCode');
+        const cidDesc = firstWith('cidDesc');
+        const isPinned = pinnedNormSet.has(P.normalizeTextKey(cleanKey)) || pinnedNormSet.has(P.normalizeTextKey(pacienteNome));
+
+        let pacienteId = '';
+        try {
+          const patPayload = { nome: pacienteNome };
+          if (prontuario) patPayload.prontuario = prontuario;
+          if (cns) patPayload.cns = cns;
+          if (telefone) patPayload.telefone = telefone;
+          if (cidCode) patPayload.cidCode = cidCode;
+          if (cidDesc) patPayload.cidDesc = cidDesc;
+          if (isPinned) patPayload.pinned = true;
+
+          const patRes = await upsertPatientInternal(patPayload);
+          if (!patRes || !patRes.id) throw new Error('Falha ao gravar paciente na nuvem.');
+          pacienteId = patRes.id;
+          migratedPatients++;
+        } catch (err) {
+          if (err?.code === 'permission-denied') permissionDenied = true;
+          remainingDb[rawKey] = validRecords;
+          failedRecords += Math.max(1, validRecords.length);
+          continue;
+        }
+
+        const failedForPatient = [];
+        // Grava do mais antigo para o mais recente preservando a ordem cronológica no histórico
+        const orderedRecords = validRecords.slice().reverse();
+        for (const rec of orderedRecords) {
+          const itens = Array.isArray(rec.items)
+            ? rec.items
+            : (Array.isArray(rec.itens) ? rec.itens : []);
+          const exames = Array.isArray(rec.exams)
+            ? rec.exams
+            : (Array.isArray(rec.exames) ? rec.exames : []);
+          const obs = String(rec.obs || '');
+          const text = String(rec.text || '');
+
+          // Registro apenas cadastral (sem itens/exames/texto/obs): o paciente já foi sincronizado acima
+          if (!itens.length && !exames.length && !text.trim() && !obs.trim()) {
+            continue;
+          }
+
+          const prescricaoId = computeOfflineRxId(pacienteId, rec);
+          const rxPath = P.prescricaoDoc(actor.unitId, prescricaoId);
+
+          try {
+            // Idempotência: se o mesmo documento já foi migrado anteriormente, pula sem erro de update
+            if (typeof bridge.readDoc === 'function') {
+              const existing = await bridge.readDoc(rxPath);
+              if (existing) {
+                skippedExisting++;
+                continue;
+              }
+            }
+
+            const ts = bridge.serverTimestamp();
+            const tipo = rec.tipo
+              || ((!itens.length && exames.length) ? 'exames' : 'receita');
+            const docData = {
+              id: prescricaoId,
+              unitId: actor.unitId,
+              pacienteId,
+              pacienteNome,
+              itens: JSON.parse(JSON.stringify(itens)),
+              exames: JSON.parse(JSON.stringify(exames)),
+              justificativaExames: String(rec.examJustification || rec.justificativaExames || ''),
+              obs,
+              text,
+              tipo,
+              medicoUid: actor.uid,
+              prescritorUid: actor.uid,
+              medicoNome: actor.nome,
+              medicoCrm: actor.crm,
+              status: 'ativa',
+              origemOffline: true,
+              dataFormatada: String(rec.d || rec.dataFormatada || new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })),
+              criadoEm: ts,
+              atualizadoEm: ts
+            };
+            await bridge.createDoc(rxPath, docData);
+            migratedPrescriptions++;
+          } catch (err) {
+            if (err?.code === 'permission-denied') permissionDenied = true;
+            failedForPatient.push(rec);
+            failedRecords++;
+          }
+        }
+
+        if (failedForPatient.length > 0) {
+          remainingDb[rawKey] = failedForPatient.reverse();
+        }
+      }
+
+      const remainingKeys = Object.keys(remainingDb);
+      if (options.cleanLocalStorage !== false) {
+        if (remainingKeys.length === 0) {
+          try {
+            localStorage.removeItem('caps_pro_master_db');
+            localStorage.removeItem('prescript_pinned_patients_v1');
+          } catch {}
+        } else {
+          try {
+            localStorage.setItem('caps_pro_master_db', JSON.stringify(remainingDb));
+          } catch {}
+        }
+      }
+
+      if (!options.silent && global.App && typeof global.App.showNotification === 'function') {
+        if (remainingKeys.length === 0 && (migratedPatients > 0 || migratedPrescriptions > 0)) {
+          const rxPart = migratedPrescriptions > 0
+            ? ` e ${migratedPrescriptions} receita(s)`
+            : '';
+          global.App.showNotification(
+            `Histórico offline sincronizado: ${migratedPatients} paciente(s)${rxPart} enviados para a nuvem.`,
+            'success',
+            { duration: 5000 }
+          );
+        } else if (remainingKeys.length > 0) {
+          const msg = permissionDenied
+            ? 'Parte do histórico offline não pôde ser enviada (perfil sem permissão de prescritor) e foi mantida salva neste PC.'
+            : 'Alguns registros offline não puderam ser enviados agora e continuam salvos localmente neste PC.';
+          global.App.showNotification(msg, 'warning', { duration: 6000 });
+        }
+      }
+
+      return {
+        ok: remainingKeys.length === 0,
+        migratedPatients,
+        migratedPrescriptions,
+        skippedExisting,
+        failedRecords,
+        permissionDenied
+      };
+    } finally {
+      pendingWrites = Math.max(0, pendingWrites - 1);
+      offlineMigrationRunning = false;
+      recomputeConnectionState();
+    }
+  }
+
   async function saveLme(lmePayload) {
     const bridge = getBridge();
     const P = getPaths();
@@ -1383,6 +1651,9 @@
     getResidencias: () => Array.from(mem.residenciasById.values()),
     getLmes: () => Array.from(mem.lmesById.values()),
     assertOnlineForWrite,
+    countLocalOfflinePatients,
+    computeOfflineRxId,
+    migrateOfflineHistoryToCloud,
     subscribePatientPrescriptions,
     loadMorePatientPrescriptions,
     upsertPatient,
