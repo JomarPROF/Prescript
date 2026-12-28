@@ -3573,6 +3573,12 @@ html.low-spec .usl-overlay {
     color: #cbd5e1 !important;
 }
 
+.usl-pass-wrap {
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
 .usl-input {
     width: 100% !important;
     height: 40px !important;
@@ -3586,6 +3592,40 @@ html.low-spec .usl-overlay {
     outline: none !important;
     box-sizing: border-box !important;
     transition: border-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+.usl-input-pass {
+    padding-right: 40px !important;
+}
+
+.usl-eye-btn {
+    position: absolute !important;
+    right: 6px !important;
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 8px !important;
+    border: none !important;
+    background: transparent !important;
+    color: #94a3b8 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    transition: color 140ms ease, background-color 140ms ease !important;
+}
+
+.usl-eye-btn:hover {
+    color: #f8fafc !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme="classic-light"] .usl-eye-btn {
+    color: #475569 !important;
+}
+
+html[data-theme="classic-light"] .usl-eye-btn:hover {
+    color: #0f172a !important;
+    background: rgba(15, 23, 42, 0.07) !important;
 }
 
 .usl-input:focus {

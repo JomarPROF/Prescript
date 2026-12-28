@@ -97,8 +97,6 @@ module.exports = function handler(req, res) {
 
   const appCheckSiteKey = String(process.env.FIREBASE_APPCHECK_SITE_KEY || '').trim();
   const appCheckProvider = String(process.env.FIREBASE_APPCHECK_PROVIDER || 'recaptcha-v3').trim().toLowerCase();
-  // E-mail institucional público opcional para pré-preencher o acesso da equipe (NUNCA armazenar senha em env!)
-  const unitLoginEmail = String(process.env.FIREBASE_UNIT_LOGIN_EMAIL || '').trim();
 
   res.statusCode = 200;
   res.end(JSON.stringify({
@@ -111,7 +109,6 @@ module.exports = function handler(req, res) {
       messagingSenderId,
       appId
     },
-    unitLoginEmail: unitLoginEmail || null,
     appCheck: appCheckSiteKey
       ? {
           siteKey: appCheckSiteKey,

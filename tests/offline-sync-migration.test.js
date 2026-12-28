@@ -353,11 +353,84 @@ test('Acesso da Unidade (Multi-PC): isola rascunho entre consultórios e atribui
   assert.equal(rxDoc.medicoUid, 'uid_caps3_shared');
 });
 
-test('Acesso Institucional da Unidade: signInWithEmailAndPassword, modal e endpoint firebase-config conectados', () => {
+test('Acesso Institucional da Unidade (/api/unit-auth): somente senha PBKDF2 no servidor, sem e-mail e sem texto plano', async () => {
+  const crypto = require('node:crypto');
   const scriptJs = read('src/scripts/script.js');
-  const fbApi = read('api/firebase-config.js');
-  assert.match(scriptJs, /signInWithEmailAndPassword/);
-  assert.match(scriptJs, /openUnitCloudLoginModal/);
-  assert.match(scriptJs, /loginWithUnitCredentials/);
-  assert.match(fbApi, /FIREBASE_UNIT_LOGIN_EMAIL/);
+  const unitAuthSrc = read('api/unit-auth.js');
+  const serverJs = read('server.js');
+  const indexHtml = read('index.html');
+
+  // Cliente usa apenas senha via /api/unit-auth + signInWithCustomToken (sem campo de e-mail)
+  assert.match(scriptJs, /signInWithCustomToken/);
+  assert.match(scriptJs, /fetch\('\/api\/unit-auth'/);
+  assert.doesNotMatch(scriptJs, /id="usl-email"/);
+  assert.match(serverJs, /\/api\/unit-auth/);
+  assert.match(unitAuthSrc, /timingSafeEqual/);
+  assert.match(unitAuthSrc, /pbkdf2/);
+  assert.match(unitAuthSrc, /isOriginAllowed/);
+  assert.match(unitAuthSrc, /createCustomToken/);
+
+  // Garante que os 3 slots padrão em api/unit-auth.js armazenam apenas sal (128+ bits) + hash SHA-256 em hex (sem texto puro)
+  const saltMatches = unitAuthSrc.match(/saltHex:\s*'[0-9a-f]{32,128}'/gi) || [];
+  const hashMatches = unitAuthSrc.match(/hashHex:\s*'[0-9a-f]{64}'/gi) || [];
+  assert.equal(saltMatches.length, 3);
+  assert.equal(hashMatches.length, 3);
+  assert.doesNotMatch(scriptJs, /DEFAULT_CREDENTIAL_SLOTS|hashHex:\s*'[0-9a-f]{64}'/i);
+
+  // Testa o handler /api/unit-auth com hash sintético e rate-limit + bloqueio de origem
+  const handler = require('../api/unit-auth.js');
+  handler._resetRateLimits();
+
+  const makeMockRes = () => {
+    const headers = {};
+    let body = '';
+    return {
+      statusCode: 200,
+      setHeader(k, v) { headers[k.toLowerCase()] = v; },
+      end(chunk) { body += String(chunk || ''); },
+      get json() { return JSON.parse(body || '{}'); },
+      headers
+    };
+  };
+
+  // Origem estrangeira bloqueada (403)
+  const resForbidden = makeMockRes();
+  await handler({
+    method: 'POST',
+    headers: { host: 'prescript-yfza.vercel.app', origin: 'https://evil.example', 'content-type': 'application/json' },
+    socket: { remoteAddress: '10.0.0.99' },
+    body: { password: 'qualquer-senha-errada' }
+  }, resForbidden);
+  assert.equal(resForbidden.statusCode, 403);
+
+  // Validação criptográfica PBKDF2 com credencial sintética via UNIT_ACCESS_HASHES
+  const prevEnv = process.env.UNIT_ACCESS_HASHES;
+  const testSalt = crypto.randomBytes(16);
+  const testHash = crypto.pbkdf2Sync('synthetic-unit-test-pass', testSalt, 310000, 32, 'sha256');
+  process.env.UNIT_ACCESS_HASHES = `${testSalt.toString('hex')}:${testHash.toString('hex')}`;
+  try {
+    const resWrong = makeMockRes();
+    await handler({
+      method: 'POST',
+      headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' },
+      socket: { remoteAddress: '127.0.0.1' },
+      body: { password: 'wrong-password' }
+    }, resWrong);
+    assert.equal(resWrong.statusCode, 401);
+    assert.equal(resWrong.json.ok, false);
+
+    const resOk = makeMockRes();
+    await handler({
+      method: 'POST',
+      headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' },
+      socket: { remoteAddress: '127.0.0.1' },
+      body: { password: 'synthetic-unit-test-pass' }
+    }, resOk);
+    assert.equal(resOk.statusCode, 200);
+    assert.equal(resOk.json.ok, true);
+  } finally {
+    if (prevEnv === undefined) delete process.env.UNIT_ACCESS_HASHES;
+    else process.env.UNIT_ACCESS_HASHES = prevEnv;
+    handler._resetRateLimits();
+  }
 });

@@ -34,6 +34,7 @@ loadLocalEnvFile('.env');
 const firebaseConfigHandler = require('./api/firebase-config.js');
 const aiGeminiHandler = require('./api/ai-gemini.js');
 const adminVerifyHandler = require('./api/admin/verify.js');
+const unitAuthHandler = require('./api/unit-auth.js');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -103,6 +104,10 @@ const server = http.createServer((req, res) => {
   }
   if (cleanPath === '/api/admin/verify') {
     adminVerifyHandler(req, res);
+    return;
+  }
+  if (cleanPath === '/api/unit-auth') {
+    unitAuthHandler(req, res);
     return;
   }
 

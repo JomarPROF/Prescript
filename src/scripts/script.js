@@ -41,7 +41,7 @@
    ========================================================================== */
 
 // T10.2: carregamento dinâmico dos módulos Firebase (garante modo offline 100% funcional mesmo sem acesso a gstatic.com)
-let initializeApp, getAuth, signInWithPopup, signInWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence;
+let initializeApp, getAuth, signInWithPopup, signInWithCustomToken, GoogleAuthProvider, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence;
 let initializeFirestore, memoryLocalCache, doc, setDoc, getDoc, getDocs, updateDoc, addDoc, collection, query, where, orderBy, limit, startAfter, onSnapshot;
 let _serverTimestamp = () => new Date().toISOString();
 let _deleteField = () => undefined;
@@ -64,9 +64,6 @@ async function bootstrapFirebaseRuntime() {
     });
     if (!resp.ok) return false;
     const payload = await resp.json().catch(() => null);
-    if (payload && typeof payload.unitLoginEmail === 'string' && payload.unitLoginEmail.trim()) {
-      window.__prescriptUnitLoginEmail = payload.unitLoginEmail.trim();
-    }
     const cfg = payload && payload.configured && payload.firebaseConfig;
     if (!cfg || !cfg.apiKey || !cfg.projectId || !cfg.appId) return false;
 
@@ -76,7 +73,7 @@ async function bootstrapFirebaseRuntime() {
       import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js")
     ]);
     ({ initializeApp } = fbApp);
-    ({ getAuth, signInWithPopup, signInWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence } = fbAuth);
+    ({ getAuth, signInWithPopup, signInWithCustomToken, GoogleAuthProvider, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence } = fbAuth);
     ({
       initializeFirestore,
       memoryLocalCache,
@@ -888,38 +885,48 @@ const App = {
             });
     },
 
-    async loginWithUnitCredentials(rawEmail, rawPassword) {
-        const email = String(rawEmail || '').trim();
+    async loginWithUnitPasscode(rawPassword) {
         const password = String(rawPassword || '');
-        if (!email || !password) {
-            return { ok: false, message: 'Informe o e-mail institucional e a senha da unidade.' };
-        }
-        const ready = await firebaseReadyPromise;
-        if (!ready || !auth || typeof signInWithEmailAndPassword !== 'function') {
-            return { ok: false, message: 'Firebase não configurado neste servidor. Verifique as variáveis FIREBASE_* na Vercel.' };
+        if (!password) {
+            return { ok: false, message: 'Digite a senha de acesso da unidade.' };
         }
         try {
-            await setPersistence(auth, browserSessionPersistence);
-            await signInWithEmailAndPassword(auth, email, password);
-            try { localStorage.setItem('prescript_unit_login_email', email); } catch (_) {}
-            return { ok: true };
+            const resp = await fetch('/api/unit-auth', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                cache: 'no-store',
+                body: JSON.stringify({ password })
+            });
+            const data = await resp.json().catch(() => ({}));
+
+            if (resp.status === 429) {
+                const sec = Number(data?.retryAfterSec) || 60;
+                return { ok: false, status: 429, message: `Muitas tentativas incorretas. Aguarde ${sec}s e tente novamente.` };
+            }
+            if (!resp.ok || !data?.ok) {
+                return { ok: false, status: resp.status, message: data?.error || 'Senha de acesso incorreta.' };
+            }
+
+            // Caminho completo em nuvem: autentica no Firebase Auth via Custom Token assinado no servidor
+            if (data.mode === 'custom_token' && data.customToken) {
+                const ready = await firebaseReadyPromise;
+                if (!ready || !auth || typeof signInWithCustomToken !== 'function') {
+                    return { ok: false, message: 'Firebase Web indisponível neste navegador. Verifique a conexão.' };
+                }
+                await setPersistence(auth, browserSessionPersistence);
+                await signInWithCustomToken(auth, data.customToken);
+                return { ok: true, mode: 'cloud' };
+            }
+
+            // Senha criptografada validada, porém conta de serviço ainda não configurada na Vercel: libera perfis locais
+            return { ok: true, mode: 'local_verified', cloudConfigured: false };
         } catch (err) {
             const code = String(err?.code || '');
-            let msg = 'Não foi possível conectar com a senha informada.';
-            if (code === 'auth/wrong-password' || code === 'auth/invalid-credential' || code === 'auth/invalid-login-credentials') {
-                msg = 'E-mail ou senha da unidade incorretos.';
-            } else if (code === 'auth/user-not-found') {
-                msg = 'Conta institucional não encontrada. Crie este e-mail em Firebase Console → Authentication.';
-            } else if (code === 'auth/invalid-email') {
-                msg = 'Formato de e-mail institucional inválido.';
-            } else if (code === 'auth/operation-not-allowed') {
-                msg = 'Ative o provedor "E-mail/senha" em Firebase Console → Authentication → Sign-in method.';
-            } else if (code === 'auth/too-many-requests') {
-                msg = 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
-            } else if (code === 'auth/network-request-failed') {
-                msg = 'Sem conexão com a internet. Use a opção "Continuar apenas neste PC (offline)".';
+            if (code.startsWith('auth/')) {
+                return { ok: false, code, message: 'Falha ao iniciar sessão na nuvem. Tente novamente.' };
             }
-            return { ok: false, code, message: msg };
+            return { ok: false, message: 'Sem conexão com o servidor. Use "Continuar apenas neste PC (sem nuvem)".' };
         }
     },
 
@@ -935,15 +942,13 @@ const App = {
     openUnitCloudLoginModal(opts = {}) {
         this.closeUnitCloudLoginModal();
         const fromWorkspace = Boolean(opts && opts.fromWorkspace);
-        const savedEmail = (() => {
-            try { return localStorage.getItem('prescript_unit_login_email') || ''; } catch (_) { return ''; }
-        })();
-        const defaultEmail = String(window.__prescriptUnitLoginEmail || savedEmail || 'caps3@prescript.app').trim();
-        const escA = (v) => this.escapeHtml ? this.escapeHtml(v) : String(v ?? '');
         const localCount = Number(window.PrescriptRealtimeSync?.countLocalOfflinePatients?.() || 0);
         const migrateHint = localCount > 0
             ? `<div class="usl-migrate-note">${localCount} paciente(s) salvos localmente serão enviados automaticamente para a nuvem ao conectar.</div>`
             : '';
+
+        const iconEye = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
+        const iconEyeOff = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
 
         const overlay = document.createElement('div');
         overlay.id = 'unit-sync-login-modal';
@@ -955,9 +960,9 @@ const App = {
             <div class="usl-card">
                 <div class="usl-head">
                     <div class="usl-head-copy">
-                        <span class="usl-eyebrow">Banco sincronizado · Multi-PC</span>
-                        <h3 class="usl-title" id="usl-title">Acesso da Unidade</h3>
-                        <p class="usl-desc">Entre com a senha institucional para usar os perfis da equipe sincronizados em tempo real em todos os computadores.</p>
+                        <span class="usl-eyebrow">Acesso protegido · Multi-PC</span>
+                        <h3 class="usl-title" id="usl-title">Senha da Unidade</h3>
+                        <p class="usl-desc">Digite a senha institucional para liberar os perfis da equipe e sincronizar pacientes entre computadores.</p>
                     </div>
                     <button type="button" class="usl-close" id="usl-close-btn" aria-label="Fechar" title="Fechar (Esc)">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -966,17 +971,16 @@ const App = {
                 ${migrateHint}
                 <form id="usl-form" class="usl-form" novalidate>
                     <label class="usl-field">
-                        <span class="usl-label">E-mail institucional da unidade</span>
-                        <input type="email" id="usl-email" class="usl-input" value="${escA(defaultEmail)}" placeholder="caps3@prescript.app" autocomplete="off" spellcheck="false" required>
-                    </label>
-                    <label class="usl-field">
-                        <span class="usl-label">Senha da unidade</span>
-                        <input type="password" id="usl-password" class="usl-input" placeholder="Digite a senha da unidade" autocomplete="off" data-lpignore="true" data-1p-ignore="true" required>
+                        <span class="usl-label">Senha de acesso</span>
+                        <div class="usl-pass-wrap">
+                            <input type="password" id="usl-password" class="usl-input usl-input-pass" placeholder="Digite a senha institucional" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" required>
+                            <button type="button" class="usl-eye-btn" id="usl-toggle-vis" aria-label="Mostrar senha" title="Mostrar ou ocultar senha">${iconEye}</button>
+                        </div>
                     </label>
                     <div class="usl-error" id="usl-error" role="alert" aria-live="assertive"></div>
                     <button type="submit" class="usl-submit-btn" id="usl-submit-btn">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
-                        <span>Conectar equipe em tempo real</span>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        <span>Entrar na unidade</span>
                     </button>
                 </form>
                 <div class="usl-footer">
@@ -1007,40 +1011,55 @@ const App = {
         });
 
         const form = overlay.querySelector('#usl-form');
-        const emailEl = overlay.querySelector('#usl-email');
         const passEl = overlay.querySelector('#usl-password');
+        const eyeBtn = overlay.querySelector('#usl-toggle-vis');
         const errEl = overlay.querySelector('#usl-error');
         const submitBtn = overlay.querySelector('#usl-submit-btn');
+
+        eyeBtn?.addEventListener('click', () => {
+            if (!passEl) return;
+            const reveal = passEl.type === 'password';
+            passEl.type = reveal ? 'text' : 'password';
+            eyeBtn.innerHTML = reveal ? iconEyeOff : iconEye;
+            eyeBtn.setAttribute('aria-label', reveal ? 'Ocultar senha' : 'Mostrar senha');
+            passEl.focus();
+        });
 
         form?.addEventListener('submit', async (ev) => {
             ev.preventDefault();
             if (errEl) errEl.textContent = '';
-            const emailVal = emailEl ? emailEl.value.trim() : '';
             const passVal = passEl ? passEl.value : '';
-            if (!emailVal || !passVal) {
-                if (errEl) errEl.textContent = 'Preencha o e-mail institucional e a senha da unidade.';
-                (emailVal ? passEl : emailEl)?.focus();
+            if (!passVal) {
+                if (errEl) errEl.textContent = 'Digite a senha de acesso da unidade.';
+                passEl?.focus();
                 return;
             }
             if (submitBtn) {
                 submitBtn.disabled = true;
                 submitBtn.classList.add('is-loading');
             }
-            const res = await this.loginWithUnitCredentials(emailVal, passVal);
+            const res = await this.loginWithUnitPasscode(passVal);
+            if (passEl) passEl.value = '';
             if (res && res.ok) {
-                if (passEl) passEl.value = '';
                 closeModal();
+                if (res.mode === 'local_verified') {
+                    if (!fromWorkspace) {
+                        this.openLocalProfiles({ __forceOfflineLocal: true });
+                    }
+                    this.showNotification(
+                        'Senha validada! Para sincronizar entre vários PCs, adicione FIREBASE_SERVICE_ACCOUNT_JSON nas variáveis da Vercel.',
+                        'warning',
+                        { duration: 7000 }
+                    );
+                }
                 return;
             }
             if (submitBtn) {
                 submitBtn.disabled = false;
                 submitBtn.classList.remove('is-loading');
             }
-            if (errEl) errEl.textContent = res?.message || 'Falha ao autenticar na unidade.';
-            if (passEl) {
-                passEl.focus();
-                passEl.select();
-            }
+            if (errEl) errEl.textContent = res?.message || 'Senha de acesso incorreta.';
+            passEl?.focus();
         });
 
         const onEsc = (ev) => {
@@ -1054,10 +1073,7 @@ const App = {
         document.addEventListener('keydown', onEsc, true);
 
         setTimeout(() => {
-            try {
-                if (defaultEmail && passEl) passEl.focus();
-                else if (emailEl) emailEl.focus();
-            } catch (_) {}
+            try { passEl?.focus(); } catch (_) {}
         }, 30);
     },
 
@@ -1068,10 +1084,14 @@ const App = {
         const isLocalDev = !!window.PrescriptSanitize?.isLocalDevHost?.();
         if (user) {
             const proceedAfterRbac = (userDoc) => {
-                const isSharedUnitSession = Boolean(
+                const isCustomOrShared = Boolean(
                     userDoc?.isUnitSharedAccount === true ||
-                    (Array.isArray(user.providerData) && user.providerData.some((p) => p && p.providerId === 'password'))
+                    user.uid === 'unit_shared_caps3' ||
+                    !Array.isArray(user.providerData) ||
+                    user.providerData.length === 0 ||
+                    user.providerData.some((p) => p && p.providerId === 'password')
                 );
+                const isSharedUnitSession = isCustomOrShared;
                 this.userUID = user.uid;
                 this.googleUserEmail = user.email || '';
                 this.isSharedUnitSession = isSharedUnitSession;
