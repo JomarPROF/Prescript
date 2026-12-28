@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const { initializeApp, getApps, cert } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { inspectServiceAccountFromEnv } = require('./_service-account.js');
 
 const ITERATIONS = 310000;
 const MAX_BODY_BYTES = 1024;
@@ -193,40 +194,17 @@ function readJson(req) {
 }
 
 function parseServiceAccountFromEnv() {
-  const rawJson = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
-  if (rawJson) {
-    try {
-      const text = rawJson.startsWith('{') ? rawJson : Buffer.from(rawJson, 'base64').toString('utf8');
-      const obj = JSON.parse(text);
-      if (obj && obj.project_id && obj.client_email && obj.private_key) {
-        return {
-          projectId: String(obj.project_id),
-          clientEmail: String(obj.client_email),
-          privateKey: String(obj.private_key).replace(/\\n/g, '\n')
-        };
-      }
-    } catch {
-      return null;
-    }
-  }
-
-  const projectId = String(process.env.FIREBASE_PROJECT_ID || '').trim();
-  const clientEmail = String(process.env.FIREBASE_CLIENT_EMAIL || '').trim();
-  const privateKey = String(process.env.FIREBASE_PRIVATE_KEY || '').trim();
-  if (projectId && clientEmail && privateKey) {
-    return {
-      projectId,
-      clientEmail,
-      privateKey: privateKey.replace(/\\n/g, '\n')
-    };
-  }
-  return null;
+  const res = inspectServiceAccountFromEnv(process.env);
+  return res.ok ? res.serviceAccount : null;
 }
 
 function getAdminServices() {
-  if (cachedAdminServices) return cachedAdminServices;
-  const sa = parseServiceAccountFromEnv();
-  if (!sa) return null;
+  if (cachedAdminServices) return { ok: true, reason: 'ready', ...cachedAdminServices };
+  const saCheck = inspectServiceAccountFromEnv(process.env);
+  if (!saCheck.ok || !saCheck.serviceAccount) {
+    return { ok: false, reason: saCheck.reason || 'missing_service_account', auth: null, db: null };
+  }
+  const sa = saCheck.serviceAccount;
   try {
     const existing = getApps().find((a) => a.name === ADMIN_APP_NAME);
     const app = existing || initializeApp({ credential: cert(sa), projectId: sa.projectId }, ADMIN_APP_NAME);
@@ -234,46 +212,55 @@ function getAdminServices() {
       auth: getAuth(app),
       db: getFirestore(app)
     };
-    return cachedAdminServices;
+    return { ok: true, reason: 'ready', ...cachedAdminServices };
   } catch (err) {
     console.error('[unit-auth] Falha ao inicializar firebase-admin:', err?.code || 'admin_init_error');
-    return null;
+    return { ok: false, reason: 'admin_init_error', auth: null, db: null };
   }
 }
 
 async function mintUnitCustomToken() {
   const services = getAdminServices();
-  if (!services) return { cloudConfigured: false, customToken: null };
+  if (!services.ok) {
+    return { cloudConfigured: false, cloudReason: services.reason, customToken: null };
+  }
 
   const sharedUid = String(process.env.FIREBASE_UNIT_SHARED_UID || DEFAULT_SHARED_UID).trim() || DEFAULT_SHARED_UID;
   const unitId = String(process.env.FIREBASE_UNIT_ID || DEFAULT_UNIT_ID).trim() || DEFAULT_UNIT_ID;
 
   // Garante provisão automática do documento RBAC da unidade para liberar leitura/escrita nas firestore.rules
-  const userRef = services.db.collection('usuarios').doc(sharedUid);
-  const snap = await userRef.get();
-  if (!snap.exists) {
-    await userRef.set({
-      uid: sharedUid,
-      nomeCompleto: 'Equipe CAPS III',
-      crm: '',
-      role: 'medico',
-      unitId,
-      ativo: true,
-      isUnitSharedAccount: true,
-      criadoEm: FieldValue.serverTimestamp(),
-      atualizadoEm: FieldValue.serverTimestamp()
-    });
-  } else {
-    const data = snap.data() || {};
-    if (data.ativo !== true || data.unitId !== unitId || data.isUnitSharedAccount !== true) {
+  try {
+    const userRef = services.db.collection('usuarios').doc(sharedUid);
+    const snap = await userRef.get();
+    if (!snap.exists) {
       await userRef.set({
-        ativo: true,
-        role: data.role || 'medico',
+        uid: sharedUid,
+        nomeCompleto: 'Equipe CAPS III',
+        crm: '',
+        role: 'medico',
         unitId,
+        ativo: true,
         isUnitSharedAccount: true,
+        criadoEm: FieldValue.serverTimestamp(),
         atualizadoEm: FieldValue.serverTimestamp()
-      }, { merge: true });
+      });
+    } else {
+      const data = snap.data() || {};
+      if (data.ativo !== true || data.unitId !== unitId || data.isUnitSharedAccount !== true) {
+        await userRef.set({
+          ativo: true,
+          role: data.role || 'medico',
+          unitId,
+          isUnitSharedAccount: true,
+          atualizadoEm: FieldValue.serverTimestamp()
+        }, { merge: true });
+      }
     }
+  } catch (err) {
+    const wrapped = new Error('Falha ao acessar Cloud Firestore pelo servidor.');
+    wrapped.cloudReason = 'firestore_admin_error';
+    wrapped.code = err?.code || 'firestore_admin_error';
+    throw wrapped;
   }
 
   const customToken = await services.auth.createCustomToken(sharedUid, {
@@ -282,7 +269,7 @@ async function mintUnitCustomToken() {
     sharedUnit: true
   });
 
-  return { cloudConfigured: true, customToken, unitId };
+  return { cloudConfigured: true, cloudReason: 'ready', customToken, unitId };
 }
 
 function setSecurityHeaders(res) {
@@ -357,6 +344,7 @@ async function handler(req, res) {
         ok: true,
         mode: 'custom_token',
         cloudConfigured: true,
+        cloudReason: 'ready',
         customToken: tokenRes.customToken,
         unitId: tokenRes.unitId
       }));
@@ -364,17 +352,26 @@ async function handler(req, res) {
       res.end(JSON.stringify({
         ok: true,
         mode: 'local_verified',
-        cloudConfigured: false
+        cloudConfigured: false,
+        cloudReason: tokenRes.cloudReason || 'missing_service_account'
       }));
     }
   } catch (err) {
-    console.error('[unit-auth] Erro ao emitir token da unidade:', err?.code || 'token_error');
+    const reason = err?.cloudReason || 'token_error';
+    console.error('[unit-auth] Erro ao emitir token da unidade:', err?.code || reason);
     res.statusCode = 500;
-    res.end(JSON.stringify({ ok: false, error: 'Erro interno ao autenticar a unidade na nuvem.' }));
+    const msg = reason === 'firestore_admin_error'
+      ? 'O servidor não conseguiu acessar o Cloud Firestore. Verifique se o banco Firestore foi criado e se a conta de serviço pertence ao mesmo projeto.'
+      : 'Erro interno ao autenticar a unidade na nuvem.';
+    res.end(JSON.stringify({ ok: false, cloudReason: reason, error: msg }));
   }
 }
 
 handler._verifyUnitPasscode = verifyUnitPasscode;
-handler._resetRateLimits = () => rateBuckets.clear();
+handler._inspectServiceAccountFromEnv = inspectServiceAccountFromEnv;
+handler._resetRateLimits = () => {
+  rateBuckets.clear();
+  cachedAdminServices = null;
+};
 
 module.exports = handler;

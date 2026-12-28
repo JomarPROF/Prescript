@@ -5,6 +5,8 @@
  * NUNCA retorna chaves privadas (ex.: GEMINI_API_KEY ou Admin SDK).
  */
 
+const { inspectServiceAccountFromEnv } = require('./_service-account.js');
+
 function normalizeOrigin(raw) {
   if (!raw || typeof raw !== 'string') return '';
   try {
@@ -97,10 +99,13 @@ module.exports = function handler(req, res) {
 
   const appCheckSiteKey = String(process.env.FIREBASE_APPCHECK_SITE_KEY || '').trim();
   const appCheckProvider = String(process.env.FIREBASE_APPCHECK_PROVIDER || 'recaptcha-v3').trim().toLowerCase();
+  const unitCloudStatus = inspectServiceAccountFromEnv(process.env);
 
   res.statusCode = 200;
   res.end(JSON.stringify({
     configured: true,
+    unitCloudReady: Boolean(unitCloudStatus.ok),
+    unitCloudReason: unitCloudStatus.reason,
     firebaseConfig: {
       apiKey,
       authDomain,

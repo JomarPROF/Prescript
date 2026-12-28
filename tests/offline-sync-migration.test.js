@@ -428,9 +428,143 @@ test('Acesso Institucional da Unidade (/api/unit-auth): somente senha PBKDF2 no 
     }, resOk);
     assert.equal(resOk.statusCode, 200);
     assert.equal(resOk.json.ok, true);
+    assert.ok('cloudReason' in resOk.json);
   } finally {
     if (prevEnv === undefined) delete process.env.UNIT_ACCESS_HASHES;
     else process.env.UNIT_ACCESS_HASHES = prevEnv;
     handler._resetRateLimits();
   }
+});
+
+test('Listeners Firestore em realtime-sync.js não exigem índices compostos, refletem gravação em RAM e expõem permission-denied', async () => {
+  const capturedQueries = [];
+  const snapshotCallbacks = new Map();
+  const errorCallbacks = new Map();
+
+  const env = bootAuditAndSyncEnv({
+    cloudActive: true,
+    bridgeOverrides: {
+      subscribeCollection(pathSegs, constraints, onData, onError) {
+        const pathKey = pathSegs.join('/');
+        capturedQueries.push({ kind: 'subscribe', pathKey, constraints: constraints || [] });
+        snapshotCallbacks.set(pathKey, onData);
+        errorCallbacks.set(pathKey, onError);
+        return () => {};
+      },
+      async queryDocs(pathSegs, constraints) {
+        capturedQueries.push({ kind: 'query', pathKey: pathSegs.join('/'), constraints: constraints || [] });
+        return { docs: [], lastDoc: null };
+      }
+    }
+  });
+
+  await env.sandbox.PrescriptRealtimeSync.start({
+    uid: 'unit_shared_caps3',
+    unitId: 'unit_caps3_joao_carlos',
+    nomeProfissional: 'Equipe CAPS III',
+    crm: '',
+    role: 'medico',
+    isSharedUnitSession: true
+  });
+  env.sandbox.PrescriptRealtimeSync.subscribePatientPrescriptions('pac_joao_silva');
+  await env.sandbox.PrescriptRealtimeSync.loadMorePatientPrescriptions('pac_joao_silva');
+
+  // NENHUMA consulta pode combinar where(campoA) + orderBy(campoB) (evita failed-precondition sem firebase deploy --only firestore:indexes)
+  assert.ok(capturedQueries.length >= 8);
+  for (const q of capturedQueries) {
+    const whereFields = new Set(q.constraints.filter((c) => c.type === 'where').map((c) => c.field));
+    const orderFields = new Set(q.constraints.filter((c) => c.type === 'orderBy').map((c) => c.field));
+    for (const ofield of orderFields) {
+      for (const wfield of whereFields) {
+        assert.equal(wfield, ofield, `Consulta composta proibida em ${q.pathKey}: where(${wfield}) + orderBy(${ofield})`);
+      }
+    }
+  }
+
+  // Filtragem em JS descarta registros arquivados/cancelados e mantém ativos
+  const onPatSnap = snapshotCallbacks.get('units/unit_caps3_joao_carlos/pacientes');
+  const onRxSnap = snapshotCallbacks.get('units/unit_caps3_joao_carlos/prescricoes');
+  assert.equal(typeof onPatSnap, 'function');
+  assert.equal(typeof onRxSnap, 'function');
+
+  onPatSnap({
+    docs: [
+      { id: 'pac_ativo', data: { nome: 'MARIA ATIVA', status: 'ativo' } },
+      { id: 'pac_arq', data: { nome: 'JOAO ARQUIVADO', status: 'arquivado' } }
+    ],
+    metadata: { fromCache: false, hasPendingWrites: false }
+  });
+  onRxSnap({
+    docs: [
+      { id: 'rx_ok', data: { pacienteId: 'pac_ativo', pacienteNome: 'MARIA ATIVA', status: 'ativa', itens: [{ med: 'HALOPERIDOL 5 MG' }], criadoEm: '2026-12-28T03:00:00Z' } },
+      { id: 'rx_canc', data: { pacienteId: 'pac_ativo', pacienteNome: 'MARIA ATIVA', status: 'cancelada', itens: [{ med: 'CLONAZEPAM 2 MG' }], criadoEm: '2026-12-28T02:00:00Z' } }
+    ],
+    metadata: { fromCache: false, hasPendingWrites: false }
+  });
+  assert.ok(env.sandbox.App.db['MARIA ATIVA']);
+  assert.equal(env.sandbox.App.db['MARIA ATIVA'].length, 1);
+  assert.equal(env.sandbox.App.db['MARIA ATIVA'][0].id, 'rx_ok');
+  assert.equal(env.sandbox.App.db['JOAO ARQUIVADO'], undefined);
+
+  // Gravação em nuvem reflete imediatamente em RAM mesmo antes do próximo onSnapshot
+  const saveRes = await env.sandbox.PrescriptRealtimeSync.savePrescription({
+    pacienteNome: 'PEDRO NOVO',
+    itens: [{ med: 'SERTRALINA 50 MG', poso: '1 cp manhã', usage: 'Uso contínuo' }]
+  });
+  assert.equal(saveRes.ok, true);
+  assert.ok(Array.isArray(env.sandbox.App.db['PEDRO NOVO']));
+  assert.equal(env.sandbox.App.db['PEDRO NOVO'].length, 1);
+
+  // Erro permission-denied muda estado para 'error' e notifica o usuário (nunca finge verde 'synced')
+  const onPatErr = errorCallbacks.get('units/unit_caps3_joao_carlos/pacientes');
+  onPatErr({ code: 'permission-denied', message: 'Missing or insufficient permissions.' });
+  assert.equal(env.sandbox.PrescriptRealtimeSync.getConnectionState(), 'error');
+  assert.equal(env.sandbox.PrescriptRealtimeSync.getLastSyncError()?.code, 'permission-denied');
+  assert.ok(env.notifications.some((n) => n.type === 'error' && /firestore\.rules/i.test(n.msg)));
+});
+
+test('Parser de Service Account (/api/_service-account.js) trata JSON com aspas, quebras literais, base64 e diagnósticos seguros', () => {
+  const { inspectServiceAccountFromEnv } = require('../api/_service-account.js');
+  const fakePem = '-----BEGIN PRIVATE KEY-----\\nMIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKY=\\n-----END PRIVATE KEY-----\\n';
+  const rawObj = {
+    type: 'service_account',
+    project_id: 'prescript-test-proj',
+    client_email: 'firebase-adminsdk@prescript-test-proj.iam.gserviceaccount.com',
+    private_key: fakePem.replace(/\\n/g, '\n')
+  };
+  const validJson = JSON.stringify(rawObj);
+
+  // 1. Ausente
+  assert.equal(inspectServiceAccountFromEnv({}).reason, 'missing_service_account');
+  assert.equal(inspectServiceAccountFromEnv({}).ok, false);
+
+  // 2. JSON padrão
+  const r1 = inspectServiceAccountFromEnv({ FIREBASE_SERVICE_ACCOUNT_JSON: validJson });
+  assert.equal(r1.ok, true);
+  assert.equal(r1.reason, 'ready');
+  assert.equal(r1.serviceAccount.projectId, 'prescript-test-proj');
+
+  // 3. JSON envolvido por aspas simples (erro comum ao colar na Vercel)
+  const r2 = inspectServiceAccountFromEnv({ FIREBASE_SERVICE_ACCOUNT_JSON: `'${validJson}'` });
+  assert.equal(r2.ok, true);
+
+  // 4. JSON com quebra de linha literal dentro da private_key
+  const multilineRaw = `{"project_id":"prescript-test-proj","client_email":"admin@proj.iam.gserviceaccount.com","private_key":"-----BEGIN PRIVATE KEY-----\nABC123\n-----END PRIVATE KEY-----\n"}`;
+  const r3 = inspectServiceAccountFromEnv({ FIREBASE_SERVICE_ACCOUNT_JSON: multilineRaw });
+  assert.equal(r3.ok, true);
+  assert.match(r3.serviceAccount.privateKey, /BEGIN PRIVATE KEY/);
+
+  // 5. Base64 do JSON
+  const r4 = inspectServiceAccountFromEnv({ FIREBASE_SERVICE_ACCOUNT_JSON: Buffer.from(validJson, 'utf8').toString('base64') });
+  assert.equal(r4.ok, true);
+
+  // 6. JSON malformado / sem chave privada
+  const rBad = inspectServiceAccountFromEnv({ FIREBASE_SERVICE_ACCOUNT_JSON: '{"project_id":"only"}' });
+  assert.equal(rBad.ok, false);
+  assert.equal(rBad.reason, 'invalid_service_account');
+
+  // 7. Verifica que patchDoc em script.js consulta getDoc antes de updateDoc/setDoc e modal não faz fallback silencioso
+  const scriptJs = read('src/scripts/script.js');
+  assert.match(scriptJs, /const snap = await getDoc\(ref\);\s*if \(snap\.exists\(\)\)/);
+  assert.match(scriptJs, /renderLocalVerifiedWarning\(res\.cloudReason\)/);
 });

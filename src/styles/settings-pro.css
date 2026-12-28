@@ -3555,6 +3555,86 @@ html.low-spec .usl-overlay {
     line-height: 1.4 !important;
 }
 
+.usl-cloud-warn {
+    padding: 13px 14px !important;
+    border-radius: 12px !important;
+    background: rgba(245, 158, 11, 0.12) !important;
+    border: 1px solid rgba(251, 191, 36, 0.36) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 9px !important;
+}
+
+.usl-cloud-warn.hidden {
+    display: none !important;
+}
+
+.usl-warn-title {
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: #fde68a !important;
+    line-height: 1.3 !important;
+}
+
+.usl-warn-text {
+    margin: 0 !important;
+    font-size: 12px !important;
+    line-height: 1.48 !important;
+    color: #f1f5f9 !important;
+}
+
+.usl-warn-text code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+    font-size: 11px !important;
+    padding: 1px 5px !important;
+    border-radius: 5px !important;
+    background: rgba(15, 23, 42, 0.72) !important;
+    color: #93c5fd !important;
+}
+
+.usl-warn-actions {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 7px !important;
+    margin-top: 2px !important;
+}
+
+.usl-warn-btn-primary {
+    width: 100% !important;
+    height: 38px !important;
+    border-radius: 10px !important;
+    border: 1px solid rgba(147, 197, 253, 0.40) !important;
+    background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%) !important;
+    color: #ffffff !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    font-family: inherit !important;
+    cursor: pointer !important;
+    transition: filter 140ms ease !important;
+}
+
+.usl-warn-btn-primary:hover {
+    filter: brightness(1.08) !important;
+}
+
+.usl-warn-btn-secondary {
+    width: 100% !important;
+    height: 36px !important;
+    border-radius: 10px !important;
+    border: 1px solid rgba(251, 191, 36, 0.34) !important;
+    background: rgba(245, 158, 11, 0.10) !important;
+    color: #fde68a !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    font-family: inherit !important;
+    cursor: pointer !important;
+    transition: background-color 140ms ease !important;
+}
+
+.usl-warn-btn-secondary:hover {
+    background: rgba(245, 158, 11, 0.20) !important;
+}
+
 .usl-form {
     display: flex !important;
     flex-direction: column !important;
@@ -3724,6 +3804,24 @@ html[data-theme="classic-light"] .usl-migrate-note {
     background: rgba(37, 99, 235, 0.08) !important;
     border-color: rgba(37, 99, 235, 0.22) !important;
     color: #1e40af !important;
+}
+html[data-theme="classic-light"] .usl-cloud-warn {
+    background: #fffbeb !important;
+    border-color: rgba(217, 119, 6, 0.36) !important;
+}
+html[data-theme="classic-light"] .usl-warn-title { color: #92400e !important; }
+html[data-theme="classic-light"] .usl-warn-text { color: #1e293b !important; }
+html[data-theme="classic-light"] .usl-warn-text code {
+    background: rgba(15, 23, 42, 0.08) !important;
+    color: #1d4ed8 !important;
+}
+html[data-theme="classic-light"] .usl-warn-btn-secondary {
+    background: rgba(217, 119, 6, 0.10) !important;
+    border-color: rgba(217, 119, 6, 0.36) !important;
+    color: #92400e !important;
+}
+html[data-theme="classic-light"] .usl-warn-btn-secondary:hover {
+    background: rgba(217, 119, 6, 0.18) !important;
 }
 html[data-theme="classic-light"] .usl-footer { border-top-color: rgba(15, 23, 42, 0.10) !important; }
 html[data-theme="classic-light"] .usl-link-btn:hover { color: #0f172a !important; background: rgba(15, 23, 42, 0.05) !important; }

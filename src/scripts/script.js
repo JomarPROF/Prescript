@@ -235,15 +235,18 @@ window.__prescriptFirestoreBridge = {
     await firebaseReadyPromise;
     if (!dbCloud || !Array.isArray(pathSegments) || pathSegments.length < 2) throw new Error('Firestore indisponível');
     const ref = doc(dbCloud, ...pathSegments);
-    try {
-      await updateDoc(ref, partialFields);
-    } catch (err) {
-      if ((err?.code === 'not-found' || /No document to update/i.test(String(err?.message || ''))) && createPayloadIfMissing) {
-        await setDoc(ref, createPayloadIfMissing);
+    if (createPayloadIfMissing) {
+      // Verifica existência via getDoc antes de updateDoc/setDoc para evitar erro permission-denied
+      // quando as firestore.rules consultam resource.data em allow update (ex.: LMEs).
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        await updateDoc(ref, partialFields);
       } else {
-        throw err;
+        await setDoc(ref, createPayloadIfMissing);
       }
+      return ref.id;
     }
+    await updateDoc(ref, partialFields);
     return ref.id;
   },
   async queryDocs(pathSegments, constraints = []) {
@@ -919,8 +922,13 @@ const App = {
                 return { ok: true, mode: 'cloud' };
             }
 
-            // Senha criptografada validada, porém conta de serviço ainda não configurada na Vercel: libera perfis locais
-            return { ok: true, mode: 'local_verified', cloudConfigured: false };
+            // Senha criptografada validada, porém conta de serviço ainda não configurada na Vercel: informa claramente sem ocultar modo local
+            return {
+                ok: true,
+                mode: 'local_verified',
+                cloudConfigured: false,
+                cloudReason: data?.cloudReason || 'missing_service_account'
+            };
         } catch (err) {
             const code = String(err?.code || '');
             if (code.startsWith('auth/')) {
@@ -969,6 +977,7 @@ const App = {
                     </button>
                 </div>
                 ${migrateHint}
+                <div class="usl-cloud-warn hidden" id="usl-cloud-warn" role="alert" aria-live="polite"></div>
                 <form id="usl-form" class="usl-form" novalidate>
                     <label class="usl-field">
                         <span class="usl-label">Senha de acesso</span>
@@ -1015,6 +1024,41 @@ const App = {
         const eyeBtn = overlay.querySelector('#usl-toggle-vis');
         const errEl = overlay.querySelector('#usl-error');
         const submitBtn = overlay.querySelector('#usl-submit-btn');
+        const cloudWarnEl = overlay.querySelector('#usl-cloud-warn');
+
+        const renderLocalVerifiedWarning = (cloudReason) => {
+            if (!cloudWarnEl) return;
+            const detailMsg = cloudReason === 'invalid_service_account'
+                ? 'A variável <code>FIREBASE_SERVICE_ACCOUNT_JSON</code> cadastrada na Vercel está com formato inválido. Revise o JSON da conta de serviço e faça redeploy.'
+                : (cloudReason === 'admin_init_error'
+                    ? 'O servidor não conseguiu inicializar a credencial do Firebase Admin na Vercel. Verifique a chave privada da conta de serviço.'
+                    : 'A senha institucional foi aceita, mas falta cadastrar a variável <code>FIREBASE_SERVICE_ACCOUNT_JSON</code> na Vercel para ativar o banco na nuvem entre computadores.');
+            cloudWarnEl.innerHTML = `
+                <div class="usl-warn-title">Sincronização entre PCs indisponível no servidor</div>
+                <p class="usl-warn-text">${detailMsg} Se você continuar agora, as receitas ficarão salvas <strong>apenas neste PC</strong>.</p>
+                <div class="usl-warn-actions">
+                    <button type="button" class="usl-warn-btn-primary" id="usl-warn-google">Entrar com conta Google (nuvem)</button>
+                    <button type="button" class="usl-warn-btn-secondary" id="usl-warn-local">Entrar apenas neste PC (sem sincronizar)</button>
+                </div>
+            `;
+            cloudWarnEl.classList.remove('hidden');
+            if (form) form.classList.add('hidden');
+            cloudWarnEl.querySelector('#usl-warn-google')?.addEventListener('click', (e) => {
+                closeModal();
+                this.loginWithGoogle(e);
+            });
+            cloudWarnEl.querySelector('#usl-warn-local')?.addEventListener('click', (e) => {
+                closeModal();
+                if (!fromWorkspace) {
+                    this.openLocalProfiles({ __forceOfflineLocal: true, currentTarget: e.currentTarget });
+                }
+                this.showNotification(
+                    'Sessão iniciada em Modo Local (apenas neste PC). Configure FIREBASE_SERVICE_ACCOUNT_JSON na Vercel para sincronizar entre PCs.',
+                    'warning',
+                    { duration: 6500 }
+                );
+            });
+        };
 
         eyeBtn?.addEventListener('click', () => {
             if (!passEl) return;
@@ -1041,17 +1085,15 @@ const App = {
             const res = await this.loginWithUnitPasscode(passVal);
             if (passEl) passEl.value = '';
             if (res && res.ok) {
-                closeModal();
                 if (res.mode === 'local_verified') {
-                    if (!fromWorkspace) {
-                        this.openLocalProfiles({ __forceOfflineLocal: true });
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.classList.remove('is-loading');
                     }
-                    this.showNotification(
-                        'Senha validada! Para sincronizar entre vários PCs, adicione FIREBASE_SERVICE_ACCOUNT_JSON nas variáveis da Vercel.',
-                        'warning',
-                        { duration: 7000 }
-                    );
+                    renderLocalVerifiedWarning(res.cloudReason);
+                    return;
                 }
+                closeModal();
                 return;
             }
             if (submitBtn) {

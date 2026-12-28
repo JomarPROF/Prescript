@@ -22,13 +22,15 @@
   const listeners = new Map();
   let syncEpoch = 0;
   let activeContext = null; // { uid, unitId, nomeProfissional, crm, role }
-  let connectionState = 'local'; // 'local' | 'synced' | 'syncing' | 'offline'
+  let connectionState = 'local'; // 'local' | 'synced' | 'syncing' | 'offline' | 'error'
+  let lastSyncError = null; // { code, scopeKey, hint }
   let pendingWrites = 0;
   let draftDebounceTimer = null;
   let suppressDraftPush = false;
   let lastAppliedRemoteDraftSig = '';
   let offlineToastCooldownAt = 0;
   let onlineToastCooldownAt = 0;
+  let syncErrorToastCooldownAt = 0;
 
   // Caches exclusivamente em memória RAM (zerados imediatamente no secureLogout / unsubscribeAll)
   const mem = {
@@ -146,6 +148,12 @@
         '<span class="scsp-dot" aria-hidden="true"></span>' +
         '<span class="scsp-label">Modo local</span>';
       pill.addEventListener('click', (ev) => {
+        if (connectionState === 'error' && lastSyncError) {
+          if (global.App && typeof global.App.showNotification === 'function') {
+            global.App.showNotification(lastSyncError.hint, 'error', { title: 'Sincronização bloqueada', duration: 7500 });
+          }
+          return;
+        }
         if (connectionState !== 'local' || isCloudActive()) return;
         if (global.App && typeof global.App.openUnitCloudLoginModal === 'function') {
           global.App.openUnitCloudLoginModal({ fromWorkspace: true });
@@ -183,17 +191,21 @@
       },
       syncing: { label: 'Sincronizando…', tip: 'Sincronizando alterações com a nuvem…' },
       offline: { label: 'Sem conexão', tip: 'Sem conexão com a nuvem — salvamento pausado' },
+      error: {
+        label: 'Erro na nuvem',
+        tip: lastSyncError?.hint || 'Falha na leitura do Firestore. Clique para ver detalhes.'
+      },
       local: localMeta
     }[state] || localMeta;
 
     if (pill) {
-      const cssClass = state === 'offline' ? 'is-disconnected' : `is-${state}`;
+      const cssClass = (state === 'offline' || state === 'error') ? 'is-disconnected' : `is-${state}`;
       pill.classList.remove('is-synced', 'is-syncing', 'is-disconnected', 'is-local');
       pill.classList.add(cssClass);
       pill.setAttribute('data-sync-state', state);
       pill.setAttribute('title', meta.tip);
       pill.setAttribute('aria-label', meta.tip);
-      pill.style.cursor = state === 'local' ? 'pointer' : '';
+      pill.style.cursor = (state === 'local' || state === 'error') ? 'pointer' : '';
       const lbl = pill.querySelector('.scsp-label');
       if (lbl) lbl.textContent = meta.label;
     }
@@ -202,7 +214,11 @@
     const prontDot = document.getElementById('pront-sync-status-badge');
     if (prontDot) {
       prontDot.setAttribute('data-sync-state', state);
-      prontDot.textContent = state === 'offline' ? 'Sem conexão' : (state === 'synced' ? 'Online · Nuvem' : (state === 'syncing' ? 'Sincronizando…' : 'Offline'));
+      prontDot.textContent = state === 'offline'
+        ? 'Sem conexão'
+        : (state === 'error'
+          ? 'Erro na nuvem'
+          : (state === 'synced' ? 'Online · Nuvem' : (state === 'syncing' ? 'Sincronizando…' : 'Offline')));
     }
 
     try {
@@ -230,7 +246,11 @@
       setConnectionState('local');
       return;
     }
-    setConnectionState(pendingWrites > 0 ? 'syncing' : 'synced');
+    if (pendingWrites > 0) {
+      setConnectionState('syncing');
+      return;
+    }
+    setConnectionState(lastSyncError ? 'error' : 'synced');
   }
 
   function notifyOfflineBlocked(customReason) {
@@ -377,6 +397,7 @@
     }
     listeners.clear();
     pendingWrites = 0;
+    lastSyncError = null;
     activeContext = null;
     clearMemoryCaches();
     recomputeConnectionState();
@@ -389,6 +410,22 @@
       return;
     }
     console.warn(`[RealtimeSync:${scopeKey}]`, code || 'listener_error');
+
+    const isCriticalScope = scopeKey === 'pacientes' || scopeKey === 'prescricoes';
+    if (code === 'permission-denied' || code === 'failed-precondition') {
+      const hint = code === 'permission-denied'
+        ? 'Permissão negada no Firestore ao ler os dados da unidade. Publique o arquivo firestore.rules atualizado no Firebase Console.'
+        : 'Consulta bloqueada pelo Firestore (pré-condição/índice). Recarregue a página para aplicar a atualização.';
+      if (isCriticalScope || !lastSyncError) {
+        lastSyncError = { code, scopeKey, hint };
+        setConnectionState('error');
+      }
+      const now = Date.now();
+      if (now - syncErrorToastCooldownAt > 10000 && global.App && typeof global.App.showNotification === 'function') {
+        syncErrorToastCooldownAt = now;
+        global.App.showNotification(hint, 'error', { title: 'Sincronização bloqueada', duration: 7500 });
+      }
+    }
   }
 
   /* ========================================================================
@@ -572,16 +609,20 @@
     recomputeConnectionState();
 
     // A) ESCOPO INSTITUCIONAL — Pacientes ativos da unidade
+    // Consulta sem índice composto obrigatório (funciona imediatamente em qualquer projeto Firestore)
     registerListener('unit:pacientes', bridge.subscribeCollection(
       P.pacientes(unitId),
-      [
-        { type: 'where', field: 'status', op: '==', value: 'ativo' },
-        { type: 'orderBy', field: 'atualizadoEm', dir: 'desc' }
-      ],
+      [],
       (snap) => {
-        if (!snap.metadata.fromCache) recomputeConnectionState();
+        if (!snap.metadata.fromCache) {
+          if (lastSyncError && lastSyncError.scopeKey === 'pacientes') lastSyncError = null;
+          recomputeConnectionState();
+        }
         mem.patientsById.clear();
-        snap.docs.forEach((d) => mem.patientsById.set(d.id, { id: d.id, ...d.data }));
+        snap.docs.forEach((d) => {
+          if (!d.data || d.data.status === 'arquivado') return;
+          mem.patientsById.set(d.id, { id: d.id, ...d.data });
+        });
         rebuildAppDbFromCloud();
         try {
           global.dispatchEvent(new CustomEvent('prescript:sync-patients', {
@@ -592,41 +633,51 @@
       (err) => handleSnapshotError('pacientes', err)
     ));
 
-    // B) ESCOPO INSTITUCIONAL — Prescrições recentes da unidade (visão geral em tempo real)
+    // B) ESCOPO INSTITUCIONAL — Prescrições recentes da unidade (índice automático de campo único em criadoEm)
     registerListener('unit:prescricoes', bridge.subscribeCollection(
       P.prescricoes(unitId),
       [
-        { type: 'where', field: 'status', op: '==', value: 'ativa' },
         { type: 'orderBy', field: 'criadoEm', dir: 'desc' },
-        { type: 'limit', value: 120 }
+        { type: 'limit', value: 150 }
       ],
       (snap) => {
-        if (!snap.metadata.fromCache) recomputeConnectionState();
+        if (!snap.metadata.fromCache) {
+          if (lastSyncError && (lastSyncError.scopeKey === 'prescricoes' || lastSyncError.scopeKey === 'pacientes')) {
+            lastSyncError = null;
+          }
+          recomputeConnectionState();
+        }
         mem.unitPrescriptionsById.clear();
-        snap.docs.forEach((d) => mem.unitPrescriptionsById.set(d.id, { id: d.id, ...d.data }));
+        snap.docs.forEach((d) => {
+          const st = String(d.data?.status || '').toLowerCase();
+          if (st === 'arquivado' || st === 'arquivada' || st === 'cancelado' || st === 'cancelada') return;
+          mem.unitPrescriptionsById.set(d.id, { id: d.id, ...d.data });
+        });
         mergePrescriptionsCache();
         rebuildAppDbFromCloud();
         try {
           global.dispatchEvent(new CustomEvent('prescript:sync-prescriptions', {
-            detail: { count: snap.docs.length }
+            detail: { count: mem.unitPrescriptionsById.size }
           }));
         } catch {}
       },
       (err) => handleSnapshotError('prescricoes', err)
     ));
 
-    // C) ESCOPO INSTITUCIONAL — LMEs (Alto-Custo) da unidade
+    // C) ESCOPO INSTITUCIONAL — LMEs (Alto-Custo) da unidade (índice automático de campo único em atualizadoEm)
     registerListener('unit:lmes', bridge.subscribeCollection(
       P.lmes(unitId),
       [
-        { type: 'where', field: 'status', op: '==', value: 'ativo' },
         { type: 'orderBy', field: 'atualizadoEm', dir: 'desc' },
-        { type: 'limit', value: 60 }
+        { type: 'limit', value: 80 }
       ],
       (snap) => {
         if (!snap.metadata.fromCache) recomputeConnectionState();
         mem.lmesById.clear();
-        snap.docs.forEach((d) => mem.lmesById.set(d.id, { id: d.id, ...d.data }));
+        snap.docs.forEach((d) => {
+          if (d.data?.status === 'arquivado') return;
+          mem.lmesById.set(d.id, { id: d.id, ...d.data });
+        });
         try {
           global.dispatchEvent(new CustomEvent('prescript:sync-lmes', {
             detail: { lmes: Array.from(mem.lmesById.values()) }
@@ -636,18 +687,19 @@
       (err) => handleSnapshotError('lmes', err)
     ));
 
-    // D) ESCOPO INSTITUCIONAL — Agenda / Retornos da unidade
+    // D) ESCOPO INSTITUCIONAL — Agenda / Retornos da unidade (índice automático de campo único em atualizadoEm)
     registerListener('unit:agenda', bridge.subscribeCollection(
       P.agenda(unitId),
       [
-        { type: 'where', field: 'arquivado', op: '==', value: false },
-        { type: 'orderBy', field: 'atualizadoEm', dir: 'desc' }
+        { type: 'orderBy', field: 'atualizadoEm', dir: 'desc' },
+        { type: 'limit', value: 250 }
       ],
       (snap) => {
         if (!snap.metadata.fromCache) recomputeConnectionState();
         mem.agendaById.clear();
         const events = [];
         snap.docs.forEach((d) => {
+          if (d.data?.arquivado === true || d.data?.status === 'arquivado') return;
           const item = { id: d.id, ...d.data };
           mem.agendaById.set(d.id, item);
           events.push(item);
@@ -662,22 +714,21 @@
       (err) => handleSnapshotError('agenda', err)
     ));
 
-    // E) ESCOPO INSTITUCIONAL — Residências Terapêuticas da unidade
+    // E) ESCOPO INSTITUCIONAL — Residências Terapêuticas da unidade (sem índice composto)
     registerListener('unit:residencias', bridge.subscribeCollection(
       P.residencias(unitId),
-      [
-        { type: 'where', field: 'status', op: '==', value: 'ativo' },
-        { type: 'orderBy', field: 'atualizadoEm', dir: 'desc' }
-      ],
+      [],
       (snap) => {
         if (!snap.metadata.fromCache) recomputeConnectionState();
         mem.residenciasById.clear();
         const list = [];
         snap.docs.forEach((d) => {
+          if (d.data?.status === 'arquivado') return;
           const item = { id: d.id, ...d.data };
           mem.residenciasById.set(d.id, item);
           list.push(item);
         });
+        list.sort((a, b) => tsToMillis(b.atualizadoEm) - tsToMillis(a.atualizadoEm));
         try {
           if (global.PrescriptRT && typeof global.PrescriptRT.applyRemoteStore === 'function') {
             global.PrescriptRT.applyRemoteStore(list);
@@ -688,42 +739,45 @@
       (err) => handleSnapshotError('residencias', err)
     ));
 
-    // F) ESCOPO INSTITUCIONAL — Medicamentos customizados da unidade
+    // F) ESCOPO INSTITUCIONAL — Medicamentos customizados da unidade (sem índice composto)
     registerListener('unit:medicamentos_custom', bridge.subscribeCollection(
       P.medicamentosCustom(unitId),
-      [
-        { type: 'where', field: 'status', op: '==', value: 'ativo' },
-        { type: 'orderBy', field: 'nome', dir: 'asc' }
-      ],
+      [],
       (snap) => {
         if (!snap.metadata.fromCache) recomputeConnectionState();
         mem.unitCustomMedsById.clear();
-        snap.docs.forEach((d) => mem.unitCustomMedsById.set(d.id, { id: d.id, ...d.data }));
+        const sorted = [];
+        snap.docs.forEach((d) => {
+          if (d.data?.status === 'arquivado') return;
+          const item = { id: d.id, ...d.data };
+          mem.unitCustomMedsById.set(d.id, item);
+          sorted.push(item);
+        });
+        sorted.sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'));
         try {
           global.dispatchEvent(new CustomEvent('prescript:sync-unit-meds', {
-            detail: { meds: Array.from(mem.unitCustomMedsById.values()) }
+            detail: { meds: sorted }
           }));
         } catch {}
       },
       (err) => handleSnapshotError('medicamentos_custom', err)
     ));
 
-    // G) ESCOPO INDIVIDUAL DO MÉDICO — Minhas medicações (isoladas por UID!)
+    // G) ESCOPO INDIVIDUAL DO MÉDICO — Minhas medicações (isoladas por UID, sem índice composto)
     registerListener('user:minhas_medicacoes', bridge.subscribeCollection(
       P.minhasMedicacoes(uid),
-      [
-        { type: 'where', field: 'status', op: '==', value: 'ativo' },
-        { type: 'orderBy', field: 'atualizadoEm', dir: 'desc' }
-      ],
+      [],
       (snap) => {
         if (!snap.metadata.fromCache) recomputeConnectionState();
         mem.myMedsById.clear();
         const meds = [];
         snap.docs.forEach((d) => {
+          if (d.data?.status === 'arquivado') return;
           const item = { id: d.id, ...d.data };
           mem.myMedsById.set(d.id, item);
           meds.push(item);
         });
+        meds.sort((a, b) => tsToMillis(b.atualizadoEm) - tsToMillis(a.atualizadoEm));
         try {
           const studio = global.PrescriptCustomMeds || global.CustomMedsStudio;
           if (studio && typeof studio.applyRemoteItems === 'function') {
@@ -771,14 +825,15 @@
 
     const pacienteId = resolvePatientIdByIdOrName(pacienteIdOrName);
     if (!pacienteId) return;
-    const pageSize = Math.max(10, Math.min(100, Number(options.pageSize) || DEFAULT_HISTORY_LIMIT));
+    const pageSize = Math.max(10, Math.min(120, Number(options.pageSize) || DEFAULT_HISTORY_LIMIT));
+    const fetchLimit = Math.max(pageSize, 120);
 
+    // Consulta por igualdade em campo único (pacienteId) — zero índice composto obrigatório
     registerListener('patient:prescricoes_detail', bridge.subscribeCollection(
       P.prescricoes(activeContext.unitId),
       [
         { type: 'where', field: 'pacienteId', op: '==', value: pacienteId },
-        { type: 'orderBy', field: 'criadoEm', dir: 'desc' },
-        { type: 'limit', value: pageSize }
+        { type: 'limit', value: fetchLimit }
       ],
       (snap) => {
         const items = snap.docs
@@ -786,17 +841,20 @@
           .filter((r) => {
             const st = String(r.status || '').toLowerCase();
             return st !== 'arquivado' && st !== 'arquivada' && st !== 'cancelado' && st !== 'cancelada';
-          });
+          })
+          .sort((a, b) => tsToMillis(b.criadoEm) - tsToMillis(a.criadoEm));
         const prevMeta = mem.patientStreamMeta.get(pacienteId);
         const extraOlder = prevMeta && Array.isArray(prevMeta.olderItems) ? prevMeta.olderItems : [];
         const seen = new Set(items.map((x) => x.id));
-        const merged = [...items, ...extraOlder.filter((x) => !seen.has(x.id))];
+        const merged = [...items, ...extraOlder.filter((x) => !seen.has(x.id))]
+          .sort((a, b) => tsToMillis(b.criadoEm) - tsToMillis(a.criadoEm));
 
         mem.patientStreamMeta.set(pacienteId, {
           items: merged,
           olderItems: extraOlder,
           lastDoc: prevMeta?.olderLastDoc || snap.lastDoc,
-          hasMore: snap.docs.length >= pageSize || Boolean(prevMeta?.hasMoreOlder),
+          hasMore: snap.docs.length >= fetchLimit && !prevMeta?.loadedAll,
+          loadedAll: Boolean(prevMeta?.loadedAll),
           loadingMore: false
         });
 
@@ -814,7 +872,7 @@
     ));
   }
 
-  async function loadMorePatientPrescriptions(pacienteIdOrName, pageSize = DEFAULT_HISTORY_LIMIT) {
+  async function loadMorePatientPrescriptions(pacienteIdOrName) {
     const bridge = getBridge();
     const P = getPaths();
     if (!isCloudActive() || !bridge || !P) return { ok: false, items: [], hasMore: false };
@@ -823,17 +881,14 @@
     if (!pacienteId) return { ok: false, items: [], hasMore: false };
 
     const meta = mem.patientStreamMeta.get(pacienteId);
-    if (!meta || !meta.lastDoc || meta.loadingMore) {
+    if (!meta || meta.loadedAll || meta.loadingMore) {
       return { ok: true, items: meta?.items || [], hasMore: Boolean(meta?.hasMore) };
     }
     meta.loadingMore = true;
 
     const res = await trackCloudWrite(async () => {
       return bridge.queryDocs(P.prescricoes(activeContext.unitId), [
-        { type: 'where', field: 'pacienteId', op: '==', value: pacienteId },
-        { type: 'orderBy', field: 'criadoEm', dir: 'desc' },
-        { type: 'startAfter', cursor: meta.lastDoc },
-        { type: 'limit', value: pageSize }
+        { type: 'where', field: 'pacienteId', op: '==', value: pacienteId }
       ]);
     }, 'Sem conexão para carregar prescrições mais antigas.');
 
@@ -845,21 +900,19 @@
       .filter((r) => {
         const st = String(r.status || '').toLowerCase();
         return st !== 'arquivado' && st !== 'arquivada' && st !== 'cancelado' && st !== 'cancelada';
-      });
+      })
+      .sort((a, b) => tsToMillis(b.criadoEm) - tsToMillis(a.criadoEm));
     const seen = new Set(meta.items.map((x) => x.id));
     const newlyAdded = moreItems.filter((x) => !seen.has(x.id));
     meta.olderItems = [...(meta.olderItems || []), ...newlyAdded];
-    meta.items = [...meta.items, ...newlyAdded];
-    if (res.value?.lastDoc) {
-      meta.olderLastDoc = res.value.lastDoc;
-      meta.lastDoc = res.value.lastDoc;
-    }
-    meta.hasMoreOlder = (res.value?.docs || []).length >= pageSize;
-    meta.hasMore = meta.hasMoreOlder;
+    meta.items = [...meta.items, ...newlyAdded].sort((a, b) => tsToMillis(b.criadoEm) - tsToMillis(a.criadoEm));
+    meta.loadedAll = true;
+    meta.hasMoreOlder = false;
+    meta.hasMore = false;
 
     mergePrescriptionsCache();
     rebuildAppDbFromCloud();
-    return { ok: true, items: meta.items, hasMore: meta.hasMore };
+    return { ok: true, items: meta.items, hasMore: false };
   }
 
   /* ========================================================================
@@ -1027,6 +1080,28 @@
         atualizadoEm: ts
       };
       await bridge.createDoc(P.prescricaoDoc(actor.unitId, prescricaoId), docData);
+
+      // Reflexo imediato em RAM no terminal emissor (os outros PCs recebem em tempo real via onSnapshot)
+      if (pacienteNome && pacienteId) {
+        const prevPat = mem.patientsById.get(pacienteId) || {};
+        mem.patientsById.set(pacienteId, {
+          ...prevPat,
+          id: pacienteId,
+          nome: pacienteNome,
+          unitId: actor.unitId,
+          status: 'ativo',
+          ...(payload.prontuario ? { prontuario: String(payload.prontuario).trim() } : {}),
+          ...(payload.cns ? { cns: String(payload.cns).trim() } : {})
+        });
+      }
+      mem.unitPrescriptionsById.set(prescricaoId, {
+        ...docData,
+        criadoEm: new Date().toISOString(),
+        atualizadoEm: new Date().toISOString()
+      });
+      mergePrescriptionsCache();
+      rebuildAppDbFromCloud();
+
       await global.PrescriptAudit?.log?.('gerou_receita', {
         entidade: 'prescricao',
         entidadeId: prescricaoId,
@@ -1646,6 +1721,7 @@
     isCloudActive,
     isNetworkOnline,
     getConnectionState: () => connectionState,
+    getLastSyncError: () => (lastSyncError ? { ...lastSyncError } : null),
     getActiveContext: () => (activeContext ? { ...activeContext } : null),
     getActiveListenerKeys: () => Array.from(listeners.keys()),
     getPatients: () => Array.from(mem.patientsById.values()),

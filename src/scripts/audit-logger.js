@@ -330,7 +330,10 @@
         console.warn('[PrescriptSecurity] Falha na verificação RBAC:', code || err?.message);
         if (!isLocalDev || code === 'permission-denied') {
           this.currentUserDoc = null;
-          this.showPendingApprovalScreen({ nomeCompleto: firebaseUser.displayName || 'Profissional' });
+          this.showPendingApprovalScreen({
+            nomeCompleto: firebaseUser.displayName || 'Profissional',
+            permissionDenied: code === 'permission-denied'
+          });
           return { allowed: false, pending: true, userDoc: null };
         }
         return { allowed: true, pending: false, userDoc: this.currentUserDoc };
@@ -349,16 +352,22 @@
         document.body.appendChild(el);
       }
       const name = userDoc?.nomeCompleto || 'Profissional';
+      const isPermDenied = Boolean(userDoc?.permissionDenied);
+      const title = isPermDenied
+        ? 'Regras de segurança do Firestore pendentes'
+        : 'Acesso pendente de aprovação pela coordenação';
+      const lead = isPermDenied
+        ? `A conta foi autenticada, mas o Cloud Firestore recusou a leitura do perfil (<code>permission-denied</code>).`
+        : `Olá, <strong>${escapeHtml(name)}</strong>. Sua conta foi identificada, mas ainda não está marcada como ativa para operação clínica nesta unidade (CAPS III).`;
+      const sub = isPermDenied
+        ? `Publique o arquivo <code>firestore.rules</code> atualizado do repositório no Firebase Console (Firestore Database → Regras) e tente entrar novamente.`
+        : `Solicite à coordenação da unidade a liberação do seu perfil (<code>ativo: true</code> e vínculo institucional) para acessar o Prescript.`;
       el.innerHTML = `
         <div class="lgpd-modal-card lgpd-pending-card">
           <div class="lgpd-modal-badge is-warn">Acesso institucional restrito</div>
-          <h2 class="lgpd-modal-title" id="lgpd-pending-title">Acesso pendente de aprovação pela coordenação</h2>
-          <p class="lgpd-modal-lead">
-            Olá, <strong>${escapeHtml(name)}</strong>. Sua conta foi identificada, mas ainda não está marcada como ativa para operação clínica nesta unidade (CAPS III).
-          </p>
-          <p class="lgpd-modal-sub">
-            Solicite à coordenação da unidade a liberação do seu perfil (<code>ativo: true</code> e vínculo institucional) para acessar o Prescript.
-          </p>
+          <h2 class="lgpd-modal-title" id="lgpd-pending-title">${title}</h2>
+          <p class="lgpd-modal-lead">${lead}</p>
+          <p class="lgpd-modal-sub">${sub}</p>
           <div class="lgpd-modal-actions">
             <button type="button" class="lgpd-btn-primary" id="lgpd-pending-logout-btn">Sair com segurança</button>
           </div>
