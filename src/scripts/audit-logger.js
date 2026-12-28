@@ -32,6 +32,7 @@
     'cerebrum_print_hub_enabled',
     'cerebrum_active_unit_id',
     'cerebrum_global_units_db',
+    'prescript_unit_login_email',
     DPO_CONFIG_KEY
   ]);
 
@@ -78,8 +79,9 @@
     const unitObj = App?.UnitsDB?.getActiveUnit?.() || null;
 
     const uid = App?.userUID || rbac?.uid || (prof ? `local_${normalizeKey(prof.crm || prof.name || 'prof')}` : 'anonimo');
-    const nomeProfissional = rbac?.nomeCompleto || prof?.name || (App?.isAnonymous ? 'Modo Temporário' : 'Profissional');
-    const crm = rbac?.crm || prof?.crm || '';
+    const selectedName = (prof?.name && !/^profissional\s+caps\s+iii$/i.test(String(prof.name).trim())) ? String(prof.name).trim() : '';
+    const nomeProfissional = selectedName || rbac?.nomeCompleto || (App?.isAnonymous ? 'Modo Temporário' : 'Profissional');
+    const crm = (prof?.crm && String(prof.crm).trim()) || rbac?.crm || '';
     const unitId = rbac?.unitId || unitObj?.id || 'unit_caps3_joao_carlos';
     const role = rbac?.role || 'medico';
 

@@ -305,3 +305,59 @@ test('Integração script.js: recarrega DB offline no executeLogin, carimba offl
   assert.match(scriptJs, /this\.db = safeJSONParse\('caps_pro_master_db', \{\}\)/);
   assert.match(scriptJs, /record\.offlineId\s*=\s*`rx_off_/);
 });
+
+test('Acesso da Unidade (Multi-PC): isola rascunho entre consultórios e atribui autoria ao médico selecionado', async () => {
+  const env = bootAuditAndSyncEnv({ cloudActive: true });
+  env.sandbox.PrescriptSecurity.currentUserDoc = {
+    uid: 'uid_caps3_shared',
+    nomeCompleto: 'Equipe CAPS III',
+    crm: '',
+    role: 'medico',
+    unitId: 'unit_caps3_joao_carlos',
+    ativo: true,
+    isUnitSharedAccount: true
+  };
+  env.sandbox.App.currentProfile = {
+    name: 'Gilberto Julien Cerqueira de Freitas',
+    crm: '39550',
+    role: 'medico'
+  };
+
+  const started = await env.sandbox.PrescriptRealtimeSync.start({
+    uid: 'uid_caps3_shared',
+    unitId: 'unit_caps3_joao_carlos',
+    nomeProfissional: 'Equipe CAPS III',
+    crm: '',
+    role: 'medico',
+    isSharedUnitSession: true
+  });
+  assert.equal(started, true);
+
+  // Não assina rascunho compartilhado entre PCs diferentes, mas assina todas as coleções da unidade
+  const keys = env.sandbox.PrescriptRealtimeSync.getActiveListenerKeys();
+  assert.ok(keys.includes('unit:pacientes'));
+  assert.ok(keys.includes('unit:prescricoes'));
+  assert.ok(keys.includes('unit:lmes'));
+  assert.ok(keys.includes('unit:agenda'));
+  assert.ok(!keys.includes('user:rascunho_atual'));
+
+  // Prescrição emitida carrega o nome e CRM do médico selecionado (Dr. Gilberto), não "Equipe CAPS III"
+  const res = await env.sandbox.PrescriptRealtimeSync.savePrescription({
+    pacienteNome: 'CARLOS EDUARDO',
+    itens: [{ med: 'RISPERIDONA 2 MG', poso: '1 cp à noite', usage: 'Uso contínuo' }]
+  });
+  assert.equal(res.ok, true);
+  const rxDoc = Array.from(env.createdDocs.values())[0];
+  assert.equal(rxDoc.medicoNome, 'Gilberto Julien Cerqueira de Freitas');
+  assert.equal(rxDoc.medicoCrm, '39550');
+  assert.equal(rxDoc.medicoUid, 'uid_caps3_shared');
+});
+
+test('Acesso Institucional da Unidade: signInWithEmailAndPassword, modal e endpoint firebase-config conectados', () => {
+  const scriptJs = read('src/scripts/script.js');
+  const fbApi = read('api/firebase-config.js');
+  assert.match(scriptJs, /signInWithEmailAndPassword/);
+  assert.match(scriptJs, /openUnitCloudLoginModal/);
+  assert.match(scriptJs, /loginWithUnitCredentials/);
+  assert.match(fbApi, /FIREBASE_UNIT_LOGIN_EMAIL/);
+});

@@ -41,7 +41,7 @@
    ========================================================================== */
 
 // T10.2: carregamento dinâmico dos módulos Firebase (garante modo offline 100% funcional mesmo sem acesso a gstatic.com)
-let initializeApp, getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence;
+let initializeApp, getAuth, signInWithPopup, signInWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence;
 let initializeFirestore, memoryLocalCache, doc, setDoc, getDoc, getDocs, updateDoc, addDoc, collection, query, where, orderBy, limit, startAfter, onSnapshot;
 let _serverTimestamp = () => new Date().toISOString();
 let _deleteField = () => undefined;
@@ -64,6 +64,9 @@ async function bootstrapFirebaseRuntime() {
     });
     if (!resp.ok) return false;
     const payload = await resp.json().catch(() => null);
+    if (payload && typeof payload.unitLoginEmail === 'string' && payload.unitLoginEmail.trim()) {
+      window.__prescriptUnitLoginEmail = payload.unitLoginEmail.trim();
+    }
     const cfg = payload && payload.configured && payload.firebaseConfig;
     if (!cfg || !cfg.apiKey || !cfg.projectId || !cfg.appId) return false;
 
@@ -73,7 +76,7 @@ async function bootstrapFirebaseRuntime() {
       import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js")
     ]);
     ({ initializeApp } = fbApp);
-    ({ getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence } = fbAuth);
+    ({ getAuth, signInWithPopup, signInWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence } = fbAuth);
     ({
       initializeFirestore,
       memoryLocalCache,
@@ -885,6 +888,179 @@ const App = {
             });
     },
 
+    async loginWithUnitCredentials(rawEmail, rawPassword) {
+        const email = String(rawEmail || '').trim();
+        const password = String(rawPassword || '');
+        if (!email || !password) {
+            return { ok: false, message: 'Informe o e-mail institucional e a senha da unidade.' };
+        }
+        const ready = await firebaseReadyPromise;
+        if (!ready || !auth || typeof signInWithEmailAndPassword !== 'function') {
+            return { ok: false, message: 'Firebase não configurado neste servidor. Verifique as variáveis FIREBASE_* na Vercel.' };
+        }
+        try {
+            await setPersistence(auth, browserSessionPersistence);
+            await signInWithEmailAndPassword(auth, email, password);
+            try { localStorage.setItem('prescript_unit_login_email', email); } catch (_) {}
+            return { ok: true };
+        } catch (err) {
+            const code = String(err?.code || '');
+            let msg = 'Não foi possível conectar com a senha informada.';
+            if (code === 'auth/wrong-password' || code === 'auth/invalid-credential' || code === 'auth/invalid-login-credentials') {
+                msg = 'E-mail ou senha da unidade incorretos.';
+            } else if (code === 'auth/user-not-found') {
+                msg = 'Conta institucional não encontrada. Crie este e-mail em Firebase Console → Authentication.';
+            } else if (code === 'auth/invalid-email') {
+                msg = 'Formato de e-mail institucional inválido.';
+            } else if (code === 'auth/operation-not-allowed') {
+                msg = 'Ative o provedor "E-mail/senha" em Firebase Console → Authentication → Sign-in method.';
+            } else if (code === 'auth/too-many-requests') {
+                msg = 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
+            } else if (code === 'auth/network-request-failed') {
+                msg = 'Sem conexão com a internet. Use a opção "Continuar apenas neste PC (offline)".';
+            }
+            return { ok: false, code, message: msg };
+        }
+    },
+
+    closeUnitCloudLoginModal() {
+        if (this._unitLoginOnEsc) {
+            document.removeEventListener('keydown', this._unitLoginOnEsc, true);
+            this._unitLoginOnEsc = null;
+        }
+        const ov = document.getElementById('unit-sync-login-modal');
+        if (ov) ov.remove();
+    },
+
+    openUnitCloudLoginModal(opts = {}) {
+        this.closeUnitCloudLoginModal();
+        const fromWorkspace = Boolean(opts && opts.fromWorkspace);
+        const savedEmail = (() => {
+            try { return localStorage.getItem('prescript_unit_login_email') || ''; } catch (_) { return ''; }
+        })();
+        const defaultEmail = String(window.__prescriptUnitLoginEmail || savedEmail || 'caps3@prescript.app').trim();
+        const escA = (v) => this.escapeHtml ? this.escapeHtml(v) : String(v ?? '');
+        const localCount = Number(window.PrescriptRealtimeSync?.countLocalOfflinePatients?.() || 0);
+        const migrateHint = localCount > 0
+            ? `<div class="usl-migrate-note">${localCount} paciente(s) salvos localmente serão enviados automaticamente para a nuvem ao conectar.</div>`
+            : '';
+
+        const overlay = document.createElement('div');
+        overlay.id = 'unit-sync-login-modal';
+        overlay.className = 'usl-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-labelledby', 'usl-title');
+        overlay.innerHTML = `
+            <div class="usl-card">
+                <div class="usl-head">
+                    <div class="usl-head-copy">
+                        <span class="usl-eyebrow">Banco sincronizado · Multi-PC</span>
+                        <h3 class="usl-title" id="usl-title">Acesso da Unidade</h3>
+                        <p class="usl-desc">Entre com a senha institucional para usar os perfis da equipe sincronizados em tempo real em todos os computadores.</p>
+                    </div>
+                    <button type="button" class="usl-close" id="usl-close-btn" aria-label="Fechar" title="Fechar (Esc)">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                    </button>
+                </div>
+                ${migrateHint}
+                <form id="usl-form" class="usl-form" novalidate>
+                    <label class="usl-field">
+                        <span class="usl-label">E-mail institucional da unidade</span>
+                        <input type="email" id="usl-email" class="usl-input" value="${escA(defaultEmail)}" placeholder="caps3@prescript.app" autocomplete="off" spellcheck="false" required>
+                    </label>
+                    <label class="usl-field">
+                        <span class="usl-label">Senha da unidade</span>
+                        <input type="password" id="usl-password" class="usl-input" placeholder="Digite a senha da unidade" autocomplete="off" data-lpignore="true" data-1p-ignore="true" required>
+                    </label>
+                    <div class="usl-error" id="usl-error" role="alert" aria-live="assertive"></div>
+                    <button type="submit" class="usl-submit-btn" id="usl-submit-btn">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+                        <span>Conectar equipe em tempo real</span>
+                    </button>
+                </form>
+                <div class="usl-footer">
+                    ${fromWorkspace
+                        ? `<button type="button" class="usl-link-btn" id="usl-google-alt">Ou entrar com conta Google pessoal</button>`
+                        : `<button type="button" class="usl-link-btn" id="usl-offline-fallback">Continuar apenas neste PC (sem nuvem)</button>`
+                    }
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(overlay);
+
+        const closeModal = () => this.closeUnitCloudLoginModal();
+        overlay.addEventListener('click', (ev) => {
+            if (ev.target === overlay) closeModal();
+        });
+        overlay.querySelector('#usl-close-btn')?.addEventListener('click', closeModal);
+
+        overlay.querySelector('#usl-offline-fallback')?.addEventListener('click', (ev) => {
+            closeModal();
+            this.openLocalProfiles({ __forceOfflineLocal: true, currentTarget: ev.currentTarget });
+        });
+
+        overlay.querySelector('#usl-google-alt')?.addEventListener('click', (ev) => {
+            closeModal();
+            this.loginWithGoogle(ev);
+        });
+
+        const form = overlay.querySelector('#usl-form');
+        const emailEl = overlay.querySelector('#usl-email');
+        const passEl = overlay.querySelector('#usl-password');
+        const errEl = overlay.querySelector('#usl-error');
+        const submitBtn = overlay.querySelector('#usl-submit-btn');
+
+        form?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            if (errEl) errEl.textContent = '';
+            const emailVal = emailEl ? emailEl.value.trim() : '';
+            const passVal = passEl ? passEl.value : '';
+            if (!emailVal || !passVal) {
+                if (errEl) errEl.textContent = 'Preencha o e-mail institucional e a senha da unidade.';
+                (emailVal ? passEl : emailEl)?.focus();
+                return;
+            }
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.classList.add('is-loading');
+            }
+            const res = await this.loginWithUnitCredentials(emailVal, passVal);
+            if (res && res.ok) {
+                if (passEl) passEl.value = '';
+                closeModal();
+                return;
+            }
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('is-loading');
+            }
+            if (errEl) errEl.textContent = res?.message || 'Falha ao autenticar na unidade.';
+            if (passEl) {
+                passEl.focus();
+                passEl.select();
+            }
+        });
+
+        const onEsc = (ev) => {
+            if (ev.key === 'Escape') {
+                ev.preventDefault();
+                ev.stopPropagation();
+                closeModal();
+            }
+        };
+        this._unitLoginOnEsc = onEsc;
+        document.addEventListener('keydown', onEsc, true);
+
+        setTimeout(() => {
+            try {
+                if (defaultEmail && passEl) passEl.focus();
+                else if (emailEl) emailEl.focus();
+            } catch (_) {}
+        }, 30);
+    },
+
     handleAuthChange(user) {
         const loginSec = document.getElementById('google-login-section');
         const profSec = document.getElementById('app-profiles-section');
@@ -892,7 +1068,14 @@ const App = {
         const isLocalDev = !!window.PrescriptSanitize?.isLocalDevHost?.();
         if (user) {
             const proceedAfterRbac = (userDoc) => {
+                const isSharedUnitSession = Boolean(
+                    userDoc?.isUnitSharedAccount === true ||
+                    (Array.isArray(user.providerData) && user.providerData.some((p) => p && p.providerId === 'password'))
+                );
                 this.userUID = user.uid;
+                this.googleUserEmail = user.email || '';
+                this.isSharedUnitSession = isSharedUnitSession;
+                this.closeUnitCloudLoginModal?.();
                 if(loginSec) loginSec.classList.add('hidden');
                 if(profSec) profSec.classList.remove('hidden');
 
@@ -929,7 +1112,8 @@ const App = {
                         unitId,
                         nomeProfissional: userDoc?.nomeCompleto || user.displayName || '',
                         crm: userDoc?.crm || '',
-                        role: userDoc?.role || 'equipe_apoio'
+                        role: userDoc?.role || 'equipe_apoio',
+                        isSharedUnitSession
                     })).then((started) => {
                         if (started && hasOfflinePatients && typeof window.PrescriptRealtimeSync.migrateOfflineHistoryToCloud === 'function') {
                             return window.PrescriptRealtimeSync.migrateOfflineHistoryToCloud(offlineDbSnapshot, {
@@ -966,6 +1150,8 @@ const App = {
             }
         } else {
             this.userUID = null;
+            this.googleUserEmail = '';
+            this.isSharedUnitSession = false;
             try { window.PrescriptRealtimeSync?.unsubscribeAll?.(); } catch (e) {}
             if(loginSec) loginSec.classList.remove('hidden');
             if(profSec) profSec.classList.add('hidden');
@@ -1040,10 +1226,14 @@ const App = {
             ]);
 
             const docSnap = await fetchWithTimeout;
+            const isShared = Boolean(this.isSharedUnitSession || userDoc?.isUnitSharedAccount);
             if (docSnap.exists()) {
                 const data = docSnap.data();
-                if (Array.isArray(data.profiles) && data.profiles.length > 0) {
+                if (Array.isArray(data.profiles) && !shouldSeedCuratedProfiles(data.profiles)) {
                     this.profiles = data.profiles;
+                } else if (isShared) {
+                    this.profiles = typeof getCuratedInitialProfiles === 'function' ? getCuratedInitialProfiles() : [];
+                    this.syncToCloud();
                 } else if (data.nomeCompleto || userDoc?.nomeCompleto || firebaseUser?.displayName) {
                     this.profiles = [{
                         name: data.nomeCompleto || userDoc?.nomeCompleto || firebaseUser?.displayName || 'Profissional',
@@ -1052,12 +1242,21 @@ const App = {
                         role: data.role || userDoc?.role || 'medico',
                         config: {}
                     }];
+                } else {
+                    this.profiles = typeof getCuratedInitialProfiles === 'function' ? getCuratedInitialProfiles() : [];
                 }
                 if (data.units) localStorage.setItem('cerebrum_global_units_db', JSON.stringify(data.units));
                 // NUNCA gravar caps_pro_master_db / caps_pro_scheduling no localStorage em modo nuvem!
-                this.showNotification("Sincronização em tempo real ativada para a unidade.", "success");
+                this.showNotification(
+                    isShared
+                        ? "Unidade conectada! Equipe e histórico sincronizados em tempo real."
+                        : "Sincronização em tempo real ativada para a unidade.",
+                    "success"
+                );
             } else {
-                if (userDoc?.nomeCompleto || firebaseUser?.displayName) {
+                if (isShared) {
+                    this.profiles = typeof getCuratedInitialProfiles === 'function' ? getCuratedInitialProfiles() : [];
+                } else if (userDoc?.nomeCompleto || firebaseUser?.displayName) {
                     this.profiles = [{
                         name: userDoc?.nomeCompleto || firebaseUser?.displayName || 'Profissional',
                         crm: userDoc?.crm || '',
@@ -1065,12 +1264,19 @@ const App = {
                         role: userDoc?.role || 'medico',
                         config: {}
                     }];
+                } else {
+                    this.profiles = typeof getCuratedInitialProfiles === 'function' ? getCuratedInitialProfiles() : [];
                 }
                 this.syncToCloud();
             }
             
             clearTimeout(emergencyTimeout);
             this.renderLogin();
+            // Se ainda estiver na tela de login, exibe diretamente o carrossel de perfis da equipe/usuário
+            const inWorkspace = document.body?.classList.contains('logged-in');
+            if (!inWorkspace && window.PrescriptCardTransition && typeof window.PrescriptCardTransition.showStateBDirect === 'function') {
+                window.PrescriptCardTransition.showStateBDirect();
+            }
         } catch(e) {
             console.error("Erro ao ler perfil da nuvem:", e?.code || 'load_error');
             clearTimeout(emergencyTimeout);
@@ -8399,15 +8605,21 @@ const PrescriptProfileCarousel = {
         });
 
         const isGoogleConnected = Boolean(App.userUID);
+        const isSharedUnitCloud = Boolean(App.userUID && App.isSharedUnitSession);
+        const cloudBadgeLabel = isSharedUnitCloud
+            ? 'Equipe sincronizada · Nuvem'
+            : (App.googleUserEmail ? (App.escapeHtml ? App.escapeHtml(App.googleUserEmail) : App.googleUserEmail) : 'Conta Google sincronizada');
         const googleBadgeHtml = isGoogleConnected ? `
-            <div class="google-cloud-account-pill morph-item-b" title="${App.escapeHtml ? App.escapeHtml(App.googleUserEmail || 'Conta Google conectada') : (App.googleUserEmail || 'Conta Google conectada')}">
+            <div class="google-cloud-account-pill morph-item-b" title="${App.escapeHtml ? App.escapeHtml(App.googleUserEmail || 'Sincronização em tempo real ativa') : (App.googleUserEmail || 'Sincronização em tempo real ativa')}">
                 <span class="google-cloud-dot" aria-hidden="true"></span>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
-                <span class="google-cloud-text">${App.googleUserEmail ? (App.escapeHtml ? App.escapeHtml(App.googleUserEmail) : App.googleUserEmail) : 'Conta Google sincronizada'}</span>
+                <span class="google-cloud-text">${cloudBadgeLabel}</span>
             </div>
         ` : '';
         const exitBtnAction = isGoogleConnected ? 'App.logout()' : 'App.closeLocalProfiles(event)';
-        const exitBtnLabel = isGoogleConnected ? 'Sair da conta Google' : 'Sair da conta local';
+        const exitBtnLabel = isSharedUnitCloud
+            ? 'Encerrar sessão da unidade'
+            : (isGoogleConnected ? 'Sair da conta Google' : 'Sair da conta local');
         const exitBtnTitle = isGoogleConnected ? 'Desconectar conta Google e voltar ao menu inicial' : 'Voltar ao menu inicial';
 
         if (profiles.length === 0) {
@@ -9932,6 +10144,11 @@ const PrescriptCardTransition = {
 window.PrescriptCardTransition = PrescriptCardTransition;
 
 App.openLocalProfiles = function(event) {
+    const forceOffline = Boolean(event && event.__forceOfflineLocal === true);
+    if (!forceOffline && !App.userUID && typeof App.openUnitCloudLoginModal === 'function') {
+        App.openUnitCloudLoginModal({ fromWorkspace: false });
+        return;
+    }
     if (shouldSeedCuratedProfiles(App.profiles)) {
         App.profiles = typeof getCuratedInitialProfiles === 'function' ? getCuratedInitialProfiles() : [];
     }

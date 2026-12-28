@@ -97,11 +97,14 @@
     const App = global.App;
     const rbac = global.PrescriptSecurity?.currentUserDoc || null;
     const prof = App?.currentProfile || null;
+    const selectedName = (prof?.name && !/^profissional\s+caps\s+iii$/i.test(String(prof.name).trim()))
+      ? String(prof.name).trim()
+      : '';
     return {
       uid: activeContext?.uid || App?.userUID || '',
       unitId: activeContext?.unitId || rbac?.unitId || App?.UnitsDB?.getActive?.() || 'unit_caps3_joao_carlos',
-      nome: rbac?.nomeCompleto || prof?.name || activeContext?.nomeProfissional || 'Profissional',
-      crm: rbac?.crm || prof?.crm || activeContext?.crm || '',
+      nome: selectedName || rbac?.nomeCompleto || activeContext?.nomeProfissional || 'Profissional',
+      crm: (prof?.crm && String(prof.crm).trim()) || rbac?.crm || activeContext?.crm || '',
       role: rbac?.role || activeContext?.role || 'medico'
     };
   }
@@ -144,7 +147,9 @@
         '<span class="scsp-label">Modo local</span>';
       pill.addEventListener('click', (ev) => {
         if (connectionState !== 'local' || isCloudActive()) return;
-        if (global.App && typeof global.App.loginWithGoogle === 'function') {
+        if (global.App && typeof global.App.openUnitCloudLoginModal === 'function') {
+          global.App.openUnitCloudLoginModal({ fromWorkspace: true });
+        } else if (global.App && typeof global.App.loginWithGoogle === 'function') {
           global.App.loginWithGoogle(ev);
         }
       });
@@ -162,14 +167,20 @@
     const localMeta = localCount > 0
       ? {
           label: `Local · ${localCount} pac.`,
-          tip: `${localCount} paciente(s) salvos no Modo Offline neste PC. Clique para entrar com o Google e sincronizar com outros computadores.`
+          tip: `${localCount} paciente(s) salvos apenas neste PC. Clique para conectar a unidade na nuvem e sincronizar entre todos os PCs.`
         }
       : {
           label: 'Modo local',
-          tip: 'Histórico salvo neste PC. Clique para entrar com o Google e sincronizar entre computadores.'
+          tip: 'Sessão apenas neste PC. Clique para conectar a unidade na nuvem em tempo real.'
         };
+    const isSharedUnit = Boolean(activeContext?.isSharedUnitSession);
     const meta = {
-      synced: { label: 'Nuvem sincronizada', tip: 'Nuvem sincronizada em tempo real' },
+      synced: {
+        label: 'Nuvem sincronizada',
+        tip: isSharedUnit
+          ? 'Equipe conectada em tempo real (múltiplos PCs sincronizados)'
+          : 'Nuvem sincronizada em tempo real'
+      },
       syncing: { label: 'Sincronizando…', tip: 'Sincronizando alterações com a nuvem…' },
       offline: { label: 'Sem conexão', tip: 'Sem conexão com a nuvem — salvamento pausado' },
       local: localMeta
@@ -554,7 +565,8 @@
       unitId,
       nomeProfissional: context?.nomeProfissional || rbac?.nomeCompleto || global.App?.currentProfile?.name || 'Profissional',
       crm: context?.crm || rbac?.crm || global.App?.currentProfile?.crm || '',
-      role: context?.role || rbac?.role || 'medico'
+      role: context?.role || rbac?.role || 'medico',
+      isSharedUnitSession: Boolean(context?.isSharedUnitSession || rbac?.isUnitSharedAccount)
     };
 
     recomputeConnectionState();
@@ -724,23 +736,27 @@
     ));
 
     // H) ESCOPO INDIVIDUAL DO MÉDICO — Rascunho em nuvem sem conflito de digitação
-    registerListener('user:rascunho_atual', bridge.subscribeDoc(
-      P.rascunhoPrescricaoAtual(uid),
-      (snap) => {
-        if (!snap.metadata.fromCache) recomputeConnectionState();
-        if (!snap.exists || !snap.data) return;
-        // NUNCA sobrescreve digitação ativa desta própria aba!
-        if (snap.metadata.hasPendingWrites) return;
-        if (snap.data.updatedBySession === clientSessionId) return;
+    // Em sessão compartilhada da unidade (múltiplos consultórios simultâneos), NÃO sincroniza rascunho ativo
+    // para que a digitação do médico no PC 1 jamais sobrescreva a tela aberta de outro colega no PC 2.
+    if (!activeContext.isSharedUnitSession) {
+      registerListener('user:rascunho_atual', bridge.subscribeDoc(
+        P.rascunhoPrescricaoAtual(uid),
+        (snap) => {
+          if (!snap.metadata.fromCache) recomputeConnectionState();
+          if (!snap.exists || !snap.data) return;
+          // NUNCA sobrescreve digitação ativa desta própria aba!
+          if (snap.metadata.hasPendingWrites) return;
+          if (snap.data.updatedBySession === clientSessionId) return;
 
-        mem.activeDraft = snap.data;
-        applyRemoteDraftToWorkspace(snap.data);
-        try {
-          global.dispatchEvent(new CustomEvent('prescript:sync-draft', { detail: { draft: snap.data } }));
-        } catch {}
-      },
-      (err) => handleSnapshotError('rascunho_atual', err)
-    ));
+          mem.activeDraft = snap.data;
+          applyRemoteDraftToWorkspace(snap.data);
+          try {
+            global.dispatchEvent(new CustomEvent('prescript:sync-draft', { detail: { draft: snap.data } }));
+          } catch {}
+        },
+        (err) => handleSnapshotError('rascunho_atual', err)
+      ));
+    }
 
     return true;
   }
@@ -1496,12 +1512,12 @@
 
   // ---- RASCUNHO ATIVO NA NUVEM (usuarios/{uid}/rascunhos/prescricao_atual) ----
   function scheduleDraftSave() {
-    if (!isCloudActive() || suppressDraftPush || !isNetworkOnline()) return;
+    if (!isCloudActive() || activeContext?.isSharedUnitSession || suppressDraftPush || !isNetworkOnline()) return;
     if (draftDebounceTimer) clearTimeout(draftDebounceTimer);
 
     draftDebounceTimer = setTimeout(async () => {
       draftDebounceTimer = null;
-      if (!isCloudActive() || suppressDraftPush || !isNetworkOnline()) return;
+      if (!isCloudActive() || activeContext?.isSharedUnitSession || suppressDraftPush || !isNetworkOnline()) return;
       const App = global.App;
       const bridge = getBridge();
       const P = getPaths();
@@ -1541,7 +1557,7 @@
       clearTimeout(draftDebounceTimer);
       draftDebounceTimer = null;
     }
-    if (!isCloudActive() || !isNetworkOnline()) return { ok: true };
+    if (!isCloudActive() || activeContext?.isSharedUnitSession || !isNetworkOnline()) return { ok: true };
     const bridge = getBridge();
     const P = getPaths();
     if (!bridge || !P) return { ok: false };
