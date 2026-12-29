@@ -27,7 +27,52 @@
     let pendingRaf = null;
     let frostAmount = 0; // 0 = vidro cristalino puro, 1 = vidro fosco suave em transição
     let frostRaf = null;
+    let revealFactor = 1; // 0 -> 1 rampa suave caso a lente hidrate com o card já visível (evita estalo seco)
+    let revealRaf = null;
     const MAX_FROST_BLUR = 11;
+
+    function syncDisplacementScales() {
+        const crystalFactor = (1 - frostAmount * 0.74) * revealFactor;
+        const refNow = currentRefraction * crystalFactor;
+        const chrNow = currentChromatic * (1 - frostAmount * 0.85) * revealFactor;
+        const dispR = document.getElementById('disp-r');
+        const dispG = document.getElementById('disp-g');
+        const dispB = document.getElementById('disp-b');
+        const dispLite = document.getElementById('disp-lite');
+        if (dispR) dispR.setAttribute('scale', (refNow + chrNow).toFixed(2));
+        if (dispG) dispG.setAttribute('scale', refNow.toFixed(2));
+        if (dispB) dispB.setAttribute('scale', Math.max(0, refNow - chrNow).toFixed(2));
+        if (dispLite) dispLite.setAttribute('scale', refNow.toFixed(2));
+    }
+
+    function animateRevealIn(durationMs = 380) {
+        if (revealRaf) {
+            cancelAnimationFrame(revealRaf);
+            revealRaf = null;
+        }
+        if (isReducedMotionLens() || durationMs <= 0) {
+            revealFactor = 1;
+            syncDisplacementScales();
+            return;
+        }
+        revealFactor = 0;
+        syncDisplacementScales();
+        const startTime = performance.now();
+        const step = (now) => {
+            const t = Math.min(1, (now - startTime) / durationMs);
+            // Ease-out cúbico orgânico: refração entra de forma contínua, sem estalo em 1 frame
+            revealFactor = 1 - Math.pow(1 - t, 3);
+            syncDisplacementScales();
+            if (t < 1) {
+                revealRaf = requestAnimationFrame(step);
+            } else {
+                revealRaf = null;
+                revealFactor = 1;
+                syncDisplacementScales();
+            }
+        };
+        revealRaf = requestAnimationFrame(step);
+    }
 
     function applyFrostVisuals(amount) {
         frostAmount = Math.max(0, Math.min(1, Number(amount) || 0));
@@ -39,17 +84,7 @@
         if (blurLite) blurLite.setAttribute('stdDeviation', stdStr);
 
         // Suaviza progressivamente a refração de borda durante o fosco e restaura cristalina ao assentar
-        const crystalFactor = 1 - frostAmount * 0.74;
-        const refNow = currentRefraction * crystalFactor;
-        const chrNow = currentChromatic * (1 - frostAmount * 0.85);
-        const dispR = document.getElementById('disp-r');
-        const dispG = document.getElementById('disp-g');
-        const dispB = document.getElementById('disp-b');
-        const dispLite = document.getElementById('disp-lite');
-        if (dispR) dispR.setAttribute('scale', (refNow + chrNow).toFixed(2));
-        if (dispG) dispG.setAttribute('scale', refNow.toFixed(2));
-        if (dispB) dispB.setAttribute('scale', Math.max(0, refNow - chrNow).toFixed(2));
-        if (dispLite) dispLite.setAttribute('scale', refNow.toFixed(2));
+        syncDisplacementScales();
 
         const card = document.getElementById(CARD_ID);
         if (card) {
@@ -196,9 +231,10 @@
 
     function updateOptics(card) {
         if (!card || isLoginHidden()) return;
-        const rect = card.getBoundingClientRect();
-        const w = Math.round(rect.width);
-        const h = Math.round(rect.height);
+        // Usa offsetWidth/offsetHeight (layout real, imune ao scale: 0.975 -> 1 do psCardArrive)
+        // evitando reconstrução tardia do mapa SDF e o estalo seco da refração após o pouso do card
+        const w = Math.round(card.offsetWidth || card.getBoundingClientRect().width);
+        const h = Math.round(card.offsetHeight || card.getBoundingClientRect().height);
         if (w < 16 || h < 16) return;
 
         const cs = window.getComputedStyle(card);
@@ -206,17 +242,7 @@
         const r = Math.round(Math.max(0, Math.min(parsedRadius, Math.min(w, h) / 2)));
         const bezel = Math.min(currentBezel, Math.floor(Math.min(w, h) / 2));
 
-        const dispR = document.getElementById('disp-r');
-        const dispG = document.getElementById('disp-g');
-        const dispB = document.getElementById('disp-b');
-        const dispLite = document.getElementById('disp-lite');
-        const crystalFactor = 1 - frostAmount * 0.72;
-        const refNow = currentRefraction * crystalFactor;
-        const chrNow = currentChromatic * (1 - frostAmount * 0.85);
-        if (dispR) dispR.setAttribute('scale', (refNow + chrNow).toFixed(2));
-        if (dispG) dispG.setAttribute('scale', refNow.toFixed(2));
-        if (dispB) dispB.setAttribute('scale', Math.max(0, refNow - chrNow).toFixed(2));
-        if (dispLite) dispLite.setAttribute('scale', refNow.toFixed(2));
+        syncDisplacementScales();
 
         const key = `${w}x${h}@${r}:${bezel}:${currentRefraction}:${currentChromatic}`;
         if (key === lastKey) return;
@@ -231,10 +257,27 @@
             return;
         }
 
+        const hadMapBefore = Boolean(
+            (lensMap && lensMap.getAttribute('href')) ||
+            (lensMapLite && lensMapLite.getAttribute('href'))
+        );
+        const cardAlreadyVisible = Boolean(
+            document.documentElement.getAttribute('data-boot') === 'ready' &&
+            parseFloat(cs.opacity || '1') > 0.08
+        );
+
         const dataUrl = buildLensDisplacementMap(w, h, r, bezel);
         if (!dataUrl) return;
 
         lastKey = key;
+        // Se o mapa SDF estiver nascendo com o card já visível (ex.: sair do Modo PC Fraco),
+        // inicia em scale=0 e rampa suavemente em 380ms para eliminar qualquer salto seco no comprimido
+        const shouldRamp = !hadMapBefore && cardAlreadyVisible;
+        if (shouldRamp) {
+            revealFactor = 0;
+            syncDisplacementScales();
+        }
+
         // Mantém width/height em 100% (preserveAspectRatio="none") para acompanhar o resize sem recorte nem salto
         if (lensMap) {
             lensMap.setAttribute('width', '100%');
@@ -249,6 +292,10 @@
 
         card.setAttribute('data-lens-ready', 'true');
         document.documentElement.classList.add('has-liquid-lens');
+
+        if (shouldRamp) {
+            requestAnimationFrame(() => animateRevealIn(380));
+        }
     }
 
     function scheduleUpdate(card) {
@@ -612,10 +659,10 @@
             document.documentElement.dataset.splashOpen === 'true';
 
         if (splashPlaying) {
-            // Não compete com o desenho caligráfico nem com o retorno da caneta (1650–2100ms):
-            // hidrata assim que data-boot="ready" (ou no fallback pós-abertura) com contexto CPU zero-stall
-            opticsTimer = setTimeout(hydrateOptics, 3100);
-            switchTimer = setTimeout(hydrateSwitch, 3250);
+            // Pré-hidrata o mapa SDF da lente ENQUANTO o card ainda está invisível (opacity: 0) sob a Splash:
+            // assim o card já surge com a refração pronta desde o 1º quadro visível, sem estalo seco no comprimido!
+            opticsTimer = setTimeout(hydrateOptics, 280);
+            switchTimer = setTimeout(hydrateSwitch, 420);
         } else {
             initLiquidGlassSwitch();
             updateOptics(card);
@@ -658,6 +705,10 @@
                 // T09.8: remove imediatamente filtros ópticos e classes de lente no login ao ativar Modo PC Fraco
                 document.documentElement.classList.remove('has-liquid-lens', 'has-switch-liquid-lens');
                 card.removeAttribute('data-lens-ready');
+                const lensMap = document.getElementById(FE_IMAGE_ID);
+                const lensMapLite = document.getElementById('liquid-lens-map-img-lite');
+                if (lensMap) lensMap.removeAttribute('href');
+                if (lensMapLite) lensMapLite.removeAttribute('href');
                 lastKey = '';
                 applyFrostVisuals(0);
             } else if (!isLoginHidden()) {
