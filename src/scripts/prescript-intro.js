@@ -49,7 +49,7 @@
             flightMs: 410,        // Transformação FLIP para o login (2565–2975 ms)
             returnFlightMs: 360,  // Transição suave no modo retorno
             revealTailMs: 215,    // Fechamento da cascata dos controles (~2975–3150 ms)
-            exitFadeMs: 400,
+            exitFadeMs: 480,
             refreshFadeMs: 230,
             skipFadeMs: 140,      // Resposta visual < 200 ms ao pular
             reducedFadeMs: 155,
@@ -1355,6 +1355,11 @@
         const drawStage = byId('ps-draw-stage');
         if (!logo || !title || !sigSource || !drawStage || !stage.animate) return null;
 
+        // Garante decodificação síncrona do logo real de destino antes do pouso (evita 1 frame em branco)
+        if (typeof logo.decode === 'function') {
+            logo.decode().catch(() => {});
+        }
+
         const targets = [
             { from: drawStage, to: logo, type: 'mark' },
             { from: sigSource, to: title, type: 'title' }
@@ -1502,13 +1507,19 @@
 
             if (progress >= 1 && !landed) {
                 landed = true;
-                // Fase 3: Encaixe atômico — revela elementos reais e remove clones no mesmo quadro (0 duplicação)
+                // Fase 3: Encaixe atômico — revela o logo real por baixo e só remove os clones após 2 frames pintados
+                // (elimina o frame em branco de ~25ms observado quando layer.remove() rodava no mesmo tick)
                 root.dataset.magicSwap = 'landed';
-                layer.remove();
                 openEyebrow();
                 openSubtitle();
                 openControls();
                 onLanded?.();
+                requestAnimationFrame(() => {
+                    if (stopped) return;
+                    requestAnimationFrame(() => {
+                        if (!stopped && layer.isConnected) layer.remove();
+                    });
+                });
                 // Aguarda conclusão visual da cascata dos botões antes de liberar cliques
                 tailTimer = setTimeout(() => {
                     if (!stopped) onAllRevealed?.();
@@ -1654,9 +1665,9 @@
 
             delete root.dataset.splashOpen;
             delete root.dataset.slowWait;
-            delete root.dataset.magicSwap;
             root.dataset.parallaxIntro = 'done';
             root.dataset.magicMove = 'done';
+            delete root.dataset.magicSwap;
             root.dataset.revealEyebrow = 'on';
             root.dataset.revealSubtitle = 'on';
             root.dataset.revealControls = 'on';

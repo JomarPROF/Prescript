@@ -199,15 +199,11 @@ html[data-slow-wait="true"] #boot .ps-splash-glow {
     transition: transform 65ms var(--ps-ease-camera);
 }
 
+/* Dissolução única e progressiva do overlay #boot (sem double-fade nos filhos nem curva íngreme que dá flash) */
 #boot.ps-splash.is-exiting {
     opacity: 0 !important;
     pointer-events: none !important;
-    transition: opacity var(--exit-time) var(--ps-ease-camera) !important;
-}
-
-#boot.ps-splash.is-exiting :is(.ps-splash-backdrop, .ps-splash-vignette, .ps-aurora-layer, .ps-pen-light-field) {
-    opacity: 0;
-    transition: opacity var(--exit-time) var(--ps-ease-camera);
+    transition: opacity var(--exit-time) cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
 .ps-splash-backdrop, .ps-aurora-layer, .ps-pen-light-field,
@@ -220,14 +216,9 @@ html[data-slow-wait="true"] #boot .ps-splash-glow {
    2. MOVIMENTO DE CÂMERA DOLLY-OUT MULTI-PROFUNDIDADE & ILUMINAÇÃO PROGRESSIVA
       (Seções 3, 4, 9, 10 e 19 — camadas separadas sem conflito com mouse parallax)
    ============================================================================ */
-/* Recuperação ambiental (+5%) do fundo e suavização da vinheta pesada durante a Splash */
-html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-wallpaper .wallpaper-img {
-    filter: brightness(1.09) contrast(1.04) saturate(1.06);
-    transition: filter 900ms var(--ps-ease-camera);
-}
-html[data-screen="login"]:not([data-splash-open="true"]) #prescript-parallax-stage #layer-wallpaper .wallpaper-img {
-    filter: brightness(1.04) contrast(1.02) saturate(1.03);
-    transition: filter 900ms var(--ps-ease-camera);
+/* Luminosidade constante do wallpaper entre Splash e Login (zero salto de brilho na transição) */
+html[data-screen="login"] #prescript-parallax-stage #layer-wallpaper .wallpaper-img {
+    filter: brightness(1.05) contrast(1.03) saturate(1.04);
 }
 
 /* Suaviza a vinheta legada de liquid-glass.css (evita esmagar cruz inferior, frasco e placa Rx no escuro!) */
@@ -299,8 +290,7 @@ html[data-screen="login"] #prescript-parallax-stage #layer-chess-mesh .chess-mes
         ) !important;
 }
 
-/* Durante a Splash: objetos já visíveis e iluminados (sem escurecimento artificial!),
-   recebendo câmera Dolly-Out suave que assenta exatamente em scale: 1.000 aos 2500ms */
+/* Durante a Splash e o voo FLIP: opacidades harmonizadas ao Login (evita flash súbito de brilho na saída) */
 html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-wallpaper {
     opacity: 1 !important;
     transition: none !important;
@@ -310,25 +300,26 @@ html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #la
     transition: none !important;
 }
 html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-fundo {
-    opacity: 0.86 !important;
+    opacity: 0.94 !important;
     transition: none !important;
 }
 html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-meio {
-    opacity: 0.92 !important;
+    opacity: 0.96 !important;
     transition: none !important;
 }
-/* Mantém lentes montadas em opacity: 0 (sem display: none) para que a transição de saída seja fluida sem pop-in */
-html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-liquid-lenses {
+/* Mantém lentes montadas em opacity: 0 durante Splash e voo FLIP; revela suavemente só após pouso (zero stall de GPU) */
+html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-liquid-lenses,
+html[data-screen="login"][data-magic-move="flying"] #prescript-parallax-stage #layer-liquid-lenses {
     opacity: 0 !important;
     pointer-events: none !important;
     transition: none !important;
 }
 html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-frente {
-    opacity: 0.68 !important;
+    opacity: 0.84 !important;
     transition: none !important;
 }
 html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-bokeh {
-    opacity: 0.74 !important;
+    opacity: 0.78 !important;
     transition: none !important;
 }
 
@@ -481,10 +472,13 @@ html:not([data-splash-open="true"]) #prescript-parallax-stage .parallax-item .it
     transition: opacity 420ms var(--ps-ease-out);
 }
 
-/* Prioridade exclusiva de GPU para a Splash Screen: pausa deriva/flutuação do fundo enquanto a Splash desenha */
+/* Prioridade exclusiva de GPU durante Splash e voo FLIP: pausa deriva/flutuação até o pouso */
 html[data-splash-open="true"] #prescript-parallax-stage .wallpaper-img,
 html[data-splash-open="true"] #prescript-parallax-stage .parallax-item,
-html[data-splash-open="true"] #prescript-parallax-stage .item-sheen {
+html[data-splash-open="true"] #prescript-parallax-stage .item-sheen,
+html[data-magic-move="flying"] #prescript-parallax-stage .wallpaper-img,
+html[data-magic-move="flying"] #prescript-parallax-stage .parallax-item,
+html[data-magic-move="flying"] #prescript-parallax-stage .item-sheen {
     animation-play-state: paused !important;
 }
 
@@ -796,11 +790,12 @@ html[data-splash-open="true"] #login-screen .portal-ambient-topbar {
     pointer-events: none !important;
     transition: none !important;
 }
-html[data-splash-open="true"] #login-screen > .liquid-grain-overlay {
+html[data-splash-open="true"] #login-screen > .liquid-grain-overlay,
+html[data-magic-move="flying"] #login-screen > .liquid-grain-overlay {
     opacity: 0 !important;
     transition: none !important;
 }
-html[data-screen="login"]:not([data-splash-open="true"]) #login-screen > .liquid-grain-overlay {
+html[data-screen="login"]:not([data-splash-open="true"]):not([data-magic-move="flying"]) #login-screen > .liquid-grain-overlay {
     transition: opacity 420ms ease !important;
 }
 
@@ -884,16 +879,16 @@ html:not([data-motion="reduced"]) {
 /* ============================================================================
    5. AURORA MESH GRADIENT, ILUMINAÇÃO 3 PONTOS & CAMPO REATIVO À CANETA (Seções 3, 7, 8, 14)
    ============================================================================ */
-/* Véu base controlado (preserva visibilidade rica dos objetos 3D — nunca esmaga o cenário!) */
+/* Véu base sutil e equilibrado (sem salto brusco de brilho ao dissipar para o Login) */
 .ps-splash-backdrop {
     inset: 0;
     background:
         radial-gradient(
             ellipse 62% 58% at 50% 48% in oklch,
-            oklch(0.165 0.032 256 / 0.44) 0%,
-            oklch(0.140 0.028 258 / 0.34) 36%,
-            oklch(0.112 0.024 259 / 0.28) 68%,
-            oklch(0.088 0.020 260 / 0.42) 100%
+            oklch(0.165 0.032 256 / 0.24) 0%,
+            oklch(0.140 0.028 258 / 0.18) 36%,
+            oklch(0.112 0.024 259 / 0.14) 68%,
+            oklch(0.088 0.020 260 / 0.24) 100%
         );
 }
 

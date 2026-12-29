@@ -91,9 +91,21 @@ button#btn-login-low-spec.portal-low-spec-btn[aria-pressed="true"] .portal-low-s
   background: #34d399 !important;
 }
 
-/* Oculta durante a Splash Screen e dentro da Central de Prescrições */
+/* Oculta durante a Splash Screen, voo FLIP inicial e dentro da Central de Prescrições
+   (especificidade igualada a html body #login-screen button#btn-login-low-spec.portal-low-spec-btn) */
+html[data-splash-open="true"] body #login-screen button#btn-login-low-spec.portal-low-spec-btn,
+html[data-boot="loading"] body #login-screen button#btn-login-low-spec.portal-low-spec-btn,
+html[data-magic-move="flying"]:not([data-reveal-controls="on"]) body #login-screen button#btn-login-low-spec.portal-low-spec-btn,
 html[data-splash-open="true"] button#btn-login-low-spec,
-html[data-boot="loading"] button#btn-login-low-spec,
+html[data-boot="loading"] button#btn-login-low-spec {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+
+html[data-screen="app"] body #login-screen button#btn-login-low-spec.portal-low-spec-btn,
+body.logged-in #login-screen button#btn-login-low-spec.portal-low-spec-btn,
 html[data-screen="app"] button#btn-login-low-spec,
 body.logged-in button#btn-login-low-spec {
   display: none !important;
