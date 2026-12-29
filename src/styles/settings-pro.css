@@ -3498,6 +3498,13 @@ html[data-low-spec="true"] .usl-backdrop {
     background: rgba(4, 9, 22, 0.72) !important;
 }
 
+@keyframes uslMirrorSweep {
+    0%   { transform: translateX(-145%) skewX(-22deg); opacity: 0; }
+    18%  { opacity: 1; }
+    82%  { opacity: 0.9; }
+    100% { transform: translateX(165%) skewX(-22deg); opacity: 0; }
+}
+
 .usl-card {
     position: relative !important;
     z-index: 1 !important;
@@ -3505,6 +3512,7 @@ html[data-low-spec="true"] .usl-backdrop {
     max-width: 356px !important;
     padding: 28px 24px 22px !important;
     border-radius: 28px !important;
+    overflow: hidden !important;
     color: #f8fafc !important;
     font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif) !important;
     box-sizing: border-box !important;
@@ -3512,8 +3520,104 @@ html[data-low-spec="true"] .usl-backdrop {
     flex-direction: column !important;
     align-items: stretch !important;
     gap: 16px !important;
-    box-shadow: 0 32px 72px -16px rgba(2, 6, 23, 0.78), 0 0 0 0.5px rgba(255, 255, 255, 0.14) !important;
+    --usl-mx: 24%;
+    --usl-my: 16%;
+    --usl-rx: 76%;
+    --usl-ry: 84%;
+    --usl-angle: 138deg;
+    box-shadow:
+        0 34px 80px -16px rgba(2, 6, 23, 0.84),
+        0 10px 26px -8px rgba(2, 6, 23, 0.50),
+        inset 0 1.5px 1.5px rgba(255, 255, 255, 0.82),
+        inset 0 16px 30px -16px rgba(224, 242, 254, 0.28),
+        inset 0 -1.5px 2.5px rgba(186, 230, 253, 0.42),
+        inset 2px 0 6px rgba(255, 255, 255, 0.22),
+        inset -2px 0 6px rgba(186, 230, 253, 0.20) !important;
     animation: uslCardIn 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+.usl-card > :not(.lg-layers):not(.usl-mirror-coat):not(.usl-mirror-sweep):not(.usl-mirror-rim) {
+    position: relative !important;
+    z-index: 2 !important;
+}
+
+.usl-card > .usl-close {
+    position: absolute !important;
+    z-index: 4 !important;
+}
+
+/* Camada óptica espelhada (reflexo convexo duplo + véu cristalino de contraste) */
+.usl-mirror-coat {
+    position: absolute !important;
+    inset: 0 !important;
+    border-radius: inherit !important;
+    pointer-events: none !important;
+    z-index: 0 !important;
+    background:
+        /* Reflexo especular primário da lente (segue o cursor) */
+        radial-gradient(
+            circle 190px at var(--usl-mx) var(--usl-my),
+            rgba(255, 255, 255, 0.30) 0%,
+            rgba(186, 230, 253, 0.12) 34%,
+            transparent 68%
+        ),
+        /* Contra-reflexo espelhado invertido (efeito lente biconvexa real) */
+        radial-gradient(
+            ellipse 170px 120px at var(--usl-rx) var(--usl-ry),
+            rgba(147, 197, 253, 0.18) 0%,
+            rgba(56, 189, 248, 0.06) 44%,
+            transparent 72%
+        ),
+        /* Corte diagonal espelhado de vidro polido */
+        linear-gradient(
+            132deg,
+            rgba(255, 255, 255, 0.22) 0%,
+            rgba(224, 242, 254, 0.08) 23%,
+            rgba(10, 17, 34, 0.44) 47%,
+            rgba(7, 13, 28, 0.56) 66%,
+            rgba(186, 230, 253, 0.11) 88%,
+            rgba(255, 255, 255, 0.20) 100%
+        ) !important;
+}
+
+/* Varredura luminosa espelhada ao abrir o card */
+.usl-mirror-sweep {
+    position: absolute !important;
+    inset: -20% !important;
+    width: 65% !important;
+    pointer-events: none !important;
+    z-index: 1 !important;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(224, 242, 254, 0.08) 32%,
+        rgba(255, 255, 255, 0.34) 50%,
+        rgba(186, 230, 253, 0.08) 68%,
+        transparent 100%
+    ) !important;
+    animation: uslMirrorSweep 900ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both !important;
+}
+
+/* Aro espelhado cromado/cristalino 1.5px que gira conforme a incidência da luz */
+.usl-mirror-rim {
+    position: absolute !important;
+    inset: 0 !important;
+    border-radius: inherit !important;
+    padding: 1.5px !important;
+    pointer-events: none !important;
+    z-index: 3 !important;
+    background: linear-gradient(
+        var(--usl-angle),
+        rgba(255, 255, 255, 0.90) 0%,
+        rgba(186, 230, 253, 0.44) 22%,
+        rgba(255, 255, 255, 0.08) 48%,
+        rgba(125, 211, 252, 0.16) 72%,
+        rgba(224, 242, 254, 0.62) 100%
+    ) !important;
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+    -webkit-mask-composite: xor !important;
+    mask: linear-gradient(#fff 0 0) content-box exclude, linear-gradient(#fff 0 0) !important;
+    mask-composite: exclude !important;
 }
 
 .usl-card.is-shaking {
@@ -3526,14 +3630,13 @@ html[data-low-spec="true"] .usl-backdrop {
     border: none !important;
 }
 
-/* Fallback elegante em vidro fosco para Modo PC Fraco, Reduced Transparency ou browsers sem filtro backdrop */
+/* Fallback elegante em vidro espelhado para browsers sem filtro backdrop */
 .usl-card:not(.lg-ready),
 .usl-card.lg-ready[data-lg-mode="fallback"] {
-    background: linear-gradient(180deg, rgba(22, 34, 62, 0.76) 0%, rgba(11, 18, 36, 0.86) 100%) !important;
-    backdrop-filter: blur(28px) saturate(180%) !important;
-    -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.22) !important;
-    box-shadow: 0 32px 72px -16px rgba(2, 6, 23, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(125, 211, 252, 0.12) !important;
+    background: linear-gradient(145deg, rgba(24, 38, 70, 0.62) 0%, rgba(10, 17, 36, 0.78) 100%) !important;
+    backdrop-filter: blur(26px) saturate(195%) contrast(1.06) brightness(1.04) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(195%) contrast(1.06) brightness(1.04) !important;
+    border: none !important;
 }
 
 html.low-spec .usl-card,
@@ -3541,7 +3644,11 @@ html[data-low-spec="true"] .usl-card {
     background: linear-gradient(180deg, rgba(20, 31, 56, 0.97) 0%, rgba(10, 16, 32, 0.99) 100%) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    border: 1px solid rgba(148, 197, 255, 0.22) !important;
+}
+
+html.low-spec .usl-mirror-sweep,
+html[data-low-spec="true"] .usl-mirror-sweep {
+    display: none !important;
 }
 
 .usl-close {
@@ -3842,17 +3949,50 @@ html[data-low-spec="true"] .usl-card {
     background: rgba(255, 255, 255, 0.08) !important;
 }
 
-/* ── Classic Light (WCAG AA + Liquid Glass claro) ── */
+/* ── Classic Light (WCAG AA + Lente Espelhada clara) ── */
 html[data-theme="classic-light"] .usl-card {
     color: #0f172a !important;
-    box-shadow: 0 28px 64px -16px rgba(15, 23, 42, 0.26), 0 0 0 0.5px rgba(15, 23, 42, 0.08) !important;
+    box-shadow:
+        0 28px 68px -16px rgba(15, 23, 42, 0.26),
+        inset 0 1.5px 2px rgba(255, 255, 255, 0.95),
+        inset 0 -1.5px 2px rgba(148, 163, 184, 0.30) !important;
+}
+
+html[data-theme="classic-light"] .usl-mirror-coat {
+    background:
+        radial-gradient(
+            circle 190px at var(--usl-mx) var(--usl-my),
+            rgba(255, 255, 255, 0.78) 0%,
+            rgba(219, 234, 254, 0.28) 38%,
+            transparent 70%
+        ),
+        radial-gradient(
+            ellipse 170px 120px at var(--usl-rx) var(--usl-ry),
+            rgba(59, 130, 246, 0.14) 0%,
+            transparent 70%
+        ),
+        linear-gradient(
+            132deg,
+            rgba(255, 255, 255, 0.76) 0%,
+            rgba(241, 245, 249, 0.56) 46%,
+            rgba(226, 232, 240, 0.62) 72%,
+            rgba(255, 255, 255, 0.80) 100%
+        ) !important;
+}
+
+html[data-theme="classic-light"] .usl-mirror-rim {
+    background: linear-gradient(
+        var(--usl-angle),
+        rgba(255, 255, 255, 0.98) 0%,
+        rgba(147, 197, 253, 0.50) 26%,
+        rgba(15, 23, 42, 0.12) 55%,
+        rgba(255, 255, 255, 0.88) 100%
+    ) !important;
 }
 
 html[data-theme="classic-light"] .usl-card:not(.lg-ready),
 html[data-theme="classic-light"] .usl-card.lg-ready[data-lg-mode="fallback"] {
-    background: rgba(255, 255, 255, 0.84) !important;
-    border-color: rgba(15, 23, 42, 0.12) !important;
-    box-shadow: 0 28px 64px -16px rgba(15, 23, 42, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    background: rgba(255, 255, 255, 0.74) !important;
 }
 
 html[data-theme="classic-light"] .usl-close {
@@ -3910,8 +4050,12 @@ html[data-theme="classic-light"] .usl-link-btn:hover { color: #0f172a !important
 @media (prefers-reduced-motion: reduce) {
     .usl-backdrop,
     .usl-card,
-    .usl-card.is-shaking {
+    .usl-card.is-shaking,
+    .usl-mirror-sweep {
         animation: none !important;
+    }
+    .usl-mirror-sweep {
+        display: none !important;
     }
 }
 

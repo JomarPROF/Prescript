@@ -899,7 +899,7 @@
 
         // Iniciais e nome do médico para o User Chip
         const displayName = docName ? (docName.startsWith('Dr') ? docName : `Dr(a). ${docName}`) : 'Médico ativo';
-        const initials = (docName || 'MD').replace(/^Dr\(a\)\.?\s*|^Dra?\.?\s*/i, '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'MD';
+        const initials = (docName || 'MD').replace(/^Dr\(a\)\.?\s*|^Dra?\.?\s*/i, '').trim().split(/\s+/).map(w => w.replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9]+$/g, '')).filter(Boolean).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'MD';
         const displayCrm = docCrm ? `CRM ${docCrm}` : 'CRM não informado';
 
         // Navegação agrupada (sem emojis, sem quadradinhos coloridos)
@@ -2491,7 +2491,7 @@
             const sigCrm = overlay.querySelector('#sp-sig-paper-crm');
             if (chipName) chipName.textContent = n ? (n.startsWith('Dr') ? n : `Dr(a). ${n}`) : 'Médico ativo';
             if (chipCrm) chipCrm.textContent = c ? `CRM ${c}` : 'CRM não informado';
-            if (chipIni) chipIni.textContent = (n || 'MD').replace(/^Dr\(a\)\.?\s*|^Dra?\.?\s*/i, '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'MD';
+            if (chipIni) chipIni.textContent = (n || 'MD').replace(/^Dr\(a\)\.?\s*|^Dra?\.?\s*/i, '').trim().split(/\s+/).map(w => w.replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9]+$/g, '')).filter(Boolean).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'MD';
             if (sigName) sigName.textContent = n || 'Dr(a). Médico(a)';
             if (sigCrm) sigCrm.textContent = `${c ? `CRM ${c}` : 'CRM 00000/UF'}${s ? ` · ${s}` : ''}`;
         };

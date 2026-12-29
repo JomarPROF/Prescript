@@ -102,7 +102,9 @@
 
   function getInitials(name) {
     if (!name) return '?';
-    const parts = String(name).trim().split(/\s+/).filter(Boolean);
+    const parts = String(name).trim().split(/\s+/)
+      .map((w) => w.replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9]+$/g, ''))
+      .filter(Boolean);
     if (parts.length === 0) return '?';
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
