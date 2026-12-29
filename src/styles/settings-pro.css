@@ -3857,18 +3857,21 @@ html[data-low-spec="true"] .usl-mirror-sweep {
     box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22), inset 0 1px 2px rgba(2, 6, 23, 0.32) !important;
 }
 
+#unit-sync-login-modal .usl-eye-btn,
 .usl-eye-btn {
     position: absolute !important;
-    top: 50% !important;
+    top: 0 !important;
+    bottom: 0 !important;
     right: 7px !important;
-    transform: translateY(-50%) !important;
     width: 32px !important;
     height: 32px !important;
     padding: 0 !important;
-    margin: 0 !important;
+    margin: auto 0 !important;
+    transform: none !important;
     border-radius: 10px !important;
     border: none !important;
     background: transparent !important;
+    box-shadow: none !important;
     color: rgba(203, 213, 225, 0.72) !important;
     display: inline-flex !important;
     align-items: center !important;
@@ -3877,11 +3880,23 @@ html[data-low-spec="true"] .usl-mirror-sweep {
     transition: color 140ms ease, background-color 140ms ease !important;
 }
 
+#unit-sync-login-modal .usl-eye-btn:hover,
 .usl-eye-btn:hover {
     color: #ffffff !important;
     background: rgba(255, 255, 255, 0.10) !important;
+    transform: none !important;
+    box-shadow: none !important;
 }
 
+#unit-sync-login-modal .usl-eye-btn:active,
+#unit-sync-login-modal .usl-eye-btn:focus,
+.usl-eye-btn:active,
+.usl-eye-btn:focus {
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+#unit-sync-login-modal .usl-eye-btn:focus-visible,
 .usl-eye-btn:focus-visible {
     outline: 2px solid rgba(96, 165, 250, 0.8) !important;
     outline-offset: 1px !important;
