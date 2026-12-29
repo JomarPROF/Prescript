@@ -165,6 +165,17 @@ html[data-screen="login"] body {
     display: none !important;
 }
 
+/* Estado inicial pré-.is-playing (frame 0) alinhado ao frame 0% das animações — elimina piscada 1->0->1 */
+#boot.ps-splash:not(.is-playing):not(.ps-short) .ps-skip,
+#boot.ps-splash:not(.is-playing):not(.ps-short) .ps-splash-aura,
+#boot.ps-splash:not(.is-playing):not(.ps-short) .ps-draw-stage {
+    opacity: 0;
+}
+#boot.ps-splash:not(.is-playing):not(.ps-short) .ps-splash-glow {
+    opacity: 0.36;
+    scale: 0.88;
+}
+
 #boot.is-playing:not(.ps-short) .ps-skip {
     animation: psRiseIn 360ms var(--ps-ease-out) 300ms both;
 }
@@ -290,6 +301,14 @@ html[data-screen="login"] #prescript-parallax-stage #layer-chess-mesh .chess-mes
 
 /* Durante a Splash: objetos já visíveis e iluminados (sem escurecimento artificial!),
    recebendo câmera Dolly-Out suave que assenta exatamente em scale: 1.000 aos 2500ms */
+html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-wallpaper {
+    opacity: 1 !important;
+    transition: none !important;
+}
+html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-chess-mesh {
+    opacity: 1 !important;
+    transition: none !important;
+}
 html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-fundo {
     opacity: 0.86 !important;
     transition: none !important;
@@ -298,10 +317,11 @@ html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #la
     opacity: 0.92 !important;
     transition: none !important;
 }
-/* Oculta lentes vazias redundantes durante a Splash (preserva 100% pureza dos objetos 3D e economiza 3 passes de backdrop-filter) */
+/* Mantém lentes montadas em opacity: 0 (sem display: none) para que a transição de saída seja fluida sem pop-in */
 html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-liquid-lenses {
-    display: none !important;
     opacity: 0 !important;
+    pointer-events: none !important;
+    transition: none !important;
 }
 html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-frente {
     opacity: 0.68 !important;
@@ -310,6 +330,24 @@ html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #la
 html[data-screen="login"][data-splash-open="true"] #prescript-parallax-stage #layer-bokeh {
     opacity: 0.74 !important;
     transition: none !important;
+}
+
+/* Frame 0 do Dolly-Out já posicionado antes de data-parallax-intro="active" (zero salto de zoom) */
+html:not([data-motion="reduced"])[data-screen="login"][data-splash-open="true"]:not([data-parallax-intro]) #prescript-parallax-stage #layer-wallpaper {
+    transform-origin: 50% 50%;
+    scale: 1.012;
+}
+html:not([data-motion="reduced"])[data-screen="login"][data-splash-open="true"]:not([data-parallax-intro]) #prescript-parallax-stage #layer-fundo {
+    transform-origin: 50% 50%;
+    scale: 1.020;
+}
+html:not([data-motion="reduced"])[data-screen="login"][data-splash-open="true"]:not([data-parallax-intro]) #prescript-parallax-stage #layer-meio {
+    transform-origin: 50% 50%;
+    scale: 1.030;
+}
+html:not([data-motion="reduced"])[data-screen="login"][data-splash-open="true"]:not([data-parallax-intro]) #prescript-parallax-stage #layer-frente {
+    transform-origin: 50% 50%;
+    scale: 1.042;
 }
 
 /* Dolly-Out cinematográfico progressivo em 4 profundidades (0–2500ms, scale independente de transform) */
@@ -759,7 +797,11 @@ html[data-splash-open="true"] #login-screen .portal-ambient-topbar {
     transition: none !important;
 }
 html[data-splash-open="true"] #login-screen > .liquid-grain-overlay {
-    display: none !important;
+    opacity: 0 !important;
+    transition: none !important;
+}
+html[data-screen="login"]:not([data-splash-open="true"]) #login-screen > .liquid-grain-overlay {
+    transition: opacity 420ms ease !important;
 }
 
 html:not([data-motion="reduced"]) {
@@ -1176,13 +1218,14 @@ html:not([data-motion="reduced"]) {
     22%  { opacity: 0.38; scale: 0.82; }
     to   { opacity: 0; scale: 1.38; }
 }
+/* Troca sem queda de alfa (Porter-Duff): a imagem final fecha em 100% (90ms) antes de o SVG abaixo iniciar fade-out (115ms) */
 .ps-draw-stage.is-locked .ps-final-logo-img {
     opacity: 1 !important;
-    transition: opacity 105ms var(--ps-ease-out);
+    transition: opacity 90ms var(--ps-ease-out);
 }
 .ps-draw-stage.is-locked .ps-draw-svg {
     opacity: 0;
-    transition: opacity 95ms var(--ps-ease-in) 45ms;
+    transition: opacity 85ms var(--ps-ease-in) 115ms;
 }
 
 /* Redução refinada de ~5px no espaçamento entre símbolo e assinatura em desktop (Seção 16) */

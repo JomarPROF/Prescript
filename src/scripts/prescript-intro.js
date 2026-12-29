@@ -54,7 +54,7 @@
             skipFadeMs: 140,      // Resposta visual < 200 ms ao pular
             reducedFadeMs: 155,
             appFadeMs: 260,
-            parallaxSettleMs: 1900,
+            parallaxSettleMs: 2750,
             parallaxSkipMs: 240
         }),
         adaptive: Object.freeze({
@@ -1697,21 +1697,21 @@
                 delete root.dataset.revealControls;
             }
 
-            // Revela destino real sem exibir login desnecessariamente quando autenticado
-            window.__prescriptRevealAppFromIntro?.();
-            root.dataset.boot = 'ready';
-            delete root.dataset.splashOpen;
-            delete root.dataset.slowWait;
-
-            const actualScreen = root.dataset.screen || (destIsApp ? 'app' : 'login');
             if (document.hidden || !stage.isConnected) {
+                window.__prescriptRevealAppFromIntro?.();
+                root.dataset.boot = 'ready';
+                delete root.dataset.splashOpen;
+                delete root.dataset.slowWait;
                 return finalize(skip);
             }
 
+            const expectedScreen = destIsApp ? 'app' : (root.dataset.screen || 'login');
             const cardInStateB = byId('prescript-login-card')?.getAttribute('data-state') === 'B';
-            const canMagicFly = !skip && !reduced.matches && actualScreen === 'login' && !cardInStateB &&
+            const canMagicFly = !skip && !reduced.matches && expectedScreen === 'login' && !cardInStateB &&
                 (mode === 'return' || (mode === 'full' && byId('ps-brand-lockup')?.classList.contains('is-signed')));
 
+            // Mede e arma data-magic-move="flying" ANTES de remover data-splash-open / data-boot="loading":
+            // elimina o frame intermediário em que #prescript-login-card piscava em opacity: 1!
             if (canMagicFly) {
                 try {
                     const fMs = mode === 'return' ? T.returnFlightMs : T.flightMs;
@@ -1736,10 +1736,18 @@
                 root.dataset.revealEyebrow = 'on';
                 root.dataset.revealSubtitle = 'on';
                 root.dataset.revealControls = 'on';
-                if (!skip && !reduced.matches && actualScreen === 'login') {
+                if (!skip && !reduced.matches && expectedScreen === 'login') {
                     root.dataset.magicMove = 'soft';
                 }
             }
+
+            // Revela destino real com magicMove já armado (zero flash de card/topbar)
+            window.__prescriptRevealAppFromIntro?.();
+            root.dataset.boot = 'ready';
+            delete root.dataset.splashOpen;
+            delete root.dataset.slowWait;
+
+            const actualScreen = root.dataset.screen || expectedScreen;
 
             const fadeMs = skip
                 ? T.skipFadeMs

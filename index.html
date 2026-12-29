@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex, nofollow, noarchive">
     <title>Prescript — Prontuário & Prescrição Inteligente</title>
     <script src="src/scripts/security-sanitize.js?v=20261222_sec1"></script>
-    <link rel="preload" as="script" href="src/scripts/prescript-intro.js?v=20261228_menufix1" fetchpriority="high">
+    <link rel="preload" as="script" href="src/scripts/prescript-intro.js?v=20261229_splashfix1" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/prescript-logo-mark.png" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/layer-p.png" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/layer-pen.png" fetchpriority="high">
@@ -39,7 +39,8 @@
                 root.setAttribute('data-theme-mode', mode);
                 root.setAttribute('data-accent', accent);
                 root.style.colorScheme = resolved === 'classic-light' ? 'light' : 'dark';
-                root.style.backgroundColor = bgMap[resolved] || '#070a14';
+                // Durante a tela de boot/login, evita flash claro do tema classic-light antes da Splash
+                root.style.backgroundColor = '#050912';
 
                 // Preferência central de animações ('full' padrão | 'auto' segue o SO | 'reduced')
                 // Evita que "Ajustar para melhor desempenho" / Economia de bateria do Windows
@@ -228,6 +229,7 @@
 
             // Retorno do gerador de receituário (logout, troca de conta ou F5 na área clínica):
             // suprime a Splash Screen antes da 1ª pintura e mantém apenas o carregamento padrão
+            let willSkipSplash = false;
             try {
                 const forceFullIntro = new URLSearchParams(window.location.search).get('intro') === 'full';
                 const skipOnce = sessionStorage.getItem('prescript_skip_splash_once') === '1';
@@ -236,8 +238,14 @@
                     sessionStorage.removeItem('prescript_skip_splash_once');
                     sessionStorage.removeItem('prescript_in_workspace');
                     document.documentElement.setAttribute('data-skip-splash', 'true');
+                    willSkipSplash = true;
                 }
             } catch (e) {}
+
+            // Marca data-splash-open ANTES da 1ª pintura para eliminar piscada de opacidade/brilho/lentes no frame 0
+            if (!willSkipSplash) {
+                document.documentElement.setAttribute('data-splash-open', 'true');
+            }
 
             // 2. bootApp() orquestrador universal com Promise.all e timeout 2500ms
             function bootApp() {
@@ -465,9 +473,13 @@
         }
 
         html[data-boot="loading"][data-screen="login"] #prescript-parallax-stage,
-        html[data-boot="loading"][data-screen="login"] #prescript-parallax-stage .parallax-layer {
+        html[data-boot="loading"][data-screen="login"]:not([data-splash-open="true"]) #prescript-parallax-stage .parallax-layer {
             visibility: visible !important;
             opacity: 1 !important;
+            pointer-events: none !important;
+        }
+        html[data-boot="loading"][data-screen="login"][data-splash-open="true"] #prescript-parallax-stage .parallax-layer {
+            visibility: visible !important;
             pointer-events: none !important;
         }
 
@@ -641,7 +653,7 @@
         }
     </style>
     <link rel="icon" href="assets/img/favicon-64.png?v=20261227_auditfix1" type="image/png">
-    <link rel="stylesheet" href="src/styles/prescript-intro.css?v=20261229_multires1">
+    <link rel="stylesheet" href="src/styles/prescript-intro.css?v=20261229_splashfix1">
     <link rel="stylesheet" href="src/styles/styles.css?v=20261227_auditfix1">
     <link rel="stylesheet" href="src/styles/enterprise.css?v=20261227_auditfix1">
     <link rel="stylesheet" href="src/styles/liquid-glass.css?v=20261227_chatdrag1">
@@ -2192,7 +2204,7 @@
         <div class="layer-vignette"></div>
     </div>
     <!-- Inicia a Splash Screen imediatamente após #boot e #prescript-parallax-stage (zero espera por DOMContentLoaded) -->
-    <script src="src/scripts/prescript-intro.js?v=20261228_menufix1"></script>
+    <script src="src/scripts/prescript-intro.js?v=20261229_splashfix1"></script>
 
     <section id="login-screen" inert style="opacity: 0;">
         <!-- Granulado SVG Analógico ~4% -->
