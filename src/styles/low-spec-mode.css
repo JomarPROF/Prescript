@@ -12,7 +12,7 @@
 html body #login-screen button#btn-login-low-spec.portal-low-spec-btn,
 button#btn-login-low-spec.portal-low-spec-btn {
   position: fixed !important;
-  top: 18px !important;
+  top: clamp(10px, 2.0dvh, 20px) !important;
   right: 20px !important;
   left: auto !important;
   bottom: auto !important;

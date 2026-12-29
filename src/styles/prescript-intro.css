@@ -1665,7 +1665,7 @@ html[data-magic-move="done"] #login-screen #prescript-login-card {
 @media (max-height: 680px) {
     html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"]:not([data-morphing="true"]) {
         min-height: 0 !important;
-        max-height: calc(100dvh - 20px) !important;
+        max-height: calc(100dvh - 64px) !important;
         overflow-y: auto !important;
         scrollbar-width: none !important;
     }
@@ -1679,9 +1679,10 @@ html[data-magic-move="done"] #login-screen #prescript-login-card {
     }
 }
 
-@media (max-height: 600px) {
+@media (max-height: 580px) {
     html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"]:not([data-morphing="true"]) {
         padding: 16px 20px !important;
+        max-height: calc(100dvh - 24px) !important;
     }
     html[data-screen="login"] body #login-screen #prescript-login-card[data-state="A"]:not([data-morphing="true"]) .login-header-glass {
         margin-bottom: 12px !important;

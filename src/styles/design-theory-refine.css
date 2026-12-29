@@ -690,6 +690,15 @@ html[data-theme] body #app-interface #prescription-pro-sidebar .apple-select-tri
   outline: none !important;
 }
 
+html[data-theme] body #app-interface #prescription-pro-sidebar input#med-obs {
+  text-overflow: ellipsis !important;
+  overflow: hidden !important;
+}
+
+html[data-theme] body #app-interface #prescription-pro-sidebar input#med-obs::placeholder {
+  text-overflow: ellipsis !important;
+}
+
 html[data-theme] body #app-interface #prescription-pro-sidebar [data-field].is-error,
 html[data-theme] body #app-interface #prescription-pro-sidebar input#patient-name.is-error {
   border-color: rgba(201, 118, 138, 0.60) !important;

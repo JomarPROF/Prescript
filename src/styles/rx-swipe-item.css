@@ -412,11 +412,11 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .i
     pointer-events: auto !important;
   }
 
-  /* Dissolve suavemente a ponta direita do texto sob os botões de hover sem precisar de caixa opaca */
+  /* Dissolve suavemente a ponta direita do texto sob os botões de hover (folga >= 6px antes do lápis) */
   #ui-items-list .item-row[data-item]:hover:not([data-pose="revelando"]):not([data-pose="aberto"]):not([data-pose="armado"]) .rx-item-text,
   #ui-items-list .item-row[data-item]:focus-within:not([data-pose="revelando"]):not([data-pose="aberto"]):not([data-pose="armado"]) .rx-item-text {
-    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 116px), transparent calc(100% - 88px)) !important;
-    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 116px), transparent calc(100% - 88px)) !important;
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 98px), transparent calc(100% - 72px)) !important;
+    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 98px), transparent calc(100% - 72px)) !important;
   }
 }
 
@@ -657,14 +657,9 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .r
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Mantém revelação limpa no hover/foco (sem sobrepor o texto em repouso), apenas sem transição animada */
   #ui-items-list .item-row[data-item] .rx-item-hover-actions {
-    position: static !important;
-    transform: none !important;
-    padding-left: 0 !important;
-    background: none !important;
-    opacity: 1 !important;
-    pointer-events: auto !important;
-    display: inline-flex !important;
+    transition: none !important;
   }
 
   #ui-items-list .item-row[data-item] .rx-item-card,
@@ -731,6 +726,9 @@ html[data-theme] body #app-interface #prescription-pro-sidebar #ui-items-list .r
     & :is([data-item],button):focus-visible {outline:2px solid #7cc8ff!important;outline-offset:-2px!important}
     & [data-pose=saindo] .rx-item-action {opacity:0!important}
     & [data-delete-phase=progresso] .rx-item-text {opacity:calc(1 - .08 * var(--rx-progress,0))!important}
+    @media (prefers-reduced-motion: reduce) {
+      & .rx-item-hover-actions { transition: none !important; }
+    }
     @media (hover:none),(pointer:coarse) {
       & [data-actions]{flex-basis:40px!important}
     }
