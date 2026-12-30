@@ -1025,9 +1025,32 @@ const App = {
                         <button type="button" class="usl-eye-btn" id="usl-toggle-vis" aria-label="Mostrar senha" title="Mostrar ou ocultar senha">${iconEye}</button>
                     </div>
                     <div class="usl-error" id="usl-error" role="alert" aria-live="assertive"></div>
-                    <button type="submit" class="usl-submit-btn" id="usl-submit-btn">
-                        <span class="usl-submit-label">Entrar</span>
-                    </button>
+                    <div class="usl-submit-slot">
+                        <button type="submit" class="usl-submit-btn" id="usl-submit-btn" data-morph-state="idle" aria-busy="false">
+                            <span class="usl-morph-layer usl-morph-idle" aria-hidden="false">
+                                <span class="usl-submit-label">Entrar</span>
+                                <svg class="usl-submit-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                            </span>
+                            <span class="usl-morph-layer usl-morph-loading" aria-hidden="true">
+                                <svg class="usl-morph-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9" stroke="rgba(255,255,255,0.24)" stroke-width="2.4"/>
+                                    <path d="M21 12a9 9 0 0 0-9-9" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+                                </svg>
+                            </span>
+                            <span class="usl-morph-layer usl-morph-success" aria-hidden="true">
+                                <svg class="usl-morph-check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline class="usl-check-path" points="5.5 12.5 10.2 17.2 18.8 7.6"/>
+                                </svg>
+                            </span>
+                            <span class="usl-morph-layer usl-morph-error" aria-hidden="true">
+                                <svg class="usl-morph-x" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="17" y1="7" x2="7" y2="17"/>
+                                    <line x1="7" y1="7" x2="17" y2="17"/>
+                                </svg>
+                            </span>
+                        </button>
+                    </div>
+                    <div class="usl-status-caption" id="usl-status-caption" aria-live="polite"></div>
                 </form>
                 <div class="usl-footer">
                     ${fromWorkspace
@@ -1119,19 +1142,51 @@ const App = {
         const eyeBtn = overlay.querySelector('#usl-toggle-vis');
         const errEl = overlay.querySelector('#usl-error');
         const submitBtn = overlay.querySelector('#usl-submit-btn');
-        const submitLabel = overlay.querySelector('.usl-submit-label');
+        const statusCaption = overlay.querySelector('#usl-status-caption');
         const cloudWarnEl = overlay.querySelector('#usl-cloud-warn');
+        let errorMorphResetTimer = null;
 
-        const setLoading = (busy) => {
-            if (submitBtn) {
-                submitBtn.disabled = busy;
-                submitBtn.classList.toggle('is-loading', busy);
+        const setMorphState = (nextState, captionText = '') => {
+            if (errorMorphResetTimer) {
+                clearTimeout(errorMorphResetTimer);
+                errorMorphResetTimer = null;
             }
-            if (submitLabel) submitLabel.textContent = busy ? 'Verificando...' : 'Entrar';
+            if (!submitBtn) return;
+            submitBtn.setAttribute('data-morph-state', nextState);
+            submitBtn.classList.toggle('is-loading', nextState === 'loading');
+            submitBtn.classList.toggle('is-success', nextState === 'success');
+            submitBtn.classList.toggle('is-error', nextState === 'error');
+            submitBtn.disabled = nextState === 'loading' || nextState === 'success';
+            submitBtn.setAttribute('aria-busy', nextState === 'loading' ? 'true' : 'false');
+
+            const ariaMap = {
+                idle: 'Entrar',
+                loading: captionText || 'Verificando senha...',
+                success: 'Acesso liberado',
+                error: 'Senha incorreta'
+            };
+            submitBtn.setAttribute('aria-label', ariaMap[nextState] || 'Entrar');
+
+            if (statusCaption) {
+                statusCaption.textContent = captionText || '';
+                statusCaption.dataset.tone = nextState;
+                statusCaption.classList.toggle('is-visible', Boolean(captionText));
+            }
+
+            if (nextState === 'error') {
+                errorMorphResetTimer = setTimeout(() => {
+                    if (submitBtn.isConnected && submitBtn.getAttribute('data-morph-state') === 'error') {
+                        setMorphState('idle', '');
+                    }
+                }, 680);
+            }
         };
+
+        overlay._setSubmitMorphState = setMorphState;
 
         const showError = (msg) => {
             if (errEl) errEl.textContent = msg;
+            setMorphState('error', '');
             if (cardEl) {
                 cardEl.classList.remove('is-shaking');
                 void cardEl.offsetWidth;
@@ -1188,20 +1243,19 @@ const App = {
                 passEl?.focus();
                 return;
             }
-            setLoading(true);
+            setMorphState('loading', 'Verificando senha...');
             this._unitPasscodeTransitioning = true;
             const res = await this.loginWithUnitPasscode(passVal);
             if (passEl) passEl.value = '';
             if (res && res.ok) {
                 if (res.mode === 'local_verified') {
                     this._unitPasscodeTransitioning = false;
-                    setLoading(false);
+                    setMorphState('idle', '');
                     renderLocalVerifiedWarning(res.cloudReason);
                     return;
                 }
-                // Mantém o modal em estado de carregamento contínuo até loadFromCloud concluir,
-                // evitando qualquer piscada escura de #loading-screen antes da transição State B.
-                if (submitLabel) submitLabel.textContent = 'Carregando perfis...';
+                // Mantém o botão em morph contínuo até loadFromCloud concluir e exibir o check esmeralda
+                setMorphState('loading', 'Carregando perfis...');
                 if (this._unitLoginFailsafe) clearTimeout(this._unitLoginFailsafe);
                 this._unitLoginFailsafe = setTimeout(() => {
                     this._unitPasscodeTransitioning = false;
@@ -1210,7 +1264,6 @@ const App = {
                 return;
             }
             this._unitPasscodeTransitioning = false;
-            setLoading(false);
             showError(res?.message || 'Senha incorreta.');
             passEl?.focus();
         });
@@ -1250,9 +1303,8 @@ const App = {
                 this.isSharedUnitSession = isSharedUnitSession;
                 // Mantém #unit-sync-login-modal aberto durante loadFromCloud (evita piscada preta)
                 const unitModalEl = document.getElementById('unit-sync-login-modal');
-                if (unitModalEl) {
-                    const lbl = unitModalEl.querySelector('.usl-submit-label');
-                    if (lbl) lbl.textContent = 'Carregando perfis...';
+                if (unitModalEl && typeof unitModalEl._setSubmitMorphState === 'function') {
+                    unitModalEl._setSubmitMorphState('loading', 'Carregando perfis...');
                 }
                 // Não oculta #google-login-section nem abre #app-profiles-section legado antes da transição atômica State B (evita card vazio no F5)
                 if (profSec) profSec.classList.add('hidden');
@@ -1398,14 +1450,24 @@ const App = {
         await firebaseReadyPromise;
         if (!dbCloud) {
             this._unitPasscodeTransitioning = false;
-            this.closeUnitCloudLoginModal?.({ animated: true });
             this.renderLogin({ skipStateSwitch: true });
-            if (!document.body?.classList.contains('logged-in') && window.PrescriptCardTransition) {
-                if (!isSplashOpen() && window.PrescriptCardTransition.currentState !== 'B' && typeof window.PrescriptCardTransition.toStateB === 'function') {
-                    setTimeout(() => window.PrescriptCardTransition.toStateB(), 50);
-                } else {
-                    window.PrescriptCardTransition.showStateBDirect?.();
+            const finishOfflineMorph = () => {
+                this.closeUnitCloudLoginModal?.({ animated: true });
+                if (!document.body?.classList.contains('logged-in') && window.PrescriptCardTransition) {
+                    if (!isSplashOpen() && window.PrescriptCardTransition.currentState !== 'B' && typeof window.PrescriptCardTransition.toStateB === 'function') {
+                        setTimeout(() => window.PrescriptCardTransition.toStateB(), 50);
+                    } else {
+                        window.PrescriptCardTransition.showStateBDirect?.();
+                    }
                 }
+            };
+            const unitModalNow = document.getElementById('unit-sync-login-modal');
+            const isRed = Boolean(window.PrescriptMotion ? window.PrescriptMotion.isReduced() : window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+            if (unitModalNow && typeof unitModalNow._setSubmitMorphState === 'function' && !isRed) {
+                unitModalNow._setSubmitMorphState('success', 'Acesso liberado');
+                setTimeout(finishOfflineMorph, 360);
+            } else {
+                finishOfflineMorph();
             }
             return;
         }
@@ -1503,29 +1565,40 @@ const App = {
             this.renderLogin({ skipStateSwitch: true });
 
             const inWorkspace = document.body?.classList.contains('logged-in');
-            const hadUnitModal = Boolean(fromUnitModal || document.getElementById('unit-sync-login-modal'));
+            const unitModalEl = document.getElementById('unit-sync-login-modal');
+            const hadUnitModal = Boolean(fromUnitModal || unitModalEl);
             this._unitPasscodeTransitioning = false;
-            if (hadUnitModal) {
-                this.closeUnitCloudLoginModal({ animated: true });
-            }
 
-            // Se ainda estiver na tela de login, faz transição fluida para o carrossel de perfis da equipe
-            if (!inWorkspace && window.PrescriptCardTransition) {
-                if (isSplashOpen() || window.PrescriptCardTransition.currentState === 'B') {
-                    window.PrescriptCardTransition.showStateBDirect?.();
-                } else if (typeof window.PrescriptCardTransition.toStateB === 'function') {
-                    const startMorph = () => {
-                        if (document.body?.classList.contains('logged-in')) return;
-                        window.PrescriptCardTransition.toStateB();
-                    };
-                    if (hadUnitModal) {
-                        setTimeout(startMorph, 50);
-                    } else {
-                        requestAnimationFrame(startMorph);
-                    }
-                } else {
-                    window.PrescriptCardTransition.showStateBDirect?.();
+            const finalizeUnitHandoff = () => {
+                if (hadUnitModal) {
+                    this.closeUnitCloudLoginModal({ animated: true });
                 }
+                // Se ainda estiver na tela de login, faz transição fluida para o carrossel de perfis da equipe
+                if (!inWorkspace && window.PrescriptCardTransition) {
+                    if (isSplashOpen() || window.PrescriptCardTransition.currentState === 'B') {
+                        window.PrescriptCardTransition.showStateBDirect?.();
+                    } else if (typeof window.PrescriptCardTransition.toStateB === 'function') {
+                        const startMorph = () => {
+                            if (document.body?.classList.contains('logged-in')) return;
+                            window.PrescriptCardTransition.toStateB();
+                        };
+                        if (hadUnitModal) {
+                            setTimeout(startMorph, 50);
+                        } else {
+                            requestAnimationFrame(startMorph);
+                        }
+                    } else {
+                        window.PrescriptCardTransition.showStateBDirect?.();
+                    }
+                }
+            };
+
+            const isRedMotion = Boolean(window.PrescriptMotion ? window.PrescriptMotion.isReduced() : window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+            if (unitModalEl && typeof unitModalEl._setSubmitMorphState === 'function' && !isRedMotion) {
+                unitModalEl._setSubmitMorphState('success', 'Acesso liberado');
+                setTimeout(finalizeUnitHandoff, 360);
+            } else {
+                finalizeUnitHandoff();
             }
         } catch(e) {
             console.error("Erro ao ler perfil da nuvem:", e?.code || 'load_error');
