@@ -207,6 +207,13 @@ body.manual-mode-active #vsg-preview-toolbar {
         height:40px!important;min-height:40px!important;max-height:40px!important;flex:0 0 40px!important;
         border-radius:12px!important;
       }
+      & #sidebar-nav-list > #nav-item-notifications.has-unread::after {
+        content:""!important;display:block!important;position:absolute!important;
+        top:7px!important;right:7px!important;width:8px!important;height:8px!important;
+        border-radius:50%!important;background:#38bdf8!important;
+        box-shadow:0 0 0 2px rgba(13,18,30,.92),0 0 8px rgba(56,189,248,.75)!important;
+        pointer-events:none!important;
+      }
       /* Indicador ativo retraído: squircle 40x40 perfeitamente centralizado + filete ciano 3x18px com folga interna (left:4px) */
       & #sidebar-active-indicator {
         width:40px!important;border-radius:12px!important;
@@ -840,58 +847,172 @@ body #cyber-toast-container .cyber-toast.hiding.is-fast-exit {
 
 /* ==========================================================================
    I. CENTRAL DE NOTIFICAÇÕES CLÍNICAS (#sidebar-notifications-popover)
+      Dark Liquid Glass · Lista unificada sem caixas aninhadas · Checklist
    ========================================================================== */
 html[data-theme] body #sidebar-notifications-popover.sidebar-notifications-popover,
 #sidebar-notifications-popover.sidebar-notifications-popover {
-  width: 376px !important;
-  padding: 14px !important;
+  display: none !important;
+  flex-direction: column !important;
+  width: 392px !important;
+  max-width: calc(100vw - 28px) !important;
+  max-height: min(540px, calc(100vh - 28px)) !important;
+  padding: 0 !important;
   border-radius: 20px !important;
-  background: rgba(8, 15, 34, 0.95) !important;
-  backdrop-filter: blur(28px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
-  border: 1px solid rgba(124, 200, 255, 0.22) !important;
-  border-top-color: rgba(255, 255, 255, 0.28) !important;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  background: rgba(13, 18, 30, 0.90) !important;
+  backdrop-filter: blur(28px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  overflow: hidden !important;
+  z-index: 100500 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translate3d(-6px, 4px, 0) scale(0.98) !important;
+  font-family: var(--font-ui, 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif) !important;
 }
 
+html[data-low-spec="true"] body #sidebar-notifications-popover.sidebar-notifications-popover {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: #0d121e !important;
+}
+
+html[data-theme] body #sidebar-notifications-popover.sidebar-notifications-popover.active,
 #sidebar-notifications-popover.sidebar-notifications-popover.active {
-  animation: psNotifPopIn 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+  display: flex !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  transform: translate3d(0, 0, 0) scale(1) !important;
+  animation: psNotifPopIn 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
 }
 
 @keyframes psNotifPopIn {
-  0% { opacity: 0; transform: translate3d(-10px, 4px, 0) scale(0.97); }
+  0% { opacity: 0; transform: translate3d(-6px, 4px, 0) scale(0.98); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
-#sidebar-notifications-popover .notif-popover-header {
-  padding-bottom: 10px !important;
-  margin-bottom: 10px !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+/* Ponto de notificação sincronizado no sino quando a barra lateral está recolhida */
+#prescript-nav-sidebar:is(.is-collapsed, .collapsed) #nav-item-notifications.has-unread::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  top: 7px !important;
+  right: 7px !important;
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 50% !important;
+  background: #38bdf8 !important;
+  box-shadow: 0 0 0 2px rgba(13, 18, 30, 0.92), 0 0 8px rgba(56, 189, 248, 0.72) !important;
+  pointer-events: none !important;
 }
 
-#sidebar-notifications-popover .notif-badge-pill.is-clear {
-  background: rgba(148, 163, 184, 0.12) !important;
-  border-color: rgba(148, 163, 184, 0.24) !important;
-  color: rgba(203, 213, 225, 0.78) !important;
+/* Cabeçalho enxuto */
+#sidebar-notifications-popover .notif-popover-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 14px 14px 10px 16px !important;
+  margin: 0 !important;
+  border-bottom: none !important;
+  flex-shrink: 0 !important;
+}
+
+#sidebar-notifications-popover .notif-header-title-group {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+
+#sidebar-notifications-popover .notif-header-title {
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  color: #f8fafc !important;
+  letter-spacing: -0.015em !important;
+}
+
+#sidebar-notifications-popover .notif-badge-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 20px !important;
+  padding: 0 7.5px !important;
+  border-radius: 999px !important;
+  background: rgba(59, 130, 246, 0.16) !important;
+  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+  color: #93c5fd !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums !important;
   box-shadow: none !important;
 }
 
-#sidebar-notifications-popover .notif-clear-btn:disabled {
-  opacity: 0.42 !important;
+#sidebar-notifications-popover .notif-header-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+}
+
+#sidebar-notifications-popover .notif-ghost-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 26px !important;
+  padding: 0 8px !important;
+  border-radius: 8px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: rgba(148, 163, 184, 0.88) !important;
+  font-family: inherit !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: background-color 140ms ease, color 140ms ease !important;
+}
+
+#sidebar-notifications-popover .notif-ghost-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #f8fafc !important;
+}
+
+#sidebar-notifications-popover .notif-ghost-btn:disabled {
+  opacity: 0.34 !important;
   cursor: default !important;
   pointer-events: none !important;
 }
 
-/* Abas segmentadas (Todas / Pendências / Atividades) */
+#sidebar-notifications-popover .notif-close-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 26px !important;
+  height: 26px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: rgba(148, 163, 184, 0.78) !important;
+  cursor: pointer !important;
+  transition: background-color 140ms ease, color 140ms ease !important;
+}
+
+#sidebar-notifications-popover .notif-close-btn:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+}
+
+/* Abas em Segmented Control contínuo (estilo Apple) */
 #sidebar-notifications-popover .notif-tabs {
   display: grid !important;
   grid-template-columns: repeat(3, 1fr) !important;
-  gap: 4px !important;
+  gap: 2px !important;
   padding: 3px !important;
-  margin-bottom: 10px !important;
+  margin: 0 14px 10px 14px !important;
   border-radius: 11px !important;
   background: rgba(255, 255, 255, 0.04) !important;
-  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  flex-shrink: 0 !important;
 }
 
 #sidebar-notifications-popover .notif-tab {
@@ -904,174 +1025,472 @@ html[data-theme] body #sidebar-notifications-popover.sidebar-notifications-popov
   border: 1px solid transparent !important;
   border-radius: 8px !important;
   background: transparent !important;
-  color: rgba(203, 213, 225, 0.72) !important;
+  color: rgba(148, 163, 184, 0.82) !important;
+  font-family: inherit !important;
   font-size: 11.5px !important;
-  font-weight: 600 !important;
+  font-weight: 500 !important;
   cursor: pointer !important;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease !important;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease !important;
 }
 
-#sidebar-notifications-popover .notif-tab:hover {
-  color: #ffffff !important;
-  background: rgba(255, 255, 255, 0.05) !important;
+#sidebar-notifications-popover .notif-tab:hover:not(.is-active) {
+  color: rgba(241, 245, 249, 0.92) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
 }
 
 #sidebar-notifications-popover .notif-tab.is-active {
-  background: rgba(56, 189, 248, 0.16) !important;
-  border-color: rgba(124, 200, 255, 0.34) !important;
-  color: #e0f2fe !important;
+  background: rgba(255, 255, 255, 0.10) !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.24) !important;
+  color: #f8fafc !important;
+  font-weight: 600 !important;
 }
 
 #sidebar-notifications-popover .notif-tab-count {
-  font-size: 10px !important;
-  font-weight: 700 !important;
-  padding: 1px 5px !important;
-  border-radius: 999px !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: inherit !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums !important;
+  color: rgba(148, 163, 184, 0.78) !important;
+  background: transparent !important;
+  padding: 0 !important;
 }
 
 #sidebar-notifications-popover .notif-tab.is-active .notif-tab-count {
-  background: rgba(124, 200, 255, 0.22) !important;
   color: #7cc8ff !important;
+  background: transparent !important;
 }
 
+/* Lista unificada sem "caixa dentro de caixa" (apenas divisórias ultrafinas 1px) */
 #sidebar-notifications-popover .notif-list {
-  max-height: 286px !important;
-  gap: 7px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: 316px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 0 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(148, 163, 184, 0.22) transparent !important;
+}
+
+#sidebar-notifications-popover .notif-list::-webkit-scrollbar {
+  width: 5px !important;
+}
+
+#sidebar-notifications-popover .notif-list::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.24) !important;
+  border-radius: 999px !important;
 }
 
 #sidebar-notifications-popover .notif-item {
-  padding: 10px 28px 10px 10px !important;
-  border-radius: 13px !important;
+  position: relative !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 11px !important;
+  padding: 10px 16px !important;
+  border-radius: 0 !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  cursor: pointer !important;
+  transition: background-color 140ms ease, opacity 160ms ease !important;
 }
 
-#sidebar-notifications-popover .notif-item.unread {
-  background: rgba(56, 189, 248, 0.07) !important;
-  border-color: rgba(124, 200, 255, 0.22) !important;
+#sidebar-notifications-popover .notif-item:last-child {
+  border-bottom: none !important;
 }
 
-#sidebar-notifications-popover .notif-item.unread::before {
-  top: 11px !important;
-  right: 11px !important;
+#sidebar-notifications-popover .notif-item::before {
+  display: none !important;
+  content: none !important;
 }
 
-#sidebar-notifications-popover .notif-item:hover.unread::before {
-  opacity: 0 !important;
+#sidebar-notifications-popover .notif-item.is-unread {
+  background: rgba(59, 130, 246, 0.08) !important;
 }
 
+#sidebar-notifications-popover .notif-item:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.06) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+#sidebar-notifications-popover .notif-item.is-unread:hover {
+  background: rgba(59, 130, 246, 0.12) !important;
+}
+
+#sidebar-notifications-popover .notif-item.is-done {
+  opacity: 0.56 !important;
+}
+
+#sidebar-notifications-popover .notif-item.is-done .notif-title {
+  text-decoration: line-through !important;
+  color: rgba(148, 163, 184, 0.85) !important;
+}
+
+/* Semântica rígida dos ícones */
 #sidebar-notifications-popover .notif-icon-tile {
-  width: 34px !important;
-  height: 34px !important;
-  border-radius: 10px !important;
-  color: #bae6fd !important;
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  margin-top: 1px !important;
+  border-radius: 9px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  box-shadow: none !important;
 }
 
-#sidebar-notifications-popover .notif-icon-tile.warn {
-  background: linear-gradient(135deg, rgba(201, 118, 138, 0.26) 0%, rgba(168, 72, 98, 0.34) 100%) !important;
-  border: 1px solid rgba(201, 118, 138, 0.45) !important;
-  color: #fbcfe8 !important;
+#sidebar-notifications-popover .notif-icon-tile.is-clinical {
+  background: rgba(245, 158, 11, 0.14) !important;
+  border: 1px solid rgba(251, 191, 36, 0.28) !important;
+  color: #fbbf24 !important;
 }
 
-#sidebar-notifications-popover .notif-meta-row {
+#sidebar-notifications-popover .notif-icon-tile.is-emerald {
+  background: rgba(16, 185, 129, 0.14) !important;
+  border: 1px solid rgba(52, 211, 153, 0.28) !important;
+  color: #34d399 !important;
+}
+
+#sidebar-notifications-popover .notif-icon-tile.is-blue {
+  background: rgba(56, 189, 248, 0.12) !important;
+  border: 1px solid rgba(125, 211, 252, 0.24) !important;
+  color: #7dd3fc !important;
+}
+
+/* Checkbox clicável para lembretes rápidos de plantão */
+#sidebar-notifications-popover .notif-rem-checkbox {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  margin: 2px 5px 0 5px !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  border: 1.5px solid rgba(148, 163, 184, 0.45) !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+  color: #ffffff !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease !important;
+}
+
+#sidebar-notifications-popover .notif-rem-checkbox:hover {
+  border-color: #60a5fa !important;
+  background: rgba(59, 130, 246, 0.12) !important;
+}
+
+#sidebar-notifications-popover .notif-rem-checkbox.is-checked {
+  background: #10b981 !important;
+  border-color: #34d399 !important;
+  color: #052e16 !important;
+}
+
+#sidebar-notifications-popover .notif-rem-checkbox svg {
+  width: 12px !important;
+  height: 12px !important;
+  stroke-width: 2.6 !important;
+}
+
+/* Conteúdo compacto por item (título + horário na mesma linha superior) */
+#sidebar-notifications-popover .notif-content {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  padding-right: 0 !important;
+  text-align: left !important;
+}
+
+#sidebar-notifications-popover .notif-head-row {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
   gap: 8px !important;
-  margin-top: 3px !important;
+  min-height: 20px !important;
 }
 
-#sidebar-notifications-popover .notif-action-chip {
-  font-size: 10px !important;
+#sidebar-notifications-popover .notif-title {
+  font-size: 12.5px !important;
   font-weight: 600 !important;
-  color: #7cc8ff !important;
-  background: rgba(56, 189, 248, 0.14) !important;
-  border: 1px solid rgba(124, 200, 255, 0.26) !important;
-  border-radius: 999px !important;
-  padding: 1px 7px !important;
-  line-height: 15px !important;
+  color: rgba(248, 250, 252, 0.96) !important;
+  letter-spacing: -0.01em !important;
+  line-height: 1.3 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
 }
 
-#sidebar-notifications-popover .notif-item-dismiss {
+#sidebar-notifications-popover .notif-head-right {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+  min-height: 20px !important;
+}
+
+#sidebar-notifications-popover .notif-time {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  font-variant-numeric: tabular-nums !important;
+  color: rgba(148, 163, 184, 0.72) !important;
+  margin: 0 !important;
+  white-space: nowrap !important;
+  transition: opacity 120ms ease !important;
+}
+
+#sidebar-notifications-popover .notif-unread-dot {
+  width: 6px !important;
+  height: 6px !important;
+  border-radius: 50% !important;
+  background: #38bdf8 !important;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.7) !important;
+  flex-shrink: 0 !important;
+  transition: opacity 120ms ease !important;
+}
+
+/* Micro-ações rápidas no hover (alternar lida/não lida + dispensar/excluir) */
+#sidebar-notifications-popover .notif-hover-actions {
   position: absolute !important;
-  top: 8px !important;
-  right: 8px !important;
+  right: 0 !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 120ms ease !important;
+}
+
+#sidebar-notifications-popover .notif-item:hover .notif-time,
+#sidebar-notifications-popover .notif-item:hover .notif-unread-dot,
+#sidebar-notifications-popover .notif-item:focus-within .notif-time,
+#sidebar-notifications-popover .notif-item:focus-within .notif-unread-dot {
+  opacity: 0 !important;
+}
+
+#sidebar-notifications-popover .notif-item:hover .notif-hover-actions,
+#sidebar-notifications-popover .notif-item:focus-within .notif-hover-actions {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+#sidebar-notifications-popover .notif-hover-btn {
   width: 22px !important;
   height: 22px !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  border: 1px solid transparent !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: rgba(203, 213, 225, 0.78) !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  border-radius: 6px !important;
-  border: 1px solid transparent !important;
-  background: transparent !important;
-  color: rgba(203, 213, 225, 0.6) !important;
-  opacity: 0 !important;
   cursor: pointer !important;
-  padding: 0 !important;
-  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease !important;
+  transition: background-color 130ms ease, color 130ms ease !important;
 }
 
-#sidebar-notifications-popover .notif-item:hover .notif-item-dismiss,
-#sidebar-notifications-popover .notif-item-dismiss:focus-visible {
-  opacity: 1 !important;
-}
-
-#sidebar-notifications-popover .notif-item-dismiss:hover {
-  background: rgba(255, 255, 255, 0.10) !important;
+#sidebar-notifications-popover .notif-hover-btn:hover {
+  background: rgba(124, 200, 255, 0.16) !important;
   color: #ffffff !important;
 }
 
+#sidebar-notifications-popover .notif-hover-btn.is-danger:hover {
+  background: rgba(239, 68, 68, 0.18) !important;
+  color: #fca5a5 !important;
+}
+
+#sidebar-notifications-popover .notif-desc-row {
+  display: flex !important;
+  align-items: baseline !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+#sidebar-notifications-popover .notif-desc {
+  font-size: 11.5px !important;
+  color: rgba(186, 204, 228, 0.74) !important;
+  line-height: 1.38 !important;
+  min-width: 0 !important;
+}
+
+#sidebar-notifications-popover .notif-action-chip {
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  color: #7cc8ff !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+#sidebar-notifications-popover .notif-item:hover .notif-action-chip {
+  text-decoration: underline !important;
+}
+
+/* Estado vazio minimalista */
 #sidebar-notifications-popover .notif-empty-state {
   display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
   gap: 6px !important;
-  padding: 26px 14px !important;
+  padding: 28px 20px !important;
 }
 
 #sidebar-notifications-popover .notif-empty-icon {
   width: 34px !important;
   height: 34px !important;
   border-radius: 999px !important;
-  display: flex !important;
+  display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  background: rgba(56, 189, 248, 0.14) !important;
-  border: 1px solid rgba(124, 200, 255, 0.28) !important;
-  color: #7cc8ff !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: rgba(148, 163, 184, 0.85) !important;
+  margin-bottom: 2px !important;
 }
 
 #sidebar-notifications-popover .notif-empty-title {
   font-size: 12.5px !important;
   font-weight: 600 !important;
-  color: rgba(248, 250, 252, 0.92) !important;
+  color: rgba(241, 245, 249, 0.90) !important;
 }
 
 #sidebar-notifications-popover .notif-empty-sub {
-  font-size: 11px !important;
-  color: rgba(148, 163, 184, 0.78) !important;
+  font-size: 11.5px !important;
+  color: rgba(148, 163, 184, 0.72) !important;
   line-height: 1.4 !important;
+  max-width: 260px !important;
+}
+
+/* Bloco informativo discreto — Calendário de Saúde do Mês (fora do contador de não lidas) */
+#sidebar-notifications-popover .notif-campaign-strip {
+  flex-shrink: 0 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+  background: rgba(255, 255, 255, 0.02) !important;
+}
+
+#sidebar-notifications-popover .notif-campaign-toggle {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 8px 16px !important;
+  border: none !important;
+  background: transparent !important;
+  color: rgba(148, 163, 184, 0.84) !important;
+  font-family: inherit !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  transition: background-color 140ms ease, color 140ms ease !important;
+}
+
+#sidebar-notifications-popover .notif-campaign-toggle:hover {
+  background: rgba(255, 255, 255, 0.035) !important;
+  color: #e2e8f0 !important;
+}
+
+#sidebar-notifications-popover .notif-campaign-ico {
+  display: inline-flex !important;
+  color: #7cc8ff !important;
+  flex-shrink: 0 !important;
+}
+
+#sidebar-notifications-popover .notif-campaign-label {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#sidebar-notifications-popover .notif-campaign-chevron {
+  display: inline-flex !important;
+  color: rgba(148, 163, 184, 0.65) !important;
+  transition: transform 150ms ease !important;
+}
+
+#sidebar-notifications-popover .notif-campaign-strip.is-expanded .notif-campaign-chevron {
+  transform: rotate(180deg) !important;
+}
+
+#sidebar-notifications-popover .notif-campaign-body {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding: 0 16px 9px 38px !important;
+}
+
+#sidebar-notifications-popover .notif-campaign-body[hidden] {
+  display: none !important;
+}
+
+#sidebar-notifications-popover .notif-campaign-text {
+  font-size: 11.5px !important;
+  color: rgba(203, 213, 225, 0.84) !important;
+  line-height: 1.35 !important;
+}
+
+#sidebar-notifications-popover .notif-campaign-link {
+  border: none !important;
+  background: transparent !important;
+  color: #7cc8ff !important;
+  font-family: inherit !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 0 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+}
+
+#sidebar-notifications-popover .notif-campaign-link:hover {
+  text-decoration: underline !important;
 }
 
 /* Campo rápido de lembrete de plantão */
 #sidebar-notifications-popover .notif-quick-form {
   display: flex !important;
   align-items: center !important;
-  gap: 6px !important;
-  margin-top: 10px !important;
-  padding-top: 10px !important;
+  gap: 7px !important;
+  padding: 10px 14px 12px 14px !important;
+  margin: 0 !important;
   border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.02) !important;
+  flex-shrink: 0 !important;
 }
 
 #sidebar-notifications-popover .notif-quick-input {
-  flex: 1 !important;
+  flex: 1 1 auto !important;
   min-width: 0 !important;
-  height: 32px !important;
+  height: 34px !important;
   padding: 0 11px !important;
   border-radius: 10px !important;
-  background: rgba(255, 255, 255, 0.05) !important;
-  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
   color: #f8fafc !important;
+  font-family: inherit !important;
   font-size: 12px !important;
   text-align: left !important;
   outline: none !important;
@@ -1079,33 +1498,158 @@ html[data-theme] body #sidebar-notifications-popover.sidebar-notifications-popov
 }
 
 #sidebar-notifications-popover .notif-quick-input::placeholder {
-  color: rgba(148, 163, 184, 0.65) !important;
+  color: rgba(148, 163, 184, 0.62) !important;
 }
 
 #sidebar-notifications-popover .notif-quick-input:focus {
-  border-color: rgba(124, 200, 255, 0.5) !important;
-  background: rgba(56, 189, 248, 0.08) !important;
+  border-color: rgba(124, 200, 255, 0.48) !important;
+  background: rgba(59, 130, 246, 0.07) !important;
 }
 
 #sidebar-notifications-popover .notif-quick-add-btn {
-  width: 32px !important;
-  height: 32px !important;
+  width: 34px !important;
+  height: 34px !important;
   flex-shrink: 0 !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   border-radius: 10px !important;
-  background: rgba(56, 189, 248, 0.18) !important;
-  border: 1px solid rgba(124, 200, 255, 0.36) !important;
-  color: #bae6fd !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  color: rgba(148, 163, 184, 0.72) !important;
   cursor: pointer !important;
   padding: 0 !important;
-  transition: background-color 140ms ease, color 140ms ease !important;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 120ms ease !important;
 }
 
 #sidebar-notifications-popover .notif-quick-add-btn:hover {
-  background: rgba(56, 189, 248, 0.30) !important;
+  background: rgba(255, 255, 255, 0.10) !important;
+  color: #f8fafc !important;
+}
+
+#sidebar-notifications-popover .notif-quick-add-btn.is-ready {
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%) !important;
+  border-color: rgba(147, 197, 253, 0.55) !important;
   color: #ffffff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 16px -4px rgba(37, 99, 235, 0.65) !important;
+}
+
+#sidebar-notifications-popover .notif-quick-add-btn.is-ready:hover {
+  filter: brightness(1.08) !important;
+}
+
+#sidebar-notifications-popover .notif-quick-add-btn:active {
+  transform: scale(0.95) !important;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  #sidebar-notifications-popover.sidebar-notifications-popover,
+  #sidebar-notifications-popover.sidebar-notifications-popover.active {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+html[data-motion="reduced"] #sidebar-notifications-popover.sidebar-notifications-popover,
+html[data-motion="reduced"] #sidebar-notifications-popover.sidebar-notifications-popover.active {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Classic Light WCAG AA para Central de Notificações */
+html[data-theme="classic-light"] body #sidebar-notifications-popover.sidebar-notifications-popover,
+body.theme-light #sidebar-notifications-popover.sidebar-notifications-popover {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-header-title,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-title,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-empty-title,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-quick-input {
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-desc,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-time,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-ghost-btn,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-close-btn,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-tab,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-campaign-toggle,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-campaign-text,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-empty-sub {
+  color: #475569 !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-tabs {
+  background: rgba(15, 23, 42, 0.05) !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-tab.is-active {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  color: #0f172a !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-tab.is-active .notif-tab-count,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-action-chip,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-campaign-link,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-campaign-ico {
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-badge-pill {
+  background: rgba(37, 99, 235, 0.10) !important;
+  border-color: rgba(37, 99, 235, 0.28) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-list,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-item,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-campaign-strip,
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-quick-form {
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-item.is-unread {
+  background: rgba(37, 99, 235, 0.06) !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-item:hover {
+  background: rgba(15, 23, 42, 0.04) !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-icon-tile.is-clinical {
+  background: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(217, 119, 6, 0.30) !important;
+  color: #b45309 !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-icon-tile.is-emerald {
+  background: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(5, 150, 105, 0.28) !important;
+  color: #059669 !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-icon-tile.is-blue {
+  background: rgba(37, 99, 235, 0.10) !important;
+  border-color: rgba(37, 99, 235, 0.24) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-quick-input {
+  background: rgba(15, 23, 42, 0.04) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+html[data-theme="classic-light"] #sidebar-notifications-popover .notif-quick-add-btn:not(.is-ready) {
+  background: rgba(15, 23, 42, 0.05) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #475569 !important;
 }
 
 /* Indicador discreto de Conta Google conectada dentro do card Liquid Glass (Estado B) */

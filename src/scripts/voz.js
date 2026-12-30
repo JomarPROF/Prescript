@@ -76,13 +76,19 @@ window.VoiceModule = {
 
         const patientInput = window.App?.DOM?.patientInput || document.getElementById('patient-name');
         if (!patientInput || !patientInput.value.trim()) {
-            if (window.App?.showNotification) App.showNotification("⚠️ Adicione o nome do paciente primeiro.", "warning");
-            if (patientInput) patientInput.focus();
+            if (window.App?.showNotification) {
+                App.showNotification("Adicione o nome do paciente primeiro.", "warning", { ephemeral: true, title: "Campo obrigatório" });
+            }
+            if (patientInput) {
+                patientInput.classList.add('is-error');
+                patientInput.setAttribute('aria-invalid', 'true');
+                patientInput.focus();
+            }
             return;
         }
 
         if (!this.recognition) {
-            if (window.App?.showNotification) App.showNotification("Navegador não suportado para prescrição por voz.", "warning");
+            if (window.App?.showNotification) App.showNotification("Navegador não suportado para prescrição por voz.", "warning", { ephemeral: true });
             return;
         }
 
@@ -93,7 +99,7 @@ window.VoiceModule = {
                 this.recognition.start();
             } catch (e) {
                 this.isListening = false;
-                if (window.App?.showNotification) App.showNotification("⚠️ Microfone ocupado. Tente novamente.", "warning");
+                if (window.App?.showNotification) App.showNotification("Microfone ocupado. Tente novamente.", "warning", { ephemeral: true });
             }
         }
     },

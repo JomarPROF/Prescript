@@ -16,9 +16,9 @@
       ? options.duration
       : (hasAction ? 6000 : 4000);
 
-    // Registra na Central de Notificações (sino lateral)
+    // Registra na Central de Notificações (sino lateral), respeitando avisos efêmeros de formulário
     if (window.PrescriptNotifications && typeof window.PrescriptNotifications.recordActivity === 'function') {
-      try { window.PrescriptNotifications.recordActivity(String(msg || ''), safeType); } catch (_) {}
+      try { window.PrescriptNotifications.recordActivity(String(msg || ''), safeType, options); } catch (_) {}
     }
 
     let container = document.getElementById('cyber-toast-container');
