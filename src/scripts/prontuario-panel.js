@@ -984,10 +984,21 @@
 
         if (!name || name.length < 2) {
           badgeSlot.innerHTML = '';
+          if (!name) {
+            const pBox = document.getElementById('portal-suggestions-box');
+            if (pBox) pBox.style.display = 'none';
+            const sBox = document.getElementById('suggestions-box');
+            if (sBox) sBox.style.display = 'none';
+          }
           return;
         }
 
         const norm = normalizeText(name);
+        if (App._finalizedPatientBadgeKey && App._finalizedPatientBadgeKey === norm) {
+          badgeSlot.innerHTML = '';
+          return;
+        }
+
         const match = this.patientsCache.find((p) => p.normalizedName === norm);
         if (match) {
           const safeId = escapeHtml(match.id);
@@ -3641,6 +3652,7 @@
         }
 
         // Volta à tela de Prescrição e garante nome completo na A4 antes do efeito digitado no input
+        App._finalizedPatientBadgeKey = '';
         this.ensureRenderHook();
         const patInput = document.getElementById('patient-name');
         if (patInput) patInput.value = patient.displayName;

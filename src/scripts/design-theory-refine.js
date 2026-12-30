@@ -424,6 +424,9 @@
                 syncAddButtonState();
                 syncDateDotTooltip();
                 syncSidebarNames();
+                if (window.App && typeof window.App.updatePatientLiveBadge === 'function') {
+                    window.App.updatePatientLiveBadge();
+                }
                 return r;
             };
             dtWrappedRender.__isRenderWrapper = true;
@@ -435,7 +438,14 @@
     function bindEvents() {
         const patient = document.getElementById('patient-name');
         if (patient) {
+            watchProgrammaticValue(patient, () => {
+                if (!patient.value.trim()) clearPatientInlineError();
+                if (window.App && typeof window.App.updatePatientLiveBadge === 'function') {
+                    window.App.updatePatientLiveBadge(patient.value);
+                }
+            });
             patient.addEventListener('input', () => {
+                if (window.App) window.App._finalizedPatientBadgeKey = '';
                 if (patient.value.trim()) clearPatientInlineError();
             });
         }

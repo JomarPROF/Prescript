@@ -1494,6 +1494,8 @@ const App = {
             this.currentProfileIndex = -1;
 
             if (this.DOM.patientInput) this.DOM.patientInput.value = "";
+            this._finalizedPatientBadgeKey = "";
+            if (typeof this.updatePatientLiveBadge === 'function') this.updatePatientLiveBadge('');
             if (this.DOM.obsInput) this.DOM.obsInput.value = "";
             if (this.DOM.outputContainer) this.DOM.outputContainer.innerHTML = "";
             if (this.DOM.uiList) this.DOM.uiList.innerHTML = "";
@@ -2292,11 +2294,15 @@ injectLoginStyles() {
                 ? postPrintPref !== 'keep'
                 : (!this.config || this.config.autoClearAfterPrint !== false);
             if (shouldClearAfterPrint) {
+                this._finalizedPatientBadgeKey = "";
                 this.confirmNextPatient();
             } else {
                 const notifQueueKeep = this.getControlledNotificationItems(this.items);
                 const patNameKeep = (this.DOM.patientInput ? this.DOM.patientInput.value : "Paciente").trim() || "Paciente";
+                this._finalizedPatientBadgeKey = patNameKeep.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+                if (typeof this.updatePatientLiveBadge === 'function') this.updatePatientLiveBadge('');
                 this.playSuccessAnimation(() => {
+                    if (typeof this.updatePatientLiveBadge === 'function') this.updatePatientLiveBadge();
                     if (notifQueueKeep.length > 0) {
                         setTimeout(() => this.showBlueRecipeReminder(patNameKeep, notifQueueKeep), 900);
                     }
@@ -2333,6 +2339,8 @@ injectLoginStyles() {
         const patientName = (this.DOM.patientInput ? this.DOM.patientInput.value : "Paciente").trim() || "Paciente";
 
         this.closeAfterPrintModal();
+        this._finalizedPatientBadgeKey = "";
+        if (typeof this.updatePatientLiveBadge === 'function') this.updatePatientLiveBadge('');
         
         this.playSuccessAnimation(() => {
             this.items = []; 
@@ -2341,6 +2349,8 @@ injectLoginStyles() {
             this.examJustification = ""; 
             if(this.DOM.patientInput) this.DOM.patientInput.value = ""; 
             if(this.DOM.obsInput) this.DOM.obsInput.value = ""; 
+            this._finalizedPatientBadgeKey = "";
+            if (typeof this.updatePatientLiveBadge === 'function') this.updatePatientLiveBadge('');
             this.currentPage = 0; 
             this.render(); 
             this.DOM.patientInput?.focus({ preventScroll: true });
@@ -2944,7 +2954,7 @@ injectLoginStyles() {
     bindEvents() {
         if(this.DOM.dateCheck) this.DOM.dateCheck.onchange = (e) => { this.pageDateStates[this.currentPage] = e.target.checked; this.render(); };
         if(this.DOM.obsInput) this.DOM.obsInput.oninput = () => this.debouncedRender();
-        if(this.DOM.patientInput) this.DOM.patientInput.oninput = (e) => { this.debouncedRender(); this.handleAutocomplete(e.target.value); if(typeof this.updatePatientLiveBadge === 'function') this.updatePatientLiveBadge(e.target.value); };
+        if(this.DOM.patientInput) this.DOM.patientInput.oninput = (e) => { this._finalizedPatientBadgeKey = ""; this.debouncedRender(); this.handleAutocomplete(e.target.value); if(typeof this.updatePatientLiveBadge === 'function') this.updatePatientLiveBadge(e.target.value); };
         
         if (!this._docClickBound) {
             this._docClickBound = true;
@@ -4786,7 +4796,7 @@ injectLoginStyles() {
     },
     
     clearItems() { const cm = document.getElementById('confirm-modal'); if(cm) cm.style.display = 'flex'; },
-    confirmClear() { this.items = []; this.lmeData = null; if(this.selectedExams) this.selectedExams.clear(); this.examJustification = ""; if(this.DOM.patientInput) this.DOM.patientInput.value = ""; if(this.DOM.obsInput) this.DOM.obsInput.value = ""; try { window.PrescriptRealtimeSync?.clearCloudDraft?.(); } catch (e) {} this.render(); this.closeConfirm(); },
+    confirmClear() { this.items = []; this.lmeData = null; if(this.selectedExams) this.selectedExams.clear(); this.examJustification = ""; if(this.DOM.patientInput) this.DOM.patientInput.value = ""; if(this.DOM.obsInput) this.DOM.obsInput.value = ""; this._finalizedPatientBadgeKey = ""; if(typeof this.updatePatientLiveBadge === 'function') this.updatePatientLiveBadge(''); try { window.PrescriptRealtimeSync?.clearCloudDraft?.(); } catch (e) {} this.render(); this.closeConfirm(); },
     closeConfirm() { const cm = document.getElementById('confirm-modal'); if(cm) cm.style.display = 'none'; },
     cancelEdit() { this.resetInputs(); },
     
@@ -4834,6 +4844,18 @@ injectLoginStyles() {
 
         if (!name || name.length < 2) {
             badgeSlot.innerHTML = '';
+            if (!name) {
+                const pBox = document.getElementById('portal-suggestions-box');
+                if (pBox) pBox.style.display = 'none';
+                const sBox = document.getElementById('suggestions-box');
+                if (sBox) sBox.style.display = 'none';
+            }
+            return;
+        }
+
+        const normCheck = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        if (this._finalizedPatientBadgeKey && this._finalizedPatientBadgeKey === normCheck) {
+            badgeSlot.innerHTML = '';
             return;
         }
 
@@ -4863,6 +4885,7 @@ injectLoginStyles() {
     },
 
     clearPatientName() {
+        this._finalizedPatientBadgeKey = "";
         if (this.DOM.patientInput) {
             this.DOM.patientInput.value = '';
         }
@@ -10982,6 +11005,8 @@ App.switchProfile = function() {
         this.examJustification = ""; this.currentPage = 0; this.currentProfile = null; this.currentProfileIndex = -1;
 
         if (this.DOM.patientInput) this.DOM.patientInput.value = "";
+        this._finalizedPatientBadgeKey = "";
+        if (typeof this.updatePatientLiveBadge === 'function') this.updatePatientLiveBadge('');
         if (this.DOM.obsInput) this.DOM.obsInput.value = "";
         if (this.DOM.outputContainer) this.DOM.outputContainer.innerHTML = "";
         if (this.DOM.uiList) this.DOM.uiList.innerHTML = "";
@@ -20812,6 +20837,7 @@ setTimeout(() => {
             if (typeof App.applyEditorRules === 'function') App.applyEditorRules();
             if (typeof App.applyFinalLockRules === 'function') App.applyFinalLockRules();
             if (typeof App.applyCadeadoRules === 'function') App.applyCadeadoRules();
+            if (typeof App.updatePatientLiveBadge === 'function') App.updatePatientLiveBadge();
         };
 
         if (App.items) App.render();
@@ -22914,7 +22940,9 @@ setTimeout(function() {
             return this.showNotification("⚠️ Acesso Restrito: Apenas Médicos realizam o atendimento.", "error"); 
         }
         
+        this._finalizedPatientBadgeKey = '';
         if (this.DOM.patientInput) this.DOM.patientInput.value = name;
+        if (typeof this.updatePatientLiveBadge === 'function') this.updatePatientLiveBadge(name);
         
         // Esconde as listas suspensas (nativa e do nosso portal)
         const sBox = document.getElementById('suggestions-box'); if(sBox) sBox.style.display = 'none';
