@@ -938,7 +938,8 @@ const App = {
         }
     },
 
-    closeUnitCloudLoginModal() {
+    closeUnitCloudLoginModal(opts = {}) {
+        const animated = Boolean(opts && opts.animated);
         if (this._unitLoginOnEsc) {
             document.removeEventListener('keydown', this._unitLoginOnEsc, true);
             this._unitLoginOnEsc = null;
@@ -947,8 +948,15 @@ const App = {
             window.removeEventListener('pointermove', this._unitLoginOnMove);
             this._unitLoginOnMove = null;
         }
+        if (this._unitLoginFailsafe) {
+            clearTimeout(this._unitLoginFailsafe);
+            this._unitLoginFailsafe = null;
+        }
         const ov = document.getElementById('unit-sync-login-modal');
-        if (ov) {
+        if (!ov) return;
+
+        const destroyNow = () => {
+            if (!ov.isConnected) return;
             const card = ov.querySelector('.usl-card');
             try {
                 if (card && window.LiquidGlass && typeof window.LiquidGlass.destroy === 'function') {
@@ -956,7 +964,22 @@ const App = {
                 }
             } catch (_) {}
             ov.remove();
+        };
+
+        const isReduced = Boolean(
+            (window.PrescriptMotion ? window.PrescriptMotion.isReduced() : window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) ||
+            window.PrescriptGraphics?.isLowSpec?.()
+        );
+
+        if (!animated || isReduced) {
+            destroyNow();
+            return;
         }
+
+        if (ov.classList.contains('is-closing')) return;
+        ov.classList.add('is-closing');
+        ov.setAttribute('aria-hidden', 'true');
+        setTimeout(destroyNow, 210);
     },
 
     openUnitCloudLoginModal(opts = {}) {
@@ -1077,13 +1100,16 @@ const App = {
             window.addEventListener('pointermove', onMove, { passive: true });
         }
 
-        const closeModal = () => this.closeUnitCloudLoginModal();
+        const closeModal = () => this.closeUnitCloudLoginModal({ animated: true });
         overlay.querySelector('.usl-backdrop')?.addEventListener('click', closeModal);
         overlay.querySelector('#usl-close-btn')?.addEventListener('click', closeModal);
 
         overlay.querySelector('#usl-offline-fallback')?.addEventListener('click', (ev) => {
-            closeModal();
-            this.openLocalProfiles({ __forceOfflineLocal: true, currentTarget: ev.currentTarget });
+            const trigger = ev.currentTarget;
+            this.closeUnitCloudLoginModal({ animated: true });
+            setTimeout(() => {
+                this.openLocalProfiles({ __forceOfflineLocal: true, currentTarget: trigger });
+            }, 55);
         });
 
         overlay.querySelector('#usl-close-footer')?.addEventListener('click', closeModal);
@@ -1163,17 +1189,27 @@ const App = {
                 return;
             }
             setLoading(true);
+            this._unitPasscodeTransitioning = true;
             const res = await this.loginWithUnitPasscode(passVal);
             if (passEl) passEl.value = '';
             if (res && res.ok) {
                 if (res.mode === 'local_verified') {
+                    this._unitPasscodeTransitioning = false;
                     setLoading(false);
                     renderLocalVerifiedWarning(res.cloudReason);
                     return;
                 }
-                closeModal();
+                // Mantém o modal em estado de carregamento contínuo até loadFromCloud concluir,
+                // evitando qualquer piscada escura de #loading-screen antes da transição State B.
+                if (submitLabel) submitLabel.textContent = 'Carregando perfis...';
+                if (this._unitLoginFailsafe) clearTimeout(this._unitLoginFailsafe);
+                this._unitLoginFailsafe = setTimeout(() => {
+                    this._unitPasscodeTransitioning = false;
+                    this.closeUnitCloudLoginModal({ animated: true });
+                }, 6500);
                 return;
             }
+            this._unitPasscodeTransitioning = false;
             setLoading(false);
             showError(res?.message || 'Senha incorreta.');
             passEl?.focus();
@@ -1212,7 +1248,12 @@ const App = {
                 this.userUID = user.uid;
                 this.googleUserEmail = user.email || '';
                 this.isSharedUnitSession = isSharedUnitSession;
-                this.closeUnitCloudLoginModal?.();
+                // Mantém #unit-sync-login-modal aberto durante loadFromCloud (evita piscada preta)
+                const unitModalEl = document.getElementById('unit-sync-login-modal');
+                if (unitModalEl) {
+                    const lbl = unitModalEl.querySelector('.usl-submit-label');
+                    if (lbl) lbl.textContent = 'Carregando perfis...';
+                }
                 // Não oculta #google-login-section nem abre #app-profiles-section legado antes da transição atômica State B (evita card vazio no F5)
                 if (profSec) profSec.classList.add('hidden');
 
@@ -1268,12 +1309,16 @@ const App = {
                 window.PrescriptSecurity.verifyUserAccess(user).then((res) => {
                     if (!res || res.allowed === false) {
                         this.userUID = null;
+                        this._unitPasscodeTransitioning = false;
+                        this.closeUnitCloudLoginModal?.({ animated: true });
                         return;
                     }
                     proceedAfterRbac(res.userDoc || null);
                 }).catch(() => {
                     if (!isLocalDev) {
                         this.userUID = null;
+                        this._unitPasscodeTransitioning = false;
+                        this.closeUnitCloudLoginModal?.({ animated: true });
                         window.PrescriptSecurity.showPendingApprovalScreen?.({ nomeCompleto: user.displayName || 'Profissional' });
                         return;
                     }
@@ -1345,20 +1390,41 @@ const App = {
 
     async loadFromCloud(userDoc = null, firebaseUser = null) {
         if (!this.userUID) return;
-        await firebaseReadyPromise;
-        if (!dbCloud) {
-            this.renderLogin();
-            return;
-        }
         const isSplashOpen = () => Boolean(
             document.documentElement.dataset.splashOpen === 'true' ||
             document.documentElement.getAttribute('data-boot') === 'loading' ||
             document.getElementById('boot')
         );
+        await firebaseReadyPromise;
+        if (!dbCloud) {
+            this._unitPasscodeTransitioning = false;
+            this.closeUnitCloudLoginModal?.({ animated: true });
+            this.renderLogin({ skipStateSwitch: true });
+            if (!document.body?.classList.contains('logged-in') && window.PrescriptCardTransition) {
+                if (!isSplashOpen() && window.PrescriptCardTransition.currentState !== 'B' && typeof window.PrescriptCardTransition.toStateB === 'function') {
+                    setTimeout(() => window.PrescriptCardTransition.toStateB(), 50);
+                } else {
+                    window.PrescriptCardTransition.showStateBDirect?.();
+                }
+            }
+            return;
+        }
+        const fromUnitModal = Boolean(
+            this._unitPasscodeTransitioning ||
+            document.getElementById('unit-sync-login-modal')
+        );
+        const inWorkspaceStart = Boolean(document.body?.classList.contains('logged-in'));
+        const isLoginMenuVisible = Boolean(
+            !inWorkspaceStart &&
+            document.getElementById('login-screen') &&
+            !document.getElementById('login-screen').classList.contains('hidden')
+        );
         const loader = document.getElementById('loading-screen');
-        // Nunca abre #loading-screen sobre o fundo enquanto a Splash Screen (#boot) está ativa
-        // (evita piscada escura de ~100ms no meio da abertura quando a sessão da unidade é restaurada)
-        if (loader && !isSplashOpen()) {
+        const loaderWasAlreadyOpen = Boolean(loader && !loader.classList.contains('hidden'));
+        // Nunca abre #loading-screen sobre o fundo enquanto a Splash Screen (#boot) ou o menu inicial / modal da unidade estão ativos
+        // (elimina o piscar preto entre a digitação da senha e o carrossel de perfis)
+        const shouldShowLoader = Boolean(loader && !isSplashOpen() && !fromUnitModal && !isLoginMenuVisible);
+        if (shouldShowLoader) {
             loader.classList.remove('hidden', 'is-closing');
             loader.classList.add('is-open');
         }
@@ -1434,19 +1500,42 @@ const App = {
             }
             
             clearTimeout(emergencyTimeout);
-            this.renderLogin();
-            // Se ainda estiver na tela de login, exibe diretamente o carrossel de perfis da equipe/usuário
+            this.renderLogin({ skipStateSwitch: true });
+
             const inWorkspace = document.body?.classList.contains('logged-in');
-            if (!inWorkspace && window.PrescriptCardTransition && typeof window.PrescriptCardTransition.showStateBDirect === 'function') {
-                window.PrescriptCardTransition.showStateBDirect();
+            const hadUnitModal = Boolean(fromUnitModal || document.getElementById('unit-sync-login-modal'));
+            this._unitPasscodeTransitioning = false;
+            if (hadUnitModal) {
+                this.closeUnitCloudLoginModal({ animated: true });
+            }
+
+            // Se ainda estiver na tela de login, faz transição fluida para o carrossel de perfis da equipe
+            if (!inWorkspace && window.PrescriptCardTransition) {
+                if (isSplashOpen() || window.PrescriptCardTransition.currentState === 'B') {
+                    window.PrescriptCardTransition.showStateBDirect?.();
+                } else if (typeof window.PrescriptCardTransition.toStateB === 'function') {
+                    const startMorph = () => {
+                        if (document.body?.classList.contains('logged-in')) return;
+                        window.PrescriptCardTransition.toStateB();
+                    };
+                    if (hadUnitModal) {
+                        setTimeout(startMorph, 50);
+                    } else {
+                        requestAnimationFrame(startMorph);
+                    }
+                } else {
+                    window.PrescriptCardTransition.showStateBDirect?.();
+                }
             }
         } catch(e) {
             console.error("Erro ao ler perfil da nuvem:", e?.code || 'load_error');
             clearTimeout(emergencyTimeout);
+            this._unitPasscodeTransitioning = false;
+            this.closeUnitCloudLoginModal?.({ animated: true });
             this.showNotification("Sem conexão com o servidor. Aguardando retorno da rede.", "warning"); 
             this.renderLogin(); 
         } finally { 
-            if (loader) {
+            if (loader && (shouldShowLoader || loaderWasAlreadyOpen)) {
                 loader.classList.add('hidden');
                 loader.classList.remove('is-open', 'is-closing');
             }
@@ -3177,7 +3266,8 @@ injectLoginStyles() {
     ctxRemove() { this.hideCtxMenus(); window.RxSwipeItem?.deleteItem(this.editingIndex); },
     hideCtxMenus() { document.querySelectorAll('.ctx-menu').forEach(m => m.style.display = 'none'); if (this.DOM && this.DOM.schedulingSidebar) this.DOM.schedulingSidebar.classList.remove('ctx-open'); },
 
-    renderLogin() {
+    renderLogin(opts = {}) {
+        const skipStateSwitch = Boolean(opts && opts.skipStateSwitch);
         const legacyProfSec = document.getElementById('app-profiles-section');
         if (legacyProfSec) legacyProfSec.classList.add('hidden');
 
@@ -3189,7 +3279,7 @@ injectLoginStyles() {
                 if (window.PrescriptProfileCarousel && typeof window.PrescriptProfileCarousel.renderStage === 'function') {
                     window.PrescriptProfileCarousel.renderStage();
                 }
-            } else {
+            } else if (!skipStateSwitch) {
                 window.PrescriptCardTransition.showStateBDirect();
             }
             return;
