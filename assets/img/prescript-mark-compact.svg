@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" fill="none">
+  <defs>
+    <linearGradient id="px-cyan" x1="6" y1="30" x2="35" y2="9" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="52%" stop-color="#00b4e6"/>
+      <stop offset="100%" stop-color="#7cc8ff"/>
+    </linearGradient>
+    <linearGradient id="px-white" x1="10" y1="6" x2="26" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dbeafe"/>
+    </linearGradient>
+  </defs>
+  <!-- Letra P geométrica limpa (variante compacta <= 48px, sem detalhes finos) -->
+  <path d="M10.5 7.5H20.8C26.2 7.5 29.8 10.6 29.8 15.6C29.8 20.6 26.2 23.8 20.8 23.8H16.2V32.5H10.5V7.5ZM16.2 12.4V18.9H20.2C22.6 18.9 24.1 17.6 24.1 15.65C24.1 13.7 22.6 12.4 20.2 12.4H16.2Z" fill="url(#px-white)"/>
+  <!-- Arco ciano característico da marca (sem pena fina ilegível em tamanhos pequenos) -->
+  <path d="M6.8 31.2C5.2 24.8 10.2 19.6 19.6 16.9C25.3 15.2 29.8 12.8 33.4 9.2" stroke="url(#px-cyan)" stroke-width="3.4" stroke-linecap="round"/>
+  <!-- Letra X ciano de alto contraste no canto inferior direito -->
+  <path d="M22.2 24.4L31.4 33.2M31.4 24.4L22.2 33.2" stroke="url(#px-cyan)" stroke-width="3.6" stroke-linecap="round"/>
+</svg>

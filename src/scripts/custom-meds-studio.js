@@ -880,8 +880,51 @@
       }
     },
 
-    /* ---------------- ABERTURA / FECHAMENTO / FOCUS TRAP ---------------- */
+    /* ---------------- ABERTURA / FECHAMENTO / EMBEDDING / FOCUS TRAP ---------------- */
+    embedInHost(hostEl, options = {}) {
+      if (!hostEl) return false;
+      this.ensureModalDOM();
+      const backdrop = document.getElementById('custom-meds-backdrop');
+      const modal = document.getElementById('custom-meds-modal');
+      if (!backdrop || !modal) return false;
+
+      this._embeddedHost = hostEl;
+      if (modal.parentNode !== hostEl) {
+        hostEl.appendChild(modal);
+      }
+      modal.classList.add('cm-is-embedded');
+      backdrop.classList.remove('is-open', 'is-closing');
+      backdrop.classList.add('hidden');
+      this.open({ ...options, embedded: true });
+      return true;
+    },
+
+    unembedFromHost() {
+      const backdrop = document.getElementById('custom-meds-backdrop');
+      const modal = document.getElementById('custom-meds-modal');
+      this._embeddedHost = null;
+      this.isOpen = false;
+      this.confirmDiscard = false;
+      this.closePopover();
+      if (modal) {
+        modal.classList.remove('cm-is-embedded');
+        if (backdrop && modal.parentNode !== backdrop) {
+          backdrop.appendChild(modal);
+        }
+      }
+      if (backdrop) {
+        backdrop.classList.remove('is-open', 'is-closing');
+        backdrop.classList.add('hidden');
+      }
+    },
+
     open(options = {}) {
+      // Redireciona rotas e atalhos antigos para a aba "Minhas medicações" dentro da página unificada "Medicamentos"
+      if (!options.embedded && !options.standalone && global.PrescriptManual && typeof global.PrescriptManual.open === 'function') {
+        global.PrescriptManual.open({ tab: 'minhas', customMedsOptions: options });
+        return;
+      }
+
       global.PrescriptMedAutocomplete?.close?.();
       global.PrescriptClosePatientSuggestions?.();
       const portalSug = document.getElementById('portal-suggestions-box');
@@ -917,7 +960,16 @@
 
       const backdrop = document.getElementById('custom-meds-backdrop');
       const modal = document.getElementById('custom-meds-modal');
-      if (backdrop && modal) {
+      if (options.embedded && modal) {
+        modal.classList.add('cm-is-embedded');
+        requestAnimationFrame(() => {
+          this.syncAdaptiveDensity();
+          this.syncTabLensBars();
+          this.syncGuideDot(false);
+        });
+      } else if (backdrop && modal) {
+        if (modal.parentNode !== backdrop) backdrop.appendChild(modal);
+        modal.classList.remove('cm-is-embedded');
         backdrop.classList.remove('hidden', 'is-closing');
         modal.classList.remove('is-rim-sweeping');
         void modal.offsetWidth;
@@ -935,10 +987,12 @@
       }
       this.isOpen = true;
 
-      setTimeout(() => {
-        const nameIn = document.getElementById('cm-input-name');
-        if (nameIn) nameIn.focus();
-      }, 100);
+      if (options.prefillName) {
+        setTimeout(() => {
+          const nameIn = document.getElementById('cm-input-name');
+          if (nameIn) nameIn.focus();
+        }, 100);
+      }
     },
 
     requestClose() {
@@ -953,6 +1007,14 @@
 
     close(restoreFocus = true) {
       this.closePopover();
+      if (this._embeddedHost) {
+        this.unembedFromHost();
+        if (global.PrescriptManual?.active) {
+          global.PrescriptManual.close();
+          global.App?.focusPrescription?.();
+        }
+        return;
+      }
       const backdrop = document.getElementById('custom-meds-backdrop');
       if (!backdrop) return;
       backdrop.classList.remove('is-open');

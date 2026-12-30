@@ -373,19 +373,19 @@
         <header class="mn-header">
           <div class="mn-title-group">
             <span class="mn-title-icon" aria-hidden="true">${ICO.pill}</span>
-            <h1 class="mn-title">Manual de medicamentos</h1>
+            <h1 class="mn-title">Medicamentos</h1>
           </div>
 
-          <div class="mn-search-wrap">
+          <div class="mn-search-wrap" id="mn-header-search-wrap">
             ${ICO.search}
             <input type="text" id="manual-search-input" autocomplete="off"
               placeholder="Buscar substância, nome comercial, ATC, classe ou indicação…"
-              aria-label="Buscar medicamento no manual">
+              aria-label="Buscar medicamento no guia">
             <button type="button" class="mn-search-clear hidden" id="manual-search-clear" title="Limpar busca" aria-label="Limpar busca">${ICO.x}</button>
             <kbd class="mn-kbd" title="Pressione / para buscar">/</kbd>
           </div>
 
-          <div class="mn-header-actions">
+          <div class="mn-header-actions" id="mn-header-actions-wrap">
             <button type="button" class="mn-btn" id="mn-btn-filters" aria-expanded="false">
               ${ICO.filter}<span>Filtros</span>
             </button>
@@ -405,18 +405,25 @@
           </div>
         </header>
 
+        <!-- Abas internas unificadas de Medicamentos (Guia · Minhas medicações · Guia de horários) -->
+        <nav class="meds-hub-tabs" id="meds-hub-tabs" role="tablist" aria-label="Seções de Medicamentos">
+          <button type="button" class="meds-hub-tab is-active" id="meds-tab-btn-guia" role="tab" aria-selected="true" aria-controls="meds-panel-guia" data-meds-tab="guia">Guia</button>
+          <button type="button" class="meds-hub-tab" id="meds-tab-btn-minhas" role="tab" aria-selected="false" aria-controls="meds-panel-minhas" data-meds-tab="minhas">Minhas medicações</button>
+          <button type="button" class="meds-hub-tab" id="meds-tab-btn-horarios" role="tab" aria-selected="false" aria-controls="meds-panel-horarios" data-meds-tab="horarios">Guia de horários</button>
+        </nav>
+
         <div class="mn-example-banner hidden" id="mn-example-banner" role="status">
           <span class="mn-example-banner-left">${ICO.alert}<span>EXEMPLO FICTÍCIO — NÃO USAR CLINICAMENTE · Publicação bloqueada até importação das fontes oficiais (Anvisa / RENAME / Portaria 344 / ISMP) e revisão farmacêutica.</span></span>
           <button type="button" class="mn-btn" id="mn-banner-import-btn" style="height:24px;padding:0 8px;font-size:11px;">Importar base oficial</button>
         </div>
 
-        <div class="mn-mobile-tabs" role="tablist" aria-label="Áreas do manual">
+        <div class="mn-mobile-tabs" id="mn-mobile-tabs-bar" role="tablist" aria-label="Áreas do guia">
           <button type="button" class="mn-mobile-tab" data-tab="results" role="tab">Resultados</button>
           <button type="button" class="mn-mobile-tab is-active" data-tab="monograph" role="tab">Monografia</button>
           <button type="button" class="mn-mobile-tab" data-tab="safety" role="tab">Segurança</button>
         </div>
 
-        <div class="mn-body">
+        <div class="mn-body" id="meds-panel-guia" role="tabpanel" aria-labelledby="meds-tab-btn-guia">
           <aside class="mn-col-left" aria-label="Resultados e filtros">
             <div class="mn-filters-panel hidden" id="mn-filters-panel">
               <div class="mn-filter-row">
@@ -453,7 +460,13 @@
           </aside>
         </div>
 
-        <footer class="mn-footer">
+        <!-- Painel da aba Minhas medicações (embute PrescriptCustomMeds) -->
+        <div class="meds-hub-panel hidden" id="meds-panel-minhas" role="tabpanel" aria-labelledby="meds-tab-btn-minhas"></div>
+
+        <!-- Painel da aba Guia de horários (embute PrescriptVisualGuide) -->
+        <div class="meds-hub-panel hidden" id="meds-panel-horarios" role="tabpanel" aria-labelledby="meds-tab-btn-horarios"></div>
+
+        <footer class="mn-footer" id="mn-footer-bar">
           <span>Informação de apoio. Não substitui a bula, o julgamento clínico nem os protocolos da unidade.</span>
           <span id="mn-footer-provenance"></span>
         </footer>
@@ -575,6 +588,12 @@
 
       ws.querySelector('#mn-modal-close').addEventListener('click', () => this.closeModal());
       modalBackdrop.addEventListener('mousedown', (e) => { if (e.target === modalBackdrop) this.closeModal(); });
+
+      ws.querySelectorAll('#meds-hub-tabs [data-meds-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.setActiveTab(btn.dataset.medsTab, { pushHistory: true });
+        });
+      });
 
       ws.querySelectorAll('.mn-mobile-tab').forEach((tab) => {
         tab.addEventListener('click', () => {
@@ -1417,35 +1436,173 @@
       setTimeout(cleanup, 1200);
     },
 
+    /* ---------------- Abas Unificadas de Medicamentos (Guia · Minhas medicações · Guia de horários) ---------------- */
+    activeMedsTab: 'guia',
+
+    renderVisualGuidePanel() {
+      const host = document.getElementById('meds-panel-horarios');
+      if (!host) return;
+      const vg = global.PrescriptVisualGuide;
+      const st = vg && typeof vg.getMenuState === 'function'
+        ? vg.getMenuState()
+        : {
+            outside: false,
+            ready: false,
+            attached: false,
+            quick: false,
+            needsTime: false,
+            patient: '',
+            itemCount: 0,
+            unit: 'CAPS III',
+            info: 'Preencha o nome do paciente e inclua os medicamentos na prescrição para gerar o guia em duas vias.'
+          };
+
+      const subtitle = st.ready
+        ? `${esc(st.patient)} · ${st.itemCount} ${st.itemCount === 1 ? 'medicamento' : 'medicamentos'}`
+        : esc(st.unit || 'Receita atual');
+
+      host.innerHTML = `
+        <div class="meds-vsg-shell">
+          <div class="meds-vsg-card">
+            <div class="meds-vsg-head">
+              <div class="meds-vsg-icon">${ICO.pill}</div>
+              <div>
+                <h2 class="meds-vsg-title">Guia visual de horários (2 vias)</h2>
+                <div class="meds-vsg-sub">${subtitle}</div>
+              </div>
+              <span class="meds-vsg-status ${st.attached ? 'is-on' : ''}">${st.attached ? 'Anexado à receita' : (st.ready ? 'Pronto para gerar' : 'Aguardando receita')}</span>
+            </div>
+            <p class="meds-vsg-desc">${esc(st.info)}</p>
+            <div class="meds-vsg-actions">
+              ${!st.ready
+                ? `<button type="button" class="meds-vsg-btn is-primary" data-vsg-action="prescribe">Ir para prescrição</button>`
+                : (st.attached
+                    ? `<button type="button" class="meds-vsg-btn is-primary" data-vsg-action="view">Ver guia anexado</button>`
+                    : `<button type="button" class="meds-vsg-btn is-primary" data-vsg-action="add">Adicionar guia em duas vias</button>`)}
+              ${st.attached && st.needsTime ? `<button type="button" class="meds-vsg-btn" data-vsg-action="times">Definir horários</button>` : ''}
+              ${!st.outside ? `<button type="button" class="meds-vsg-btn" data-vsg-action="edit">Configurar guia personalizado</button>` : ''}
+              ${st.attached ? `<button type="button" class="meds-vsg-btn" data-vsg-action="whatsapp">Copiar resumo</button>` : ''}
+              ${st.attached ? `<button type="button" class="meds-vsg-btn" data-vsg-action="print">Imprimir somente guia</button>` : ''}
+              ${st.attached && !st.outside ? `<button type="button" class="meds-vsg-btn is-danger" data-vsg-action="remove">Remover guia da receita</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+
+      host.querySelectorAll('[data-vsg-action]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const action = btn.dataset.vsgAction;
+          if (!vg || typeof vg.runMenuAction !== 'function') return;
+          if (action === 'prescribe' || action === 'add' || action === 'view') {
+            this.close();
+          }
+          vg.runMenuAction(action);
+          if (action === 'remove') {
+            this.renderVisualGuidePanel();
+          }
+        });
+      });
+    },
+
+    setActiveTab(tabKey, opts = {}) {
+      const normalized = (tabKey === 'minhas' || tabKey === 'horarios' || tabKey === 'guia') ? tabKey : 'guia';
+      this.activeMedsTab = normalized;
+      const ws = document.getElementById('manual-workspace');
+      if (!ws) return;
+      ws.setAttribute('data-meds-tab', normalized);
+
+      ws.querySelectorAll('#meds-hub-tabs [data-meds-tab]').forEach((btn) => {
+        const isAct = btn.dataset.medsTab === normalized;
+        btn.classList.toggle('is-active', isAct);
+        btn.setAttribute('aria-selected', String(isAct));
+      });
+
+      const isGuia = normalized === 'guia';
+      const panelGuia = document.getElementById('meds-panel-guia');
+      const panelMinhas = document.getElementById('meds-panel-minhas');
+      const panelHorarios = document.getElementById('meds-panel-horarios');
+      const searchWrap = document.getElementById('mn-header-search-wrap');
+      const actionsWrap = document.getElementById('mn-header-actions-wrap');
+      const mobileTabs = document.getElementById('mn-mobile-tabs-bar');
+      const footerBar = document.getElementById('mn-footer-bar');
+      const exampleBanner = document.getElementById('mn-example-banner');
+
+      if (panelGuia) panelGuia.classList.toggle('hidden', !isGuia);
+      if (panelMinhas) panelMinhas.classList.toggle('hidden', normalized !== 'minhas');
+      if (panelHorarios) panelHorarios.classList.toggle('hidden', normalized !== 'horarios');
+      if (searchWrap) searchWrap.classList.toggle('hidden', !isGuia);
+      if (actionsWrap) actionsWrap.classList.toggle('hidden', !isGuia);
+      if (mobileTabs) mobileTabs.classList.toggle('hidden', !isGuia);
+      if (footerBar) footerBar.classList.toggle('hidden', !isGuia);
+      if (exampleBanner) {
+        if (!isGuia) exampleBanner.classList.add('hidden');
+        else this.renderHeaderMeta();
+      }
+
+      if (normalized === 'minhas') {
+        if (panelMinhas && global.PrescriptCustomMeds && typeof global.PrescriptCustomMeds.embedInHost === 'function') {
+          global.PrescriptCustomMeds.embedInHost(panelMinhas, opts.customMedsOptions || {});
+        }
+      } else {
+        if (global.PrescriptCustomMeds && global.PrescriptCustomMeds._embeddedHost) {
+          global.PrescriptCustomMeds.unembedFromHost();
+        }
+      }
+
+      if (normalized === 'horarios') {
+        this.renderVisualGuidePanel();
+      }
+
+      if (opts.pushHistory && this.active) {
+        let nextHash = '#/medicamentos';
+        if (normalized === 'minhas') nextHash = '#/medicamentos/minhas';
+        else if (normalized === 'horarios') nextHash = '#/medicamentos/horarios';
+        else if (this.selectedSubId) nextHash = `#/medicamentos/${encodeURIComponent(this.selectedSubId)}`;
+        if (window.location.hash !== nextHash) {
+          window.history.pushState({ view: 'manual', tab: normalized, subId: this.selectedSubId }, 'Medicamentos · Prescript', nextHash);
+        }
+      }
+    },
+
     /* ---------------- Abertura, Fechamento e Roteamento SPA ---------------- */
     async open(options = {}) {
       const t0 = performance.now();
       await this.ensureLoaded();
       this.mountDOM();
 
-      // Fecha Agenda e Residência caso estejam abertas
+      // Fecha módulos concorrentes sincronamente
+      if (global.LmeStudio?.isActive?.()) global.LmeStudio.exitMode({ silent: true });
+      if (global.PrescriptInternamento?.isActive?.()) global.PrescriptInternamento.exitMode(true);
       if (global.PrescriptAgenda && PrescriptAgenda.ui && typeof PrescriptAgenda.ui.close === 'function') {
         PrescriptAgenda.ui.close();
       }
       if (global.PrescriptRT && typeof PrescriptRT.close === 'function') {
         PrescriptRT.close();
       }
+      if (global.ProntuarioPanel?.close) {
+        global.ProntuarioPanel.close();
+      }
 
       this.active = true;
       document.body.classList.add('manual-mode-active');
 
-      document.querySelectorAll('#prescript-nav-sidebar .sidebar-nav-item').forEach((el) => el.classList.remove('active'));
-      document.getElementById('nav-item-meds')?.classList.add('active');
-
-      this.renderHeaderMeta();
-      const targetSubId = options.subId || this.selectedSubId || this.dataset?.substancias?.[0]?.id;
-      const targetHash = targetSubId ? `#/medicamentos/${encodeURIComponent(targetSubId)}` : '#/medicamentos';
-      if (!options.skipHistory && window.location.hash !== targetHash) {
-        window.history.pushState({ view: 'manual', subId: targetSubId }, 'Manual de Medicamentos · Prescript', targetHash);
+      if (global.PrescriptSidebar?.setActiveItem) {
+        global.PrescriptSidebar.setActiveItem('nav-item-meds');
+      } else {
+        document.querySelectorAll('#prescript-nav-sidebar .sidebar-nav-item').forEach((el) => el.classList.remove('active'));
+        document.getElementById('nav-item-meds')?.classList.add('active');
       }
 
+      const desiredTab = options.tab || (options.subId ? 'guia' : 'guia');
+      this.renderHeaderMeta();
+      const targetSubId = options.subId || this.selectedSubId || this.dataset?.substancias?.[0]?.id;
       if (targetSubId) this.selectSubstance(targetSubId, false);
       this.triggerSearch(true);
+
+      this.setActiveTab(desiredTab, {
+        pushHistory: !options.skipHistory,
+        customMedsOptions: options.customMedsOptions || {}
+      });
 
       this.lastOpenMs = Math.round((performance.now() - t0) * 10) / 10;
     },
@@ -1454,6 +1611,9 @@
       if (!this.active) return;
       this.active = false;
       this.closeModal();
+      if (global.PrescriptCustomMeds && global.PrescriptCustomMeds._embeddedHost) {
+        global.PrescriptCustomMeds.unembedFromHost();
+      }
       document.body.classList.remove('manual-mode-active');
       document.getElementById('nav-item-meds')?.classList.remove('active');
     },
@@ -1461,22 +1621,23 @@
     bindNavigationAndShortcuts() {
       // Substitui handler inativo de #nav-item-meds ("Medicamentos")
       const navMeds = document.getElementById('nav-item-meds');
-      if (navMeds) {
+      if (navMeds && !navMeds.__medsBound) {
+        navMeds.__medsBound = true;
         navMeds.removeAttribute('onclick');
         navMeds.addEventListener('click', (e) => {
           e.preventDefault();
-          this.open();
+          this.open({ tab: 'guia' });
         });
       }
 
       // Garante fechamento limpo ao clicar nas demais abas da barra lateral
-      ['nav-item-prescription', 'nav-item-patients', 'nav-item-agenda'].forEach((id) => {
+      ['nav-item-prescription', 'nav-item-patients', 'nav-item-agenda', 'nav-item-rt', 'nav-item-renewals', 'nav-item-lme', 'nav-item-internamento'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) {
           el.addEventListener('click', () => {
             if (this.active) {
               this.close();
-              if (id === 'nav-item-prescription' && window.location.hash.startsWith('#/medicamentos')) {
+              if (id === 'nav-item-prescription' && /^#\/(medicamentos|minhas-medicacoes|guia)/i.test(window.location.hash)) {
                 window.history.pushState(null, '', '#/');
               }
             }
@@ -1484,16 +1645,30 @@
         }
       });
 
-      // Voltar / Avançar do navegador (popstate & hashchange)
+      // Voltar / Avançar e redirecionamento de rotas antigas para as abas unificadas de Medicamentos
       const syncFromHash = () => {
         const h = window.location.hash || '';
+        if (h === '#/minhas-medicacoes' || h === '#/medicamentos/minhas') {
+          this.open({ tab: 'minhas', skipHistory: true });
+          return;
+        }
+        if (h === '#/guia-medicamentos' || h === '#/guia' || h === '#/medicamentos/horarios') {
+          this.open({ tab: 'horarios', skipHistory: true });
+          return;
+        }
         if (h.startsWith('#/medicamentos')) {
           const parts = h.split('/');
-          const subId = parts[2] ? decodeURIComponent(parts[2]) : null;
-          this.open({ subId, skipHistory: true });
+          const seg = parts[2] ? decodeURIComponent(parts[2]) : null;
+          if (seg === 'base' || seg === 'guia') {
+            this.open({ tab: 'guia', skipHistory: true });
+          } else {
+            this.open({ tab: 'guia', subId: seg, skipHistory: true });
+          }
         } else if (this.active) {
           this.close();
           if (h === '#/agenda' && global.PrescriptAgenda?.ui) PrescriptAgenda.ui.open();
+          else if (h === '#/renovacoes' && global.PrescriptRT) PrescriptRT.open({ onlyRenewal: true, skipHistory: true });
+          else if (h.startsWith('#/residencia') && global.PrescriptRT) PrescriptRT.open({ onlyRenewal: false, skipHistory: true });
           else if (h.includes('prontuario') && global.ProntuarioPanel) ProntuarioPanel.open();
           else if (global.App && typeof App.focusPrescription === 'function') App.focusPrescription();
         }
@@ -1501,9 +1676,9 @@
       window.addEventListener('popstate', syncFromHash);
       window.addEventListener('hashchange', syncFromHash);
 
-      // Atalhos dentro do Manual: "/" e "Ctrl+K" (sem interferir fora do Manual)
+      // Atalhos dentro do Manual: "/" e "Ctrl+K" (sem interferir fora do Manual ou na aba Minhas medicações)
       document.addEventListener('keydown', (e) => {
-        if (!this.active) return;
+        if (!this.active || this.activeMedsTab !== 'guia') return;
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -1523,7 +1698,7 @@
         }
       }, true);
 
-      if ((window.location.hash || '').startsWith('#/medicamentos')) {
+      if (/^#\/(medicamentos|minhas-medicacoes|guia)/i.test(window.location.hash || '')) {
         setTimeout(() => syncFromHash(), 350);
       }
     }

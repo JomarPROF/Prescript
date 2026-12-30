@@ -29,6 +29,7 @@
   const ALTURA_LINHA_LISTA = 48;
   const ALTURA_LINHA_PLANO = 52;
   const CICLO_RENOVACAO_DIAS = 30;
+  const DIAS_ALERTA_RENOVACAO = 7;
   const AUTOCOLAPSAR_BARRA = true;
   const REGISTRAR_NO_PRONTUARIO = true;
   const INATIVIDADE_MIN = 5;
@@ -501,7 +502,7 @@
       const elapsed = daysBetween(last.emitidaEm, new Date());
       const daysLeft = cycle - (elapsed || 0);
       if (daysLeft < 0) return { code: 'overdue', label: 'Vencida', pending: true, daysLeft };
-      if (daysLeft <= 7) return { code: 'soon', label: `Renovar em ${daysLeft} d`, pending: true, daysLeft };
+      if (daysLeft <= DIAS_ALERTA_RENOVACAO) return { code: 'soon', label: `Renovar em ${daysLeft} d`, pending: true, daysLeft };
       return { code: 'ok', label: 'Em dia', pending: false, daysLeft };
     },
 
@@ -522,15 +523,20 @@
     },
 
     updateSidebarBadge() {
-      const pill = document.getElementById('rt-sidebar-counter');
-      if (!pill) return;
       const pending = this.getPendingCount();
-      if (pending > 0) {
-        pill.textContent = String(pending);
-        pill.classList.remove('hidden');
+      if (global.PrescriptSidebarNav && typeof global.PrescriptSidebarNav.setBadge === 'function') {
+        global.PrescriptSidebarNav.setBadge('nav-item-renewals', pending);
       } else {
-        pill.textContent = '0';
-        pill.classList.add('hidden');
+        const pill = document.getElementById('renewals-sidebar-counter') || document.getElementById('rt-sidebar-counter');
+        if (pill) {
+          if (pending > 0) {
+            pill.textContent = String(pending);
+            pill.classList.remove('hidden');
+          } else {
+            pill.textContent = '0';
+            pill.classList.add('hidden');
+          }
+        }
       }
     },
 
@@ -1931,6 +1937,13 @@
       head.querySelector('#rt-chip-renewal')?.addEventListener('click', () => {
         this.onlyRenewal = !this.onlyRenewal;
         this.renderLeftList();
+        const targetNavId = this.onlyRenewal ? 'nav-item-renewals' : 'nav-item-rt';
+        if (global.PrescriptSidebar?.setActiveItem) {
+          global.PrescriptSidebar.setActiveItem(targetNavId);
+        } else {
+          document.querySelectorAll('#prescript-nav-sidebar .sidebar-nav-item').forEach((el) => el.classList.remove('active'));
+          document.getElementById(targetNavId)?.classList.add('active');
+        }
       });
 
       head.querySelector('#rt-btn-select-mode')?.addEventListener('click', () => {
@@ -2936,23 +2949,38 @@
 
       if (this.selectedResidentId) this.syncSelectionForResident(this.selectedResidentId);
 
+      if (typeof options.onlyRenewal === 'boolean') {
+        this.onlyRenewal = options.onlyRenewal;
+      }
+
       this.active = true;
       this.privacyLocked = false;
       document.body.classList.add('rt-mode-active');
       document.getElementById('rt-workspace')?.classList.remove('is-privacy-locked');
       if (typeof this._setZonesInert === 'function') this._setZonesInert(false);
 
-      document.querySelectorAll('#prescript-nav-sidebar .sidebar-nav-item').forEach((el) => el.classList.remove('active'));
-      document.getElementById('nav-item-rt')?.classList.add('active');
+      const activeNavId = this.onlyRenewal ? 'nav-item-renewals' : 'nav-item-rt';
+      if (global.PrescriptSidebar?.setActiveItem) {
+        global.PrescriptSidebar.setActiveItem(activeNavId);
+      } else {
+        document.querySelectorAll('#prescript-nav-sidebar .sidebar-nav-item').forEach((el) => el.classList.remove('active'));
+        document.getElementById(activeNavId)?.classList.add('active');
+      }
 
       this.syncOfflineStrip();
       this.renderLeftList(true);
       this.renderRightPlan();
       this.resetInactivityTimer();
 
-      const targetHash = this.selectedResidentId ? `#/residencia/${encodeURIComponent(this.selectedResidentId)}` : '#/residencia';
+      const targetHash = this.onlyRenewal
+        ? '#/renovacoes'
+        : (this.selectedResidentId ? `#/residencia/${encodeURIComponent(this.selectedResidentId)}` : '#/residencia');
       if (!options.skipHistory && window.location.hash !== targetHash) {
-        window.history.pushState({ view: 'rt', residentId: this.selectedResidentId }, 'Residências terapêuticas · Prescript', targetHash);
+        window.history.pushState(
+          { view: this.onlyRenewal ? 'renewals' : 'rt', residentId: this.selectedResidentId, onlyRenewal: this.onlyRenewal },
+          this.onlyRenewal ? 'Renovações · Prescript' : 'Residências terapêuticas · Prescript',
+          targetHash
+        );
       }
     },
 
@@ -2964,8 +2992,9 @@
       this.closePopover();
       document.body.classList.remove('rt-mode-active');
       document.getElementById('nav-item-rt')?.classList.remove('active');
+      document.getElementById('nav-item-renewals')?.classList.remove('active');
 
-      if (!options.keepHash && (window.location.hash || '').startsWith('#/residencia')) {
+      if (!options.keepHash && /^#\/(residencia|renovacoes)/i.test(window.location.hash || '')) {
         try {
           window.history.replaceState(null, '', window.location.pathname + window.location.search);
         } catch (_) {}
@@ -3016,18 +3045,25 @@
         navRt.__rtBound = true;
         navRt.addEventListener('click', (e) => {
           e.preventDefault();
-          this.open();
+          this.open({ onlyRenewal: false });
         });
       }
 
-      // Qualquer item de navegação de tela na barra lateral (Prescrição, Pacientes, Alto-Custo,
-      // Internamento, Guia, Agenda, Medicamentos) encerra a aba Residências imediatamente em capture phase
+      const navRenewals = document.getElementById('nav-item-renewals');
+      if (navRenewals && !navRenewals.__rtRenewBound) {
+        navRenewals.__rtRenewBound = true;
+        navRenewals.addEventListener('click', (e) => {
+          e.preventDefault();
+          this.open({ onlyRenewal: true });
+        });
+      }
+
+      // Qualquer item de navegação de tela na barra lateral encerra a aba Residências imediatamente em capture phase
       const exitNavIds = new Set([
         'nav-item-prescription',
         'nav-item-patients',
         'nav-item-lme',
         'nav-item-internamento',
-        'nav-item-guide',
         'nav-item-agenda',
         'nav-item-meds'
       ]);
@@ -3036,7 +3072,7 @@
         sidebar.__rtExitDelegated = true;
         sidebar.addEventListener('click', (e) => {
           const btn = e.target && e.target.closest ? e.target.closest('.sidebar-nav-item') : null;
-          if (!btn || btn.id === 'nav-item-rt' || btn.id === 'ps-tools-toggle') return;
+          if (!btn || btn.id === 'nav-item-rt' || btn.id === 'nav-item-renewals') return;
           if (!exitNavIds.has(btn.id)) return;
           if (this.active || document.body.classList.contains('rt-mode-active')) {
             this.close();
@@ -3046,14 +3082,16 @@
 
       const syncHash = () => {
         const h = window.location.hash || '';
-        if (h.startsWith('#/residencia')) {
+        if (h.startsWith('#/renovacoes')) {
+          this.open({ onlyRenewal: true, skipHistory: true });
+        } else if (h.startsWith('#/residencia')) {
           const parts = h.split('/');
           const residentId = parts[2] ? decodeURIComponent(parts[2]) : null;
-          this.open({ residentId, skipHistory: true });
+          this.open({ onlyRenewal: false, residentId, skipHistory: true });
         } else if (this.active) {
           this.close();
           if (h === '#/agenda' && global.PrescriptAgenda?.ui) PrescriptAgenda.ui.open();
-          else if (h.startsWith('#/medicamentos') && global.PrescriptManual) PrescriptManual.open({ skipHistory: true });
+          else if (/^#\/(medicamentos|minhas-medicacoes|guia)/i.test(h) && global.PrescriptManual) PrescriptManual.open({ skipHistory: true });
           else if (h.includes('prontuario') && global.ProntuarioPanel) ProntuarioPanel.open();
           else if (global.App && typeof App.focusPrescription === 'function') App.focusPrescription();
         }

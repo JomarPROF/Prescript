@@ -126,6 +126,27 @@
   opacity: 1 !important;
 }
 
+#custom-meds-modal.cm-modal.cm-is-embedded {
+  position: relative !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+#custom-meds-modal.cm-modal.cm-is-embedded #cm-btn-close,
+#custom-meds-modal.cm-modal.cm-is-embedded .cm-close-btn {
+  display: none !important;
+}
+
 #custom-meds-backdrop.is-closing #custom-meds-modal.cm-modal {
   transform: translate3d(0, 6px, 0) scale(0.97) !important;
   opacity: 0 !important;
@@ -175,7 +196,8 @@
   transition: opacity 200ms var(--cm-ease-out), transform 240ms var(--cm-ease-out) !important;
 }
 
-#custom-meds-backdrop.is-open .cm-cascade-item {
+#custom-meds-backdrop.is-open .cm-cascade-item,
+#custom-meds-modal.cm-is-embedded .cm-cascade-item {
   opacity: 1 !important;
   transform: translate3d(0, 0, 0) !important;
 }

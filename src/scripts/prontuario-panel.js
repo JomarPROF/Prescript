@@ -1846,16 +1846,18 @@
       if (backBtn) backBtn.classList.toggle('hidden', targetView !== 'prontuario');
       if (counter) counter.classList.toggle('hidden', targetView !== 'prontuario' || this.subView === 'detail');
 
-      // Atualiza barra lateral de navegação (Prescrição vs Pacientes)
-      const navPresc = document.getElementById('nav-item-prescription');
-      const navPat = document.getElementById('nav-item-patients');
-      if (navPresc && navPat) {
-        document.querySelectorAll('.sidebar-nav-item').forEach((el) => el.classList.remove('active'));
-        if (targetView === 'prontuario') {
-          navPat.classList.add('active');
-        } else {
-          navPresc.classList.add('active');
-        }
+      // Atualiza barra lateral de navegação (Prescrição vs Pacientes — estritamente 1 ativo)
+      const targetNavId = targetView === 'prontuario' ? 'nav-item-patients' : 'nav-item-prescription';
+      if (window.PrescriptSidebar && typeof PrescriptSidebar.setActiveItem === 'function') {
+        PrescriptSidebar.setActiveItem(targetNavId);
+      } else {
+        document.querySelectorAll('#sidebar-nav-list .sidebar-nav-item').forEach((el) => {
+          const isTarget = el.id === targetNavId;
+          el.classList.toggle('active', isTarget);
+          el.classList.remove('is-active');
+          if (isTarget) el.setAttribute('aria-current', 'page');
+          else el.removeAttribute('aria-current');
+        });
       }
 
       if (targetView === 'prontuario') {

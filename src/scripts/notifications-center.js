@@ -189,6 +189,13 @@
     if (route === 'agenda') {
       document.getElementById('nav-item-agenda')?.click();
     } else if (route === 'rt') {
+      if (opts && opts.onlyRenewal) {
+        const renBtn = document.getElementById('nav-item-renewals');
+        if (renBtn) {
+          renBtn.click();
+          return;
+        }
+      }
       if (window.ResidenciaTerapeutica && opts && opts.onlyRenewal) {
         window.ResidenciaTerapeutica.onlyRenewal = true;
       }

@@ -1625,7 +1625,7 @@
           this.exitMode({ returnToPrescription: true });
           return;
         }
-        const otherNav = e.target.closest('#nav-item-patients, #nav-item-internamento, #nav-item-rt, #nav-item-agenda, #nav-item-meds');
+        const otherNav = e.target.closest('#nav-item-patients, #nav-item-internamento, #nav-item-rt, #nav-item-renewals, #nav-item-agenda, #nav-item-meds');
         if (otherNav) {
           this.exitMode({ silent: true });
         }
