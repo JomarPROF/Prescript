@@ -3007,30 +3007,110 @@ html[data-theme="light"] .panel-sync-lock-ico {
   padding-top: 4px !important;
 }
 
-/* Cartão compacto do paciente */
+/* Cartão limpo e acionável do paciente (Dark Liquid Glass) */
 #prontuario-view-detail .pront-patient-card {
   display: flex !important;
   flex-direction: column !important;
   align-items: stretch !important;
   gap: 10px !important;
-  padding: 14px 16px !important;
+  padding: 14px 15px !important;
+  margin: 4px var(--pront-pad) 10px var(--pront-pad) !important;
   border-radius: 16px !important;
-  background: rgba(255, 255, 255, 0.035) !important;
-  border: 1px solid rgba(186, 224, 255, 0.11) !important;
+  background: rgba(15, 23, 42, 0.46) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
 }
 
+html[data-theme="classic-light"] #prontuario-view-detail .pront-patient-card,
 html[data-theme="light"] #prontuario-view-detail .pront-patient-card,
 html[data-theme="apple-light"] #prontuario-view-detail .pront-patient-card,
 body.theme-light #prontuario-view-detail .pront-patient-card {
-  background: rgba(15, 23, 42, 0.03) !important;
-  border-color: rgba(15, 23, 42, 0.09) !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), 0 4px 14px -8px rgba(15, 23, 42, 0.12) !important;
 }
 
 .pront-patient-card-top {
   display: flex !important;
-  align-items: center !important;
+  align-items: flex-start !important;
   gap: 12px !important;
   width: 100% !important;
+}
+
+#prontuario-view-detail .pront-patient-card-name {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.015em !important;
+}
+
+#prontuario-view-detail .pront-patient-card-stats {
+  font-size: 12px !important;
+  font-variant-numeric: tabular-nums !important;
+  color: rgba(203, 213, 225, 0.68) !important;
+  line-height: 1.35 !important;
+}
+
+.pront-patient-meta-tags {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin-top: 4px !important;
+}
+
+.pront-patient-meta-tag {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  min-height: 22px !important;
+  padding: 2px 8px !important;
+  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: rgba(226, 232, 240, 0.84) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1.2 !important;
+}
+
+.pront-patient-meta-tag.is-rt {
+  background: rgba(56, 189, 248, 0.12) !important;
+  border-color: rgba(125, 211, 252, 0.28) !important;
+  color: #bae6fd !important;
+  font-weight: 600 !important;
+}
+
+.pront-patient-meta-tag.is-cns {
+  padding-right: 4px !important;
+}
+
+.pront-patient-meta-tag.is-cns .pront-cns-action {
+  width: 20px !important;
+  height: 20px !important;
+  border-radius: 5px !important;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: rgba(226, 232, 240, 0.76) !important;
+}
+
+.pront-patient-meta-tag.is-cns .pront-cns-action:hover {
+  background: rgba(124, 200, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+.pront-patient-card-footer {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  padding-top: 10px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+.pront-patient-card-footer:empty {
+  display: none !important;
 }
 
 .pront-avatar.pront-avatar-md {
@@ -3046,63 +3126,116 @@ body.theme-light #prontuario-view-detail .pront-patient-card {
   width: 34px !important;
   height: 34px !important;
   min-width: 34px !important;
+  flex-shrink: 0 !important;
   border-radius: 10px !important;
-  border: 1px solid rgba(186, 224, 255, 0.12) !important;
-  background: rgba(255, 255, 255, 0.03) !important;
-  color: rgba(203, 213, 225, 0.7) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: rgba(203, 213, 225, 0.68) !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   cursor: pointer !important;
-  transition: all 180ms ease !important;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease !important;
 }
 
 .pront-pin-icon-btn:hover {
   color: #f8fafc !important;
-  border-color: rgba(124, 200, 255, 0.32) !important;
-  background: rgba(124, 200, 255, 0.10) !important;
+  border-color: rgba(124, 200, 255, 0.34) !important;
+  background: rgba(124, 200, 255, 0.12) !important;
+}
+
+.pront-pin-icon-btn:focus-visible {
+  outline: 2px solid #7cc8ff !important;
+  outline-offset: 2px !important;
 }
 
 .pront-pin-icon-btn.is-pinned {
   color: #7cc8ff !important;
-  border-color: rgba(124, 200, 255, 0.42) !important;
+  border-color: rgba(124, 200, 255, 0.44) !important;
   background: rgba(124, 200, 255, 0.16) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 12px rgba(124, 200, 255, 0.20) !important;
 }
 
-/* Botão "Agendar consulta/retorno" injetado pela Agenda fica alinhado e discreto */
+/* Botão/pílula "Agendar consulta/retorno" claramente clicável na faixa inferior do card */
+#pront-patient-card .pront-schedule-pill,
 #pront-patient-card .ag-pront-btn,
 #pront-patient-card button[data-ag-pront] {
-  align-self: flex-start !important;
-  margin-top: 2px !important;
-  padding: 6px 11px !important;
-  border-radius: 9px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  border-radius: 999px !important;
+  font-family: inherit !important;
   font-size: 12px !important;
   font-weight: 500 !important;
-  background: rgba(124, 200, 255, 0.08) !important;
-  border: 1px solid rgba(124, 200, 255, 0.16) !important;
-  color: rgba(210, 234, 255, 0.9) !important;
+  line-height: 1 !important;
+  background: rgba(124, 200, 255, 0.10) !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  color: #dbeafe !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 120ms ease !important;
 }
 
+#pront-patient-card .pront-schedule-pill:hover,
 #pront-patient-card .ag-pront-btn:hover,
 #pront-patient-card button[data-ag-pront]:hover {
-  background: rgba(124, 200, 255, 0.15) !important;
-  border-color: rgba(124, 200, 255, 0.34) !important;
+  background: rgba(124, 200, 255, 0.19) !important;
+  border-color: rgba(124, 200, 255, 0.46) !important;
+  color: #ffffff !important;
 }
 
-/* Cabeçalho claro da lista de receitas */
+#pront-patient-card .pront-schedule-pill:active,
+#pront-patient-card .ag-pront-btn:active {
+  transform: scale(0.98) !important;
+}
+
+#pront-patient-card .pront-schedule-pill:focus-visible,
+#pront-patient-card .ag-pront-btn:focus-visible {
+  outline: 2px solid #7cc8ff !important;
+  outline-offset: 2px !important;
+}
+
+/* Cabeçalho limpo da lista de receitas */
 .pront-recipes-section-head {
   display: flex !important;
-  align-items: baseline !important;
+  align-items: center !important;
   justify-content: space-between !important;
-  gap: 10px !important;
-  padding: 4px 18px 0 !important;
+  gap: 8px !important;
+  padding: 2px var(--pront-pad) 0 var(--pront-pad) !important;
+}
+
+.pront-recipes-section-head.hidden,
+.pront-recipes-section-hint.hidden {
+  display: none !important;
 }
 
 .pront-recipes-section-title {
-  font-size: 13px !important;
+  font-size: 12.5px !important;
   font-weight: 600 !important;
-  color: rgba(241, 245, 249, 0.92) !important;
+  color: rgba(241, 245, 249, 0.88) !important;
   letter-spacing: -0.01em !important;
+}
+
+.pront-sec-count-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 20px !important;
+  height: 19px !important;
+  padding: 0 6px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: rgba(203, 213, 225, 0.78) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
 .pront-recipes-section-hint {
@@ -3110,97 +3243,251 @@ body.theme-light #prontuario-view-detail .pront-patient-card {
   color: rgba(148, 163, 184, 0.75) !important;
 }
 
+html[data-theme="classic-light"] .pront-recipes-section-title,
 html[data-theme="light"] .pront-recipes-section-title,
 html[data-theme="apple-light"] .pront-recipes-section-title,
 body.theme-light .pront-recipes-section-title {
   color: #0f172a !important;
 }
 
-/* Oculta filtros/busca automaticamente quando há <= 2 receitas */
+/* Filtros internos da tela do paciente (busca + período + tipo) */
 .pront-detail-filters.is-auto-hidden {
   display: none !important;
 }
 
-/* Cartão simplificado de receita */
+.pront-detail-search-box {
+  height: 36px !important;
+  border-radius: 11px !important;
+}
+
+.pront-detail-chips-stack {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+}
+
+#pront-detail-period-chips .pront-chip,
+#pront-detail-type-chips .pront-chip {
+  height: 29px !important;
+  min-height: 29px !important;
+  padding: 0 11px !important;
+  font-size: 11.5px !important;
+}
+
+#pront-detail-period-chips .pront-chip.is-active,
+#pront-detail-period-chips .pront-chip[aria-pressed="true"],
+#pront-detail-type-chips .pront-chip.is-active,
+#pront-detail-type-chips .pront-chip[aria-pressed="true"] {
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+#pront-detail-period-chips:not(.has-sliding-pill) .pront-chip.is-active,
+#pront-detail-type-chips:not(.has-sliding-pill) .pront-chip.is-active {
+  background: linear-gradient(180deg, rgba(124, 200, 255, 0.28) 0%, rgba(47, 125, 255, 0.22) 100%) !important;
+  border-color: rgba(147, 210, 255, 0.54) !important;
+}
+
+.pront-clear-filters-btn {
+  margin-top: 8px !important;
+  height: 32px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(124, 200, 255, 0.30) !important;
+  background: rgba(124, 200, 255, 0.12) !important;
+  color: #dbeafe !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease !important;
+}
+
+.pront-clear-filters-btn:hover {
+  background: rgba(124, 200, 255, 0.22) !important;
+  border-color: rgba(124, 200, 255, 0.50) !important;
+  color: #ffffff !important;
+}
+
+/* Cartão unificado de receita (Dark Liquid Glass · sem caixa aninhada) */
 .pront-recipe-card--simple {
-  padding: 15px 16px !important;
+  position: relative !important;
+  padding: 14px 15px !important;
   border-radius: 16px !important;
-  gap: 12px !important;
-  background: rgba(255, 255, 255, 0.032) !important;
-  border: 1px solid rgba(186, 224, 255, 0.11) !important;
-  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease !important;
+  gap: 10px !important;
+  background: rgba(15, 23, 42, 0.46) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease !important;
 }
 
 .pront-recipe-card--simple:hover {
-  background: rgba(255, 255, 255, 0.048) !important;
-  border-color: rgba(124, 200, 255, 0.28) !important;
+  background: rgba(24, 36, 62, 0.56) !important;
+  border-color: rgba(124, 200, 255, 0.26) !important;
+  transform: none !important;
 }
 
 .pront-recipe-card--simple.is-selected {
-  background: rgba(124, 200, 255, 0.065) !important;
-  border-color: rgba(124, 200, 255, 0.44) !important;
-  box-shadow: 0 10px 26px -12px rgba(47, 125, 255, 0.34) !important;
+  background: linear-gradient(180deg, rgba(56, 152, 255, 0.11) 0%, rgba(15, 23, 42, 0.56) 100%) !important;
+  border-color: rgba(124, 200, 255, 0.48) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 8px 24px -12px rgba(47, 125, 255, 0.36) !important;
 }
 
+.pront-recipe-card--simple.is-selected::before,
+.pront-lme-card.is-selected::before {
+  content: "" !important;
+  position: absolute !important;
+  left: 0 !important;
+  top: 12px !important;
+  bottom: 12px !important;
+  width: 3px !important;
+  border-radius: 0 3px 3px 0 !important;
+  background: #7cc8ff !important;
+  box-shadow: 0 0 8px rgba(124, 200, 255, 0.55) !important;
+  pointer-events: none !important;
+}
+
+html[data-theme="classic-light"] .pront-recipe-card--simple,
 html[data-theme="light"] .pront-recipe-card--simple,
 html[data-theme="apple-light"] .pront-recipe-card--simple,
 body.theme-light .pront-recipe-card--simple {
-  background: rgba(255, 255, 255, 0.86) !important;
+  background: rgba(255, 255, 255, 0.88) !important;
   border-color: rgba(15, 23, 42, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 4px 12px -8px rgba(15, 23, 42, 0.10) !important;
+}
+
+html[data-theme="classic-light"] .pront-recipe-card--simple.is-selected,
+html[data-theme="light"] .pront-recipe-card--simple.is-selected,
+body.theme-light .pront-recipe-card--simple.is-selected {
+  background: rgba(239, 246, 255, 0.94) !important;
+  border-color: rgba(37, 99, 235, 0.44) !important;
+}
+
+html[data-theme="classic-light"] .pront-recipe-card--simple.is-selected::before,
+html[data-theme="classic-light"] .pront-lme-card.is-selected::before,
+body.theme-light .pront-recipe-card--simple.is-selected::before,
+body.theme-light .pront-lme-card.is-selected::before {
+  background: #2563eb !important;
+  box-shadow: none !important;
 }
 
 .pront-recipe-date-line {
   display: flex !important;
   align-items: center !important;
-  gap: 8px !important;
+  gap: 7px !important;
   flex-wrap: wrap !important;
+}
+
+#prontuario-view-detail .pront-recipe-date {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: -0.01em !important;
+  color: rgba(248, 250, 252, 0.96) !important;
+}
+
+#prontuario-view-detail .pront-recipe-meta {
+  font-size: 11.5px !important;
+  color: rgba(186, 204, 228, 0.72) !important;
+  margin-top: 1px !important;
+}
+
+#prontuario-view-detail .pront-recipe-head-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+}
+
+#prontuario-view-detail .pront-more-btn {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: rgba(203, 213, 225, 0.76) !important;
+}
+
+#prontuario-view-detail .pront-more-btn:hover {
+  background: rgba(124, 200, 255, 0.14) !important;
+  border-color: rgba(124, 200, 255, 0.34) !important;
+  color: #ffffff !important;
+}
+
+.pront-card-chevron {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 18px !important;
+  height: 18px !important;
+  color: rgba(148, 163, 184, 0.44) !important;
+  flex-shrink: 0 !important;
+  pointer-events: none !important;
+  transition: color 160ms ease, transform 160ms ease !important;
+}
+
+.pront-recipe-card--simple:hover .pront-card-chevron,
+.pront-lme-card:hover .pront-card-chevron,
+.pront-recipe-card--simple.is-selected .pront-card-chevron,
+.pront-lme-card.is-selected .pront-card-chevron {
+  color: #7cc8ff !important;
+  transform: translateX(2px) !important;
 }
 
 .pront-newest-pill {
   display: inline-flex !important;
   align-items: center !important;
-  height: 20px !important;
-  padding: 0 8px !important;
+  height: 19px !important;
+  padding: 0 7px !important;
   border-radius: 999px !important;
   font-size: 10.5px !important;
   font-weight: 600 !important;
   color: #7cc8ff !important;
-  background: rgba(124, 200, 255, 0.14) !important;
-  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+  background: rgba(124, 200, 255, 0.13) !important;
+  border: 1px solid rgba(124, 200, 255, 0.26) !important;
 }
 
-/* Lista legível de medicamentos + posologia direto no cartão */
+/* Lista limpa de medicamentos diretamente sobre a superfície do card (fim da "caixa dentro de caixa") */
 .pront-simple-meds-list {
   display: flex !important;
   flex-direction: column !important;
-  gap: 8px !important;
-  padding: 10px 12px !important;
-  border-radius: 12px !important;
-  background: rgba(6, 12, 26, 0.36) !important;
-  border: 1px solid rgba(255, 255, 255, 0.05) !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
 }
 
+html[data-theme="classic-light"] .pront-simple-meds-list,
 html[data-theme="light"] .pront-simple-meds-list,
 html[data-theme="apple-light"] .pront-simple-meds-list,
 body.theme-light .pront-simple-meds-list {
-  background: rgba(15, 23, 42, 0.035) !important;
-  border-color: rgba(15, 23, 42, 0.06) !important;
+  background: transparent !important;
+  border: none !important;
+  border-top: 1px solid rgba(15, 23, 42, 0.07) !important;
 }
 
 .pront-simple-med-row {
   display: flex !important;
   align-items: flex-start !important;
-  gap: 9px !important;
+  gap: 8px !important;
+  padding: 8px 0 !important;
 }
 
-.pront-simple-med-dot {
-  width: 6px !important;
-  height: 6px !important;
-  min-width: 6px !important;
-  border-radius: 50% !important;
-  background: #7cc8ff !important;
-  margin-top: 6px !important;
-  opacity: 0.85 !important;
+.pront-simple-med-row + .pront-simple-med-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+.pront-simple-med-row:last-of-type {
+  padding-bottom: 2px !important;
+}
+
+html[data-theme="classic-light"] .pront-simple-med-row + .pront-simple-med-row,
+body.theme-light .pront-simple-med-row + .pront-simple-med-row {
+  border-top-color: rgba(15, 23, 42, 0.07) !important;
 }
 
 .pront-simple-med-text {
@@ -3208,27 +3495,81 @@ body.theme-light .pront-simple-meds-list {
   flex-direction: column !important;
   gap: 2px !important;
   min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+.pront-med-headline {
+  display: flex !important;
+  align-items: baseline !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+.pront-med-inline-tags {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  flex-shrink: 0 !important;
+  margin-left: auto !important;
 }
 
 .pront-simple-med-name {
   font-size: 13px !important;
   font-weight: 600 !important;
-  color: rgba(244, 247, 252, 0.95) !important;
-  line-height: 1.3 !important;
+  color: rgba(248, 250, 252, 0.94) !important;
+  line-height: 1.35 !important;
+  min-width: 0 !important;
 }
 
 .pront-simple-med-poso {
-  font-size: 11.5px !important;
-  color: rgba(168, 186, 210, 0.80) !important;
-  line-height: 1.35 !important;
+  font-size: 12px !important;
+  color: rgba(168, 186, 210, 0.78) !important;
+  line-height: 1.4 !important;
 }
 
+/* Badges regulatórios discretos (Portaria 344/98: A, B1/B2, C1) */
+.pront-ctrl-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 18px !important;
+  padding: 0 5.5px !important;
+  border-radius: 5px !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.pront-ctrl-badge.is-ctrl-b {
+  background: rgba(56, 189, 248, 0.14) !important;
+  border: 1px solid rgba(125, 211, 252, 0.34) !important;
+  color: #7dd3fc !important;
+}
+
+.pront-ctrl-badge.is-ctrl-a {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border: 1px solid rgba(251, 191, 36, 0.40) !important;
+  color: #fcd34d !important;
+}
+
+.pront-ctrl-badge.is-ctrl-c1 {
+  background: rgba(167, 139, 250, 0.13) !important;
+  border: 1px solid rgba(196, 181, 253, 0.28) !important;
+  color: #ddd6fe !important;
+}
+
+html[data-theme="classic-light"] .pront-simple-med-name,
 html[data-theme="light"] .pront-simple-med-name,
 html[data-theme="apple-light"] .pront-simple-med-name,
 body.theme-light .pront-simple-med-name {
   color: #0f172a !important;
 }
 
+html[data-theme="classic-light"] .pront-simple-med-poso,
 html[data-theme="light"] .pront-simple-med-poso,
 html[data-theme="apple-light"] .pront-simple-med-poso,
 body.theme-light .pront-simple-med-poso {
@@ -3408,65 +3749,22 @@ html body #app-interface .preview-pane > #pront-a4-pill.pront-a4-pill.hidden {
 .pront-lme-group {
   display: flex !important;
   flex-direction: column !important;
-  gap: 10px !important;
-  margin-bottom: 8px !important;
-}
-
-.pront-lme-recent-alert {
-  display: flex !important;
-  align-items: flex-start !important;
-  gap: 10px !important;
-  padding: 11px 13px !important;
-  border-radius: 14px !important;
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, rgba(69, 26, 3, 0.46) 100%) !important;
-  border: 1px solid rgba(251, 191, 36, 0.42) !important;
-}
-
-.pront-lme-alert-icon {
-  width: 28px !important;
-  height: 28px !important;
-  border-radius: 8px !important;
-  background: rgba(245, 158, 11, 0.22) !important;
-  border: 1px solid rgba(251, 191, 36, 0.45) !important;
-  color: #fcd34d !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  flex-shrink: 0 !important;
-}
-
-.pront-lme-alert-copy {
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 2px !important;
-  min-width: 0 !important;
-}
-
-.pront-lme-alert-title {
-  font-size: 12.5px !important;
-  font-weight: 700 !important;
-  color: #fde68a !important;
-  line-height: 1.25 !important;
-}
-
-.pront-lme-alert-desc {
-  font-size: 11.5px !important;
-  color: rgba(241, 245, 249, 0.88) !important;
-  line-height: 1.4 !important;
+  gap: 8px !important;
+  margin-bottom: 6px !important;
 }
 
 .pront-inline-sec-head {
   display: flex !important;
-  align-items: baseline !important;
-  justify-content: space-between !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
   gap: 8px !important;
   padding: 2px 2px 0 !important;
 }
 
 .pront-inline-sec-head--recipes {
-  margin-top: 8px !important;
+  margin-top: 6px !important;
   padding-top: 10px !important;
-  border-top: 1px solid rgba(186, 224, 255, 0.10) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
 }
 
 .pront-lme-cards-stack {
@@ -3476,103 +3774,174 @@ html body #app-interface .preview-pane > #pront-a4-pill.pront-a4-pill.hidden {
 }
 
 .pront-lme-card {
+  position: relative !important;
   display: flex !important;
   flex-direction: column !important;
   gap: 10px !important;
   padding: 14px 15px !important;
   border-radius: 16px !important;
-  background: rgba(56, 189, 248, 0.05) !important;
-  border: 1px solid rgba(125, 211, 252, 0.22) !important;
+  background: rgba(15, 23, 42, 0.46) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
   cursor: pointer !important;
-  transition: border-color 170ms ease, background 170ms ease, box-shadow 170ms ease !important;
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease !important;
 }
 
 .pront-lme-card:hover {
-  background: rgba(56, 189, 248, 0.08) !important;
-  border-color: rgba(125, 211, 252, 0.38) !important;
+  background: rgba(24, 36, 62, 0.56) !important;
+  border-color: rgba(124, 200, 255, 0.28) !important;
 }
 
 .pront-lme-card.is-selected {
-  background: rgba(56, 152, 255, 0.11) !important;
-  border-color: rgba(124, 200, 255, 0.54) !important;
-  box-shadow: 0 10px 26px -12px rgba(47, 125, 255, 0.36) !important;
-}
-
-.pront-lme-card.is-recent.is-selected {
-  border-color: rgba(251, 191, 36, 0.56) !important;
-  box-shadow: 0 10px 26px -12px rgba(245, 158, 11, 0.32) !important;
+  background: linear-gradient(180deg, rgba(56, 152, 255, 0.11) 0%, rgba(15, 23, 42, 0.56) 100%) !important;
+  border-color: rgba(124, 200, 255, 0.48) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 8px 24px -12px rgba(47, 125, 255, 0.36) !important;
 }
 
 .pront-lme-card-head {
   display: flex !important;
-  align-items: center !important;
+  align-items: flex-start !important;
   justify-content: space-between !important;
   gap: 8px !important;
-  flex-wrap: wrap !important;
+}
+
+.pront-lme-head-left {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
 }
 
 .pront-lme-date-line {
   display: flex !important;
   align-items: center !important;
-  gap: 6px !important;
+  gap: 7px !important;
   flex-wrap: wrap !important;
+}
+
+.pront-lme-meta-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  flex-wrap: wrap !important;
+}
+
+.pront-lme-meta-line {
+  font-size: 11.5px !important;
+  color: rgba(186, 204, 228, 0.74) !important;
+  line-height: 1.3 !important;
 }
 
 .pront-lme-cid-chip {
   display: inline-flex !important;
   align-items: center !important;
-  height: 20px !important;
-  padding: 0 7px !important;
-  border-radius: 6px !important;
+  height: 19px !important;
+  padding: 0 6.5px !important;
+  border-radius: 5px !important;
   font-size: 10.5px !important;
-  font-weight: 700 !important;
-  background: rgba(148, 163, 184, 0.16) !important;
-  color: #e2e8f0 !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums !important;
+  background: rgba(148, 163, 184, 0.14) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  color: rgba(226, 232, 240, 0.90) !important;
 }
 
-.pront-lme-status-pill {
+/* Bloco compacto de vigência 6 meses integrado no card LME + barra 4px */
+.pront-lme-validity {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  padding: 8px 10px !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+.pront-lme-validity.is-amber {
+  background: rgba(245, 158, 11, 0.08) !important;
+  border-color: rgba(251, 191, 36, 0.22) !important;
+}
+
+.pront-lme-validity.is-ready {
+  background: rgba(16, 185, 129, 0.08) !important;
+  border-color: rgba(52, 211, 153, 0.24) !important;
+}
+
+.pront-lme-validity-line {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1.3 !important;
+}
+
+.pront-lme-validity.is-amber .pront-lme-validity-line {
+  color: #fde68a !important;
+}
+
+.pront-lme-validity.is-ready .pront-lme-validity-line {
+  color: #a7f3d0 !important;
+}
+
+.pront-lme-validity-dot {
+  width: 6px !important;
+  height: 6px !important;
+  min-width: 6px !important;
+  border-radius: 50% !important;
+  flex-shrink: 0 !important;
+}
+
+.pront-lme-validity.is-amber .pront-lme-validity-dot {
+  background: #fbbf24 !important;
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.6) !important;
+}
+
+.pront-lme-validity.is-ready .pront-lme-validity-dot {
+  background: #34d399 !important;
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.6) !important;
+}
+
+.pront-lme-progress-track {
+  width: 100% !important;
+  height: 4px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.09) !important;
+  overflow: hidden !important;
+}
+
+.pront-lme-progress-fill {
+  height: 100% !important;
+  border-radius: 999px !important;
+  transition: width 260ms ease !important;
+}
+
+.pront-lme-progress-fill.is-amber {
+  background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%) !important;
+}
+
+.pront-lme-progress-fill.is-ready {
+  background: linear-gradient(90deg, #38bdf8 0%, #34d399 100%) !important;
+}
+
+.pront-lme-qty-tag {
   display: inline-flex !important;
   align-items: center !important;
-  height: 21px !important;
-  padding: 0 8px !important;
-  border-radius: 999px !important;
+  height: 19px !important;
+  padding: 0 6.5px !important;
+  border-radius: 5px !important;
+  background: rgba(124, 200, 255, 0.09) !important;
+  border: 1px solid rgba(124, 200, 255, 0.20) !important;
   font-size: 10.5px !important;
-  font-weight: 700 !important;
+  font-weight: 600 !important;
+  color: #bae6fd !important;
   font-variant-numeric: tabular-nums !important;
   white-space: nowrap !important;
 }
 
-.pront-lme-status-pill.is-amber {
-  background: rgba(245, 158, 11, 0.18) !important;
-  border: 1px solid rgba(251, 191, 36, 0.44) !important;
-  color: #fde68a !important;
-}
-
-.pront-lme-status-pill.is-ready {
-  background: rgba(16, 185, 129, 0.16) !important;
-  border: 1px solid rgba(52, 211, 153, 0.36) !important;
-  color: #a7f3d0 !important;
-}
-
-.pront-lme-meta-line {
-  font-size: 11.5px !important;
-  color: rgba(168, 186, 210, 0.84) !important;
-  margin-top: -4px !important;
-}
-
-.pront-simple-med-dot.is-lme {
-  background: #38bdf8 !important;
-}
-
-.pront-lme-qty-tag {
-  display: inline-block !important;
-  margin-left: 5px !important;
-  font-size: 10.5px !important;
-  font-weight: 600 !important;
-  color: #7cc8ff !important;
-  font-variant-numeric: tabular-nums !important;
-}
-
+/* Hierarquia inteligente do botão Renovar LME */
 .pront-btn-lme-renew {
   display: inline-flex !important;
   align-items: center !important;
@@ -3582,23 +3951,45 @@ html body #app-interface .preview-pane > #pront-a4-pill.pront-a4-pill.hidden {
   height: 36px !important;
   padding: 0 14px !important;
   border-radius: 11px !important;
-  border: 1px solid rgba(124, 200, 255, 0.44) !important;
-  background: linear-gradient(180deg, rgba(59, 130, 246, 0.34) 0%, rgba(37, 99, 235, 0.24) 100%) !important;
-  color: #ffffff !important;
   font-family: inherit !important;
   font-size: 12.5px !important;
   font-weight: 600 !important;
   cursor: pointer !important;
-  transition: background 150ms ease, border-color 150ms ease, transform 120ms ease !important;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, filter 160ms ease, transform 120ms ease !important;
 }
 
-.pront-btn-lme-renew:hover {
-  background: linear-gradient(180deg, rgba(59, 130, 246, 0.52) 0%, rgba(37, 99, 235, 0.40) 100%) !important;
-  border-color: rgba(147, 197, 253, 0.66) !important;
+.pront-btn-lme-renew.is-early-friction {
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: rgba(226, 232, 240, 0.84) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+.pront-btn-lme-renew.is-early-friction:hover {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(251, 191, 36, 0.36) !important;
+  color: #ffffff !important;
+}
+
+.pront-btn-lme-renew.is-primary-renew {
+  border: 1px solid rgba(186, 230, 255, 0.36) !important;
+  background: linear-gradient(180deg, rgba(64, 146, 255, 0.94) 0%, rgba(37, 99, 235, 0.96) 100%) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px -8px rgba(37, 99, 235, 0.56) !important;
+}
+
+.pront-btn-lme-renew.is-primary-renew:hover {
+  filter: brightness(1.07) !important;
 }
 
 .pront-btn-lme-renew:active {
   transform: scale(0.98) !important;
+}
+
+.pront-btn-lme-renew:focus-visible {
+  outline: 2px solid #7cc8ff !important;
+  outline-offset: 2px !important;
 }
 
 .pront-lme-only-note {
@@ -3608,7 +3999,174 @@ html body #app-interface .preview-pane > #pront-a4-pill.pront-a4-pill.hidden {
   padding: 8px 6px 4px !important;
 }
 
-/* Classic Light WCAG AA para Alto-Custo em Pacientes */
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .pront-recipe-card--simple,
+  .pront-lme-card,
+  .pront-card-chevron,
+  .pront-lme-progress-fill,
+  .pront-schedule-pill,
+  .pront-pin-icon-btn,
+  .pront-btn-lme-renew {
+    transition: none !important;
+  }
+}
+
+html[data-motion="reduced"] .pront-recipe-card--simple,
+html[data-motion="reduced"] .pront-lme-card,
+html[data-motion="reduced"] .pront-card-chevron,
+html[data-motion="reduced"] .pront-lme-progress-fill,
+html[data-motion="reduced"] .pront-schedule-pill,
+html[data-motion="reduced"] .pront-pin-icon-btn,
+html[data-motion="reduced"] .pront-btn-lme-renew {
+  transition: none !important;
+}
+
+/* Classic Light WCAG AA para Histórico do Paciente, LME e Badges Regulatórios */
+html[data-theme="classic-light"] #prontuario-view-detail .pront-patient-card-stats,
+html[data-theme="classic-light"] .pront-patient-card-stats,
+html[data-theme="classic-light"] #prontuario-view-detail .pront-recipe-meta,
+html[data-theme="classic-light"] .pront-lme-meta-line,
+html[data-theme="classic-light"] .pront-lme-only-note,
+body.theme-light #prontuario-view-detail .pront-patient-card-stats,
+body.theme-light .pront-lme-meta-line {
+  color: #475569 !important;
+}
+
+html[data-theme="classic-light"] #prontuario-view-detail .pront-recipe-date,
+html[data-theme="classic-light"] #prontuario-view-detail .pront-patient-card-name {
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] #prontuario-view-detail .pront-pin-icon-btn,
+body.theme-light #prontuario-view-detail .pront-pin-icon-btn {
+  background: rgba(15, 23, 42, 0.04) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  color: #475569 !important;
+}
+
+html[data-theme="classic-light"] #prontuario-view-detail .pront-pin-icon-btn:hover,
+body.theme-light #prontuario-view-detail .pront-pin-icon-btn:hover {
+  background: rgba(37, 99, 235, 0.10) !important;
+  border-color: rgba(37, 99, 235, 0.34) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] #prontuario-view-detail .pront-pin-icon-btn.is-pinned,
+body.theme-light #prontuario-view-detail .pront-pin-icon-btn.is-pinned {
+  background: rgba(37, 99, 235, 0.14) !important;
+  border-color: rgba(37, 99, 235, 0.42) !important;
+  color: #1d4ed8 !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="classic-light"] .pront-patient-meta-tag {
+  background: rgba(15, 23, 42, 0.05) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #334155 !important;
+}
+
+html[data-theme="classic-light"] .pront-patient-meta-tag.is-cns .pront-cns-action,
+body.theme-light .pront-patient-meta-tag.is-cns .pront-cns-action {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #475569 !important;
+}
+
+html[data-theme="classic-light"] .pront-patient-meta-tag.is-cns .pront-cns-action:hover,
+body.theme-light .pront-patient-meta-tag.is-cns .pront-cns-action:hover {
+  background: rgba(37, 99, 235, 0.14) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] .pront-patient-meta-tag.is-rt {
+  background: rgba(37, 99, 235, 0.10) !important;
+  border-color: rgba(37, 99, 235, 0.28) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] .pront-patient-card-footer {
+  border-top-color: rgba(15, 23, 42, 0.09) !important;
+}
+
+html[data-theme="classic-light"] #prontuario-view-detail .pront-more-btn,
+body.theme-light #prontuario-view-detail .pront-more-btn {
+  background: rgba(15, 23, 42, 0.04) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  color: #475569 !important;
+}
+
+html[data-theme="classic-light"] #prontuario-view-detail .pront-more-btn:hover,
+body.theme-light #prontuario-view-detail .pront-more-btn:hover {
+  background: rgba(37, 99, 235, 0.10) !important;
+  border-color: rgba(37, 99, 235, 0.34) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] .pront-card-chevron,
+body.theme-light .pront-card-chevron {
+  color: #64748b !important;
+}
+
+html[data-theme="classic-light"] .pront-recipe-card--simple:hover .pront-card-chevron,
+html[data-theme="classic-light"] .pront-lme-card:hover .pront-card-chevron,
+html[data-theme="classic-light"] .pront-recipe-card--simple.is-selected .pront-card-chevron,
+html[data-theme="classic-light"] .pront-lme-card.is-selected .pront-card-chevron {
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] .pront-newest-pill,
+body.theme-light .pront-newest-pill {
+  background: rgba(37, 99, 235, 0.10) !important;
+  border-color: rgba(37, 99, 235, 0.28) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] #pront-detail-period-chips .pront-chip,
+html[data-theme="classic-light"] #pront-detail-type-chips .pront-chip {
+  background: rgba(255, 255, 255, 0.80) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  color: #334155 !important;
+}
+
+html[data-theme="classic-light"] #pront-detail-period-chips .pront-chip.is-active,
+html[data-theme="classic-light"] #pront-detail-period-chips .pront-chip[aria-pressed="true"],
+html[data-theme="classic-light"] #pront-detail-type-chips .pront-chip.is-active,
+html[data-theme="classic-light"] #pront-detail-type-chips .pront-chip[aria-pressed="true"] {
+  background: rgba(37, 99, 235, 0.14) !important;
+  border-color: rgba(37, 99, 235, 0.44) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] .pront-inline-sec-head--recipes {
+  border-top-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+html[data-theme="classic-light"] .pront-clear-filters-btn {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.28) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] #pront-patient-card .pront-schedule-pill,
+html[data-theme="classic-light"] #pront-patient-card .ag-pront-btn {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.24) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] #pront-patient-card .pront-schedule-pill:hover,
+html[data-theme="classic-light"] #pront-patient-card .ag-pront-btn:hover {
+  background: rgba(37, 99, 235, 0.15) !important;
+  border-color: rgba(37, 99, 235, 0.44) !important;
+  color: #1e3a8a !important;
+}
+
+html[data-theme="classic-light"] .pront-sec-count-badge {
+  background: rgba(15, 23, 42, 0.06) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #334155 !important;
+}
+
 html[data-theme="classic-light"] .pront-lme-pill,
 html[data-theme="light"] .pront-lme-pill,
 body.theme-light .pront-lme-pill {
@@ -3625,64 +4183,88 @@ body.theme-light .pront-lme-pill.is-recent {
   color: #92400e !important;
 }
 
-html[data-theme="classic-light"] .pront-lme-recent-alert,
-html[data-theme="light"] .pront-lme-recent-alert,
-body.theme-light .pront-lme-recent-alert {
-  background: rgba(254, 243, 199, 0.88) !important;
-  border-color: rgba(217, 119, 6, 0.42) !important;
-}
-
-html[data-theme="classic-light"] .pront-lme-alert-title,
-body.theme-light .pront-lme-alert-title {
-  color: #92400e !important;
-}
-
-html[data-theme="classic-light"] .pront-lme-alert-desc,
-body.theme-light .pront-lme-alert-desc {
-  color: #78350f !important;
-}
-
 html[data-theme="classic-light"] .pront-lme-card,
 html[data-theme="light"] .pront-lme-card,
 body.theme-light .pront-lme-card {
-  background: rgba(255, 255, 255, 0.88) !important;
-  border-color: rgba(37, 99, 235, 0.22) !important;
+  background: rgba(255, 255, 255, 0.90) !important;
+  border-color: rgba(15, 23, 42, 0.11) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 4px 12px -8px rgba(15, 23, 42, 0.10) !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-card.is-selected,
+body.theme-light .pront-lme-card.is-selected {
+  background: rgba(239, 246, 255, 0.94) !important;
+  border-color: rgba(37, 99, 235, 0.44) !important;
 }
 
 html[data-theme="classic-light"] .pront-lme-cid-chip,
 body.theme-light .pront-lme-cid-chip {
-  background: rgba(15, 23, 42, 0.08) !important;
+  background: rgba(15, 23, 42, 0.07) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
   color: #1e293b !important;
 }
 
-html[data-theme="classic-light"] .pront-lme-status-pill.is-amber,
-body.theme-light .pront-lme-status-pill.is-amber {
+html[data-theme="classic-light"] .pront-lme-validity.is-amber,
+body.theme-light .pront-lme-validity.is-amber {
+  background: rgba(254, 243, 199, 0.72) !important;
+  border-color: rgba(217, 119, 6, 0.30) !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-validity.is-amber .pront-lme-validity-line,
+body.theme-light .pront-lme-validity.is-amber .pront-lme-validity-line {
+  color: #92400e !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-validity.is-ready,
+body.theme-light .pront-lme-validity.is-ready {
+  background: rgba(209, 250, 229, 0.72) !important;
+  border-color: rgba(5, 150, 105, 0.30) !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-validity.is-ready .pront-lme-validity-line,
+body.theme-light .pront-lme-validity.is-ready .pront-lme-validity-line {
+  color: #065f46 !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-progress-track {
+  background: rgba(15, 23, 42, 0.10) !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-qty-tag,
+body.theme-light .pront-lme-qty-tag {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.22) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] .pront-ctrl-badge.is-ctrl-b {
+  background: rgba(37, 99, 235, 0.10) !important;
+  border-color: rgba(37, 99, 235, 0.30) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] .pront-ctrl-badge.is-ctrl-a {
   background: rgba(217, 119, 6, 0.14) !important;
   border-color: rgba(217, 119, 6, 0.36) !important;
   color: #92400e !important;
 }
 
-html[data-theme="classic-light"] .pront-lme-status-pill.is-ready,
-body.theme-light .pront-lme-status-pill.is-ready {
-  background: rgba(5, 150, 105, 0.12) !important;
-  border-color: rgba(5, 150, 105, 0.34) !important;
-  color: #065f46 !important;
+html[data-theme="classic-light"] .pront-ctrl-badge.is-ctrl-c1 {
+  background: rgba(109, 40, 217, 0.10) !important;
+  border-color: rgba(109, 40, 217, 0.26) !important;
+  color: #5b21b6 !important;
 }
 
-html[data-theme="classic-light"] .pront-lme-qty-tag,
-body.theme-light .pront-lme-qty-tag {
-  color: #1d4ed8 !important;
+html[data-theme="classic-light"] .pront-btn-lme-renew.is-early-friction,
+body.theme-light .pront-btn-lme-renew.is-early-friction {
+  background: rgba(15, 23, 42, 0.04) !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+  color: #334155 !important;
 }
 
-html[data-theme="classic-light"] .pront-btn-lme-renew,
-body.theme-light .pront-btn-lme-renew {
+html[data-theme="classic-light"] .pront-btn-lme-renew.is-primary-renew,
+body.theme-light .pront-btn-lme-renew.is-primary-renew {
   background: #2563eb !important;
   border-color: #1d4ed8 !important;
   color: #ffffff !important;
-}
-
-html[data-theme="classic-light"] .pront-lme-meta-line,
-html[data-theme="classic-light"] .pront-lme-only-note,
-body.theme-light .pront-lme-meta-line {
-  color: #475569 !important;
 }

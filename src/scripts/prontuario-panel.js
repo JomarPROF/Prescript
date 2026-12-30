@@ -45,7 +45,11 @@
     close: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
     sort: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="14" y2="12"/><line x1="4" y1="18" x2="9" y2="18"/></svg>',
     check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
-    pin: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>',
+    pin: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>',
+    pinDiag: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l5 5-3 3-1 5-3 3-5-5-6 6-1-1 6-6-5-5 3-3 5-1 3-3z"/></svg>',
+    pinDiagFilled: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l5 5-3 3-1 5-3 3-5-5-6 6-1-1 6-6-5-5 3-3 5-1 3-3z"/></svg>',
+    star: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    starFilled: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
     eye: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
     eyeOff: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
     copy: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
@@ -133,9 +137,195 @@
     const lower = s.toLowerCase();
     let out = lower.charAt(0).toUpperCase() + lower.slice(1);
     out = out
-      .replace(/\b(\d+(?:[.,]\d+)?)\s*(mg|mcg|g|ml|ui|u|%)\b/gi, (_, num, unit) => `${num} ${unit.toLowerCase()}`)
+      .replace(/\b(\d+(?:[.,]\d+)?)\s*(mg\/ml|mcg\/ml|mg\/5ml|mg|mcg|g|ml|ui|u|%)\b/gi, (_, num, unit) => `${num} ${unit.toLowerCase().replace('ml', 'mL')}`)
       .replace(/\b(sos|vo|im|ev|iv|sl|xr|cr|sr|la|er|lp)\b/gi, (m) => m.toUpperCase());
     return out;
+  }
+
+  function stripUsoPrefix(poso) {
+    const clean = String(poso || '').trim().replace(/^\s*uso\s*:\s*/i, '').trim();
+    if (!clean) return '';
+    return clean.charAt(0).toUpperCase() + clean.slice(1);
+  }
+
+  function hasExplicitTime(dStr, isoStr) {
+    const s1 = typeof dStr === 'string' ? dStr.trim() : '';
+    const s2 = typeof isoStr === 'string' ? isoStr.trim() : '';
+    if (/\d{1,2}:\d{2}/.test(s1)) return true;
+    if (/T\d{2}:\d{2}/.test(s2)) return true;
+    return false;
+  }
+
+  function formatCompactDateTime(date, withTime = true) {
+    if (!date || isNaN(date.getTime())) return 'Data não registrada';
+    const d = String(date.getDate()).padStart(2, '0');
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const y = date.getFullYear();
+    if (!withTime) return `${d}/${m}/${y}`;
+    const hh = String(date.getHours()).padStart(2, '0');
+    const mm = String(date.getMinutes()).padStart(2, '0');
+    return `${d}/${m}/${y} · ${hh}:${mm}`;
+  }
+
+  function formatPrescriberDisplay(rawDoctor, fallbackProfile) {
+    const raw = String(rawDoctor || '').trim().replace(/\s+/g, ' ');
+    const minor = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
+
+    const resolveFromProfiles = (nameWithoutPrefix) => {
+      const profiles = Array.isArray(window.App?.profiles) ? window.App.profiles : [];
+      const target = normalizeText(nameWithoutPrefix);
+      if (!target) return null;
+      const matches = profiles.filter((pr) => {
+        const pn = normalizeText(String(pr?.name || '').replace(/^(dr\.?|dra\.?|dr\(a\)\.?)\s+/i, ''));
+        return pn && (pn === target || pn.startsWith(`${target} `) || target.startsWith(`${pn} `));
+      });
+      if (matches.length === 1) return { profile: matches[0], unique: true };
+      const exact = matches.find((pr) => {
+        const pn = normalizeText(String(pr?.name || '').replace(/^(dr\.?|dra\.?|dr\(a\)\.?)\s+/i, ''));
+        return pn === target;
+      });
+      if (exact) return { profile: exact, unique: true };
+      return matches.length > 0 ? { profile: matches[0], unique: false } : null;
+    };
+
+    const pickShort = (str) => {
+      const titled = toTitleCase(str);
+      const parts = titled.split(' ').filter(Boolean);
+      if (parts.length <= 2) return titled;
+      let last = parts[parts.length - 1];
+      for (let i = parts.length - 1; i >= 1; i--) {
+        if (!minor.has(parts[i].toLowerCase())) {
+          last = parts[i];
+          break;
+        }
+      }
+      return `${parts[0]} ${last}`;
+    };
+
+    let source = raw;
+    let explicitPrefix = '';
+    if (!source && fallbackProfile && fallbackProfile.name) {
+      source = String(fallbackProfile.name).trim();
+      if (fallbackProfile.titlePrefix) explicitPrefix = String(fallbackProfile.titlePrefix).trim();
+    }
+    if (!source) return 'Corpo clínico';
+
+    const prefMatch = source.match(/^(dra\.?|dr\.?|dr\(a\)\.?)\s+(.+)$/i);
+    let cleanBody = source;
+    if (prefMatch) {
+      const pLow = prefMatch[1].toLowerCase();
+      if (pLow.startsWith('dra')) explicitPrefix = 'Dra.';
+      else if (pLow === 'dr' || pLow === 'dr.') explicitPrefix = 'Dr.';
+      cleanBody = prefMatch[2].trim();
+    }
+
+    const matchInfo = resolveFromProfiles(cleanBody);
+    const matchedProfile = matchInfo ? matchInfo.profile : null;
+    if (matchedProfile) {
+      if (!explicitPrefix) {
+        if (matchedProfile.titlePrefix) {
+          explicitPrefix = String(matchedProfile.titlePrefix).trim();
+        } else if (/^dra\.?\s+/i.test(String(matchedProfile.name || ''))) {
+          explicitPrefix = 'Dra.';
+        } else if (/^dr\.?\s+/i.test(String(matchedProfile.name || ''))) {
+          explicitPrefix = 'Dr.';
+        }
+      }
+      const cleanTokens = cleanBody.split(/\s+/).filter(Boolean);
+      const profileClean = String(matchedProfile.name || '').replace(/^(dr\.?|dra\.?|dr\(a\)\.?)\s+/i, '').trim();
+      if (cleanTokens.length === 1 && matchInfo.unique && profileClean) {
+        cleanBody = profileClean;
+      }
+    }
+
+    const shortBody = pickShort(cleanBody);
+    return explicitPrefix ? `${explicitPrefix} ${shortBody}` : shortBody;
+  }
+
+  function computePatientAge(birthDateStr) {
+    if (!birthDateStr) return null;
+    const d = parseRecordDate(String(birthDateStr), String(birthDateStr));
+    if (!d) return null;
+    const now = new Date();
+    let age = now.getFullYear() - d.getFullYear();
+    const mDiff = now.getMonth() - d.getMonth();
+    if (mDiff < 0 || (mDiff === 0 && now.getDate() < d.getDate())) age--;
+    if (!Number.isFinite(age) || age < 0 || age > 125) return null;
+    return age;
+  }
+
+  function getPatientRtHouse(patient) {
+    if (!patient) return '';
+    try {
+      const rt = window.PrescriptRT;
+      if (!rt || typeof rt.getActiveResidents !== 'function') return '';
+      const residents = rt.getActiveResidents();
+      if (!Array.isArray(residents) || residents.length === 0) return '';
+      const normName = patient.normalizedName || normalizeText(patient.displayName || patient.name);
+      const match = residents.find((r) => {
+        if (!r) return false;
+        const rk = normalizeText(r.pacienteKey || r.nome || '');
+        return rk && rk === normName;
+      });
+      return match && match.casa ? String(match.casa).trim() : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  const C1_PSYCH_KEYWORDS = [
+    'QUETIAPINA', 'OLANZAPINA', 'RISPERIDONA', 'CLOZAPINA', 'HALOPERIDOL', 'CLORPROMAZINA',
+    'LEVOMEPROMAZINA', 'ARIPIPRAZOL', 'ZUCLOPENTIXOL', 'PALIPERIDONA', 'AMISSULPRIDA',
+    'LITIO', 'CARBOLITIUM', 'VALPROATO', 'DIVALPROATO', 'ACIDO VALPROICO', 'DEPAKENE', 'DEPAKOTE',
+    'CARBAMAZEPINA', 'OXCARBAZEPINA', 'LAMOTRIGINA', 'TOPIRAMATO', 'FENOBARBITAL', 'FENITOINA',
+    'PREGABALINA', 'GABAPENTINA', 'FLUOXETINA', 'SERTRALINA', 'ESCITALOPRAM', 'CITALOPRAM',
+    'PAROXETINA', 'VENLAFAXINA', 'DESVENLAFAXINA', 'DULOXETINA', 'MIRTAZAPINA', 'TRAZODONA',
+    'BUPROPIONA', 'AMITRIPTILINA', 'NORTRIPTILINA', 'CLOMIPRAMINA', 'IMIPRAMINA', 'BIPERIDENO',
+    'DECANOATO', 'LURASIDONA', 'ZIPRASIDONA', 'AGOMELATINA', 'VORTIOXETINA', 'FLUVOXAMINA'
+  ];
+
+  function classifyMedControlBadge(itemOrName) {
+    if (!itemOrName) return null;
+    // 1. Classificador canônico de Notificações A (Amarela) e B/B2 (Azul) — Portaria 344/98
+    let notif = null;
+    if (typeof window.classificarNotificacaoReceita === 'function') {
+      notif = window.classificarNotificacaoReceita(itemOrName);
+    } else if (window.App && typeof window.App.classifyControlledNotification === 'function') {
+      notif = window.App.classifyControlledNotification(itemOrName);
+    }
+    if (notif && notif.tipo === 'A') {
+      return { code: 'A', cls: 'is-ctrl-a', title: 'Portaria 344/98 · Lista A (Notificação Amarela)' };
+    }
+    if (notif && notif.tipo === 'B') {
+      const code = notif.tipoLista === 'B2' ? 'B2' : 'B1';
+      return { code, cls: 'is-ctrl-b', title: `Portaria 344/98 · Lista ${code} (Notificação Azul)` };
+    }
+
+    const rawName = typeof itemOrName === 'object' ? (itemOrName.med || itemOrName.nome || '') : String(itemOrName);
+    const normUp = normalizeText(rawName).toUpperCase();
+    if (!normUp) return null;
+
+    // 2. Consulta base local do Manual de Medicamentos quando carregada
+    const subs = window.PrescriptManual?.dataset?.substancias;
+    if (Array.isArray(subs) && subs.length > 0) {
+      const found = subs.find((s) => s?.nome && normUp.includes(normalizeText(s.nome).toUpperCase()));
+      const lista = found?.flags?.controladoLista ? String(found.flags.controladoLista).trim().toUpperCase() : '';
+      if (/^A/.test(lista)) return { code: 'A', cls: 'is-ctrl-a', title: `Portaria 344/98 · Lista ${lista}` };
+      if (/^B2/.test(lista)) return { code: 'B2', cls: 'is-ctrl-b', title: `Portaria 344/98 · Lista ${lista}` };
+      if (/^B/.test(lista)) return { code: 'B1', cls: 'is-ctrl-b', title: `Portaria 344/98 · Lista ${lista}` };
+      if (/^C1/.test(lista)) return { code: 'C1', cls: 'is-ctrl-c1', title: 'Portaria 344/98 · Lista C1 (Controle Especial)' };
+    }
+
+    // 3. Fallback determinístico para psicotrópicos de Lista C1 (Receita de Controle Especial)
+    if (C1_PSYCH_KEYWORDS.some((kw) => normUp.includes(kw))) {
+      return { code: 'C1', cls: 'is-ctrl-c1', title: 'Portaria 344/98 · Lista C1 (Controle Especial)' };
+    }
+    return null;
+  }
+
+  function hasControlledMedication(items) {
+    if (!Array.isArray(items) || items.length === 0) return false;
+    return items.some((it) => Boolean(classifyMedControlBadge(it)));
   }
 
   function makeValidLocalDate(year, month, day, hours = 12, minutes = 0) {
@@ -301,6 +491,7 @@
     selectedLmeId: null,
     expandedRecipeIds: new Set(),
     detailPeriodFilter: 'todos',   // 'todos' | '30d' | '90d' | 'ano'
+    detailTypeFilter: 'tudo',      // 'tudo' | 'receitas' | 'lme' | 'controladas'
     detailMedQuery: '',
     inlineConfirmRecipeId: null,   // { id, type: 'load' | 'delete', mode: 'load' | 'duplicate' }
     openMoreMenuRecipeId: null,
@@ -559,19 +750,27 @@
             </div>
 
             <div class="pront-detail-filters is-auto-hidden" id="pront-detail-filters">
-              <div class="pront-search-box" style="height:36px !important;">
+              <div class="pront-search-box pront-detail-search-box">
                 <span class="pront-search-icon">${ICO.search}</span>
                 <input type="text" id="pront-detail-med-search" class="pront-search-input"
-                  placeholder="Filtrar por medicamento…" autocomplete="off"
-                  aria-label="Buscar medicamento nas receitas deste paciente">
+                  placeholder="Filtrar por medicamento ou CID…" autocomplete="off"
+                  aria-label="Buscar medicamento ou CID no histórico deste paciente">
                 <button type="button" id="pront-detail-med-clear" class="pront-search-clear hidden"
                   aria-label="Limpar filtro de medicamento">${ICO.close}</button>
               </div>
-              <div class="pront-chips-row" id="pront-detail-period-chips" role="group" aria-label="Filtrar receitas por período">
-                <button type="button" class="pront-chip is-active" data-period="todos" aria-pressed="true">Todas</button>
-                <button type="button" class="pront-chip" data-period="30d" aria-pressed="false">30 dias</button>
-                <button type="button" class="pront-chip" data-period="90d" aria-pressed="false">90 dias</button>
-                <button type="button" class="pront-chip" data-period="ano" aria-pressed="false">Este ano</button>
+              <div class="pront-detail-chips-stack">
+                <div class="pront-chips-row" id="pront-detail-period-chips" role="group" aria-label="Filtrar histórico por período">
+                  <button type="button" class="pront-chip is-active" data-period="todos" aria-pressed="true">Todas</button>
+                  <button type="button" class="pront-chip" data-period="30d" aria-pressed="false">30 dias</button>
+                  <button type="button" class="pront-chip" data-period="90d" aria-pressed="false">90 dias</button>
+                  <button type="button" class="pront-chip" data-period="ano" aria-pressed="false">Este ano</button>
+                </div>
+                <div class="pront-chips-row pront-type-chips-row" id="pront-detail-type-chips" role="group" aria-label="Filtrar histórico por tipo">
+                  <button type="button" class="pront-chip is-active" data-type="tudo" aria-pressed="true">Tudo</button>
+                  <button type="button" class="pront-chip" data-type="receitas" aria-pressed="false">Receitas</button>
+                  <button type="button" class="pront-chip" data-type="lme" aria-pressed="false">LME</button>
+                  <button type="button" class="pront-chip" data-type="controladas" aria-pressed="false">Controladas</button>
+                </div>
               </div>
             </div>
 
@@ -1466,6 +1665,7 @@
           status: 'ativo',
           dateIso: dObj ? dObj.toISOString() : '',
           dateObj: dObj,
+          hasTime: hasExplicitTime(typeof rawDate === 'string' ? rawDate : '', raw.emitidoEmIso || raw.criadoEmIso || ''),
           timestamp: ts,
           medsSummary: items.map((it) => it?.med || '').filter(Boolean).join(' · ') || 'Medicação não informada',
           recency
@@ -1484,9 +1684,7 @@
         ? window.App.UnitsDB.getActiveUnit()
         : null;
       const defaultUnitShort = activeUnit ? activeUnit.name.split(' Dr.')[0].split(' -')[0] : 'CAPS III';
-      const defaultDoc = (window.App && window.App.currentProfile && window.App.currentProfile.name)
-        ? toTitleCase(window.App.currentProfile.name).split(' ').slice(0, 2).join(' ')
-        : 'Corpo clínico';
+      const defaultDoc = formatPrescriberDisplay('', window.App?.currentProfile);
 
       // Indexa todos os Alto-Custos (LME) ativos por pacienteId e por nome normalizado
       const allLmes = this.getAllLmeRecordsFallback();
@@ -1550,7 +1748,7 @@
               : defaultUnitShort;
             const rawDoctor = rec.doctor || rec.doctorName || rec.medicoNome || '';
             const docLabel = rawDoctor
-              ? (/^Dr/i.test(String(rawDoctor).trim()) ? String(rawDoctor).trim() : `Dr(a). ${toTitleCase(rawDoctor).split(' ')[0]}`)
+              ? formatPrescriberDisplay(rawDoctor, null)
               : defaultDoc;
 
             recipes.push({
@@ -1558,6 +1756,7 @@
               rawIdx,
               dbKey,
               dateObj: parsedDate,
+              hasTime: hasExplicitTime(rec.d, rec.createdAt),
               timestamp: ts,
               dateStr: rec.d || formatShortDate(parsedDate),
               unitName: unitLabel,
@@ -2459,6 +2658,7 @@
         });
       }
       this.detailPeriodFilter = 'todos';
+      this.detailTypeFilter = 'tudo';
       this.detailMedQuery = '';
       this.inlineConfirmRecipeId = null;
       this.openMoreMenuRecipeId = null;
@@ -2470,6 +2670,11 @@
       document.getElementById('pront-detail-med-clear')?.classList.add('hidden');
       document.querySelectorAll('#pront-detail-period-chips .pront-chip').forEach((c) => {
         const isAll = c.dataset.period === 'todos';
+        c.classList.toggle('is-active', isAll);
+        c.setAttribute('aria-pressed', isAll ? 'true' : 'false');
+      });
+      document.querySelectorAll('#pront-detail-type-chips .pront-chip').forEach((c) => {
+        const isAll = c.dataset.type === 'tudo';
         c.classList.toggle('is-active', isAll);
         c.setAttribute('aria-pressed', isAll ? 'true' : 'false');
       });
@@ -2501,7 +2706,10 @@
 
       this.renderPatientDetail(true);
       this.updateA4PreviewState();
-      requestAnimationFrame(() => this.syncFilterPill(true, 'pront-detail-period-chips'));
+      requestAnimationFrame(() => {
+        this.syncFilterPill(true, 'pront-detail-period-chips');
+        this.syncFilterPill(true, 'pront-detail-type-chips');
+      });
     },
 
     backToPatientsList() {
@@ -2548,10 +2756,12 @@
       }
       if (pinLabel) pinLabel.textContent = patient.pinned ? 'Fixado' : 'Fixar';
 
-      // Revelação progressiva: exibe filtros/busca apenas quando há mais de 2 receitas
+      // Revelação progressiva: exibe filtros/busca quando há 2+ registros (receitas + LMEs) ou filtro ativo
+      const totalRecords = patient.recipes.length + (Array.isArray(patient.lmes) ? patient.lmes.length : 0);
+      const hasActiveDetailFilter = this.detailPeriodFilter !== 'todos' || this.detailTypeFilter !== 'tudo' || Boolean(this.detailMedQuery.trim());
       const filtersWrap = document.getElementById('pront-detail-filters');
       if (filtersWrap) {
-        filtersWrap.classList.toggle('is-auto-hidden', patient.recipes.length <= 2);
+        filtersWrap.classList.toggle('is-auto-hidden', totalRecords < 2 && !hasActiveDetailFilter);
       }
 
       const secHead = document.getElementById('pront-recipes-section-head');
@@ -2559,7 +2769,7 @@
       const secHint = document.getElementById('pront-recipes-section-hint');
       const hasLmes = Array.isArray(patient.lmes) && patient.lmes.length > 0;
       if (secHead) {
-        secHead.classList.toggle('hidden', hasLmes);
+        secHead.classList.toggle('hidden', hasLmes || this.detailTypeFilter === 'lme');
       }
       if (secTitle) {
         secTitle.textContent = patient.totalRecipes === 1
@@ -2567,12 +2777,11 @@
           : `${patient.totalRecipes} receitas salvas`;
       }
       if (secHint) {
-        secHint.textContent = patient.totalRecipes > 1
-          ? 'Toque para visualizar ao lado'
-          : 'Pronta para carregar na prescrição';
+        secHint.textContent = '';
+        secHint.classList.add('hidden');
       }
 
-      // Cartão compacto e limpo do paciente (sem ruído de "CNS Não informado" e com Fixar integrado)
+      // Cartão limpo e acionável do paciente (avatar, resumo tabular, micro-tags reais, Fixar claro e slot inferior p/ Agendar)
       const cardEl = document.getElementById('pront-patient-card');
       if (cardEl) {
         const grad = getAvatarGradient(patient.displayName);
@@ -2580,6 +2789,35 @@
         const hasCns = Boolean(patient.cns && String(patient.cns).trim());
         const cnsDisplay = hasCns ? maskCns(patient.cns, !this.cnsRevealed) : '';
         const statsStr = this.formatPatientRowMeta(patient);
+        const age = computePatientAge(patient.birthDate);
+        const rtHouse = getPatientRtHouse(patient);
+        const hasPront = Boolean(patient.prontuario && String(patient.prontuario).trim());
+
+        const metaTags = [];
+        if (age !== null) {
+          metaTags.push(`<span class="pront-patient-meta-tag">${escapeHtml(`${age} ${age === 1 ? 'ano' : 'anos'}`)}</span>`);
+        }
+        if (hasPront) {
+          metaTags.push(`<span class="pront-patient-meta-tag">Pront. ${escapeHtml(patient.prontuario)}</span>`);
+        }
+        if (rtHouse) {
+          metaTags.push(`<span class="pront-patient-meta-tag is-rt" title="Vinculado à Residência Terapêutica">${escapeHtml(rtHouse)}</span>`);
+        }
+        if (hasCns) {
+          metaTags.push(`
+            <span class="pront-patient-meta-tag is-cns">
+              <span>CNS ${escapeHtml(cnsDisplay)}</span>
+              <button type="button" class="pront-cns-action" id="pront-cns-toggle" title="${this.cnsRevealed ? 'Ocultar CNS' : 'Revelar CNS por 10 segundos'}" aria-label="${this.cnsRevealed ? 'Ocultar CNS' : 'Revelar CNS'}">
+                ${this.cnsRevealed ? ICO.eyeOff : ICO.eye}
+              </button>
+              <button type="button" class="pront-cns-action" id="pront-cns-copy" title="Copiar CNS" aria-label="Copiar CNS">
+                ${ICO.copy}
+              </button>
+            </span>
+          `);
+        }
+
+        const pinLabelText = patient.pinned ? 'Desafixar paciente' : 'Fixar paciente no topo';
 
         cardEl.innerHTML = `
           <div class="pront-patient-card-top">
@@ -2587,22 +2825,13 @@
             <div class="pront-patient-card-body">
               <h3 class="pront-patient-card-name" title="${escapeHtml(patient.displayName)}">${escapeHtml(patient.displayName)}</h3>
               <div class="pront-patient-card-stats">${escapeHtml(statsStr)}</div>
-              ${hasCns ? `
-                <div class="pront-cns-row">
-                  <span>CNS ${escapeHtml(cnsDisplay)}</span>
-                  <button type="button" class="pront-cns-action" id="pront-cns-toggle" title="${this.cnsRevealed ? 'Ocultar CNS' : 'Revelar CNS por 10 segundos'}" aria-label="${this.cnsRevealed ? 'Ocultar CNS' : 'Revelar CNS'}">
-                    ${this.cnsRevealed ? ICO.eyeOff : ICO.eye}
-                  </button>
-                  <button type="button" class="pront-cns-action" id="pront-cns-copy" title="Copiar CNS" aria-label="Copiar CNS">
-                    ${ICO.copy}
-                  </button>
-                </div>
-              ` : ''}
+              ${metaTags.length > 0 ? `<div class="pront-patient-meta-tags">${metaTags.join('')}</div>` : ''}
             </div>
-            <button type="button" class="pront-pin-icon-btn${patient.pinned ? ' is-pinned' : ''}" id="pront-card-pin-btn" aria-pressed="${patient.pinned ? 'true' : 'false'}" title="${patient.pinned ? 'Desafixar paciente' : 'Fixar paciente no topo'}">
-              ${ICO.pin}
+            <button type="button" class="pront-pin-icon-btn${patient.pinned ? ' is-pinned' : ''}" id="pront-card-pin-btn" aria-pressed="${patient.pinned ? 'true' : 'false'}" aria-label="${pinLabelText}" title="${pinLabelText}">
+              ${patient.pinned ? ICO.pinDiagFilled : ICO.pinDiag}
             </button>
           </div>
+          <div class="pront-patient-card-footer" id="pront-patient-card-footer"></div>
         `;
 
         cardEl.querySelector('#pront-cns-toggle')?.addEventListener('click', () => this.toggleRevealCns());
@@ -2613,7 +2842,6 @@
           }
         });
         cardEl.querySelector('#pront-card-pin-btn')?.addEventListener('click', () => {
-          const pinKey = patient.pacienteId || patient.dbKey;
           const nextPinned = !(this.pinnedSet.has(patient.dbKey) || (patient.pacienteId && this.pinnedSet.has(patient.pacienteId)));
           if (nextPinned) {
             this.pinnedSet.add(patient.dbKey);
@@ -2630,6 +2858,10 @@
       }
 
       this.renderRecipesTimeline(patient, withStagger);
+      requestAnimationFrame(() => {
+        this.syncFilterPill(true, 'pront-detail-period-chips');
+        this.syncFilterPill(true, 'pront-detail-type-chips');
+      });
     },
 
     toggleRevealCns() {
@@ -2644,7 +2876,36 @@
       }
     },
 
+    getFilteredPatientLmes(patient) {
+      if (this.detailTypeFilter === 'receitas') return [];
+      const lmes = Array.isArray(patient.lmes) ? patient.lmes : [];
+      if (lmes.length === 0) return [];
+      const now = Date.now();
+      const q = normalizeText(this.detailMedQuery);
+      return lmes.filter((l) => {
+        if (this.detailPeriodFilter === '30d' && l.timestamp && (now - l.timestamp) > 30 * 86400000) return false;
+        if (this.detailPeriodFilter === '90d' && l.timestamp && (now - l.timestamp) > 90 * 86400000) return false;
+        if (this.detailPeriodFilter === 'ano') {
+          const year = new Date().getFullYear();
+          if (!l.dateObj || l.dateObj.getFullYear() !== year) return false;
+        }
+        if (this.detailTypeFilter === 'controladas' && !hasControlledMedication(l.items)) {
+          return false;
+        }
+        if (q) {
+          const items = Array.isArray(l.items) ? l.items : [];
+          const hasMed = items.some((it) =>
+            normalizeText(it?.med).includes(q) || normalizeText(it?.poso).includes(q)
+          );
+          const hasCid = normalizeText(l.cidCode).includes(q) || normalizeText(l.cidDesc).includes(q);
+          if (!hasMed && !hasCid) return false;
+        }
+        return true;
+      });
+    },
+
     getFilteredPatientRecipes(patient) {
+      if (this.detailTypeFilter === 'lme') return [];
       const now = Date.now();
       const q = normalizeText(this.detailMedQuery);
       return patient.recipes.filter((r) => {
@@ -2653,6 +2914,9 @@
         if (this.detailPeriodFilter === 'ano') {
           const year = new Date().getFullYear();
           if (!r.dateObj || r.dateObj.getFullYear() !== year) return false;
+        }
+        if (this.detailTypeFilter === 'controladas' && !hasControlledMedication(r.items)) {
+          return false;
         }
         if (q) {
           const hasMed = r.items.some((it) =>
@@ -2664,26 +2928,43 @@
       });
     },
 
-    buildPatientLmesSectionHTML(patient) {
-      const lmes = Array.isArray(patient.lmes) ? patient.lmes : [];
+    buildPatientLmesSectionHTML(patient, filteredLmes) {
+      const lmes = Array.isArray(filteredLmes) ? filteredLmes : (Array.isArray(patient.lmes) ? patient.lmes : []);
       if (lmes.length === 0) return '';
 
-      const recentLme = patient.recentLme || lmes.find((l) => l.recency && l.recency.isRecent) || null;
-      const alertBannerHtml = recentLme ? `
-        <div class="pront-lme-recent-alert" role="alert">
-          <div class="pront-lme-alert-icon">${ICO.warnTriangle}</div>
-          <div class="pront-lme-alert-copy">
-            <div class="pront-lme-alert-title">Alto-Custo recente (&lt; 6 meses)</div>
-            <div class="pront-lme-alert-desc">
-              Gerado em <strong>${escapeHtml(recentLme.recency.issuedStr)}</strong> (${escapeHtml(recentLme.recency.elapsedText)}) · ${escapeHtml(recentLme.recency.remainingText)}.
-            </div>
-          </div>
-        </div>
-      ` : '';
+      const newestLmeId = patient.lmes?.[0]?.id || lmes[0]?.id;
 
-      const cardsHtml = lmes.map((lme, idx) => {
+      const cardsHtml = lmes.map((lme) => {
         const isSel = lme.id === this.selectedLmeId;
-        const isRec = Boolean(lme.recency && lme.recency.isRecent);
+        const isNewest = lme.id === newestLmeId;
+        const rec = lme.recency || null;
+        const isRec = Boolean(rec && rec.isRecent);
+        const daysRem = rec ? Math.max(0, Number(rec.daysRemaining) || 0) : 0;
+        const daysElap = rec ? Math.max(0, Number(rec.daysElapsed) || 0) : 0;
+        const totalWindow = Math.max(1, daysElap + daysRem);
+        const progressPct = isRec ? Math.max(3, Math.min(100, Math.round((daysElap / totalWindow) * 100))) : 100;
+        const isEarlyFriction = isRec && daysRem > 30;
+        const barStateCls = isEarlyFriction ? 'is-amber' : 'is-ready';
+
+        // Bloco compacto de vigência integrado dentro do card do LME mais recente (elimina banner duplicado)
+        let validityBlockHtml = '';
+        if (rec && rec.valid && (isNewest || isRec)) {
+          const validityCopy = isRec
+            ? `Vigência 6 meses · faltam ${daysRem} ${daysRem === 1 ? 'dia' : 'dias'} (até ${rec.expiresStr})`
+            : `Vigência 6 meses concluída · pronto para renovação`;
+          validityBlockHtml = `
+            <div class="pront-lme-validity ${barStateCls}" role="status">
+              <div class="pront-lme-validity-line">
+                <span class="pront-lme-validity-dot" aria-hidden="true"></span>
+                <span class="pront-lme-validity-text">${escapeHtml(validityCopy)}</span>
+              </div>
+              <div class="pront-lme-progress-track" aria-hidden="true">
+                <div class="pront-lme-progress-fill ${barStateCls}" style="width:${progressPct}%;"></div>
+              </div>
+            </div>
+          `;
+        }
+
         const items = Array.isArray(lme.items) ? lme.items : [];
         const medsHtml = items.length > 0
           ? items.map((it) => {
@@ -2691,22 +2972,39 @@
               const qtyLabel = qArr
                 ? (qArr.every((v) => v === qArr[0]) ? `${qArr[0]}/mês × 6m` : `Total ${qArr.reduce((a, b) => a + (parseInt(b, 10) || 0), 0)} em 6m`)
                 : '';
-              const posoClean = String(it.poso || '').trim();
+              const medLabel = formatMedSentenceCase(it.med || 'Medicação');
+              const posoClean = stripUsoPrefix(it.poso || '');
+              const ctrl = classifyMedControlBadge(it);
               return `
                 <div class="pront-simple-med-row">
-                  <span class="pront-simple-med-dot is-lme" aria-hidden="true"></span>
                   <div class="pront-simple-med-text">
-                    <span class="pront-simple-med-name">${escapeHtml(it.med || 'Medicação')}${qtyLabel ? ` <span class="pront-lme-qty-tag">${escapeHtml(qtyLabel)}</span>` : ''}</span>
-                    ${posoClean ? `<span class="pront-simple-med-poso">${escapeHtml(posoClean)}</span>` : ''}
+                    <div class="pront-med-headline">
+                      <span class="pront-simple-med-name">${highlightMatch(medLabel, this.detailMedQuery)}</span>
+                      <div class="pront-med-inline-tags">
+                        ${ctrl ? `<span class="pront-ctrl-badge ${ctrl.cls}" title="${escapeHtml(ctrl.title)}">${escapeHtml(ctrl.code)}</span>` : ''}
+                        ${qtyLabel ? `<span class="pront-lme-qty-tag">${escapeHtml(qtyLabel)}</span>` : ''}
+                      </div>
+                    </div>
+                    ${posoClean ? `<span class="pront-simple-med-poso">${highlightMatch(posoClean, this.detailMedQuery)}</span>` : ''}
                   </div>
                 </div>
               `;
             }).join('')
           : `<div class="pront-simple-med-poso">Medicação não registrada</div>`;
 
-        const metaParts = [];
-        if (lme.doctorName) metaParts.push(lme.doctorName);
-        if (lme.unitName) metaParts.push(String(lme.unitName).split(' Dr.')[0].split(' -')[0]);
+        const docDisplay = lme.doctorName ? formatPrescriberDisplay(lme.doctorName, null) : '';
+        const unitShort = lme.unitName ? String(lme.unitName).split(' Dr.')[0].split(' -')[0] : '';
+        const metaText = [docDisplay, unitShort].filter(Boolean).join(' · ');
+
+        const lmeHasTime = Boolean(lme.hasTime || (lme.dateIso && /T\d{2}:\d{2}/.test(lme.dateIso) && lme.dateObj && !(lme.dateObj.getHours() === 12 && lme.dateObj.getMinutes() === 0 && lme.dateObj.getSeconds() === 0)));
+        const dateDisplay = lme.dateObj
+          ? formatCompactDateTime(lme.dateObj, lmeHasTime)
+          : (rec?.issuedStr || 'Data não registrada');
+
+        const renewLabel = isEarlyFriction ? 'Antecipar / Duplicar LME' : 'Renovar Alto-Custo';
+        const renewTitle = isEarlyFriction
+          ? 'LME ainda dentro da vigência de 6 meses — abrir preenchido para antecipar ou duplicar laudo'
+          : 'Abrir no Alto-Custo com todos os dados preenchidos para renovação';
 
         return `
           <article class="pront-lme-card${isSel ? ' is-selected' : ''}${isRec ? ' is-recent' : ''}"
@@ -2715,26 +3013,31 @@
             aria-selected="${isSel ? 'true' : 'false'}"
             tabindex="0">
             <div class="pront-lme-card-head">
-              <div class="pront-lme-date-line">
-                <span class="pront-recipe-date">${escapeHtml(lme.recency?.issuedStr || formatShortDate(lme.dateObj))}</span>
-                ${lme.cidCode ? `<span class="pront-lme-cid-chip">CID ${escapeHtml(lme.cidCode)}</span>` : ''}
-                ${idx === 0 ? '<span class="pront-newest-pill">Mais recente</span>' : ''}
+              <div class="pront-lme-head-left">
+                <div class="pront-lme-date-line">
+                  <span class="pront-recipe-date">${escapeHtml(dateDisplay)}</span>
+                  ${isNewest ? '<span class="pront-newest-pill">Mais recente</span>' : ''}
+                </div>
+                ${(metaText || lme.cidCode) ? `
+                  <div class="pront-lme-meta-row">
+                    ${metaText ? `<span class="pront-lme-meta-line">${escapeHtml(metaText)}</span>` : ''}
+                    ${lme.cidCode ? `<span class="pront-lme-cid-chip" title="${escapeHtml(lme.cidDesc || '')}">CID ${escapeHtml(lme.cidCode)}</span>` : ''}
+                  </div>
+                ` : ''}
               </div>
-              <span class="pront-lme-status-pill ${isRec ? 'is-amber' : 'is-ready'}" title="${escapeHtml(lme.recency?.remainingText || '')}">
-                ${escapeHtml(isRec ? `< 6m · ${lme.recency.daysRemaining}d rest.` : 'Renovável (6m+)')}
-              </span>
+              <span class="pront-card-chevron" aria-hidden="true">${ICO.chevronRight}</span>
             </div>
 
-            ${metaParts.length > 0 ? `<div class="pront-lme-meta-line">${escapeHtml(metaParts.join(' · '))}</div>` : ''}
+            ${validityBlockHtml}
 
             <div class="pront-simple-meds-list pront-lme-meds-list">
               ${medsHtml}
             </div>
 
             <div class="pront-recipe-actions pront-lme-actions" data-stop-card="1">
-              <button type="button" class="pront-btn-lme-renew" data-lme-action="renew-lme" data-lme-id="${escapeHtml(lme.id)}" title="Abrir no Alto-Custo com todos os dados preenchidos para renovação">
+              <button type="button" class="pront-btn-lme-renew ${isEarlyFriction ? 'is-early-friction' : 'is-primary-renew'}" data-lme-action="renew-lme" data-lme-id="${escapeHtml(lme.id)}" title="${escapeHtml(renewTitle)}">
                 ${ICO.repeat}
-                <span>Renovar Alto-Custo</span>
+                <span>${escapeHtml(renewLabel)}</span>
               </button>
               <button type="button" class="pront-btn-dup-ghost pront-mobile-preview-btn" data-lme-action="preview-lme" data-lme-id="${escapeHtml(lme.id)}" title="Pré-visualizar laudo LME em A4">
                 Ver LME
@@ -2746,10 +3049,9 @@
 
       return `
         <div class="pront-lme-group" id="pront-lme-section" role="region" aria-label="Alto-Custos (LME) do paciente">
-          ${alertBannerHtml}
           <div class="pront-inline-sec-head">
-            <span class="pront-recipes-section-title">Alto-Custo (LME) · ${lmes.length}</span>
-            <span class="pront-recipes-section-hint">Toque para visualizar o LME ao lado</span>
+            <span class="pront-recipes-section-title">Alto-Custo (LME)</span>
+            <span class="pront-sec-count-badge">${lmes.length}</span>
           </div>
           <div class="pront-lme-cards-stack">
             ${cardsHtml}
@@ -2770,68 +3072,78 @@
         : null;
       this._lastTimelinePatientKey = patient.dbKey;
 
-      const hasLmes = Array.isArray(patient.lmes) && patient.lmes.length > 0;
-      const lmesSectionHtml = hasLmes ? this.buildPatientLmesSectionHTML(patient) : '';
+      const filteredLmes = this.getFilteredPatientLmes(patient);
+      const hasLmes = filteredLmes.length > 0;
       const recipes = this.getFilteredPatientRecipes(patient);
+      const hasActiveFilter = this.detailPeriodFilter !== 'todos' || this.detailTypeFilter !== 'tudo' || Boolean(this.detailMedQuery.trim());
 
-      if (recipes.length === 0) {
-        if (hasLmes) {
-          // Garante que algum LME esteja selecionado para o preview A4
-          if (!this.selectedLmeId || !patient.lmes.some((l) => l.id === this.selectedLmeId)) {
-            this.selectedLmeId = patient.lmes[0].id;
-            this.selectedRecipeId = null;
-          }
-          const emptyRecipesNote = patient.recipes.length === 0
-            ? `<div class="pront-lme-only-note">Nenhuma receita comum salva para este paciente.</div>`
-            : `<div class="pront-lme-only-note">Nenhuma receita comum corresponde ao filtro atual.</div>`;
-          listEl.innerHTML = `${this.buildPatientLmesSectionHTML(patient)}${emptyRecipesNote}`;
-          this.updateA4PreviewState();
-          return;
-        }
-        const msg = patient.recipes.length === 0
-          ? 'Este paciente ainda não possui receitas salvas.'
-          : 'Nenhuma receita encontrada neste filtro.';
+      if (recipes.length === 0 && !hasLmes) {
+        const msg = (patient.recipes.length === 0 && (!patient.lmes || patient.lmes.length === 0))
+          ? 'Este paciente ainda não possui registros salvos.'
+          : 'Nenhum registro encontrado para este filtro.';
         listEl.innerHTML = `
           <div class="pront-state-box">
             <div class="pront-state-icon">${ICO.doc}</div>
             <h3 class="pront-state-title">${msg}</h3>
+            ${hasActiveFilter ? `<button type="button" class="pront-clear-filters-btn" data-action="reset-detail-filters">Limpar filtros</button>` : ''}
           </div>
         `;
         return;
       }
 
-      // Se nenhuma receita nem LME válido está selecionado, seleciona a primeira receita visível
-      const hasValidLmeSel = Boolean(this.selectedLmeId && hasLmes && patient.lmes.some((l) => l.id === this.selectedLmeId));
+      if (recipes.length === 0 && hasLmes) {
+        if (!this.selectedLmeId || !filteredLmes.some((l) => l.id === this.selectedLmeId)) {
+          this.selectedLmeId = filteredLmes[0].id;
+          this.selectedRecipeId = null;
+        }
+        const emptyRecipesNote = this.detailTypeFilter === 'lme'
+          ? ''
+          : (patient.recipes.length === 0
+              ? `<div class="pront-lme-only-note">Nenhuma receita comum salva para este paciente.</div>`
+              : `<div class="pront-lme-only-note">Nenhuma receita corresponde ao filtro atual.</div>`);
+        listEl.innerHTML = `${this.buildPatientLmesSectionHTML(patient, filteredLmes)}${emptyRecipesNote}`;
+        this.updateA4PreviewState();
+        return;
+      }
+
+      // Garante que algum item visível esteja selecionado para o preview lateral
+      const hasValidLmeSel = Boolean(this.selectedLmeId && hasLmes && filteredLmes.some((l) => l.id === this.selectedLmeId));
       if (!hasValidLmeSel && !recipes.some((r) => r.id === this.selectedRecipeId)) {
         this.selectedRecipeId = recipes[0].id;
         this.selectedLmeId = null;
         this.updateA4PreviewState();
       }
 
+      const lmesSectionHtml = hasLmes ? this.buildPatientLmesSectionHTML(patient, filteredLmes) : '';
+
       const recipesDividerHtml = hasLmes ? `
         <div class="pront-inline-sec-head pront-inline-sec-head--recipes">
-          <span class="pront-recipes-section-title">${patient.totalRecipes === 1 ? '1 receita salva' : `${patient.totalRecipes} receitas salvas`}</span>
-          <span class="pront-recipes-section-hint">Toque para visualizar ao lado</span>
+          <span class="pront-recipes-section-title">${recipes.length === 1 ? 'Receita salva' : 'Receitas salvas'}</span>
+          <span class="pront-sec-count-badge">${recipes.length}</span>
         </div>
       ` : '';
 
-      const recipesCardsHtml = recipes.map((r, recipeIdx) => {
+      const newestRecipeId = patient.recipes[0]?.id || null;
+
+      const recipesCardsHtml = recipes.map((r) => {
         const isSel = r.id === this.selectedRecipeId;
         const isExp = this.expandedRecipeIds.has(r.id);
         const medCount = r.items.length;
         const visibleItems = isExp ? r.items : r.items.slice(0, 3);
         const overflow = medCount - 3;
-        const isNewest = recipeIdx === 0 && this.detailPeriodFilter === 'todos' && !this.detailMedQuery.trim();
+        const isNewest = r.id === newestRecipeId;
 
-        // Medicamentos e posologia sempre visíveis direto no card (sem precisar caçar seta)
         const visibleMedsHtml = visibleItems.map((it) => {
           const medLabel = formatMedSentenceCase(it.med || 'Medicamento');
-          const posoText = (it.poso || it.usage || '').trim();
+          const posoText = stripUsoPrefix(it.poso || it.usage || '');
+          const ctrl = classifyMedControlBadge(it);
           return `
             <div class="pront-simple-med-row">
-              <span class="pront-simple-med-dot" aria-hidden="true"></span>
               <div class="pront-simple-med-text">
-                <span class="pront-simple-med-name">${highlightMatch(medLabel, this.detailMedQuery)}</span>
+                <div class="pront-med-headline">
+                  <span class="pront-simple-med-name">${highlightMatch(medLabel, this.detailMedQuery)}</span>
+                  ${ctrl ? `<span class="pront-ctrl-badge ${ctrl.cls}" title="${escapeHtml(ctrl.title)}">${escapeHtml(ctrl.code)}</span>` : ''}
+                </div>
                 ${posoText ? `<span class="pront-simple-med-poso">${highlightMatch(posoText, this.detailMedQuery)}</span>` : ''}
               </div>
             </div>
@@ -2876,25 +3188,24 @@
         }
 
         const isMoreOpen = this.openMoreMenuRecipeId === r.id;
-        // Sem stagger individual por card de receita
-        const cardStaggerCls = '';
-        const cardStaggerStyle = '';
+        const dateFormatted = formatCompactDateTime(r.dateObj, r.hasTime !== false);
+        const docFormatted = formatPrescriberDisplay(r.doctorName, null);
 
         return `
-          <article class="pront-recipe-card pront-recipe-card--simple${isSel ? ' is-selected' : ''}${isExp ? ' is-expanded' : ''}${cardStaggerCls}"${cardStaggerStyle}
+          <article class="pront-recipe-card pront-recipe-card--simple${isSel ? ' is-selected' : ''}${isExp ? ' is-expanded' : ''}"
             data-recipe-id="${escapeHtml(r.id)}" tabindex="0" aria-selected="${isSel ? 'true' : 'false'}">
             <div class="pront-recipe-head">
               <div class="pront-recipe-date-block">
                 <div class="pront-recipe-date-line">
-                  <span class="pront-recipe-date">${escapeHtml(formatLongDateTime(r.dateObj))}</span>
+                  <span class="pront-recipe-date">${escapeHtml(dateFormatted)}</span>
                   ${isNewest ? '<span class="pront-newest-pill">Mais recente</span>' : ''}
                 </div>
-                <span class="pront-recipe-meta">${escapeHtml(r.doctorName)}${r.unitName ? ` · ${escapeHtml(r.unitName)}` : ''}</span>
+                <span class="pront-recipe-meta">${escapeHtml(docFormatted)}${r.unitName ? ` · ${escapeHtml(r.unitName)}` : ''}</span>
               </div>
               <div class="pront-recipe-head-right" data-stop-card="1">
                 <div class="pront-more-wrap">
                   <button type="button" class="pront-more-btn" data-action="toggle-more" data-recipe-id="${escapeHtml(r.id)}"
-                    aria-haspopup="menu" aria-expanded="${isMoreOpen ? 'true' : 'false'}" title="Mais opções" aria-label="Mais opções">
+                    aria-haspopup="menu" aria-expanded="${isMoreOpen ? 'true' : 'false'}" title="Mais opções da receita" aria-label="Mais opções da receita">
                     ${ICO.more}
                   </button>
                   <div class="pront-popover${isMoreOpen ? '' : ' hidden'}" role="menu">
@@ -2913,6 +3224,7 @@
                     </button>
                   </div>
                 </div>
+                <span class="pront-card-chevron" aria-hidden="true">${ICO.chevronRight}</span>
               </div>
             </div>
 
@@ -4129,7 +4441,7 @@
         this.renderPatientsList(false);
       });
 
-      // Filtros internos da tela do paciente
+      // Filtros internos da tela do paciente (período + tipo + busca)
       document.getElementById('pront-detail-period-chips')?.addEventListener('click', (e) => {
         const chip = e.target.closest('.pront-chip');
         if (!chip || !chip.dataset.period) return;
@@ -4142,6 +4454,24 @@
         this.syncFilterPill(false, 'pront-detail-period-chips');
         const patient = this.patientsCache.find((p) => p.id === this.selectedPatientId);
         if (patient) this.renderRecipesTimeline(patient);
+      });
+
+      document.getElementById('pront-detail-type-chips')?.addEventListener('click', (e) => {
+        const chip = e.target.closest('.pront-chip');
+        if (!chip || !chip.dataset.type) return;
+        this.detailTypeFilter = chip.dataset.type;
+        document.querySelectorAll('#pront-detail-type-chips .pront-chip').forEach((c) => {
+          const act = c.dataset.type === this.detailTypeFilter;
+          c.classList.toggle('is-active', act);
+          c.setAttribute('aria-pressed', act ? 'true' : 'false');
+        });
+        this.syncFilterPill(false, 'pront-detail-type-chips');
+        const patient = this.patientsCache.find((p) => p.id === this.selectedPatientId);
+        if (patient) {
+          const secHead = document.getElementById('pront-recipes-section-head');
+          if (secHead) secHead.classList.toggle('hidden', (patient.lmes?.length || 0) > 0 || this.detailTypeFilter === 'lme');
+          this.renderRecipesTimeline(patient);
+        }
       });
 
       const detailSearch = document.getElementById('pront-detail-med-search');
@@ -4228,6 +4558,29 @@
           const act = actionBtn.dataset.action;
           const rid = actionBtn.dataset.recipeId;
           const recipe = patient.recipes.find((r) => r.id === rid);
+
+          if (act === 'reset-detail-filters') {
+            this.detailPeriodFilter = 'todos';
+            this.detailTypeFilter = 'tudo';
+            this.detailMedQuery = '';
+            const medIn = document.getElementById('pront-detail-med-search');
+            if (medIn) medIn.value = '';
+            document.getElementById('pront-detail-med-clear')?.classList.add('hidden');
+            document.querySelectorAll('#pront-detail-period-chips .pront-chip').forEach((c) => {
+              const isAll = c.dataset.period === 'todos';
+              c.classList.toggle('is-active', isAll);
+              c.setAttribute('aria-pressed', isAll ? 'true' : 'false');
+            });
+            document.querySelectorAll('#pront-detail-type-chips .pront-chip').forEach((c) => {
+              const isAll = c.dataset.type === 'tudo';
+              c.classList.toggle('is-active', isAll);
+              c.setAttribute('aria-pressed', isAll ? 'true' : 'false');
+            });
+            this.syncFilterPill(false, 'pront-detail-period-chips');
+            this.syncFilterPill(false, 'pront-detail-type-chips');
+            this.renderRecipesTimeline(patient);
+            return;
+          }
 
           if (act === 'toggle-expand') {
             if (this.expandedRecipeIds.has(rid)) this.expandedRecipeIds.delete(rid);

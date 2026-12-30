@@ -4161,11 +4161,12 @@
             const btn = document.createElement('button');
             btn.id = 'pront-btn-agendar';
             btn.type = 'button';
-            btn.className = 'ag-btn-today';
-            btn.style.cssText = 'background:rgba(47,125,255,0.25); border:1px solid rgba(124,200,255,0.3); margin-top:8px; padding:4px 10px; font-size:11.5px; border-radius:8px; color:#fff;';
-            btn.innerHTML = `${svg('calendar', 13)} <span>Agendar consulta/retorno</span>`;
+            btn.className = 'pront-schedule-pill ag-pront-btn';
+            btn.setAttribute('aria-label', 'Agendar consulta ou retorno para este paciente');
+            btn.innerHTML = `${svg('calendar', 14)}<span>Agendar consulta/retorno</span>`;
             btn.onclick = () => scheduleForPatient(pat);
-            cardEl.querySelector('.pront-patient-card-body')?.appendChild(btn);
+            const targetSlot = cardEl.querySelector('.pront-patient-card-footer') || cardEl.querySelector('.pront-patient-card-body');
+            targetSlot?.appendChild(btn);
           }
         }
       };
