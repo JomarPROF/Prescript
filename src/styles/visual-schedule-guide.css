@@ -223,8 +223,8 @@ html body #app-interface .preview-pane > #vsg-preview-toolbar:not(.is-visible),
 }
 
 @media screen {
-  /* Escala vetorial única coordenada pelo preview-zoom (elimina dupla escala) */
-  .a4-page.vsg-a4-page {
+  /* Escala vetorial única coordenada pelo preview-zoom (restrita à prévia principal, sem afetar a Central de Impressão) */
+  #preview-container > .a4-page.vsg-a4-page {
     zoom: var(--pz-sheet-zoom, 0.65) !important;
   }
 }

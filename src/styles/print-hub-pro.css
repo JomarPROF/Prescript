@@ -518,6 +518,7 @@
   display: block !important;
   margin: 0 !important;
   padding: 0 !important;
+  zoom: 1 !important;
   background: #ffffff !important;
   box-shadow: none !important;
   transform: scale(0.866) !important;
@@ -553,11 +554,28 @@
   min-height: 297mm !important;
   display: block !important;
   margin: 0 !important;
+  zoom: 1 !important;
   background: #ffffff !important;
   box-shadow: none !important;
   transform: scale(0.433) !important;
   transform-origin: top center !important;
   flex-shrink: 0 !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-paper-frame.is-full-a4 > .a4-page.vsg-a4-page {
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-paper-frame.is-full-a4 > .a4-page.vsg-a4-page > .pv-paper {
+  zoom: 1 !important;
+  transform: none !important;
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  width: 210mm !important;
+  min-width: 210mm !important;
+  height: 297mm !important;
 }
 
 /* Quando há 3+ folhas (filmstrip visível), reduz suavemente a escala para manter respiro nas 4 bordas */
@@ -956,6 +974,7 @@
   display: block !important;
   margin: 0 !important;
   padding: 0 !important;
+  zoom: 1 !important;
   transform: scale(1.22) !important;
   transform-origin: top left !important;
 }
@@ -995,9 +1014,26 @@
   min-height: 297mm !important;
   display: block !important;
   margin: 0 !important;
+  zoom: 1 !important;
   transform: scale(0.82) !important;
   transform-origin: top center !important;
   flex-shrink: 0 !important;
+}
+
+#ph-lightbox-modal.ph-pro-lightbox .ph-lb-paper.is-full-a4 > .a4-page.vsg-a4-page {
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+
+#ph-lightbox-modal.ph-pro-lightbox .ph-lb-paper.is-full-a4 > .a4-page.vsg-a4-page > .pv-paper {
+  zoom: 1 !important;
+  transform: none !important;
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  width: 210mm !important;
+  min-width: 210mm !important;
+  height: 297mm !important;
 }
 
 /* Ajuste compacto de altura para notebooks 1366x768 (mantém 100% da folha visível) */
