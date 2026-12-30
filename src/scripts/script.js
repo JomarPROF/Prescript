@@ -18608,7 +18608,7 @@ setTimeout(() => {
                 optionsDiv.style.position = 'fixed';
                 optionsDiv.style.left = `${leftPos}px`;
                 optionsDiv.style.width = `${desiredW}px`;
-                optionsDiv.style.zIndex = '2147483647';
+                optionsDiv.style.zIndex = '100700';
 
                 if (spaceBelow < 240 && spaceAbove > spaceBelow) {
                     optionsDiv.classList.add('is-flipped');
@@ -19137,7 +19137,7 @@ setTimeout(() => {
             padding: 6px !important;
             max-height: 350px !important;
             overflow-y: auto !important;
-            z-index: 2147483647 !important; /* Camada Suprema Absoluta */
+            z-index: 100700 !important; /* Acima do workspace, abaixo dos modais */
             box-sizing: border-box !important;
             display: none; /* Controlado via JS */
             animation: popInApple 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -22539,7 +22539,7 @@ setTimeout(function() {
             /* O NOVO PORTAL (Fundo sólido super escuro, Imune a botões neon) */
             #portal-suggestions-box {
                 position: absolute !important;
-                z-index: 2147483647 !important; /* Camada Deus */
+                z-index: 100700 !important; /* Acima do workspace, abaixo dos modais */
                 background: #070b14 !important; /* Sólido, sem vidro fosco para não vazar luz */
                 border: 1px solid rgba(56, 189, 248, 0.4) !important;
                 box-shadow: 0 30px 60px rgba(0,0,0,0.9), 0 0 30px rgba(56, 189, 248, 0.1) !important;

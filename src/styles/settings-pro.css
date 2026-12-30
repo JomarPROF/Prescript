@@ -3109,7 +3109,7 @@ body.sp-hide-header-print #preview-container .header-mini:not(.is-header-preview
 html[data-theme] body #rx-header-unit-popover.unit-context-menu,
 .unit-context-menu {
     position: fixed !important;
-    z-index: 2147483200 !important;
+    z-index: 100600 !important;
     background: rgba(12, 18, 32, 0.97) !important;
     backdrop-filter: blur(20px) saturate(140%) !important;
     -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
@@ -3436,6 +3436,38 @@ html[data-theme="classic-light"] .unit-context-menu .ucm-item-edit:hover {
 /* T10.10 & T10.25: z-index abaixo do bloqueio LGPD (2147483645) e ocultação em @media print */
 .units-portal-overlay {
     z-index: 2147483000 !important;
+}
+
+/* Impede que popovers, tooltips e menus flutuantes do workspace fiquem sobrepostos às Configurações */
+body.sp-settings-open #sidebar-notifications-popover,
+body.sp-settings-open #rx-header-unit-popover,
+body.sp-settings-open .unit-context-menu,
+body.sp-settings-open .rx-header-unit-context-menu,
+body.sp-settings-open #sidebar-profile-popover,
+body.sp-settings-open #sidebar-lg-tooltip,
+body.sp-settings-open #portal-med-dropdown,
+body.sp-settings-open #med-dropdown,
+body.sp-settings-open #portal-suggestions-box,
+body.sp-settings-open #portal-pack-type-options,
+body.sp-settings-open .profile-glass-context-menu,
+body.sp-settings-open #context-menu,
+body.sp-settings-open #agenda-ctx-menu,
+body.sp-settings-open .rt-popover-menu,
+body:has(#settings-pro-overlay.is-open) #sidebar-notifications-popover,
+body:has(#settings-pro-overlay.is-open) #rx-header-unit-popover,
+body:has(#settings-pro-overlay.is-open) .unit-context-menu,
+body:has(#settings-pro-overlay.is-open) .rx-header-unit-context-menu,
+body:has(#settings-pro-overlay.is-open) #sidebar-profile-popover,
+body:has(#settings-pro-overlay.is-open) #sidebar-lg-tooltip,
+body:has(#settings-pro-overlay.is-open) #portal-med-dropdown,
+body:has(#settings-pro-overlay.is-open) #med-dropdown,
+body:has(#settings-pro-overlay.is-open) #portal-pack-type-options,
+body:has(#settings-pro-overlay.is-open) .profile-glass-context-menu,
+body:has(#settings-pro-overlay.is-open) .rt-popover-menu {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
 }
 
 @media print {

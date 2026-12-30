@@ -1705,7 +1705,7 @@ html body #sidebar-lg-tooltip.sidebar-lg-tooltip {
   position: fixed !important;
   top: 0;
   left: 0;
-  z-index: 2147483600 !important;
+  z-index: 100800 !important;
   pointer-events: none !important;
   display: inline-flex !important;
   align-items: center !important;

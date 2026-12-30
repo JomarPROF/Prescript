@@ -581,7 +581,66 @@
         } catch (_) {}
     }
 
+    function dismissWorkspaceFloatingPopovers() {
+        try {
+            if (window.PrescriptHeaderUnitPicker && typeof window.PrescriptHeaderUnitPicker.close === 'function') {
+                window.PrescriptHeaderUnitPicker.close({ restorePreview: true });
+            }
+        } catch (_) {}
+        try {
+            if (window.PrescriptNotifications && typeof window.PrescriptNotifications.close === 'function') {
+                window.PrescriptNotifications.close();
+            }
+        } catch (_) {}
+        try {
+            if (window.App && typeof window.App.closeProfilePopover === 'function') {
+                window.App.closeProfilePopover(false);
+            }
+        } catch (_) {}
+        try {
+            if (window.App && typeof window.App.hideCtxMenus === 'function') {
+                window.App.hideCtxMenus();
+            }
+        } catch (_) {}
+        try {
+            const notifPop = document.getElementById('sidebar-notifications-popover');
+            if (notifPop) notifPop.classList.remove('active');
+            document.getElementById('nav-item-notifications')?.classList.remove('is-popover-open');
+
+            const profPop = document.getElementById('sidebar-profile-popover');
+            if (profPop) profPop.classList.remove('active');
+
+            const tip = document.getElementById('sidebar-lg-tooltip');
+            if (tip) tip.classList.remove('is-visible');
+
+            const packPop = document.getElementById('portal-pack-type-options');
+            if (packPop) packPop.classList.remove('open');
+
+            const radial = document.getElementById('prescript-radial-wheel');
+            if (radial && radial.classList.contains('is-open')) {
+                if (window.PrescriptRadialWheel && typeof window.PrescriptRadialWheel.close === 'function') {
+                    window.PrescriptRadialWheel.close();
+                } else {
+                    radial.classList.remove('is-open');
+                }
+            }
+
+            document.querySelectorAll('#rx-header-unit-popover, .rx-header-unit-context-menu, .profile-glass-context-menu, .rt-popover-menu').forEach((el) => {
+                if (el.id === 'rx-header-unit-popover' || el.classList.contains('rt-popover-menu') || el.classList.contains('profile-glass-context-menu')) {
+                    el.remove();
+                } else {
+                    el.classList.remove('active');
+                }
+            });
+
+            document.querySelectorAll('#portal-med-dropdown, #med-dropdown, #portal-suggestions-box, #suggestions-box, #context-menu, #agenda-ctx-menu').forEach((el) => {
+                el.style.display = 'none';
+            });
+        } catch (_) {}
+    }
+
     function openSettingsPro(targetTab, targetUnitId) {
+        dismissWorkspaceFloatingPopovers();
         if (targetTab) {
             activeTabId = LEGACY_TAB_ALIASES[targetTab] || targetTab;
         }
@@ -4273,6 +4332,8 @@
 
         function isHeaderInteractionAllowed(headerEl) {
             if (!headerEl) return false;
+            if (document.body && document.body.classList.contains('sp-settings-open')) return false;
+            if (document.querySelector('#settings-pro-overlay.is-open')) return false;
             const preview = document.getElementById('preview-container');
             if (!preview || !preview.contains(headerEl)) return false;
             // Não dispara dentro de overlays de impressão/configurações

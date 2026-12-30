@@ -8153,10 +8153,10 @@ body.theme-pro-blue .dose-grid-inj input[type="number"]:focus {
     /* Cria um novo contexto de empilhamento alto */
 }
 
-/* 2. A lista de medicamentos (Dropdown) com o valor máximo possível */
+/* 2. A lista de medicamentos (Dropdown) acima do workspace e abaixo dos modais */
 #med-dropdown {
     position: absolute !important;
-    z-index: 2147483647 !important;
+    z-index: 100700 !important;
     /* Valor máximo de 32-bit */
     background: #0f172a !important;
     /* Cor sólida para evitar transparência indesejada */

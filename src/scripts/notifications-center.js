@@ -840,6 +840,10 @@
       e.preventDefault();
       e.stopPropagation();
     }
+    if (document.body?.classList.contains('sp-settings-open') || document.querySelector('#settings-pro-overlay.is-open')) {
+      closePopover();
+      return;
+    }
     let popover = document.getElementById('sidebar-notifications-popover');
     const notifBtn = document.getElementById('nav-item-notifications');
 
@@ -862,7 +866,7 @@
       popover.style.position = 'fixed';
       popover.style.left = `${Math.round(rect.right + 12)}px`;
       popover.style.top = `${Math.max(18, Math.min(Math.round(rect.bottom - popH + 24), window.innerHeight - popH - 18))}px`;
-      popover.style.zIndex = '2147483647';
+      popover.style.zIndex = '100500';
     }
     popover.classList.add('active');
     renderPopover(popover, null, 'sequence');

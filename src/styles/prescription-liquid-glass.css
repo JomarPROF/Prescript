@@ -1398,7 +1398,7 @@ html body #portal-pack-type-options.apple-select-options {
   transform: translateY(-6px) scale(0.975) !important;
   transform-origin: top center !important;
   transition: opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.18s ease !important;
-  z-index: 2147483647 !important;
+  z-index: 100700 !important;
   box-sizing: border-box !important;
 }
 

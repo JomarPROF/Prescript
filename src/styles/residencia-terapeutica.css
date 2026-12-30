@@ -1273,10 +1273,10 @@ html body.rt-mode-active #app-interface #prescript-nav-sidebar.is-collapsed ~ #r
   display: flex !important;
 }
 
-/* Menus flutuantes e modais Liquid Glass (Portal — abaixo do bloqueio LGPD 2147483645, T10.10) */
+/* Menus flutuantes Liquid Glass (acima do workspace, abaixo dos modais de sistema e LGPD) */
 .rt-popover-menu {
   position: fixed !important;
-  z-index: 2147483010 !important;
+  z-index: 100620 !important;
   min-width: 230px !important;
   padding: 6px !important;
   border-radius: var(--r-3, 16px) !important;
