@@ -26,12 +26,14 @@
     --pane-left-exp: calc(var(--app-gap) * 3 + var(--rail-exp-w) + var(--pro-panel-w));
     --pane-left-col: calc(var(--app-gap) * 3 + var(--rail-col-w) + var(--pro-panel-w));
 
-    /* Ritmo vertical proporcional à altura da viewport (600px a 1440px — exibe 100% dos itens sem rolagem) */
-    --ps-row-fluid: clamp(21px, 3.25dvh, 32px);
-    --ps-sub-row-fluid: clamp(19px, 2.95dvh, 28px);
-    --ui-fs-nav: clamp(11px, 0.82vw, 12.8px);
-    --ui-fs-sub: clamp(10.5px, 0.78vw, 12px);
-    --ui-ico-nav: clamp(13.5px, 1.02vw, 16px);
+    /* Ritmo vertical proporcional à altura real da janela (600px a 1440px):
+       preenche 100% do espaço disponível com folga ergonômica em 1080p e sem rolagem em 720p/768p */
+    --ps-row-fluid: clamp(21px, calc(5.05dvh - 9.5px), 40px);
+    --ps-sub-row-fluid: clamp(19px, calc(4.65dvh - 10px), 35px);
+    --ui-fs-nav: clamp(11.2px, calc(0.85dvh + 5.7px), 13.8px);
+    --ui-fs-sub: clamp(10.8px, calc(0.82dvh + 5.3px), 13.2px);
+    --ui-ico-nav: clamp(13.5px, calc(1.25dvh + 5.8px), 17.5px);
+    --ui-ico-sub: clamp(12.5px, calc(1.15dvh + 5.2px), 16.5px);
 
     --pro-pad-x: clamp(12px, 1.15vw, 18px);
     --pro-pad-top: clamp(8px, 1.35dvh, 14px);
@@ -64,12 +66,13 @@
     --pane-left-exp: calc(var(--app-gap) * 3 + var(--rail-exp-w) + var(--pro-panel-w));
     --pane-left-col: calc(var(--app-gap) * 3 + var(--rail-col-w) + var(--pro-panel-w));
 
-    /* Ritmo vertical fluido também no modo Padrão (100%) para exibir todos os itens da sidebar sem rolagem */
-    --ps-row-fluid: clamp(21px, 3.45dvh, 36px);
-    --ps-sub-row-fluid: clamp(19px, 3.05dvh, 31px);
-    --ui-fs-nav: clamp(11px, 0.86vw, 13.5px);
-    --ui-fs-sub: clamp(10.5px, 0.80vw, 12.5px);
-    --ui-ico-nav: clamp(13.5px, 1.05vw, 17px);
+    /* Ritmo vertical fluido também no modo Padrão (100%): itens amplos em 1080p e 0 rolagem em telas menores */
+    --ps-row-fluid: clamp(21px, calc(5.0dvh - 9.5px), 42px);
+    --ps-sub-row-fluid: clamp(19px, calc(4.6dvh - 10px), 36px);
+    --ui-fs-nav: clamp(11.2px, calc(0.90dvh + 5.6px), 14.2px);
+    --ui-fs-sub: clamp(10.8px, calc(0.85dvh + 5.3px), 13.5px);
+    --ui-ico-nav: clamp(13.5px, calc(1.30dvh + 5.8px), 18px);
+    --ui-ico-sub: clamp(12.5px, calc(1.20dvh + 5.2px), 17px);
   }
 
   /* --------------------------------------------------------------------------
@@ -261,10 +264,10 @@
     }
 
     html[data-ui-scale] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item .sidebar-nav-icon {
-      width: clamp(12.5px, 0.96vw, 15px) !important;
-      height: clamp(12.5px, 0.96vw, 15px) !important;
-      min-width: clamp(12.5px, 0.96vw, 15px) !important;
-      min-height: clamp(12.5px, 0.96vw, 15px) !important;
+      width: var(--ui-ico-sub) !important;
+      height: var(--ui-ico-sub) !important;
+      min-width: var(--ui-ico-sub) !important;
+      min-height: var(--ui-ico-sub) !important;
     }
 
     html[data-ui-scale] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .ps-tools-body::before {
@@ -282,29 +285,29 @@
 
   /* Tipografia & blocos internos da barra lateral (fluida por altura em Compacta e Padrão) */
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-logo-tile {
-    width: clamp(24px, 3.2dvh, 34px) !important;
-    height: clamp(24px, 3.2dvh, 34px) !important;
+    width: clamp(25px, calc(3.6dvh - 1px), 36px) !important;
+    height: clamp(25px, calc(3.6dvh - 1px), 36px) !important;
     border-radius: 9px !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-brand-text {
-    font-size: clamp(13px, 1vw, 16px) !important;
+    font-size: clamp(13.5px, calc(0.95dvh + 6.8px), 16.5px) !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #prescript-sidebar-header button:not(#sidebar-brand-btn) {
-    width: clamp(24px, 3.0dvh, 28px) !important;
-    height: clamp(24px, 3.0dvh, 28px) !important;
-    min-width: clamp(24px, 3.0dvh, 28px) !important;
-    min-height: clamp(24px, 3.0dvh, 28px) !important;
+    width: clamp(24px, calc(3.0dvh + 1px), 30px) !important;
+    height: clamp(24px, calc(3.0dvh + 1px), 30px) !important;
+    min-width: clamp(24px, calc(3.0dvh + 1px), 30px) !important;
+    min-height: clamp(24px, calc(3.0dvh + 1px), 30px) !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-unit-label,
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-nav-section-title {
-    font-size: clamp(9px, 1.25dvh, 10.5px) !important;
+    font-size: clamp(9.5px, calc(0.65dvh + 5.1px), 11.5px) !important;
     line-height: 1.2 !important;
-    margin-top: clamp(2px, 0.45dvh, 6px) !important;
-    margin-bottom: clamp(1px, 0.25dvh, 4px) !important;
-    padding-top: clamp(1px, 0.35dvh, 4px) !important;
+    margin-top: clamp(2px, 0.55dvh, 7px) !important;
+    margin-bottom: clamp(1px, 0.3dvh, 4px) !important;
+    padding-top: clamp(1px, 0.4dvh, 5px) !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-unit-label {
@@ -313,30 +316,30 @@
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #sidebar-nav-list > .sidebar-nav-section-title:first-of-type {
-    margin-top: clamp(1px, 0.25dvh, 4px) !important;
+    margin-top: clamp(1px, 0.3dvh, 5px) !important;
     padding-top: 0 !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #sidebar-unit-btn {
-    padding: clamp(3px, 0.6dvh, 7px) clamp(7px, 0.6vw, 10px) !important;
-    min-height: clamp(28px, 3.9dvh, 40px) !important;
+    padding: clamp(3px, 0.65dvh, 8px) clamp(8px, 0.65vw, 11px) !important;
+    min-height: clamp(28px, 4.1dvh, 44px) !important;
     border-radius: 10px !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-unit-name {
-    font-size: clamp(10.5px, 0.76vw, 12px) !important;
-    line-height: 1.25 !important;
+    font-size: clamp(11px, calc(0.65dvh + 6.2px), 12.6px) !important;
+    line-height: 1.26 !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-search-box {
-    height: clamp(25px, 3.4dvh, 34px) !important;
-    min-height: clamp(25px, 3.4dvh, 34px) !important;
-    padding: 0 clamp(7px, 0.6vw, 10px) !important;
+    height: clamp(25px, calc(4.0dvh - 1px), 37px) !important;
+    min-height: clamp(25px, calc(4.0dvh - 1px), 37px) !important;
+    padding: 0 clamp(8px, 0.65vw, 11px) !important;
     border-radius: 10px !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-search-placeholder {
-    font-size: clamp(11px, 0.78vw, 12.2px) !important;
+    font-size: clamp(11px, calc(0.75dvh + 5.9px), 13.2px) !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-nav-item,
@@ -352,9 +355,9 @@
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-counter-pill:not(.hidden),
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-badge:not(.hidden) {
-    height: clamp(15px, 1.95dvh, 18px) !important;
-    min-width: clamp(15px, 1.95dvh, 18px) !important;
-    font-size: 10px !important;
+    height: clamp(16px, 2.05dvh, 20px) !important;
+    min-width: clamp(16px, 2.05dvh, 20px) !important;
+    font-size: clamp(10px, calc(0.35dvh + 7.5px), 11px) !important;
     line-height: 1 !important;
     display: inline-flex !important;
     align-items: center !important;
@@ -364,45 +367,45 @@
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) kbd,
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-search-kbd,
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-nav-badge {
-    height: clamp(15px, 1.95dvh, 18px) !important;
-    min-height: clamp(15px, 1.95dvh, 18px) !important;
+    height: clamp(16px, 2.05dvh, 20px) !important;
+    min-height: clamp(16px, 2.05dvh, 20px) !important;
     padding: 0 5px !important;
-    font-size: 9.5px !important;
+    font-size: clamp(9.5px, calc(0.35dvh + 7px), 10.5px) !important;
     line-height: 14px !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .rt-sync-badge,
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-cloud-sync-pill,
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #sidebar-sync-pill {
-    height: clamp(19px, 2.55dvh, 26px) !important;
-    min-height: clamp(19px, 2.55dvh, 26px) !important;
-    padding: 0 8px !important;
-    font-size: clamp(9.5px, 1.25dvh, 11px) !important;
-    margin-bottom: clamp(3px, 0.55dvh, 7px) !important;
+    height: clamp(19px, calc(2.9dvh - 1px), 27px) !important;
+    min-height: clamp(19px, calc(2.9dvh - 1px), 27px) !important;
+    padding: 0 9px !important;
+    font-size: clamp(9.5px, calc(0.6dvh + 5.6px), 11.4px) !important;
+    margin-bottom: clamp(3px, 0.6dvh, 8px) !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-profile-card {
-    padding: clamp(4px, 0.65dvh, 8px) clamp(7px, 0.6vw, 10px) !important;
-    border-radius: 11px !important;
+    padding: clamp(4px, 0.75dvh, 9px) clamp(8px, 0.65vw, 11px) !important;
+    border-radius: 12px !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-profile-avatar {
-    width: clamp(26px, 3.4dvh, 34px) !important;
-    height: clamp(26px, 3.4dvh, 34px) !important;
-    min-width: clamp(26px, 3.4dvh, 34px) !important;
+    width: clamp(26px, calc(3.6dvh), 36px) !important;
+    height: clamp(26px, calc(3.6dvh), 36px) !important;
+    min-width: clamp(26px, calc(3.6dvh), 36px) !important;
     padding: 0 !important;
-    font-size: clamp(10px, 1.35dvh, 11.5px) !important;
+    font-size: clamp(10px, calc(0.7dvh + 5.5px), 12.5px) !important;
     letter-spacing: 0 !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-profile-name {
-    font-size: clamp(11px, 0.78vw, 12.5px) !important;
-    line-height: 1.22 !important;
+    font-size: clamp(11px, calc(0.75dvh + 6px), 13.2px) !important;
+    line-height: 1.24 !important;
   }
 
   html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-profile-crm {
-    font-size: clamp(9.5px, 0.68vw, 10.8px) !important;
-    line-height: 1.2 !important;
+    font-size: clamp(9.5px, calc(0.55dvh + 5.8px), 11.2px) !important;
+    line-height: 1.22 !important;
   }
 
   /* Em monitores de altura reduzida (<= 780px), mantém o nome da unidade em 1 linha limpa (nome completo no tooltip)
