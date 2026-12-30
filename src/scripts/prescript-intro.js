@@ -50,7 +50,7 @@
             returnFlightMs: 360,  // Transição suave no modo retorno
             revealTailMs: 215,    // Fechamento da cascata dos controles (~2975–3150 ms)
             exitFadeMs: 480,
-            refreshFadeMs: 230,
+            refreshFadeMs: 320,
             skipFadeMs: 140,      // Resposta visual < 200 ms ao pular
             reducedFadeMs: 155,
             appFadeMs: 260,
@@ -1692,6 +1692,7 @@
                 }
             }
             active = null;
+            try { window.dispatchEvent(new CustomEvent('prescript:splash-complete')); } catch {}
         }
 
         function launchTransition(skip) {
@@ -2067,6 +2068,7 @@
                     loginEl.style.pointerEvents = '';
                 }
                 delete root.dataset.skipSplash;
+                try { window.dispatchEvent(new CustomEvent('prescript:splash-complete')); } catch {}
             };
 
             if (document.readyState === 'loading') {

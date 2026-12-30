@@ -199,11 +199,27 @@ html[data-slow-wait="true"] #boot .ps-splash-glow {
     transition: transform 65ms var(--ps-ease-camera);
 }
 
+/* Bloqueia #loading-screen durante a Splash Screen (evita piscada escura quando Firebase restaura sessão) */
+html[data-boot="loading"] #loading-screen,
+html[data-splash-open="true"] #loading-screen {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
 /* Dissolução única e progressiva do overlay #boot (sem double-fade nos filhos nem curva íngreme que dá flash) */
 #boot.ps-splash.is-exiting {
     opacity: 0 !important;
     pointer-events: none !important;
     transition: opacity var(--exit-time) cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* Na saída sem voo FLIP (ex.: retorno direto ao Estado B da equipe), recolhe a marca central antes do card surgir */
+#boot.ps-splash.is-exiting:not(.is-magic-flying) .ps-splash-center {
+    opacity: 0 !important;
+    transform: scale(0.92) !important;
+    transition: opacity 150ms ease-out, transform 180ms ease-out !important;
 }
 
 .ps-splash-backdrop, .ps-aurora-layer, .ps-pen-light-field,
@@ -1492,7 +1508,7 @@ html[data-magic-move="flying"] #login-screen #prescript-login-card {
     filter: none !important;
 }
 html[data-magic-move="soft"] #login-screen #prescript-login-card {
-    animation: psCardArrive 230ms var(--ps-ease-out) 0ms both !important;
+    animation: psCardArrive 280ms var(--ps-ease-out) 110ms both !important;
     filter: none !important;
 }
 html[data-magic-move="flying"] #login-screen .brand-icon-wrapper {

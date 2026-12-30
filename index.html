@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex, nofollow, noarchive">
     <title>Prescript — Prontuário & Prescrição Inteligente</title>
     <script src="src/scripts/security-sanitize.js?v=20261222_sec1"></script>
-    <link rel="preload" as="script" href="src/scripts/prescript-intro.js?v=20261229_splashfix2" fetchpriority="high">
+    <link rel="preload" as="script" href="src/scripts/prescript-intro.js?v=20261229_splashfix3" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/prescript-logo-mark.png" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/layer-p.png" fetchpriority="high">
     <link rel="preload" as="image" href="assets/splash/layer-pen.png" fetchpriority="high">
@@ -453,6 +453,8 @@
         /* 🔒 1. ISOLAMENTO DURANTE DATA-BOOT="LOADING" (LOGIN JÁ MONTADO E VISÍVEL POR BAIXO DA SPLASH) */
         html[data-boot="loading"][data-screen="app"] body > *:not(#boot):not(noscript),
         html[data-boot="loading"] #app-interface,
+        html[data-boot="loading"] #loading-screen,
+        html[data-splash-open="true"] #loading-screen,
         html[data-boot="loading"] #app-root,
         html[data-boot="loading"] .sidebar,
         html[data-boot="loading"] .pro-sidebar,
@@ -653,7 +655,7 @@
         }
     </style>
     <link rel="icon" href="assets/img/favicon-64.png?v=20261227_auditfix1" type="image/png">
-    <link rel="stylesheet" href="src/styles/prescript-intro.css?v=20261229_splashfix2">
+    <link rel="stylesheet" href="src/styles/prescript-intro.css?v=20261229_splashfix3">
     <link rel="stylesheet" href="src/styles/styles.css?v=20261227_auditfix1">
     <link rel="stylesheet" href="src/styles/enterprise.css?v=20261227_auditfix1">
     <link rel="stylesheet" href="src/styles/liquid-glass.css?v=20261227_chatdrag1">
@@ -2204,7 +2206,7 @@
         <div class="layer-vignette"></div>
     </div>
     <!-- Inicia a Splash Screen imediatamente após #boot e #prescript-parallax-stage (zero espera por DOMContentLoaded) -->
-    <script src="src/scripts/prescript-intro.js?v=20261229_splashfix2"></script>
+    <script src="src/scripts/prescript-intro.js?v=20261229_splashfix3"></script>
 
     <section id="login-screen" inert style="opacity: 0;">
         <!-- Granulado SVG Analógico ~4% -->
@@ -4335,7 +4337,7 @@
     <script defer src="src/lib/gsap/DrawSVGPlugin.min.js?v=20261227_auditfix1"></script>
     <script defer src="src/lib/gsap/MotionPathPlugin.min.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/print-confirmation.js?v=20261227_auditfix1"></script>
-    <script type="module" src="src/scripts/script.js?v=20261229_mirror1"></script>
+    <script type="module" src="src/scripts/script.js?v=20261229_splashfix3"></script>
     <script type="module" src="src/scripts/state-b-motion.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/liquid-lens.js?v=20261229_lenssmooth1"></script>
     <script defer src="src/scripts/prescript-cursor-fx.js?v=20261227_auditfix1"></script>

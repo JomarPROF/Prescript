@@ -1350,8 +1350,15 @@ const App = {
             this.renderLogin();
             return;
         }
-        const loader = document.getElementById('loading-screen'); 
-        if (loader) {
+        const isSplashOpen = () => Boolean(
+            document.documentElement.dataset.splashOpen === 'true' ||
+            document.documentElement.getAttribute('data-boot') === 'loading' ||
+            document.getElementById('boot')
+        );
+        const loader = document.getElementById('loading-screen');
+        // Nunca abre #loading-screen sobre o fundo enquanto a Splash Screen (#boot) está ativa
+        // (evita piscada escura de ~100ms no meio da abertura quando a sessão da unidade é restaurada)
+        if (loader && !isSplashOpen()) {
             loader.classList.remove('hidden', 'is-closing');
             loader.classList.add('is-open');
         }
@@ -1393,12 +1400,22 @@ const App = {
                 }
                 if (data.units) localStorage.setItem('cerebrum_global_units_db', JSON.stringify(data.units));
                 // NUNCA gravar caps_pro_master_db / caps_pro_scheduling no localStorage em modo nuvem!
-                this.showNotification(
-                    isShared
-                        ? "Unidade conectada! Equipe e histórico sincronizados em tempo real."
-                        : "Sincronização em tempo real ativada para a unidade.",
-                    "success"
-                );
+                const syncMsg = isShared
+                    ? "Unidade conectada! Equipe e histórico sincronizados em tempo real."
+                    : "Sincronização em tempo real ativada para a unidade.";
+                if (isSplashOpen()) {
+                    let notified = false;
+                    const flushToast = () => {
+                        if (notified) return;
+                        notified = true;
+                        window.removeEventListener('prescript:splash-complete', flushToast);
+                        this.showNotification(syncMsg, "success");
+                    };
+                    window.addEventListener('prescript:splash-complete', flushToast, { once: true });
+                    setTimeout(flushToast, 4500);
+                } else {
+                    this.showNotification(syncMsg, "success");
+                }
             } else {
                 if (isShared) {
                     this.profiles = typeof getCuratedInitialProfiles === 'function' ? getCuratedInitialProfiles() : [];
