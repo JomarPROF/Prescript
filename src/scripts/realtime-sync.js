@@ -669,15 +669,29 @@
       P.lmes(unitId),
       [
         { type: 'orderBy', field: 'atualizadoEm', dir: 'desc' },
-        { type: 'limit', value: 80 }
+        { type: 'limit', value: 200 }
       ],
       (snap) => {
         if (!snap.metadata.fromCache) recomputeConnectionState();
         mem.lmesById.clear();
         snap.docs.forEach((d) => {
-          if (d.data?.status === 'arquivado') return;
-          mem.lmesById.set(d.id, { id: d.id, ...d.data });
+          if (d.data?.status === 'arquivado' || d.data?.status === 'cancelado') return;
+          const raw = d.data || {};
+          const criadoEmIso = raw.emitidoEmIso || tsToIso(raw.criadoEm) || tsToIso(raw.atualizadoEm) || '';
+          const atualizadoEmIso = tsToIso(raw.atualizadoEm) || criadoEmIso;
+          mem.lmesById.set(d.id, {
+            id: d.id,
+            ...raw,
+            emitidoEmIso: raw.emitidoEmIso || criadoEmIso,
+            criadoEmIso,
+            atualizadoEmIso
+          });
         });
+        try {
+          if (global.ProntuarioPanel && typeof global.ProntuarioPanel.onRealtimeSyncUpdate === 'function') {
+            global.ProntuarioPanel.onRealtimeSyncUpdate();
+          }
+        } catch {}
         try {
           global.dispatchEvent(new CustomEvent('prescript:sync-lmes', {
             detail: { lmes: Array.from(mem.lmesById.values()) }
@@ -1401,11 +1415,17 @@
       }
 
       const ts = bridge.serverTimestamp();
+      const nowIso = new Date().toISOString();
       const existingLme = mem.lmesById.get(lmeId) || null;
+      const activeUnit = global.App?.UnitsDB?.getActiveUnit?.() || null;
+      const unidadeNome = String(lmePayload.unidadeNome || lmePayload.unitName || activeUnit?.name || existingLme?.unidadeNome || '').trim();
+      const emitidoEmIso = existingLme?.emitidoEmIso || String(lmePayload.emitidoEmIso || lmePayload.date || nowIso);
+      const renovadoDeId = String(lmePayload.renovadoDeId || existingLme?.renovadoDeId || '').trim();
       // Preserva autoria original (medicoUid/medicoNome/medicoCrm) em atualizações (firestore.rules)
       const partial = {
         id: lmeId,
         unitId: actor.unitId,
+        unidadeNome,
         pacienteId: existingLme?.pacienteId || pacienteId,
         pacienteNome,
         cns: String(lmePayload.cns || '').trim(),
@@ -1421,6 +1441,8 @@
         tratamentoPrevioDesc: String(lmePayload.tratamentoPrevioDesc || ''),
         capacidadeIncapaz: lmePayload.capacidadeIncapaz || 'nao',
         capacidadeResponsavel: String(lmePayload.capacidadeResponsavel || ''),
+        emitidoEmIso,
+        renovadoDeId,
         status: 'ativo',
         atualizadoPorUid: actor.uid,
         atualizadoEm: ts
@@ -1434,12 +1456,39 @@
         criadoEm: ts
       };
       await bridge.patchDoc(P.lmeDoc(actor.unitId, lmeId), partial, createObj);
+
+      // Reflete imediatamente na RAM da sessão ativa (sem esperar round-trip do snapshot)
+      const localRecord = {
+        ...partial,
+        medicoUid: existingLme?.medicoUid || actor.uid,
+        prescritorUid: existingLme?.prescritorUid || actor.uid,
+        medicoNome: existingLme?.medicoNome || actor.nome,
+        medicoCrm: existingLme?.medicoCrm || actor.crm,
+        criadoEm: existingLme?.criadoEm || emitidoEmIso,
+        criadoEmIso: existingLme?.criadoEmIso || emitidoEmIso,
+        atualizadoEm: nowIso,
+        atualizadoEmIso: nowIso
+      };
+      mem.lmesById.set(lmeId, localRecord);
+      try {
+        if (global.ProntuarioPanel && typeof global.ProntuarioPanel.onRealtimeSyncUpdate === 'function') {
+          global.ProntuarioPanel.onRealtimeSyncUpdate();
+        }
+      } catch {}
+      try {
+        global.dispatchEvent(new CustomEvent('prescript:sync-lmes', {
+          detail: { lmes: Array.from(mem.lmesById.values()), savedId: lmeId }
+        }));
+      } catch {}
+
       await global.PrescriptAudit?.log?.('gerou_lme', {
         entidade: 'lme',
         entidadeId: lmeId,
-        detalhesResumidos: `LME CID ${partial.cidCode || '—'}`
+        detalhesResumidos: renovadoDeId
+          ? `Renovação LME CID ${partial.cidCode || '—'}`
+          : `LME CID ${partial.cidCode || '—'}`
       });
-      return { id: lmeId, pacienteId: partial.pacienteId };
+      return { id: lmeId, pacienteId: partial.pacienteId, record: localRecord };
     }, 'Sem conexão — não foi possível registrar o LME na nuvem.');
   }
 
@@ -1742,6 +1791,27 @@
     getAgendaEvents: () => Array.from(mem.agendaById.values()),
     getResidencias: () => Array.from(mem.residenciasById.values()),
     getLmes: () => Array.from(mem.lmesById.values()),
+    getLmesByPatient: (pacienteIdOrName) => {
+      const targetId = resolvePatientIdByIdOrName(pacienteIdOrName);
+      const normName = String(pacienteIdOrName || '')
+        .trim()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+      return Array.from(mem.lmesById.values())
+        .filter((l) => {
+          if (!l || l.status === 'arquivado' || l.status === 'cancelado') return false;
+          if (targetId && l.pacienteId && l.pacienteId === targetId) return true;
+          if (!normName) return false;
+          const lName = String(l.pacienteNome || l.patientName || '')
+            .trim()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase();
+          return lName === normName;
+        })
+        .sort((a, b) => tsToMillis(b.emitidoEmIso || b.criadoEm || b.atualizadoEm) - tsToMillis(a.emitidoEmIso || a.criadoEm || a.atualizadoEm));
+    },
     assertOnlineForWrite,
     countLocalOfflinePatients,
     computeOfflineRxId,

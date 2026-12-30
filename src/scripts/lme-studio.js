@@ -15,6 +15,7 @@
   const LS_CID_FAVS = 'prescript_lme_cid_favs_v1';
   const LS_TEMPLATES = 'prescript_lme_templates_v1';
   const LS_HISTORY = 'prescript_lme_patient_history_v1';
+  const LS_LME_RECORDS = 'prescript_lme_records_v1';
   const LS_PATIENT_CIDS = 'prescript_lme_patient_cids_v1';
 
   /* ---------------- Conjunto único de ícones SVG Lucide ---------------- */
@@ -24,6 +25,8 @@
     check: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`,
     checkCircle: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
     alert: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
+    warnTriangle: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+    save: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>`,
     link: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
     pill: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>`,
     search: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
@@ -393,21 +396,267 @@
     return false;
   }
 
+  function parseLmeDate(raw) {
+    if (!raw) return null;
+    if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw;
+    if (typeof raw === 'object') {
+      if (typeof raw.toDate === 'function') {
+        try {
+          const d = raw.toDate();
+          return d && !Number.isNaN(d.getTime()) ? d : null;
+        } catch (_) { return null; }
+      }
+      if (typeof raw.seconds === 'number') {
+        const d = new Date(raw.seconds * 1000);
+        return Number.isNaN(d.getTime()) ? null : d;
+      }
+    }
+    const str = String(raw).trim();
+    if (!str) return null;
+    const brMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (brMatch) {
+      const d = new Date(parseInt(brMatch[3], 10), parseInt(brMatch[2], 10) - 1, parseInt(brMatch[1], 10));
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+    const parsed = new Date(str);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  function addCalendarMonths(baseDate, monthsToAdd) {
+    const year = baseDate.getFullYear();
+    const month = baseDate.getMonth() + monthsToAdd;
+    const day = baseDate.getDate();
+    const target = new Date(year, month, 1);
+    const lastDayOfMonth = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+    target.setDate(Math.min(day, lastDayOfMonth));
+    return target;
+  }
+
+  function formatBrDate(dateObj) {
+    if (!dateObj || Number.isNaN(dateObj.getTime())) return '—';
+    const dd = String(dateObj.getDate()).padStart(2, '0');
+    const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const yyyy = dateObj.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+
+  function evaluateLmeRecency(recordOrDate, nowInput) {
+    const rawDate = (recordOrDate && typeof recordOrDate === 'object' && !(recordOrDate instanceof Date) && typeof recordOrDate.toDate !== 'function' && typeof recordOrDate.seconds !== 'number')
+      ? (recordOrDate.dateObj || recordOrDate.emitidoEmIso || recordOrDate.criadoEmIso || recordOrDate.criadoEm || recordOrDate.date || recordOrDate.atualizadoEmIso || recordOrDate.atualizadoEm)
+      : recordOrDate;
+    const issuedDate = parseLmeDate(rawDate);
+    if (!issuedDate) {
+      return {
+        valid: false,
+        isRecent: false,
+        daysElapsed: 0,
+        daysRemaining: 0,
+        monthsElapsed: 0,
+        issuedDate: null,
+        expiresAt: null,
+        issuedStr: '—',
+        expiresStr: '—',
+        elapsedText: 'data indisponível',
+        remainingText: 'pronto para renovação',
+        shortBadge: 'Registrado',
+        remainingChip: ''
+      };
+    }
+
+    const nowDate = parseLmeDate(nowInput) || new Date();
+    const issuedDay = new Date(issuedDate.getFullYear(), issuedDate.getMonth(), issuedDate.getDate());
+    const todayDay = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+    const expiresAt = addCalendarMonths(issuedDay, 6);
+
+    const MS_DAY = 86400000;
+    const daysElapsed = Math.max(0, Math.round((todayDay.getTime() - issuedDay.getTime()) / MS_DAY));
+    const daysRemaining = Math.round((expiresAt.getTime() - todayDay.getTime()) / MS_DAY);
+    const isRecent = daysRemaining > 0;
+
+    // Meses completos decorridos (calendário)
+    let monthsElapsed = (todayDay.getFullYear() - issuedDay.getFullYear()) * 12 + (todayDay.getMonth() - issuedDay.getMonth());
+    const anchorMonthDate = addCalendarMonths(issuedDay, Math.max(0, monthsElapsed));
+    if (anchorMonthDate.getTime() > todayDay.getTime()) {
+      monthsElapsed = Math.max(0, monthsElapsed - 1);
+    }
+    const afterMonthsDate = addCalendarMonths(issuedDay, Math.max(0, monthsElapsed));
+    const extraDays = Math.max(0, Math.round((todayDay.getTime() - afterMonthsDate.getTime()) / MS_DAY));
+
+    let elapsedText = '';
+    if (daysElapsed === 0) {
+      elapsedText = 'emitido hoje';
+    } else if (daysElapsed === 1) {
+      elapsedText = 'há 1 dia';
+    } else if (monthsElapsed <= 0) {
+      elapsedText = `há ${daysElapsed} dias`;
+    } else if (extraDays === 0) {
+      elapsedText = monthsElapsed === 1 ? 'há 1 mês' : `há ${monthsElapsed} meses`;
+    } else {
+      const mPart = monthsElapsed === 1 ? '1 mês' : `${monthsElapsed} meses`;
+      const dPart = extraDays === 1 ? '1 dia' : `${extraDays} dias`;
+      elapsedText = `há ${mPart} e ${dPart}`;
+    }
+
+    const issuedStr = formatBrDate(issuedDay);
+    const expiresStr = formatBrDate(expiresAt);
+
+    let remainingText = '6 meses completos · pronto para renovação';
+    if (isRecent) {
+      if (daysRemaining === 1) {
+        remainingText = `falta 1 dia para completar 6 meses (${expiresStr})`;
+      } else {
+        remainingText = `faltam ${daysRemaining} dias para completar 6 meses (${expiresStr})`;
+      }
+    }
+
+    const shortBadge = isRecent
+      ? (daysElapsed === 0 ? 'Recente · hoje' : `Recente · ${daysElapsed}d`)
+      : 'Pronto p/ renovar';
+    const remainingChip = isRecent
+      ? `${daysRemaining}d para 6 meses`
+      : '6 meses completos';
+
+    return {
+      valid: true,
+      isRecent,
+      daysElapsed,
+      daysRemaining: Math.max(0, daysRemaining),
+      monthsElapsed: Math.max(0, monthsElapsed),
+      issuedDate: issuedDay,
+      expiresAt,
+      issuedStr,
+      expiresStr,
+      elapsedText,
+      remainingText,
+      shortBadge,
+      remainingChip
+    };
+  }
+
+  function normalizeLmeRecord(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const status = String(raw.status || 'ativo').toLowerCase();
+    if (status === 'arquivado' || status === 'cancelado' || status === 'cancelada') return null;
+
+    const patientName = String(raw.patientName || raw.pacienteNome || '').trim();
+    const normalizedName = normalizeText(patientName);
+    if (!normalizedName) return null;
+
+    const rawItems = Array.isArray(raw.items) ? raw.items : (Array.isArray(raw.itens) ? raw.itens : []);
+    const items = rawItems.map((it) => {
+      if (!it || typeof it !== 'object') return null;
+      const clean = {
+        ...it,
+        med: String(it.med || '').trim(),
+        poso: stripLeadingUso(it.poso || '')
+      };
+      if (!Array.isArray(clean.monthlyQtys) || clean.monthlyQtys.length !== 6) {
+        const q = calcDefaultMonthlyQty(clean);
+        clean.monthlyQtys = [q, q, q, q, q, q];
+      } else {
+        clean.monthlyQtys = clean.monthlyQtys.map((n) => Math.max(1, parseInt(n, 10) || 1));
+      }
+      return clean;
+    }).filter((it) => it && it.med);
+
+    const dateObj = parseLmeDate(
+      raw.dateObj || raw.dateIso || raw.emitidoEmIso || raw.criadoEmIso || raw.criadoEm || raw.date || raw.atualizadoEmIso || raw.atualizadoEm
+    );
+    const dateIso = dateObj ? dateObj.toISOString() : '';
+    const timestamp = dateObj ? dateObj.getTime() : 0;
+    const recency = evaluateLmeRecency(dateObj);
+    const medsSummary = items.length > 0
+      ? items.map((it) => it.med).join(' · ')
+      : 'Medicação não informada';
+
+    const fallbackId = `lme_leg_${normalizedName.replace(/[^a-z0-9]/g, '').slice(0, 12)}_${timestamp || 0}`;
+    return {
+      id: String(raw.id || fallbackId),
+      pacienteId: String(raw.pacienteId || '').trim(),
+      patientName,
+      normalizedName,
+      cns: formatCNS(raw.cns || ''),
+      tel: formatPhone(raw.tel || raw.telefone || ''),
+      cidCode: String(raw.cidCode || '').trim().toUpperCase(),
+      cidDesc: String(raw.cidDesc || raw.cidName || '').trim(),
+      anamnese: String(raw.anamnese || ''),
+      peso: String(raw.peso || ''),
+      altura: String(raw.altura || ''),
+      tratamentoPrevio: raw.tratamentoPrevio === 'sim' ? 'sim' : 'nao',
+      tratamentoPrevioDesc: String(raw.tratamentoPrevioDesc || ''),
+      capacidadeIncapaz: raw.capacidadeIncapaz === 'sim' ? 'sim' : 'nao',
+      capacidadeResponsavel: String(raw.capacidadeResponsavel || ''),
+      observacoes: String(raw.observacoes || ''),
+      items,
+      doctorName: String(raw.medicoNome || raw.doctorName || raw.doctor || '').trim(),
+      doctorCrm: String(raw.medicoCrm || raw.doctorCrm || '').trim(),
+      unitName: String(raw.unidadeNome || raw.unitName || '').trim(),
+      renovadoDeId: String(raw.renovadoDeId || '').trim(),
+      status: 'ativo',
+      dateIso,
+      dateObj,
+      timestamp,
+      medsSummary,
+      recency
+    };
+  }
+
+  function readAllStoredLmeRecords() {
+    const byId = new Map();
+    const addRecord = (raw) => {
+      const rec = normalizeLmeRecord(raw);
+      if (!rec) return;
+      const existing = byId.get(rec.id);
+      if (!existing || rec.timestamp >= existing.timestamp) {
+        byId.set(rec.id, rec);
+      }
+    };
+
+    if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
+      const cloudList = window.PrescriptRealtimeSync.getLmes?.() || [];
+      cloudList.forEach(addRecord);
+    } else if (isProtectedStorageMode()) {
+      // Modo Temporário (RAM-only, LGPD-safe: nunca grava no localStorage)
+      const memList = Array.isArray(LmeStudio._memRecords) ? LmeStudio._memRecords : [];
+      memList.forEach(addRecord);
+    } else {
+      const arr = readJSON(LS_LME_RECORDS, []);
+      if (Array.isArray(arr)) arr.forEach(addRecord);
+      // Compatibilidade com registros antigos salvos apenas em LS_HISTORY
+      const legacyMap = readJSON(LS_HISTORY, {});
+      if (legacyMap && typeof legacyMap === 'object' && !Array.isArray(legacyMap)) {
+        Object.values(legacyMap).forEach((entry) => {
+          if (!entry || typeof entry !== 'object') return;
+          if (entry.id && byId.has(String(entry.id))) return;
+          addRecord(entry);
+        });
+      }
+    }
+
+    return Array.from(byId.values()).sort((a, b) => b.timestamp - a.timestamp);
+  }
+
   function readJSON(key, fallback) {
-    if (isProtectedStorageMode() && (key === LS_DRAFT || key === LS_HISTORY || key === LS_PATIENT_CIDS || key === LS_TEMPLATES)) {
+    if (isProtectedStorageMode() && (key === LS_DRAFT || key === LS_HISTORY || key === LS_LME_RECORDS || key === LS_PATIENT_CIDS || key === LS_TEMPLATES)) {
       if (key === LS_DRAFT) return LmeStudio._memDraft || fallback;
       if (key === LS_TEMPLATES) return Array.isArray(LmeStudio._memTemplates) ? LmeStudio._memTemplates : fallback;
+      const sourceLmes = window.PrescriptRealtimeSync?.isCloudActive?.()
+        ? (window.PrescriptRealtimeSync.getLmes?.() || [])
+        : (Array.isArray(LmeStudio._memRecords) ? LmeStudio._memRecords : []);
+      if (key === LS_LME_RECORDS) {
+        return sourceLmes.filter((l) => l && l.status !== 'arquivado' && l.status !== 'cancelado');
+      }
       if (key === LS_HISTORY) {
-        const lmes = window.PrescriptRealtimeSync?.getLmes?.() || [];
         const map = {};
-        lmes.forEach((l) => {
+        sourceLmes.forEach((l) => {
           if (!l || l.status === 'arquivado' || l.status === 'cancelado') return;
           const norm = normalizeText(l.pacienteNome || l.patientName || '');
           if (!norm || map[norm]) return;
           map[norm] = {
             ...l,
             patientName: l.pacienteNome || l.patientName || '',
-            date: l.atualizadoEm || l.criadoEm || l.date || ''
+            items: Array.isArray(l.itens) ? l.itens : (Array.isArray(l.items) ? l.items : []),
+            date: l.emitidoEmIso || l.criadoEmIso || l.atualizadoEmIso || l.atualizadoEm || l.criadoEm || l.date || ''
           };
         });
         return map;
@@ -423,9 +672,12 @@
   }
 
   function writeJSON(key, val) {
-    if (isProtectedStorageMode() && (key === LS_DRAFT || key === LS_HISTORY || key === LS_PATIENT_CIDS || key === LS_TEMPLATES)) {
+    if (isProtectedStorageMode() && (key === LS_DRAFT || key === LS_HISTORY || key === LS_LME_RECORDS || key === LS_PATIENT_CIDS || key === LS_TEMPLATES)) {
       if (key === LS_DRAFT) LmeStudio._memDraft = val ? JSON.parse(JSON.stringify(val)) : null;
       if (key === LS_TEMPLATES) LmeStudio._memTemplates = Array.isArray(val) ? JSON.parse(JSON.stringify(val)) : [];
+      if (key === LS_LME_RECORDS && !window.PrescriptRealtimeSync?.isCloudActive?.()) {
+        LmeStudio._memRecords = Array.isArray(val) ? JSON.parse(JSON.stringify(val)) : [];
+      }
       return;
     }
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
@@ -474,6 +726,10 @@
     _ignoredPatientAfterClear: null,
     _renderingPreview: false,
     _previewSyncPending: false,
+    _renewedFromId: null,
+    _renewedFromMeta: null,
+    _selectedHistoryLmeId: null,
+    _unitHistoryExpanded: false,
     touched: { name: false, cns: false, cid: false },
 
     state: {
@@ -576,16 +832,31 @@
           <!-- Corpo Rolável Guiado + Scrollbar Flutuante Auto-Hide -->
           <div class="lme-body-shell" id="lme-body-shell">
           <div class="lme-body" id="lme-scroll-body">
-            <!-- Barra de Renovação Semestral (1 clique quando há LME anterior) -->
-            <div class="lme-renewal-bar hidden" id="lme-renewal-bar">
-              <div class="lme-renewal-info">
-                ${ICONS.history}
-                <span id="lme-renewal-text">Última LME localizada para este paciente.</span>
-              </div>
-              <button type="button" class="lme-renewal-cta" id="lme-btn-copy-last">
-                ${ICONS.copy}<span>Repetir LME</span>
-              </button>
+            <!-- Faixa de Renovação ativa (quando carregado de um LME anterior) -->
+            <div class="lme-active-renewal-pill hidden" id="lme-active-renewal-pill" role="status">
+              <span class="lme-active-renewal-copy" id="lme-active-renewal-text"></span>
+              <button type="button" class="lme-active-renewal-clear" id="lme-btn-clear-renewal-tag" title="Desvincular referência de renovação" aria-label="Desvincular referência de renovação">${ICONS.close}</button>
             </div>
+
+            <!-- Histórico de Alto-Custo do Paciente & Alerta de < 6 meses -->
+            <div class="lme-renewal-bar hidden" id="lme-renewal-bar" role="region" aria-label="Histórico e alerta de Alto-Custo do paciente">
+              <div class="lme-renewal-head">
+                <div class="lme-renewal-info">
+                  <span class="lme-renewal-ico" id="lme-renewal-icon">${ICONS.history}</span>
+                  <div class="lme-renewal-texts">
+                    <div class="lme-renewal-title" id="lme-renewal-title">Alto-Custo anterior encontrado</div>
+                    <div class="lme-renewal-sub" id="lme-renewal-text">Última LME localizada para este paciente.</div>
+                  </div>
+                </div>
+                <button type="button" class="lme-renewal-cta hidden" id="lme-btn-copy-last">
+                  ${ICONS.repeat}<span>Renovar</span>
+                </button>
+              </div>
+              <div class="lme-renewal-list hidden" id="lme-renewal-list" role="listbox" aria-label="Alto-Custos gerados para este paciente"></div>
+            </div>
+
+            <!-- Registros recentes da unidade (visível quando nenhum paciente foi digitado ainda) -->
+            <div class="lme-unit-history-card hidden" id="lme-unit-history-card" role="region" aria-label="Alto-Custos registrados recentemente"></div>
 
             <!-- PASSO 1: PACIENTE -->
             <section class="lme-section" id="lme-sec-paciente" data-section="paciente">
@@ -834,17 +1105,23 @@
           </div>
           </div>
 
-          <!-- Rodapé Fixo com Guia Interativo + Botão Principal de Impressão -->
+          <!-- Rodapé Fixo com Guia Interativo + Ações de Impressão e Registro -->
           <footer class="lme-footer">
             <div class="lme-footer-guide" id="lme-footer-guide"></div>
-            <button type="button" class="lme-btn-print-main" id="lme-btn-submit" disabled>
-              <span class="lme-print-ico" id="lme-btn-submit-icon">${ICONS.printer}</span>
-              <span class="lme-print-copy">
-                <span class="lme-print-title" id="lme-btn-submit-text">Imprimir LME e receita (6 meses)</span>
-                <span class="lme-print-sub" id="lme-btn-submit-sub">Preencha paciente, medicação e CID acima</span>
-              </span>
-              <span class="lme-kbd" aria-hidden="true">Ctrl P</span>
-            </button>
+            <div class="lme-footer-actions">
+              <button type="button" class="lme-btn-print-main" id="lme-btn-submit" disabled>
+                <span class="lme-print-ico" id="lme-btn-submit-icon">${ICONS.printer}</span>
+                <span class="lme-print-copy">
+                  <span class="lme-print-title" id="lme-btn-submit-text">Imprimir LME e receita</span>
+                  <span class="lme-print-sub" id="lme-btn-submit-sub">Preencha paciente, medicação e CID acima</span>
+                </span>
+                <span class="lme-kbd" aria-hidden="true">Ctrl P</span>
+              </button>
+              <button type="button" class="lme-btn-register-secondary" id="lme-btn-register-only" disabled title="Registrar este Alto-Custo no histórico do paciente sem imprimir agora">
+                ${ICONS.save}
+                <span>Registrar</span>
+              </button>
+            </div>
           </footer>
         `;
 
@@ -1107,8 +1384,20 @@
         });
       }
 
-      // Repetir última LME do paciente
-      panel.querySelector('#lme-btn-copy-last').addEventListener('click', () => this.copyLastPatientLME());
+      // Repetir / Renovar LME selecionada do paciente
+      panel.querySelector('#lme-btn-copy-last').addEventListener('click', () => {
+        this.copyLastPatientLME(this._selectedHistoryLmeId || null);
+      });
+
+      // Desvincular selo de renovação ativa
+      const clearRenTag = panel.querySelector('#lme-btn-clear-renewal-tag');
+      if (clearRenTag) {
+        clearRenTag.addEventListener('click', () => {
+          this._renewedFromId = null;
+          this._renewedFromMeta = null;
+          this.syncActiveRenewalPillUI();
+        });
+      }
 
       // Toggle incluir outra medicação
       panel.querySelector('#lme-btn-toggle-add-med').addEventListener('click', () => {
@@ -1301,6 +1590,12 @@
       // Botão principal: Imprimir LME e receita (6 meses)
       panel.querySelector('#lme-btn-submit').addEventListener('click', () => this.printLME());
 
+      // Botão secundário: Registrar Alto-Custo no histórico sem imprimir
+      const regOnlyBtn = panel.querySelector('#lme-btn-register-only');
+      if (regOnlyBtn) {
+        regOnlyBtn.addEventListener('click', () => this.registerLmeOnly());
+      }
+
       // Clique fora fecha dropdowns internos
       document.addEventListener('click', (e) => {
         if (!this.isOpen) return;
@@ -1349,6 +1644,13 @@
       window.addEventListener('beforeprint', () => {
         if (this.isOpen && this.state.patientName.trim() && this.state.cidCode) {
           this.savePatientCidRecord();
+        }
+      });
+
+      // Sincronização em tempo real de LMEs vindos do Firestore ou de outro PC
+      window.addEventListener('prescript:sync-lmes', () => {
+        if (this.isOpen) {
+          this.checkPatientLinkAndRenewal();
         }
       });
 
@@ -1768,6 +2070,9 @@
       this.touched = { name: false, cns: false, cid: false };
       this.dirty = false;
       this._activeLmeRecordId = null;
+      this._renewedFromId = null;
+      this._renewedFromMeta = null;
+      this._selectedHistoryLmeId = null;
 
       try { localStorage.removeItem(LS_DRAFT); } catch (_) {}
       if (window.App) {
@@ -1795,15 +2100,20 @@
       }
     },
 
-    resetForLogout() {
+    resetForLogout(options = {}) {
+      const keepOfflineData = options && options.keepOfflineData === true;
       this._memDraft = null;
       this._memTemplates = [];
+      this._memRecords = [];
       this.exitMode({ silent: true });
       this.clearFromExternalReset();
       try {
         localStorage.removeItem(LS_DRAFT);
-        localStorage.removeItem(LS_HISTORY);
-        localStorage.removeItem(LS_PATIENT_CIDS);
+        if (!keepOfflineData) {
+          localStorage.removeItem(LS_LME_RECORDS);
+          localStorage.removeItem(LS_HISTORY);
+          localStorage.removeItem(LS_PATIENT_CIDS);
+        }
       } catch (_) {}
     },
 
@@ -2150,6 +2460,9 @@
         (p.id && this.state.linkedPatientId && p.id !== this.state.linkedPatientId);
       if (switched) {
         this._activeLmeRecordId = null;
+        this._renewedFromId = null;
+        this._renewedFromMeta = null;
+        this._selectedHistoryLmeId = null;
         this._lastAutoCidPatient = null;
         this._cidAutoFilledFromPatient = false;
         this.autoAnamneseCid = null;
@@ -2228,23 +2541,321 @@
         });
       }
 
-      // Histórico de LME anterior do paciente + auto-preenchimento do CID salvo
+      // Histórico de Alto-Custo (LME) do paciente + alerta < 6 meses + seleção/renovação
       const bar = document.getElementById('lme-renewal-bar');
+      const listEl = document.getElementById('lme-renewal-list');
+      const titleEl = document.getElementById('lme-renewal-title');
+      const textEl = document.getElementById('lme-renewal-text');
+      const iconEl = document.getElementById('lme-renewal-icon');
+      const ctaEl = document.getElementById('lme-btn-copy-last');
       const norm = normalizeText(this.state.patientName);
-      const history = readJSON(LS_HISTORY, {});
-      const prev = norm ? history[norm] : null;
+
       if (norm && this._lastAutoCidPatient !== norm) {
         this.applySavedPatientCidIfAny(this.state.patientName);
       }
-      if (prev && bar) {
-        const dt = prev.date ? new Date(prev.date).toLocaleDateString('pt-BR') : 'anterior';
-        document.getElementById('lme-renewal-text').textContent =
-          `LME de ${dt}${prev.cidCode ? ` · CID ${prev.cidCode}` : ''}`;
+
+      this.syncActiveRenewalPillUI();
+
+      const patientLmes = norm ? this.getPatientLmes(this.state.patientName) : [];
+      if (patientLmes.length > 0 && bar) {
+        // Garante que existe um registro selecionado para renovação
+        if (!this._selectedHistoryLmeId || !patientLmes.some((r) => r.id === this._selectedHistoryLmeId)) {
+          this._selectedHistoryLmeId = patientLmes[0].id;
+        }
+        const selectedRec = patientLmes.find((r) => r.id === this._selectedHistoryLmeId) || patientLmes[0];
+        const recentLmes = patientLmes.filter((r) => r.recency && r.recency.isRecent);
+        const mostRecent = recentLmes[0] || null;
+        const hasRecentWarning = Boolean(mostRecent);
+
+        bar.classList.toggle('is-recent-warning', hasRecentWarning);
+        bar.classList.toggle('is-renewable', !hasRecentWarning);
+        if (iconEl) iconEl.innerHTML = hasRecentWarning ? ICONS.warnTriangle : ICONS.history;
+
+        if (hasRecentWarning) {
+          const rec = mostRecent.recency;
+          if (titleEl) {
+            titleEl.textContent = 'Alto-Custo recente (< 6 meses)';
+          }
+          if (textEl) {
+            const medsShort = mostRecent.items.slice(0, 2).map((it) => it.med).join(', ') + (mostRecent.items.length > 2 ? ` +${mostRecent.items.length - 2}` : '');
+            textEl.textContent = `Emitido em ${rec.issuedStr} (${rec.elapsedText}) · ${rec.remainingText}.${mostRecent.cidCode ? ` CID ${mostRecent.cidCode}` : ''}${medsShort ? ` · ${medsShort}` : ''}`;
+          }
+          if (ctaEl) {
+            ctaEl.innerHTML = `${ICONS.repeat}<span>Renovar</span>`;
+            ctaEl.title = 'Selecionar e carregar este Alto-Custo para renovação';
+          }
+        } else {
+          const rec = selectedRec.recency;
+          if (titleEl) {
+            titleEl.textContent = patientLmes.length === 1
+              ? 'Alto-Custo anterior pronto para renovação'
+              : `${patientLmes.length} Alto-Custos registrados`;
+          }
+          if (textEl) {
+            textEl.textContent = `Último emitido em ${rec.issuedStr} (${rec.elapsedText})${selectedRec.cidCode ? ` · CID ${selectedRec.cidCode}` : ''} · 6 meses completos.`;
+          }
+          if (ctaEl) {
+            ctaEl.innerHTML = `${ICONS.repeat}<span>Renovar LME</span>`;
+            ctaEl.title = 'Carregar dados do Alto-Custo selecionado para renovação';
+          }
+        }
+
+        if (listEl) {
+          listEl.innerHTML = patientLmes.slice(0, 6).map((rec) => {
+            const isSel = rec.id === this._selectedHistoryLmeId;
+            const isRec = Boolean(rec.recency && rec.recency.isRecent);
+            const medsLabel = rec.items.length > 0
+              ? rec.items.slice(0, 2).map((it) => it.med).join(' · ') + (rec.items.length > 2 ? ` +${rec.items.length - 2}` : '')
+              : 'Sem medicação listada';
+            return `
+              <div class="lme-renewal-item${isSel ? ' is-selected' : ''}${isRec ? ' is-recent' : ''}" role="option" aria-selected="${isSel ? 'true' : 'false'}" data-lme-hist-id="${escapeHtml(rec.id)}">
+                <div class="lme-renewal-item-main">
+                  <div class="lme-renewal-item-top">
+                    <span class="lme-renewal-item-date">${escapeHtml(rec.recency.issuedStr)}</span>
+                    ${rec.cidCode ? `<span class="lme-renewal-item-cid">CID ${escapeHtml(rec.cidCode)}</span>` : ''}
+                    <span class="lme-renewal-item-badge ${isRec ? 'is-amber' : 'is-ready'}">${escapeHtml(rec.recency.shortBadge)}</span>
+                  </div>
+                  <div class="lme-renewal-item-meds" title="${escapeHtml(rec.medsSummary)}">${escapeHtml(medsLabel)}</div>
+                </div>
+                <button type="button" class="lme-renewal-item-btn" data-lme-renew-id="${escapeHtml(rec.id)}" title="Selecionar e renovar este Alto-Custo">
+                  ${ICONS.repeat}<span>Renovar</span>
+                </button>
+              </div>
+            `;
+          }).join('');
+          listEl.classList.remove('hidden');
+
+          listEl.querySelectorAll('[data-lme-hist-id]').forEach((row) => {
+            row.addEventListener('click', (e) => {
+              if (e.target.closest('[data-lme-renew-id]')) return;
+              this._selectedHistoryLmeId = row.dataset.lmeHistId;
+              this.checkPatientLinkAndRenewal();
+            });
+          });
+          listEl.querySelectorAll('[data-lme-renew-id]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              this.copyLastPatientLME(btn.dataset.lmeRenewId);
+            });
+          });
+        }
+
         bar.classList.remove('hidden');
       } else if (bar) {
+        bar.classList.remove('is-recent-warning', 'is-renewable');
         bar.classList.add('hidden');
+        if (listEl) {
+          listEl.innerHTML = '';
+          listEl.classList.add('hidden');
+        }
       }
+
+      this.renderUnitHistoryCard();
       this.syncPatientExtrasUI();
+    },
+
+    syncActiveRenewalPillUI() {
+      const pill = document.getElementById('lme-active-renewal-pill');
+      const txt = document.getElementById('lme-active-renewal-text');
+      if (!pill || !txt) return;
+      if (this._renewedFromMeta) {
+        const m = this._renewedFromMeta;
+        txt.textContent = `Renovando Alto-Custo de ${m.dateStr || 'anterior'}${m.cidCode ? ` · CID ${m.cidCode}` : ''} (gerará novo registro)`;
+        pill.classList.remove('hidden');
+      } else {
+        pill.classList.add('hidden');
+      }
+    },
+
+    renderUnitHistoryCard() {
+      const card = document.getElementById('lme-unit-history-card');
+      if (!card) return;
+      const norm = normalizeText(this.state.patientName);
+      // Quando já há paciente digitado com LME próprio, o card específico dele já está visível acima
+      const allLmes = this.getAllLmeRecords();
+      if (allLmes.length === 0 || (norm && this.getPatientLmes(this.state.patientName).length > 0)) {
+        card.classList.add('hidden');
+        card.innerHTML = '';
+        return;
+      }
+
+      const visibleCount = this._unitHistoryExpanded ? Math.min(12, allLmes.length) : Math.min(3, allLmes.length);
+      const slice = allLmes.slice(0, visibleCount);
+      const recentTotal = allLmes.filter((r) => r.recency && r.recency.isRecent).length;
+
+      card.innerHTML = `
+        <div class="lme-uh-head">
+          <div class="lme-uh-title-wrap">
+            ${ICONS.history}
+            <span class="lme-uh-title">Alto-Custos gerados (${allLmes.length})</span>
+            ${recentTotal > 0 ? `<span class="lme-uh-pill is-amber">${recentTotal} &lt; 6m</span>` : ''}
+          </div>
+          ${allLmes.length > 3 ? `
+            <button type="button" class="lme-uh-toggle" id="lme-uh-toggle-btn">
+              ${this._unitHistoryExpanded ? 'Mostrar menos' : `Ver mais (${allLmes.length})`}
+            </button>
+          ` : ''}
+        </div>
+        <div class="lme-uh-list">
+          ${slice.map((rec) => {
+            const isRec = Boolean(rec.recency && rec.recency.isRecent);
+            const medsShort = rec.items.slice(0, 2).map((it) => it.med).join(' · ') + (rec.items.length > 2 ? ` +${rec.items.length - 2}` : '');
+            return `
+              <div class="lme-uh-row" data-uh-lme-id="${escapeHtml(rec.id)}">
+                <div class="lme-uh-row-info">
+                  <div class="lme-uh-row-top">
+                    <span class="lme-uh-row-name">${escapeHtml(rec.patientName)}</span>
+                    <span class="lme-renewal-item-badge ${isRec ? 'is-amber' : 'is-ready'}">${escapeHtml(rec.recency.shortBadge)}</span>
+                  </div>
+                  <div class="lme-uh-row-sub">${escapeHtml(rec.recency.issuedStr)}${rec.cidCode ? ` · CID ${escapeHtml(rec.cidCode)}` : ''} · ${escapeHtml(medsShort || 'LME')}</div>
+                </div>
+                <button type="button" class="lme-renewal-item-btn" data-uh-renew-id="${escapeHtml(rec.id)}" title="Selecionar e renovar este Alto-Custo">
+                  ${ICONS.repeat}<span>Renovar</span>
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      card.classList.remove('hidden');
+
+      card.querySelector('#lme-uh-toggle-btn')?.addEventListener('click', () => {
+        this._unitHistoryExpanded = !this._unitHistoryExpanded;
+        this.renderUnitHistoryCard();
+      });
+      card.querySelectorAll('[data-uh-renew-id]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.loadLmeRecordIntoForm(btn.dataset.uhRenewId, { asRenewal: true });
+        });
+      });
+      card.querySelectorAll('[data-uh-lme-id]').forEach((row) => {
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('[data-uh-renew-id]')) return;
+          this.loadLmeRecordIntoForm(row.dataset.uhLmeId, { asRenewal: true });
+        });
+      });
+    },
+
+    evaluateLmeRecency(recordOrDate, nowDate) {
+      return evaluateLmeRecency(recordOrDate, nowDate);
+    },
+
+    getAllLmeRecords() {
+      return readAllStoredLmeRecords();
+    },
+
+    getPatientLmes(patientNameOrId) {
+      const raw = String(patientNameOrId || '').trim();
+      const norm = normalizeText(raw);
+      if (!norm && !raw) return [];
+      return readAllStoredLmeRecords().filter((rec) => {
+        if (rec.pacienteId && rec.pacienteId === raw) return true;
+        return Boolean(norm && rec.normalizedName === norm);
+      });
+    },
+
+    getRecentPatientLmes(patientNameOrId, excludeId = null) {
+      return this.getPatientLmes(patientNameOrId).filter((rec) => {
+        if (excludeId && rec.id === excludeId) return false;
+        return Boolean(rec.recency && rec.recency.isRecent);
+      });
+    },
+
+    loadLmeRecordIntoForm(recordOrId, options = {}) {
+      const asRenewal = options.asRenewal !== false;
+      const rec = (recordOrId && typeof recordOrId === 'object')
+        ? normalizeLmeRecord(recordOrId)
+        : this.getAllLmeRecords().find((r) => r.id === String(recordOrId || ''));
+      if (!rec) return false;
+
+      this._ignoredPatientAfterClear = null;
+      this.editingMedIdx = -1;
+      this.expandedMonths = new Set();
+
+      if (asRenewal) {
+        // Renovação sempre gera um NOVO registro preservando o histórico anterior!
+        this._activeLmeRecordId = null;
+        this._renewedFromId = rec.id;
+        this._renewedFromMeta = {
+          id: rec.id,
+          dateStr: rec.recency ? rec.recency.issuedStr : formatBrDate(rec.dateObj),
+          cidCode: rec.cidCode || ''
+        };
+      } else {
+        this._activeLmeRecordId = rec.id;
+        this._renewedFromId = rec.renovadoDeId || null;
+        this._renewedFromMeta = null;
+      }
+
+      this._selectedHistoryLmeId = rec.id;
+      this._lastAutoCidPatient = rec.normalizedName;
+
+      this.state.patientName = rec.patientName || '';
+      this.state.cns = formatCNS(rec.cns || '');
+      this.state.tel = formatPhone(rec.tel || '');
+      this.state.items = Array.isArray(rec.items)
+        ? JSON.parse(JSON.stringify(rec.items)).map((it) => {
+            it.poso = stripLeadingUso(it.poso);
+            if (!Array.isArray(it.monthlyQtys) || it.monthlyQtys.length !== 6) {
+              const q = calcDefaultMonthlyQty(it);
+              it.monthlyQtys = [q, q, q, q, q, q];
+            }
+            return it;
+          })
+        : [];
+      this.addMedOpen = this.state.items.length === 0;
+      this.state.cidCode = rec.cidCode || '';
+      this.state.cidDesc = rec.cidDesc || '';
+      this.state.anamnese = rec.anamnese || '';
+      this.state.peso = rec.peso || '';
+      this.state.altura = rec.altura || '';
+      this.state.tratamentoPrevio = rec.tratamentoPrevio === 'sim' ? 'sim' : 'nao';
+      this.state.tratamentoPrevioDesc = rec.tratamentoPrevioDesc || '';
+      this.state.capacidadeIncapaz = rec.capacidadeIncapaz === 'sim' ? 'sim' : 'nao';
+      this.state.capacidadeResponsavel = rec.capacidadeResponsavel || '';
+      this.state.observacoes = rec.observacoes || '';
+
+      this.syncAppTempItems();
+      this.syncInputsFromState();
+      this.syncAddMedPanelVisibility();
+      this.renderMeds();
+      this.renderSelectedCidChip();
+      this.renderTratQuickMeds();
+      this.checkPatientLinkAndRenewal();
+      this.markDirty();
+      this.validateAndRefresh(false);
+      this.renderLiveWorkspacePreview();
+
+      if (!options.silent) {
+        const dtLabel = rec.recency ? rec.recency.issuedStr : '';
+        this.showToast(
+          asRenewal
+            ? `Alto-Custo${dtLabel ? ` de ${dtLabel}` : ''} carregado para renovação! Revise e imprima ou registre.`
+            : `Alto-Custo${dtLabel ? ` de ${dtLabel}` : ''} carregado.`
+        );
+      }
+      return true;
+    },
+
+    openForRenewal(recordOrId) {
+      const rec = (recordOrId && typeof recordOrId === 'object')
+        ? normalizeLmeRecord(recordOrId)
+        : this.getAllLmeRecords().find((r) => r.id === String(recordOrId || ''));
+      if (!rec) return false;
+
+      if (!this.isOpen) {
+        this.open();
+      }
+      const loaded = this.loadLmeRecordIntoForm(rec, { asRenewal: true });
+      if (loaded) {
+        this.setActiveStep('medicamento');
+        this.setMirrorZone('medicamento');
+        if (window.PreviewZoom && typeof window.PreviewZoom.syncVisibleLayout === 'function') {
+          window.PreviewZoom.syncVisibleLayout(true);
+        }
+      }
+      return loaded;
     },
 
     togglePatientPicker() {
@@ -2281,46 +2892,13 @@
       pop.classList.add('is-open');
     },
 
-    copyLastPatientLME() {
-      const norm = normalizeText(this.state.patientName);
-      const history = readJSON(LS_HISTORY, {});
-      const prev = norm ? history[norm] : null;
-      if (!prev) return;
-      if (prev.cns) this.state.cns = formatCNS(prev.cns);
-      if (prev.tel) this.state.tel = formatPhone(prev.tel);
-      if (Array.isArray(prev.items) && prev.items.length > 0 && this.state.items.length === 0) {
-        this.state.items = JSON.parse(JSON.stringify(prev.items));
-        this.state.items.forEach((it) => {
-          it.poso = stripLeadingUso(it.poso);
-          if (!Array.isArray(it.monthlyQtys) || it.monthlyQtys.length !== 6) {
-            const q = calcDefaultMonthlyQty(it);
-            it.monthlyQtys = [q, q, q, q, q, q];
-          }
-        });
-        this.addMedOpen = false;
-      }
-      if (prev.cidCode) {
-        this.state.cidCode = prev.cidCode;
-        this.state.cidDesc = prev.cidDesc || '';
-      }
-      if (prev.anamnese) this.state.anamnese = prev.anamnese;
-      if (prev.peso) this.state.peso = prev.peso;
-      if (prev.altura) this.state.altura = prev.altura;
-      if (prev.tratamentoPrevio) this.state.tratamentoPrevio = prev.tratamentoPrevio;
-      if (prev.tratamentoPrevioDesc) this.state.tratamentoPrevioDesc = prev.tratamentoPrevioDesc;
-      if (prev.capacidadeIncapaz) this.state.capacidadeIncapaz = prev.capacidadeIncapaz;
-      if (prev.capacidadeResponsavel) this.state.capacidadeResponsavel = prev.capacidadeResponsavel;
-      if (prev.observacoes) this.state.observacoes = prev.observacoes;
-
-      this.syncAppTempItems();
-      this.syncInputsFromState();
-      this.syncAddMedPanelVisibility();
-      this.renderMeds();
-      this.renderSelectedCidChip();
-      this.renderTratQuickMeds();
-      this.markDirty();
-      this.validateAndRefresh(false);
-      this.showToast('Última LME aplicada! Confira na folha ao lado.');
+    copyLastPatientLME(recordId = null) {
+      const patientLmes = this.getPatientLmes(this.state.patientName);
+      const target = recordId
+        ? (patientLmes.find((r) => r.id === recordId) || patientLmes[0])
+        : patientLmes[0];
+      if (!target) return;
+      this.loadLmeRecordIntoForm(target, { asRenewal: true });
     },
 
     /* ---------------- Passo 2: Posologia estilo Prescrição, Frações & Scroll ---------------- */
@@ -3581,23 +4159,28 @@
         }
       }
 
-      // Botão principal de impressão
+      // Botão principal de impressão + botão secundário Registrar
       const submitBtn = document.getElementById('lme-btn-submit');
+      const regOnlyBtn = document.getElementById('lme-btn-register-only');
       const titleEl = document.getElementById('lme-btn-submit-text');
       const subEl = document.getElementById('lme-btn-submit-sub');
       if (submitBtn) {
         submitBtn.disabled = missingSteps.length > 0;
         submitBtn.classList.toggle('is-ready', missingSteps.length === 0);
       }
+      if (regOnlyBtn) {
+        regOnlyBtn.disabled = missingSteps.length > 0;
+        regOnlyBtn.classList.toggle('is-ready', missingSteps.length === 0);
+      }
       if (titleEl) {
         titleEl.textContent = groupCount > 1
-          ? `Imprimir ${groupCount} LMEs e ${groupCount} receitas (6m)`
-          : 'Imprimir LME e receita (6 meses)';
+          ? `Imprimir ${groupCount} LMEs e receitas`
+          : 'Imprimir LME e receita';
       }
       if (subEl) {
         if (missingSteps.length === 0) {
           const n = this.state.items.length;
-          subEl.textContent = `${n} ${n === 1 ? 'medicação' : 'medicações'} · CID ${this.state.cidCode} · ${totalSheets} folhas A4`;
+          subEl.textContent = `${n} ${n === 1 ? 'medicação' : 'medicações'} · 6 meses · ${totalSheets} folhas A4`;
         } else {
           subEl.textContent = `Falta: ${missingSteps.map((m) => m.label.replace(/^\d+\.\s*/, '')).join(', ')}`;
         }
@@ -3876,30 +4459,185 @@
             : ('lme_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7));
         }
 
+        const nowIso = new Date().toISOString();
+        const activeUnit = window.App?.UnitsDB?.getActiveUnit?.() || null;
+        const activeProf = window.App?.currentProfile || null;
+        const unitName = activeUnit?.name || '';
+        const doctorName = activeProf?.name || '';
+        const doctorCrm = activeProf?.crm || '';
+        const renovadoDeId = this._renewedFromId || '';
+
         if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
           const res = await window.PrescriptRealtimeSync.saveLme({
             ...this.state,
             id: this._activeLmeRecordId,
-            items: cleanItems
+            items: cleanItems,
+            emitidoEmIso: nowIso,
+            unidadeNome: unitName,
+            renovadoDeId
           });
           if (!res || !res.ok) {
             return { ok: false, blockedOffline: Boolean(res?.blockedOffline), error: res?.error };
           }
         } else {
+          const recordObj = {
+            ...this.state,
+            id: this._activeLmeRecordId,
+            patientName: String(this.state.patientName || '').trim(),
+            items: cleanItems,
+            date: nowIso,
+            emitidoEmIso: nowIso,
+            unidadeNome: unitName,
+            medicoNome: doctorName,
+            medicoCrm: doctorCrm,
+            renovadoDeId,
+            status: 'ativo'
+          };
           const hist = readJSON(LS_HISTORY, {});
-          hist[norm] = { ...this.state, id: this._activeLmeRecordId, items: cleanItems, date: new Date().toISOString() };
+          hist[norm] = recordObj;
           writeJSON(LS_HISTORY, hist);
-          this.savePatientCidRecord();
+
+          if (typeof LS_LME_RECORDS !== 'undefined') {
+            const existingList = readJSON(LS_LME_RECORDS, []);
+            const nextList = Array.isArray(existingList) ? existingList.slice() : [];
+            const idx = nextList.findIndex((r) => r && r.id === recordObj.id);
+            if (idx >= 0) {
+              // Preserva a data original de emissão em re-salvamentos do mesmo ID
+              recordObj.emitidoEmIso = nextList[idx].emitidoEmIso || nextList[idx].date || nowIso;
+              recordObj.date = recordObj.emitidoEmIso;
+              nextList[idx] = recordObj;
+            } else {
+              nextList.unshift(recordObj);
+            }
+            writeJSON(LS_LME_RECORDS, nextList.slice(0, 300));
+          }
+          if (typeof this.savePatientCidRecord === 'function') {
+            this.savePatientCidRecord();
+          }
         }
 
         // Só remove o rascunho e marca limpo APÓS confirmação real da gravação
         this._memDraft = null;
         try { localStorage.removeItem(LS_DRAFT); } catch (_) {}
         this.dirty = false;
+
+        // Atualiza imediatamente histórico na aba Alto-Custo e na aba Pacientes
+        try {
+          if (typeof this.checkPatientLinkAndRenewal === 'function') {
+            this.checkPatientLinkAndRenewal();
+          }
+        } catch (_) {}
+        try {
+          if (window.ProntuarioPanel && typeof window.ProntuarioPanel.onRealtimeSyncUpdate === 'function') {
+            window.ProntuarioPanel.onRealtimeSyncUpdate();
+          }
+        } catch (_) {}
+        try {
+          if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('prescript:lme-saved', {
+              detail: { id: this._activeLmeRecordId, patientName: this.state.patientName }
+            }));
+          }
+        } catch (_) {}
+
         return { ok: true, id: this._activeLmeRecordId };
       } finally {
         this._savingLme = false;
       }
+    },
+
+    showRecentLmeWarningModal(recentLmes, actionType) {
+      const existing = document.getElementById('lme-recent-warning-modal');
+      if (existing) existing.remove();
+
+      const latest = recentLmes[0];
+      const rec = latest.recency;
+      const medsPreview = latest.items.slice(0, 3).map((it) => it.med).join(' · ') + (latest.items.length > 3 ? ` +${latest.items.length - 3}` : '');
+      const actionVerb = actionType === 'register' ? 'Registrar mesmo assim' : 'Imprimir e gerar mesmo assim';
+      const canOfferRenew = this._renewedFromId !== latest.id;
+
+      const modal = document.createElement('div');
+      modal.id = 'lme-recent-warning-modal';
+      modal.className = 'lme-modal-backdrop';
+      modal.setAttribute('role', 'alertdialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'lme-rw-title');
+      modal.innerHTML = `
+        <div class="lme-alert-card is-amber">
+          <div class="lme-alert-glow" aria-hidden="true"></div>
+          <div class="lme-alert-head">
+            <div class="lme-alert-icon-ring">${ICONS.warnTriangle}</div>
+            <div class="lme-alert-titles">
+              <span class="lme-alert-kicker">Aviso clínico · Vigência CEAF (6 meses)</span>
+              <h3 id="lme-rw-title">Alto-Custo recente detectado</h3>
+            </div>
+          </div>
+
+          <div class="lme-alert-patient-pill">
+            <span>${escapeHtml(this.state.patientName.trim().toUpperCase())}</span>
+            ${latest.cidCode ? `<span class="lme-alert-cid-tag">CID ${escapeHtml(latest.cidCode)}</span>` : ''}
+          </div>
+
+          <p class="lme-alert-copy">
+            Já foi gerado um Alto-Custo (LME) para este paciente em <strong>${escapeHtml(rec.issuedStr)}</strong> (${escapeHtml(rec.elapsedText)}). Ainda <strong>${escapeHtml(rec.remainingText)}</strong>.
+          </p>
+
+          <div class="lme-alert-summary-box">
+            <div class="lme-alert-summary-row">
+              <span class="lme-alert-summary-lbl">Medicação anterior</span>
+              <span class="lme-alert-summary-val">${escapeHtml(medsPreview || 'Não informada')}</span>
+            </div>
+            <div class="lme-alert-summary-row">
+              <span class="lme-alert-summary-lbl">Conclusão dos 6 meses</span>
+              <span class="lme-alert-summary-val">${escapeHtml(rec.expiresStr)} (${rec.daysRemaining} ${rec.daysRemaining === 1 ? 'dia restante' : 'dias restantes'})</span>
+            </div>
+            ${latest.doctorName ? `
+              <div class="lme-alert-summary-row">
+                <span class="lme-alert-summary-lbl">Prescritor anterior</span>
+                <span class="lme-alert-summary-val">${escapeHtml(latest.doctorName)}</span>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="lme-alert-actions">
+            <button type="button" class="lme-alert-btn is-primary" id="lme-rw-cancel">Revisar antes</button>
+            ${canOfferRenew ? `<button type="button" class="lme-alert-btn is-secondary" id="lme-rw-renew">${ICONS.repeat}<span>Carregar p/ renovar</span></button>` : ''}
+            <button type="button" class="lme-alert-btn is-override" id="lme-rw-proceed">${escapeHtml(actionVerb)}</button>
+          </div>
+          <p class="lme-alert-footnote">Prossiga apenas em casos justificados (ajuste de dose, novo fármaco, perda ou solicitação específica).</p>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      const close = () => {
+        document.removeEventListener('keydown', onKey);
+        modal.remove();
+      };
+      const onKey = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          close();
+        }
+      };
+      document.addEventListener('keydown', onKey);
+
+      const cancelBtn = modal.querySelector('#lme-rw-cancel');
+      cancelBtn.addEventListener('click', close);
+      setTimeout(() => cancelBtn?.focus(), 20);
+
+      modal.querySelector('#lme-rw-renew')?.addEventListener('click', () => {
+        close();
+        this.loadLmeRecordIntoForm(latest, { asRenewal: true });
+      });
+
+      modal.querySelector('#lme-rw-proceed').addEventListener('click', () => {
+        close();
+        if (actionType === 'register') {
+          this.executeRegisterOnly();
+        } else {
+          this.executePrintLME();
+        }
+      });
     },
 
     showLmeAfterPrintConfirm() {
@@ -3913,19 +4651,25 @@
 
       const modal = document.createElement('div');
       modal.id = 'lme-after-print-modal';
+      modal.className = 'lme-modal-backdrop';
       modal.setAttribute('role', 'dialog');
       modal.setAttribute('aria-modal', 'true');
       modal.setAttribute('aria-label', 'Confirmar registro da LME');
-      modal.style.cssText = 'position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;background:rgba(4,8,18,0.68);backdrop-filter:blur(8px);padding:16px;';
       modal.innerHTML = `
-        <div style="width:100%;max-width:420px;background:var(--bg-elevated,#0f172a);border:1px solid rgba(148,163,184,0.22);border-radius:16px;padding:20px;color:var(--text-primary,#f8fafc);box-shadow:0 24px 60px rgba(0,0,0,0.5);">
-          <h3 style="margin:0 0 8px;font-size:16px;font-weight:600;">Confirmar impressão e registrar LME?</h3>
-          <p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:var(--text-secondary,#94a3b8);">
-            ${escapeHtml(summary)} para <strong>${escapeHtml(this.state.patientName.trim().toUpperCase())}</strong>. O rascunho permanece preservado caso você tenha cancelado a impressão.
+        <div class="lme-alert-card is-blue">
+          <div class="lme-alert-head">
+            <div class="lme-alert-icon-ring">${ICONS.doc}</div>
+            <div class="lme-alert-titles">
+              <span class="lme-alert-kicker">Registro no histórico do paciente</span>
+              <h3>Confirmar impressão e registrar LME?</h3>
+            </div>
+          </div>
+          <p class="lme-alert-copy">
+            ${escapeHtml(summary)} para <strong>${escapeHtml(this.state.patientName.trim().toUpperCase())}</strong>. O registro ficará salvo em <strong>Pacientes</strong> e em <strong>Alto-Custo</strong> para consulta e renovação futura.
           </p>
-          <div style="display:flex;gap:10px;justify-content:flex-end;">
-            <button type="button" id="lme-ap-cancel" style="padding:9px 14px;border-radius:10px;border:1px solid rgba(148,163,184,0.28);background:transparent;color:inherit;cursor:pointer;font-size:13px;">Manter rascunho</button>
-            <button type="button" id="lme-ap-confirm" style="padding:9px 16px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;font-size:13px;">Confirmar e salvar</button>
+          <div class="lme-alert-actions">
+            <button type="button" class="lme-alert-btn is-secondary" id="lme-ap-cancel">Manter rascunho</button>
+            <button type="button" class="lme-alert-btn is-primary" id="lme-ap-confirm">Confirmar e salvar</button>
           </div>
         </div>
       `;
@@ -3941,6 +4685,7 @@
       });
 
       const confirmBtn = modal.querySelector('#lme-ap-confirm');
+      setTimeout(() => confirmBtn?.focus(), 20);
       confirmBtn.addEventListener('click', async () => {
         confirmBtn.disabled = true;
         confirmBtn.textContent = 'Salvando...';
@@ -3948,7 +4693,10 @@
         document.removeEventListener('keydown', onKey);
         close();
         if (res && res.ok) {
-          this.showToast('Laudo LME registrado com sucesso no histórico.');
+          this._renewedFromId = null;
+          this._renewedFromMeta = null;
+          this.syncActiveRenewalPillUI();
+          this.showToast('Alto-Custo (LME) registrado com sucesso no histórico do paciente.');
         } else {
           const notify = window.PrescriptNotify || window.App?.showNotification;
           if (typeof notify === 'function') {
@@ -3958,15 +4706,49 @@
       });
     },
 
-    printLME() {
+    async executeRegisterOnly() {
+      const regBtn = document.getElementById('lme-btn-register-only');
+      if (regBtn) {
+        regBtn.disabled = true;
+        regBtn.classList.add('is-busy');
+      }
+      try {
+        const res = await this.commitStateToApp();
+        if (res && res.ok) {
+          this._renewedFromId = null;
+          this._renewedFromMeta = null;
+          this.syncActiveRenewalPillUI();
+          this.showToast(`Alto-Custo (LME) registrado para ${this.state.patientName.trim().toUpperCase()}.`);
+        } else {
+          const notify = window.PrescriptNotify || window.App?.showNotification;
+          if (typeof notify === 'function') {
+            notify('Não foi possível registrar o Alto-Custo agora. Seu rascunho foi preservado.', 'error');
+          }
+        }
+      } finally {
+        if (regBtn) {
+          regBtn.classList.remove('is-busy');
+          this.validateAndRefresh(false);
+        }
+      }
+    },
+
+    registerLmeOnly() {
       if (!this.validateAndRefresh(true)) {
-        // Leva o médico direto ao primeiro campo faltante
         if (!this.state.patientName.trim()) this.jumpToSection('paciente', 'lme-p-name');
         else if (this.state.items.length === 0) this.jumpToSection('medicamento', 'lme-med-search-input');
         else if (!this.state.cidCode) this.jumpToSection('diagnostico', 'lme-cid-input');
         return;
       }
+      const recent = this.getRecentPatientLmes(this.state.patientName, this._activeLmeRecordId);
+      if (recent.length > 0) {
+        this.showRecentLmeWarningModal(recent, 'register');
+        return;
+      }
+      this.executeRegisterOnly();
+    },
 
+    executePrintLME() {
       // 1. Gera prévia sem apagar rascunho nem salvar antes da impressão
       this.syncLmeDataToAppForPreview();
       this.renderLiveWorkspacePreview();
@@ -3999,6 +4781,24 @@
 
       // 2. Envia à impressora; confirmação e gravação acontecem depois
       window.print();
+    },
+
+    printLME() {
+      if (!this.validateAndRefresh(true)) {
+        // Leva o médico direto ao primeiro campo faltante
+        if (!this.state.patientName.trim()) this.jumpToSection('paciente', 'lme-p-name');
+        else if (this.state.items.length === 0) this.jumpToSection('medicamento', 'lme-med-search-input');
+        else if (!this.state.cidCode) this.jumpToSection('diagnostico', 'lme-cid-input');
+        return;
+      }
+
+      const recent = this.getRecentPatientLmes(this.state.patientName, this._activeLmeRecordId);
+      if (recent.length > 0) {
+        this.showRecentLmeWarningModal(recent, 'print');
+        return;
+      }
+
+      this.executePrintLME();
     },
 
     submitLME() {

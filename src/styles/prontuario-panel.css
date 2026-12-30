@@ -3367,3 +3367,322 @@ html body #app-interface.app-fade-in .preview-pane > #pront-a4-pill.pront-a4-pil
 html body #app-interface .preview-pane > #pront-a4-pill.pront-a4-pill.hidden {
   display: none !important;
 }
+
+/* ==========================================================================
+   ALTO-CUSTO (LME) NA ABA PACIENTES — PÍLULAS, ALERTA < 6 MESES E RENOVAÇÃO
+   ========================================================================== */
+.pront-lme-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 18px !important;
+  padding: 0 6px !important;
+  border-radius: 999px !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em !important;
+  background: rgba(56, 189, 248, 0.14) !important;
+  border: 1px solid rgba(125, 211, 252, 0.34) !important;
+  color: #bae6fd !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.pront-lme-pill.is-recent {
+  background: rgba(245, 158, 11, 0.18) !important;
+  border-color: rgba(251, 191, 36, 0.44) !important;
+  color: #fde68a !important;
+}
+
+.pront-quick-use-btn.is-lme {
+  background: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(251, 191, 36, 0.36) !important;
+  color: #fde68a !important;
+}
+
+.pront-quick-use-btn.is-lme:hover {
+  background: rgba(245, 158, 11, 0.28) !important;
+  border-color: rgba(251, 191, 36, 0.62) !important;
+  color: #ffffff !important;
+}
+
+.pront-lme-group {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  margin-bottom: 8px !important;
+}
+
+.pront-lme-recent-alert {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 10px !important;
+  padding: 11px 13px !important;
+  border-radius: 14px !important;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, rgba(69, 26, 3, 0.46) 100%) !important;
+  border: 1px solid rgba(251, 191, 36, 0.42) !important;
+}
+
+.pront-lme-alert-icon {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px !important;
+  background: rgba(245, 158, 11, 0.22) !important;
+  border: 1px solid rgba(251, 191, 36, 0.45) !important;
+  color: #fcd34d !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+
+.pront-lme-alert-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+}
+
+.pront-lme-alert-title {
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  color: #fde68a !important;
+  line-height: 1.25 !important;
+}
+
+.pront-lme-alert-desc {
+  font-size: 11.5px !important;
+  color: rgba(241, 245, 249, 0.88) !important;
+  line-height: 1.4 !important;
+}
+
+.pront-inline-sec-head {
+  display: flex !important;
+  align-items: baseline !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 2px 2px 0 !important;
+}
+
+.pront-inline-sec-head--recipes {
+  margin-top: 8px !important;
+  padding-top: 10px !important;
+  border-top: 1px solid rgba(186, 224, 255, 0.10) !important;
+}
+
+.pront-lme-cards-stack {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+
+.pront-lme-card {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  padding: 14px 15px !important;
+  border-radius: 16px !important;
+  background: rgba(56, 189, 248, 0.05) !important;
+  border: 1px solid rgba(125, 211, 252, 0.22) !important;
+  cursor: pointer !important;
+  transition: border-color 170ms ease, background 170ms ease, box-shadow 170ms ease !important;
+}
+
+.pront-lme-card:hover {
+  background: rgba(56, 189, 248, 0.08) !important;
+  border-color: rgba(125, 211, 252, 0.38) !important;
+}
+
+.pront-lme-card.is-selected {
+  background: rgba(56, 152, 255, 0.11) !important;
+  border-color: rgba(124, 200, 255, 0.54) !important;
+  box-shadow: 0 10px 26px -12px rgba(47, 125, 255, 0.36) !important;
+}
+
+.pront-lme-card.is-recent.is-selected {
+  border-color: rgba(251, 191, 36, 0.56) !important;
+  box-shadow: 0 10px 26px -12px rgba(245, 158, 11, 0.32) !important;
+}
+
+.pront-lme-card-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+.pront-lme-date-line {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-wrap: wrap !important;
+}
+
+.pront-lme-cid-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 20px !important;
+  padding: 0 7px !important;
+  border-radius: 6px !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  background: rgba(148, 163, 184, 0.16) !important;
+  color: #e2e8f0 !important;
+}
+
+.pront-lme-status-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 21px !important;
+  padding: 0 8px !important;
+  border-radius: 999px !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+  white-space: nowrap !important;
+}
+
+.pront-lme-status-pill.is-amber {
+  background: rgba(245, 158, 11, 0.18) !important;
+  border: 1px solid rgba(251, 191, 36, 0.44) !important;
+  color: #fde68a !important;
+}
+
+.pront-lme-status-pill.is-ready {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border: 1px solid rgba(52, 211, 153, 0.36) !important;
+  color: #a7f3d0 !important;
+}
+
+.pront-lme-meta-line {
+  font-size: 11.5px !important;
+  color: rgba(168, 186, 210, 0.84) !important;
+  margin-top: -4px !important;
+}
+
+.pront-simple-med-dot.is-lme {
+  background: #38bdf8 !important;
+}
+
+.pront-lme-qty-tag {
+  display: inline-block !important;
+  margin-left: 5px !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  color: #7cc8ff !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+.pront-btn-lme-renew {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  flex: 1 1 auto !important;
+  height: 36px !important;
+  padding: 0 14px !important;
+  border-radius: 11px !important;
+  border: 1px solid rgba(124, 200, 255, 0.44) !important;
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.34) 0%, rgba(37, 99, 235, 0.24) 100%) !important;
+  color: #ffffff !important;
+  font-family: inherit !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: background 150ms ease, border-color 150ms ease, transform 120ms ease !important;
+}
+
+.pront-btn-lme-renew:hover {
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.52) 0%, rgba(37, 99, 235, 0.40) 100%) !important;
+  border-color: rgba(147, 197, 253, 0.66) !important;
+}
+
+.pront-btn-lme-renew:active {
+  transform: scale(0.98) !important;
+}
+
+.pront-lme-only-note {
+  font-size: 11.5px !important;
+  color: rgba(148, 163, 184, 0.78) !important;
+  text-align: center !important;
+  padding: 8px 6px 4px !important;
+}
+
+/* Classic Light WCAG AA para Alto-Custo em Pacientes */
+html[data-theme="classic-light"] .pront-lme-pill,
+html[data-theme="light"] .pront-lme-pill,
+body.theme-light .pront-lme-pill {
+  background: rgba(37, 99, 235, 0.10) !important;
+  border-color: rgba(37, 99, 235, 0.28) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-pill.is-recent,
+html[data-theme="light"] .pront-lme-pill.is-recent,
+body.theme-light .pront-lme-pill.is-recent {
+  background: rgba(217, 119, 6, 0.14) !important;
+  border-color: rgba(217, 119, 6, 0.36) !important;
+  color: #92400e !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-recent-alert,
+html[data-theme="light"] .pront-lme-recent-alert,
+body.theme-light .pront-lme-recent-alert {
+  background: rgba(254, 243, 199, 0.88) !important;
+  border-color: rgba(217, 119, 6, 0.42) !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-alert-title,
+body.theme-light .pront-lme-alert-title {
+  color: #92400e !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-alert-desc,
+body.theme-light .pront-lme-alert-desc {
+  color: #78350f !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-card,
+html[data-theme="light"] .pront-lme-card,
+body.theme-light .pront-lme-card {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-color: rgba(37, 99, 235, 0.22) !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-cid-chip,
+body.theme-light .pront-lme-cid-chip {
+  background: rgba(15, 23, 42, 0.08) !important;
+  color: #1e293b !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-status-pill.is-amber,
+body.theme-light .pront-lme-status-pill.is-amber {
+  background: rgba(217, 119, 6, 0.14) !important;
+  border-color: rgba(217, 119, 6, 0.36) !important;
+  color: #92400e !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-status-pill.is-ready,
+body.theme-light .pront-lme-status-pill.is-ready {
+  background: rgba(5, 150, 105, 0.12) !important;
+  border-color: rgba(5, 150, 105, 0.34) !important;
+  color: #065f46 !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-qty-tag,
+body.theme-light .pront-lme-qty-tag {
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] .pront-btn-lme-renew,
+body.theme-light .pront-btn-lme-renew {
+  background: #2563eb !important;
+  border-color: #1d4ed8 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="classic-light"] .pront-lme-meta-line,
+html[data-theme="classic-light"] .pront-lme-only-note,
+body.theme-light .pront-lme-meta-line {
+  color: #475569 !important;
+}

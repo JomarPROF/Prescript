@@ -522,35 +522,123 @@ html body #lme-inline-panel .lme-link-btn:hover {
   color: #ffffff !important;
 }
 
-/* Banner de renovação semestral */
-html body #lme-inline-panel .lme-renewal-bar {
+/* Banner de Histórico, Alerta < 6 meses e Renovação Semestral */
+html body #lme-inline-panel .lme-active-renewal-pill {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
   gap: 8px !important;
-  padding: 9px 11px !important;
-  border-radius: 12px !important;
-  background: linear-gradient(135deg, rgba(47, 125, 255, 0.18) 0%, rgba(16, 36, 78, 0.72) 100%) !important;
-  border: 1px solid rgba(124, 200, 255, 0.36) !important;
+  padding: 7px 11px !important;
+  border-radius: 11px !important;
+  background: rgba(56, 189, 248, 0.14) !important;
+  border: 1px solid rgba(125, 211, 252, 0.36) !important;
+  color: #e0f2fe !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.35 !important;
+}
+
+html body #lme-inline-panel .lme-active-renewal-pill.hidden {
+  display: none !important;
+}
+
+html body #lme-inline-panel .lme-active-renewal-clear {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 6px !important;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: inherit !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+}
+
+html body #lme-inline-panel .lme-active-renewal-clear:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+}
+
+html body #lme-inline-panel .lme-renewal-bar {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 9px !important;
+  padding: 11px 12px !important;
+  border-radius: 14px !important;
+  background: linear-gradient(135deg, rgba(47, 125, 255, 0.16) 0%, rgba(16, 36, 78, 0.72) 100%) !important;
+  border: 1px solid rgba(124, 200, 255, 0.34) !important;
   font-size: 12px !important;
-  color: rgba(241, 245, 249, 0.92) !important;
+  color: rgba(241, 245, 249, 0.94) !important;
+}
+
+html body #lme-inline-panel .lme-renewal-bar.is-recent-warning {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.20) 0%, rgba(69, 26, 3, 0.56) 100%) !important;
+  border-color: rgba(251, 191, 36, 0.46) !important;
+  box-shadow: 0 8px 24px -14px rgba(245, 158, 11, 0.45) !important;
 }
 
 html body #lme-inline-panel .lme-renewal-bar.hidden {
   display: none !important;
 }
 
+html body #lme-inline-panel .lme-renewal-head {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 9px !important;
+}
+
 html body #lme-inline-panel .lme-renewal-info {
   display: flex !important;
-  align-items: center !important;
-  gap: 7px !important;
+  align-items: flex-start !important;
+  gap: 8px !important;
   min-width: 0 !important;
   flex: 1 1 auto !important;
 }
 
-html body #lme-inline-panel .lme-renewal-info svg {
+html body #lme-inline-panel .lme-renewal-ico {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 8px !important;
+  background: rgba(124, 200, 255, 0.14) !important;
+  border: 1px solid rgba(124, 200, 255, 0.28) !important;
   color: #7cc8ff !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   flex-shrink: 0 !important;
+  margin-top: 1px !important;
+}
+
+html body #lme-inline-panel .lme-renewal-bar.is-recent-warning .lme-renewal-ico {
+  background: rgba(245, 158, 11, 0.20) !important;
+  border-color: rgba(251, 191, 36, 0.45) !important;
+  color: #fcd34d !important;
+}
+
+html body #lme-inline-panel .lme-renewal-texts {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+}
+
+html body #lme-inline-panel .lme-renewal-title {
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  color: #f8fafc !important;
+  line-height: 1.25 !important;
+}
+
+html body #lme-inline-panel .lme-renewal-bar.is-recent-warning .lme-renewal-title {
+  color: #fde68a !important;
+}
+
+html body #lme-inline-panel .lme-renewal-sub {
+  font-size: 11.5px !important;
+  color: rgba(226, 232, 240, 0.86) !important;
+  line-height: 1.4 !important;
 }
 
 html body #lme-inline-panel .lme-renewal-cta {
@@ -571,8 +659,252 @@ html body #lme-inline-panel .lme-renewal-cta {
   flex-shrink: 0 !important;
 }
 
+html body #lme-inline-panel .lme-renewal-bar.is-recent-warning .lme-renewal-cta {
+  background: rgba(245, 158, 11, 0.24) !important;
+  border-color: rgba(251, 191, 36, 0.52) !important;
+  color: #fef3c7 !important;
+}
+
+html body #lme-inline-panel .lme-renewal-cta.hidden {
+  display: none !important;
+}
+
 html body #lme-inline-panel .lme-renewal-cta:hover {
   background: linear-gradient(180deg, rgba(59, 130, 246, 0.62) 0%, rgba(37, 99, 235, 0.48) 100%) !important;
+}
+
+html body #lme-inline-panel .lme-renewal-bar.is-recent-warning .lme-renewal-cta:hover {
+  background: rgba(245, 158, 11, 0.38) !important;
+}
+
+html body #lme-inline-panel .lme-renewal-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  padding-top: 7px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
+}
+
+html body #lme-inline-panel .lme-renewal-list.hidden {
+  display: none !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 7px 9px !important;
+  border-radius: 10px !important;
+  background: rgba(8, 15, 32, 0.44) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  cursor: pointer !important;
+  transition: border-color 140ms ease, background 140ms ease !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item:hover {
+  background: rgba(15, 28, 56, 0.62) !important;
+  border-color: rgba(124, 200, 255, 0.34) !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item.is-selected {
+  background: rgba(37, 99, 235, 0.18) !important;
+  border-color: rgba(124, 200, 255, 0.52) !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item.is-recent.is-selected {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border-color: rgba(251, 191, 36, 0.54) !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item-main {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item-top {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  flex-wrap: wrap !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item-date {
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  color: #f8fafc !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item-cid {
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  padding: 1px 6px !important;
+  border-radius: 6px !important;
+  background: rgba(148, 163, 184, 0.16) !important;
+  color: #e2e8f0 !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item-badge {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  padding: 1px 6px !important;
+  border-radius: 999px !important;
+  white-space: nowrap !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item-badge.is-amber {
+  background: rgba(245, 158, 11, 0.22) !important;
+  border: 1px solid rgba(251, 191, 36, 0.44) !important;
+  color: #fde68a !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item-badge.is-ready {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border: 1px solid rgba(125, 211, 252, 0.36) !important;
+  color: #bae6fd !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item-meds {
+  font-size: 11px !important;
+  color: rgba(203, 213, 225, 0.84) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  height: 26px !important;
+  padding: 0 8px !important;
+  border-radius: 7px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #f8fafc !important;
+  font-family: inherit !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+html body #lme-inline-panel .lme-renewal-item-btn:hover {
+  background: rgba(59, 130, 246, 0.32) !important;
+  border-color: rgba(124, 200, 255, 0.5) !important;
+}
+
+/* Card de Alto-Custos gerados recentemente na unidade (sem paciente digitado) */
+html body #lme-inline-panel .lme-unit-history-card {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 7px !important;
+  padding: 10px 11px !important;
+  border-radius: 13px !important;
+  background: rgba(15, 23, 42, 0.42) !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
+}
+
+html body #lme-inline-panel .lme-unit-history-card.hidden {
+  display: none !important;
+}
+
+html body #lme-inline-panel .lme-uh-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+html body #lme-inline-panel .lme-uh-title-wrap {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  color: #cbd5e1 !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+}
+
+html body #lme-inline-panel .lme-uh-pill.is-amber {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  padding: 1px 6px !important;
+  border-radius: 999px !important;
+  background: rgba(245, 158, 11, 0.18) !important;
+  border: 1px solid rgba(251, 191, 36, 0.38) !important;
+  color: #fde68a !important;
+}
+
+html body #lme-inline-panel .lme-uh-toggle {
+  border: none !important;
+  background: transparent !important;
+  color: #7cc8ff !important;
+  font-family: inherit !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  padding: 2px 4px !important;
+}
+
+html body #lme-inline-panel .lme-uh-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+}
+
+html body #lme-inline-panel .lme-uh-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 6px 8px !important;
+  border-radius: 9px !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  cursor: pointer !important;
+  transition: background 140ms ease, border-color 140ms ease !important;
+}
+
+html body #lme-inline-panel .lme-uh-row:hover {
+  background: rgba(56, 152, 255, 0.10) !important;
+  border-color: rgba(124, 200, 255, 0.30) !important;
+}
+
+html body #lme-inline-panel .lme-uh-row-info {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+html body #lme-inline-panel .lme-uh-row-top {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+}
+
+html body #lme-inline-panel .lme-uh-row-name {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #f1f5f9 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+html body #lme-inline-panel .lme-uh-row-sub {
+  font-size: 10.8px !important;
+  color: rgba(148, 163, 184, 0.9) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
 }
 
 /* ---------- Campos e Inputs ---------- */
@@ -2419,6 +2751,409 @@ html[data-theme="classic-light"] body #lme-inline-panel .lme-guide-pill {
   background: rgba(37, 99, 235, 0.09) !important;
   border-color: rgba(37, 99, 235, 0.25) !important;
   color: #1d4ed8 !important;
+}
+
+/* Rodapé com ação secundária Registrar + Modais clínicos LME (< 6 meses e pós-impressão) */
+html body #lme-inline-panel .lme-footer-actions {
+  display: flex !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+html body #lme-inline-panel .lme-footer-actions .lme-btn-print-main {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+html body #lme-inline-panel .lme-btn-register-secondary {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  min-width: 78px !important;
+  padding: 0 11px !important;
+  border-radius: 13px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  color: rgba(226, 232, 240, 0.72) !important;
+  font-family: inherit !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  cursor: not-allowed !important;
+  opacity: 0.56 !important;
+  flex-shrink: 0 !important;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease !important;
+}
+
+html body #lme-inline-panel .lme-btn-register-secondary.is-ready {
+  cursor: pointer !important;
+  opacity: 1 !important;
+  background: rgba(56, 152, 255, 0.14) !important;
+  border-color: rgba(124, 200, 255, 0.36) !important;
+  color: #e0f2fe !important;
+}
+
+html body #lme-inline-panel .lme-btn-register-secondary.is-ready:hover {
+  background: rgba(56, 152, 255, 0.26) !important;
+  border-color: rgba(124, 200, 255, 0.58) !important;
+  color: #ffffff !important;
+}
+
+/* Modais de Alerta Clínico LME (< 6 meses e confirmação pós-impressão) */
+.lme-modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 10060 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+  background: rgba(4, 8, 18, 0.72) !important;
+  backdrop-filter: blur(10px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
+}
+
+.lme-alert-card {
+  position: relative !important;
+  overflow: hidden !important;
+  width: 100% !important;
+  max-width: 456px !important;
+  padding: 22px !important;
+  border-radius: 22px !important;
+  background: rgba(13, 19, 32, 0.94) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  color: #f8fafc !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+}
+
+.lme-alert-glow {
+  position: absolute !important;
+  top: -48px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: 260px !important;
+  height: 110px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.22) 0%, transparent 72%) !important;
+  pointer-events: none !important;
+}
+
+.lme-alert-head {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.lme-alert-icon-ring {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 13px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  background: rgba(59, 130, 246, 0.16) !important;
+  border: 1px solid rgba(124, 200, 255, 0.34) !important;
+  color: #7cc8ff !important;
+}
+
+.lme-alert-card.is-amber .lme-alert-icon-ring {
+  background: rgba(245, 158, 11, 0.18) !important;
+  border-color: rgba(251, 191, 36, 0.42) !important;
+  color: #fcd34d !important;
+}
+
+.lme-alert-titles {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+
+.lme-alert-kicker {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em !important;
+  color: #93c5fd !important;
+}
+
+.lme-alert-card.is-amber .lme-alert-kicker {
+  color: #fcd34d !important;
+}
+
+.lme-alert-titles h3 {
+  margin: 0 !important;
+  font-size: 16.5px !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  line-height: 1.25 !important;
+}
+
+.lme-alert-patient-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  padding: 6px 11px !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #f8fafc !important;
+  align-self: flex-start !important;
+}
+
+.lme-alert-cid-tag {
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  padding: 2px 7px !important;
+  border-radius: 999px !important;
+  background: rgba(245, 158, 11, 0.20) !important;
+  color: #fde68a !important;
+}
+
+.lme-alert-copy {
+  margin: 0 !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+  color: rgba(226, 232, 240, 0.88) !important;
+}
+
+.lme-alert-summary-box {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 11px 13px !important;
+  border-radius: 12px !important;
+  background: rgba(6, 10, 20, 0.56) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.lme-alert-summary-row {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: baseline !important;
+  gap: 12px !important;
+  font-size: 12px !important;
+}
+
+.lme-alert-summary-lbl {
+  color: rgba(148, 163, 184, 0.9) !important;
+  flex-shrink: 0 !important;
+}
+
+.lme-alert-summary-val {
+  color: #f8fafc !important;
+  font-weight: 600 !important;
+  text-align: right !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+.lme-alert-actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  margin-top: 2px !important;
+}
+
+.lme-alert-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 36px !important;
+  padding: 0 14px !important;
+  border-radius: 10px !important;
+  font-family: inherit !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: background 150ms ease, border-color 150ms ease, transform 120ms ease !important;
+}
+
+.lme-alert-btn.is-primary {
+  background: #f8fafc !important;
+  border: 1px solid transparent !important;
+  color: #0b0f19 !important;
+}
+
+.lme-alert-card.is-blue .lme-alert-btn.is-primary {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+.lme-alert-btn.is-primary:hover {
+  filter: brightness(1.06) !important;
+}
+
+.lme-alert-btn.is-secondary {
+  background: rgba(56, 152, 255, 0.14) !important;
+  border: 1px solid rgba(124, 200, 255, 0.34) !important;
+  color: #e0f2fe !important;
+}
+
+.lme-alert-btn.is-secondary:hover {
+  background: rgba(56, 152, 255, 0.26) !important;
+}
+
+.lme-alert-btn.is-override {
+  background: rgba(245, 158, 11, 0.14) !important;
+  border: 1px solid rgba(251, 191, 36, 0.36) !important;
+  color: #fde68a !important;
+}
+
+.lme-alert-btn.is-override:hover {
+  background: rgba(245, 158, 11, 0.26) !important;
+}
+
+.lme-alert-footnote {
+  margin: 0 !important;
+  font-size: 11px !important;
+  line-height: 1.4 !important;
+  color: rgba(148, 163, 184, 0.8) !important;
+}
+
+/* Classic Light overrides para histórico, alerta < 6 meses e modais do LME */
+html[data-theme="classic-light"] body #lme-inline-panel .lme-active-renewal-pill,
+html[data-theme="light"] body #lme-inline-panel .lme-active-renewal-pill,
+body.theme-light #lme-inline-panel .lme-active-renewal-pill {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.26) !important;
+  color: #1e3a8a !important;
+}
+
+html[data-theme="classic-light"] body #lme-inline-panel .lme-renewal-bar,
+html[data-theme="light"] body #lme-inline-panel .lme-renewal-bar,
+body.theme-light #lme-inline-panel .lme-renewal-bar {
+  background: rgba(37, 99, 235, 0.06) !important;
+  border-color: rgba(37, 99, 235, 0.24) !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] body #lme-inline-panel .lme-renewal-bar.is-recent-warning,
+html[data-theme="light"] body #lme-inline-panel .lme-renewal-bar.is-recent-warning,
+body.theme-light #lme-inline-panel .lme-renewal-bar.is-recent-warning {
+  background: rgba(254, 243, 199, 0.88) !important;
+  border-color: rgba(217, 119, 6, 0.42) !important;
+  color: #78350f !important;
+}
+
+html[data-theme="classic-light"] body #lme-inline-panel .lme-renewal-title,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-renewal-item-date,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-uh-row-name,
+body.theme-light #lme-inline-panel .lme-renewal-title,
+body.theme-light #lme-inline-panel .lme-renewal-item-date,
+body.theme-light #lme-inline-panel .lme-uh-row-name {
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] body #lme-inline-panel .lme-renewal-bar.is-recent-warning .lme-renewal-title,
+body.theme-light #lme-inline-panel .lme-renewal-bar.is-recent-warning .lme-renewal-title {
+  color: #92400e !important;
+}
+
+html[data-theme="classic-light"] body #lme-inline-panel .lme-renewal-sub,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-renewal-item-meds,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-uh-row-sub,
+body.theme-light #lme-inline-panel .lme-renewal-sub,
+body.theme-light #lme-inline-panel .lme-renewal-item-meds,
+body.theme-light #lme-inline-panel .lme-uh-row-sub {
+  color: #334155 !important;
+}
+
+html[data-theme="classic-light"] body #lme-inline-panel .lme-renewal-item,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-unit-history-card,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-uh-row,
+body.theme-light #lme-inline-panel .lme-renewal-item,
+body.theme-light #lme-inline-panel .lme-unit-history-card,
+body.theme-light #lme-inline-panel .lme-uh-row {
+  background: rgba(255, 255, 255, 0.84) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-theme="classic-light"] body #lme-inline-panel .lme-renewal-item-badge.is-amber,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-uh-pill.is-amber,
+body.theme-light #lme-inline-panel .lme-renewal-item-badge.is-amber {
+  background: rgba(217, 119, 6, 0.14) !important;
+  border-color: rgba(217, 119, 6, 0.34) !important;
+  color: #92400e !important;
+}
+
+html[data-theme="classic-light"] body #lme-inline-panel .lme-renewal-item-badge.is-ready,
+body.theme-light #lme-inline-panel .lme-renewal-item-badge.is-ready {
+  background: rgba(37, 99, 235, 0.10) !important;
+  border-color: rgba(37, 99, 235, 0.28) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] body #lme-inline-panel .lme-renewal-item-btn,
+html[data-theme="classic-light"] body #lme-inline-panel .lme-btn-register-secondary,
+body.theme-light #lme-inline-panel .lme-renewal-item-btn,
+body.theme-light #lme-inline-panel .lme-btn-register-secondary {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.24) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] .lme-alert-card,
+body.theme-light .lme-alert-card {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  color: #0f172a !important;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22) !important;
+}
+
+html[data-theme="classic-light"] .lme-alert-titles h3,
+html[data-theme="classic-light"] .lme-alert-patient-pill,
+html[data-theme="classic-light"] .lme-alert-summary-val,
+body.theme-light .lme-alert-titles h3 {
+  color: #0f172a !important;
+}
+
+html[data-theme="classic-light"] .lme-alert-card.is-amber .lme-alert-kicker,
+body.theme-light .lme-alert-card.is-amber .lme-alert-kicker {
+  color: #b45309 !important;
+}
+
+html[data-theme="classic-light"] .lme-alert-copy,
+html[data-theme="classic-light"] .lme-alert-summary-lbl,
+html[data-theme="classic-light"] .lme-alert-footnote,
+body.theme-light .lme-alert-copy {
+  color: #334155 !important;
+}
+
+html[data-theme="classic-light"] .lme-alert-patient-pill,
+html[data-theme="classic-light"] .lme-alert-summary-box,
+body.theme-light .lme-alert-summary-box {
+  background: rgba(15, 23, 42, 0.04) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+html[data-theme="classic-light"] .lme-alert-btn.is-primary,
+body.theme-light .lme-alert-btn.is-primary {
+  background: #0f172a !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="classic-light"] .lme-alert-btn.is-secondary,
+body.theme-light .lme-alert-btn.is-secondary {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.24) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] .lme-alert-btn.is-override,
+body.theme-light .lme-alert-btn.is-override {
+  background: rgba(217, 119, 6, 0.12) !important;
+  border-color: rgba(217, 119, 6, 0.36) !important;
+  color: #92400e !important;
 }
 
 /* ---------- Reduced Motion ---------- */

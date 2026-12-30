@@ -609,6 +609,7 @@
       if (global.LmeStudio) {
         try {
           global.LmeStudio._memDraft = null;
+          global.LmeStudio._memRecords = [];
           if (typeof global.LmeStudio.exitMode === 'function' && global.LmeStudio.isActive?.()) {
             global.LmeStudio.exitMode({ silent: true, keepPreviewUntilReplaced: true });
           }
@@ -651,7 +652,13 @@
           const k = localStorage.key(i);
           if (!k) continue;
           if (SAFE_UI_KEYS.has(k)) continue;
-          if (keepOfflineData && (k === 'caps_pro_master_db' || k === 'prescript_pinned_patients_v1')) continue;
+          if (keepOfflineData && (
+            k === 'caps_pro_master_db' ||
+            k === 'prescript_pinned_patients_v1' ||
+            k === 'prescript_lme_records_v1' ||
+            k === 'prescript_lme_patient_history_v1' ||
+            k === 'prescript_lme_patient_cids_v1'
+          )) continue;
           if (keepOfflineProfiles && (k === 'caps_pro_profiles' || k.startsWith(TERMS_LOCAL_PREFIX) || k.startsWith(PIN_LOCAL_PREFIX))) continue;
           if (!keepOfflineProfiles && (k.startsWith(TERMS_LOCAL_PREFIX) || k.startsWith(PIN_LOCAL_PREFIX))) {
             toRemove.push(k);

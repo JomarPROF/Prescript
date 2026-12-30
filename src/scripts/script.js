@@ -1230,7 +1230,7 @@ const App = {
                 // Sessão em nuvem (PCs compartilhados CAPS III): limpa resíduos locais não migrados
                 // e inicia listeners onSnapshot em tempo real nos 2 níveis (units/{unitId} + usuarios/{uid})
                 try {
-                    const keysToClearNow = ['caps_pro_scheduling', 'caps_pro_profiles', 'prescript_lme_draft_v1', 'prescript_ward_prontuarios_v1', 'prescript_agenda_v1', 'prescript_agenda_draft_v1', 'prescript_rt_store_v2', 'prescript_custom_meds_studio_v1', 'prescript_last_prescription_v1'];
+                    const keysToClearNow = ['caps_pro_scheduling', 'caps_pro_profiles', 'prescript_lme_draft_v1', 'prescript_lme_records_v1', 'prescript_lme_patient_history_v1', 'prescript_lme_patient_cids_v1', 'prescript_ward_prontuarios_v1', 'prescript_agenda_v1', 'prescript_agenda_draft_v1', 'prescript_rt_store_v2', 'prescript_custom_meds_studio_v1', 'prescript_last_prescription_v1'];
                     if (!hasOfflinePatients) {
                         keysToClearNow.push('caps_pro_master_db', 'prescript_pinned_patients_v1');
                     }

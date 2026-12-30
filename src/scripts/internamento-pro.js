@@ -1409,7 +1409,9 @@
     if (optsBox) optsBox.classList.toggle('hidden', !wardModeActive);
 
     const titleEl = document.getElementById('panel-header-title');
-    if (titleEl) {
+    const prontActive = window.ProntuarioPanel?.activeView === 'prontuario' ||
+      document.getElementById('prescription-pro-sidebar')?.classList.contains('is-prontuario-active');
+    if (titleEl && !prontActive) {
       const targetTitle = wardModeActive ? 'Prescrição de internamento' : 'Prescrição médica';
       if (titleEl.textContent !== targetTitle) titleEl.textContent = targetTitle;
     }

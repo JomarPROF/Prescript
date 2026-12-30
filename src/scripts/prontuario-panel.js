@@ -58,7 +58,9 @@
     plus: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
     history: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>',
     shield: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
-    alert: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+    alert: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+    warnTriangle: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    repeat: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>'
   };
 
   /* ------------------------------------------------------------------------
@@ -296,6 +298,7 @@
     selectedPatientId: null,
     focusedPatientIndex: 0,
     selectedRecipeId: null,
+    selectedLmeId: null,
     expandedRecipeIds: new Set(),
     detailPeriodFilter: 'todos',   // 'todos' | '30d' | '90d' | 'ano'
     detailMedQuery: '',
@@ -502,6 +505,7 @@
                   <button type="button" class="pront-chip" data-filter="hoje" aria-pressed="false">Hoje</button>
                   <button type="button" class="pront-chip" data-filter="7d" aria-pressed="false">7 dias</button>
                   <button type="button" class="pront-chip" data-filter="30d" aria-pressed="false">30 dias</button>
+                  <button type="button" class="pront-chip" data-filter="lme" aria-pressed="false">Alto-Custo</button>
                   <button type="button" class="pront-chip" data-filter="fixados" aria-pressed="false">Fixados</button>
                 </div>
                 <div class="pront-sort-wrap">
@@ -1370,6 +1374,108 @@
       return true;
     },
 
+    getAllLmeRecordsFallback() {
+      if (window.LmeStudio && typeof window.LmeStudio.getAllLmeRecords === 'function') {
+        return window.LmeStudio.getAllLmeRecords();
+      }
+      const rawList = [];
+      if (window.PrescriptRealtimeSync?.isCloudActive?.()) {
+        const cloudLmes = window.PrescriptRealtimeSync.getLmes?.() || [];
+        cloudLmes.forEach((l) => rawList.push(l));
+      } else if (!window.App || window.App.isLoggedIn) {
+        try {
+          const recs = JSON.parse(localStorage.getItem('prescript_lme_records_v1') || '[]');
+          if (Array.isArray(recs)) recs.forEach((r) => rawList.push(r));
+        } catch (_) {}
+        try {
+          const hist = JSON.parse(localStorage.getItem('prescript_lme_patient_history_v1') || '{}');
+          if (hist && typeof hist === 'object' && !Array.isArray(hist)) {
+            Object.values(hist).forEach((r) => rawList.push(r));
+          }
+        } catch (_) {}
+      }
+
+      const byId = new Map();
+      const now = new Date();
+      const todayDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      rawList.forEach((raw) => {
+        if (!raw || typeof raw !== 'object') return;
+        const st = String(raw.status || 'ativo').toLowerCase();
+        if (st === 'arquivado' || st === 'cancelado' || st === 'cancelada') return;
+        const pName = String(raw.patientName || raw.pacienteNome || '').trim();
+        const norm = normalizeText(pName);
+        if (!norm) return;
+        const rawDate = raw.emitidoEmIso || raw.criadoEmIso || raw.criadoEm || raw.date || raw.atualizadoEmIso || raw.atualizadoEm;
+        const dObj = parseRecordDate(typeof rawDate === 'string' ? rawDate : '', rawDate);
+        const ts = dObj ? dObj.getTime() : 0;
+        const id = String(raw.id || `lme_fb_${hashName(norm)}_${ts}`);
+        const items = Array.isArray(raw.items) ? raw.items : (Array.isArray(raw.itens) ? raw.itens : []);
+        // Fallback simples de recência (< 6 meses)
+        let recency = {
+          valid: false, isRecent: false, daysElapsed: 0, daysRemaining: 0,
+          issuedStr: formatShortDate(dObj), expiresStr: '—',
+          elapsedText: '', remainingText: 'pronto para renovação', shortBadge: 'Registrado', remainingChip: ''
+        };
+        if (dObj) {
+          const issuedDay = new Date(dObj.getFullYear(), dObj.getMonth(), dObj.getDate());
+          const target = new Date(issuedDay.getFullYear(), issuedDay.getMonth() + 6, 1);
+          const lastDom = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+          target.setDate(Math.min(issuedDay.getDate(), lastDom));
+          const daysElapsed = Math.max(0, Math.round((todayDay - issuedDay) / 86400000));
+          const daysRemaining = Math.round((target - todayDay) / 86400000);
+          const isRecent = daysRemaining > 0;
+          recency = {
+            valid: true,
+            isRecent,
+            daysElapsed,
+            daysRemaining: Math.max(0, daysRemaining),
+            issuedDate: issuedDay,
+            expiresAt: target,
+            issuedStr: formatShortDate(issuedDay),
+            expiresStr: formatShortDate(target),
+            elapsedText: daysElapsed === 0 ? 'emitido hoje' : `há ${daysElapsed} ${daysElapsed === 1 ? 'dia' : 'dias'}`,
+            remainingText: isRecent
+              ? `faltam ${daysRemaining} ${daysRemaining === 1 ? 'dia' : 'dias'} para completar 6 meses (${formatShortDate(target)})`
+              : '6 meses completos · pronto para renovação',
+            shortBadge: isRecent ? (daysElapsed === 0 ? 'Recente · hoje' : `Recente · ${daysElapsed}d`) : 'Pronto p/ renovar',
+            remainingChip: isRecent ? `${daysRemaining}d para 6 meses` : '6 meses completos'
+          };
+        }
+        const normalized = {
+          id,
+          pacienteId: String(raw.pacienteId || '').trim(),
+          patientName: pName,
+          normalizedName: norm,
+          cns: String(raw.cns || '').trim(),
+          tel: String(raw.tel || raw.telefone || '').trim(),
+          cidCode: String(raw.cidCode || '').trim().toUpperCase(),
+          cidDesc: String(raw.cidDesc || raw.cidName || '').trim(),
+          anamnese: String(raw.anamnese || ''),
+          peso: String(raw.peso || ''),
+          altura: String(raw.altura || ''),
+          tratamentoPrevio: raw.tratamentoPrevio === 'sim' ? 'sim' : 'nao',
+          tratamentoPrevioDesc: String(raw.tratamentoPrevioDesc || ''),
+          capacidadeIncapaz: raw.capacidadeIncapaz === 'sim' ? 'sim' : 'nao',
+          capacidadeResponsavel: String(raw.capacidadeResponsavel || ''),
+          observacoes: String(raw.observacoes || ''),
+          items,
+          doctorName: String(raw.medicoNome || raw.doctorName || raw.doctor || '').trim(),
+          doctorCrm: String(raw.medicoCrm || raw.doctorCrm || '').trim(),
+          unitName: String(raw.unidadeNome || raw.unitName || '').trim(),
+          renovadoDeId: String(raw.renovadoDeId || '').trim(),
+          status: 'ativo',
+          dateIso: dObj ? dObj.toISOString() : '',
+          dateObj: dObj,
+          timestamp: ts,
+          medsSummary: items.map((it) => it?.med || '').filter(Boolean).join(' · ') || 'Medicação não informada',
+          recency
+        };
+        const prev = byId.get(id);
+        if (!prev || ts >= prev.timestamp) byId.set(id, normalized);
+      });
+      return Array.from(byId.values()).sort((a, b) => b.timestamp - a.timestamp);
+    },
+
     rebuildIndex() {
       const db = this.getRawDB();
       const entries = Object.entries(db || {});
@@ -1381,6 +1487,34 @@
       const defaultDoc = (window.App && window.App.currentProfile && window.App.currentProfile.name)
         ? toTitleCase(window.App.currentProfile.name).split(' ').slice(0, 2).join(' ')
         : 'Corpo clínico';
+
+      // Indexa todos os Alto-Custos (LME) ativos por pacienteId e por nome normalizado
+      const allLmes = this.getAllLmeRecordsFallback();
+      const lmesByNorm = new Map();
+      const lmesByPatId = new Map();
+      allLmes.forEach((lme) => {
+        if (!lme || !lme.normalizedName) return;
+        if (!lmesByNorm.has(lme.normalizedName)) lmesByNorm.set(lme.normalizedName, []);
+        lmesByNorm.get(lme.normalizedName).push(lme);
+        if (lme.pacienteId) {
+          if (!lmesByPatId.has(lme.pacienteId)) lmesByPatId.set(lme.pacienteId, []);
+          lmesByPatId.get(lme.pacienteId).push(lme);
+        }
+      });
+      const consumedLmeIds = new Set();
+
+      const collectPatientLmes = (normName, patId) => {
+        const map = new Map();
+        if (patId && lmesByPatId.has(patId)) {
+          lmesByPatId.get(patId).forEach((l) => map.set(l.id, l));
+        }
+        if (normName && lmesByNorm.has(normName)) {
+          lmesByNorm.get(normName).forEach((l) => map.set(l.id, l));
+        }
+        const arr = Array.from(map.values()).sort((a, b) => b.timestamp - a.timestamp);
+        arr.forEach((l) => consumedLmeIds.add(l.id));
+        return arr;
+      };
 
       entries.forEach(([dbKey, records]) => {
         if (!dbKey || !Array.isArray(records)) return;
@@ -1452,6 +1586,16 @@
           .replace(/\s*\[PRONT\.[^\]]*\]\s*$/i, '')
           .trim();
         const displayName = toTitleCase(baseName);
+        const normBase = normalizeText(baseName);
+        const patientLmes = collectPatientLmes(normBase, pacienteId);
+        if (!cns && patientLmes[0]?.cns) cns = String(patientLmes[0].cns);
+        const recentLme = patientLmes.find((l) => l.recency && l.recency.isRecent) || null;
+        const lastLmeTs = patientLmes[0]?.timestamp || 0;
+        const lastRecipeTs = lastRecipe ? lastRecipe.timestamp : 0;
+        const combinedLastTs = Math.max(lastRecipeTs, lastLmeTs);
+        const combinedLastAt = combinedLastTs > 0
+          ? (lastLmeTs > lastRecipeTs ? patientLmes[0].dateObj : lastRecipe.dateObj)
+          : null;
 
         list.push({
           id,
@@ -1459,16 +1603,67 @@
           dbKey,
           name: baseName,
           displayName,
-          normalizedName: normalizeText(baseName),
+          normalizedName: normBase,
           cns,
           prontuario,
           birthDate,
-          lastRecipeAt: lastRecipe ? lastRecipe.dateObj : null,
-          lastTimestamp: lastRecipe ? lastRecipe.timestamp : 0,
-          firstRecipeAt: firstRecipe ? firstRecipe.dateObj : null,
+          lastRecipeAt: combinedLastAt,
+          lastTimestamp: combinedLastTs,
+          firstRecipeAt: firstRecipe ? firstRecipe.dateObj : (patientLmes[patientLmes.length - 1]?.dateObj || null),
           totalRecipes: recipes.length,
+          lmes: patientLmes,
+          totalLmes: patientLmes.length,
+          recentLme,
           pinned: this.pinnedSet.has(dbKey) || (pacienteId && this.pinnedSet.has(pacienteId)) || Boolean(cloudPat?.fixado),
           recipes
+        });
+      });
+
+      // Pacientes que possuem apenas Alto-Custo (LME) registrado (sem receitas comuns ainda)
+      const orphanByNorm = new Map();
+      allLmes.forEach((lme) => {
+        if (!lme || consumedLmeIds.has(lme.id)) return;
+        const key = lme.normalizedName;
+        if (!key) return;
+        if (!orphanByNorm.has(key)) orphanByNorm.set(key, []);
+        orphanByNorm.get(key).push(lme);
+      });
+
+      orphanByNorm.forEach((lmesArr, normName) => {
+        lmesArr.sort((a, b) => b.timestamp - a.timestamp);
+        const latest = lmesArr[0];
+        if (!latest) return;
+        const baseName = String(latest.patientName || '').trim();
+        const dbKey = baseName.toUpperCase();
+        const cloudPat = window.PrescriptRealtimeSync?.isCloudActive?.()
+          ? window.PrescriptRealtimeSync.getPatientByName(baseName)
+          : null;
+        const pacienteId = latest.pacienteId || cloudPat?.id || '';
+        const cns = latest.cns || cloudPat?.cns || '';
+        const prontuario = cloudPat?.prontuario ? String(cloudPat.prontuario) : '';
+        const recentLme = lmesArr.find((l) => l.recency && l.recency.isRecent) || null;
+        const displayName = toTitleCase(baseName);
+        const id = `pat_${hashName(dbKey)}_${dbKey.length}`;
+
+        list.push({
+          id,
+          pacienteId,
+          dbKey,
+          name: baseName,
+          displayName,
+          normalizedName: normName,
+          cns,
+          prontuario,
+          birthDate: cloudPat?.dataNascimento ? String(cloudPat.dataNascimento) : '',
+          lastRecipeAt: latest.dateObj || null,
+          lastTimestamp: latest.timestamp || 0,
+          firstRecipeAt: lmesArr[lmesArr.length - 1]?.dateObj || null,
+          totalRecipes: 0,
+          lmes: lmesArr,
+          totalLmes: lmesArr.length,
+          recentLme,
+          pinned: this.pinnedSet.has(dbKey) || (pacienteId && this.pinnedSet.has(pacienteId)) || Boolean(cloudPat?.fixado),
+          recipes: []
         });
       });
 
@@ -1601,6 +1796,7 @@
       this._pendingLoadedPatientKey = '';
       this.selectedPatientId = null;
       this.selectedRecipeId = null;
+      this.selectedLmeId = null;
       this.subView = 'patients';
       this.searchQuery = '';
       this.detailMedQuery = '';
@@ -1748,6 +1944,8 @@
           if (!p.lastTimestamp || (now - p.lastTimestamp) > 7 * 86400000) return false;
         } else if (this.filterChip === '30d') {
           if (!p.lastTimestamp || (now - p.lastTimestamp) > 30 * 86400000) return false;
+        } else if (this.filterChip === 'lme') {
+          if (!p.totalLmes || p.totalLmes <= 0) return false;
         } else if (this.filterChip === 'fixados') {
           if (!p.pinned) return false;
         }
@@ -1769,7 +1967,11 @@
           const matchMed = p.recipes.some((r) =>
             r.items.some((it) => normalizeText(it.med).includes(q))
           );
-          if (!matchName && !matchCns && !matchPront && !matchDate && !matchMed) return false;
+          const matchLme = (p.lmes || []).some((l) =>
+            normalizeText(l.cidCode).includes(q) ||
+            (l.items || []).some((it) => normalizeText(it.med).includes(q))
+          );
+          if (!matchName && !matchCns && !matchPront && !matchDate && !matchMed && !matchLme) return false;
         }
         return true;
       });
@@ -1936,12 +2138,25 @@
             if (nameEl) nameEl.innerHTML = highlightMatch(p.displayName, this.searchQuery);
             const metaEl = existing.querySelector('.pront-patient-meta');
             if (metaEl) {
-              metaEl.textContent = p.totalRecipes > 0
-                ? `${p.totalRecipes} ${p.totalRecipes === 1 ? 'receita' : 'receitas'} · última em ${formatShortDate(p.lastRecipeAt)}`
-                : 'Sem receitas salvas';
+              metaEl.textContent = this.formatPatientRowMeta(p);
             }
             const nameLine = existing.querySelector('.pront-patient-name-line');
             if (nameLine) {
+              let lmePill = nameLine.querySelector('.pront-lme-pill');
+              if (p.totalLmes > 0) {
+                if (!lmePill) {
+                  lmePill = document.createElement('span');
+                  nameLine.appendChild(lmePill);
+                }
+                lmePill.className = `pront-lme-pill${p.recentLme ? ' is-recent' : ''}`;
+                lmePill.textContent = p.recentLme ? 'LME <6m' : 'LME';
+                lmePill.title = p.recentLme
+                  ? `Alto-Custo recente gerado em ${p.recentLme.recency.issuedStr} (${p.recentLme.recency.remainingText})`
+                  : `${p.totalLmes} Alto-Custo (LME) registrado · pronto para renovação`;
+              } else if (lmePill) {
+                lmePill.remove();
+              }
+
               let pinIcon = nameLine.querySelector('.pront-patient-pin-icon');
               if (p.pinned && !pinIcon) {
                 pinIcon = document.createElement('span');
@@ -2054,16 +2269,39 @@
       }
     },
 
+    formatPatientRowMeta(p) {
+      const parts = [];
+      if (p.totalRecipes > 0) {
+        parts.push(`${p.totalRecipes} ${p.totalRecipes === 1 ? 'receita' : 'receitas'}`);
+      }
+      if (p.totalLmes > 0) {
+        parts.push(
+          p.totalRecipes === 0
+            ? `${p.totalLmes} ${p.totalLmes === 1 ? 'Alto-Custo (LME)' : 'Alto-Custos (LME)'}`
+            : `${p.totalLmes} LME`
+        );
+      }
+      if (parts.length === 0) return 'Sem registros salvos';
+      const dtStr = p.lastRecipeAt ? formatShortDate(p.lastRecipeAt) : '';
+      return dtStr ? `${parts.join(' · ')} · ${p.totalRecipes === 0 ? 'último' : 'última'} em ${dtStr}` : parts.join(' · ');
+    },
+
     renderPatientRowHTML(p, idx, staggerIdx = -1) {
       const isSelected = p.id === this.selectedPatientId;
       const isFocused = idx === this.focusedPatientIndex;
       const grad = getAvatarGradient(p.displayName);
       const inits = escapeHtml(getInitials(p.displayName));
       const nameHtml = highlightMatch(p.displayName, this.searchQuery);
-      const metaText = p.totalRecipes > 0
-        ? `${p.totalRecipes} ${p.totalRecipes === 1 ? 'receita' : 'receitas'} · última em ${formatShortDate(p.lastRecipeAt)}`
-        : 'Sem receitas salvas';
+      const metaText = this.formatPatientRowMeta(p);
       const relChip = p.lastRecipeAt ? getRelativeDateChip(p.lastRecipeAt) : '';
+      const lmePillHtml = p.totalLmes > 0
+        ? `<span class="pront-lme-pill${p.recentLme ? ' is-recent' : ''}" title="${escapeHtml(p.recentLme ? `Alto-Custo recente gerado em ${p.recentLme.recency.issuedStr} (${p.recentLme.recency.remainingText})` : `${p.totalLmes} Alto-Custo (LME) registrado · pronto para renovação`)}">${p.recentLme ? 'LME &lt;6m' : 'LME'}</span>`
+        : '';
+      const quickActionHtml = p.totalRecipes > 0
+        ? `<button type="button" class="pront-quick-use-btn" data-quick-patient-id="${escapeHtml(p.id)}" title="Carregar última receita deste paciente em 1 clique">Usar última</button>`
+        : (p.totalLmes > 0
+          ? `<button type="button" class="pront-quick-use-btn is-lme" data-quick-lme-patient-id="${escapeHtml(p.id)}" title="Renovar último Alto-Custo (LME) deste paciente">Renovar</button>`
+          : '');
       // Sem stagger individual por linha (evita buraco preto no meio da lista)
       const staggerClass = '';
       const staggerStyle = '';
@@ -2080,13 +2318,14 @@
           <div class="pront-patient-info">
             <div class="pront-patient-name-line">
               <span class="pront-patient-name" title="${escapeHtml(p.displayName)}">${nameHtml}</span>
+              ${lmePillHtml}
               ${p.disambigLabel ? `<span class="pront-patient-disambig">${escapeHtml(p.disambigLabel)}</span>` : ''}
               ${p.pinned ? `<span class="pront-patient-pin-icon" title="Paciente fixado">${ICO.pin}</span>` : ''}
             </div>
             <div class="pront-patient-meta">${escapeHtml(metaText)}</div>
           </div>
           <div class="pront-patient-right">
-            ${p.totalRecipes > 0 ? `<button type="button" class="pront-quick-use-btn" data-quick-patient-id="${escapeHtml(p.id)}" title="Carregar última receita deste paciente em 1 clique">Usar última</button>` : ''}
+            ${quickActionHtml}
             ${relChip ? `<span class="pront-date-chip">${escapeHtml(relChip)}</span>` : ''}
             <span class="pront-row-chevron">${ICO.chevronRight}</span>
           </div>
@@ -2235,8 +2474,17 @@
         c.setAttribute('aria-pressed', isAll ? 'true' : 'false');
       });
 
-      // Seleciona a receita mais recente automaticamente para pré-visualização A4
-      this.selectedRecipeId = patient.recipes.length > 0 ? patient.recipes[0].id : null;
+      // Seleciona a receita mais recente (ou o LME mais recente caso só tenha Alto-Custo) para pré-visualização A4
+      if (patient.recipes.length > 0) {
+        this.selectedRecipeId = patient.recipes[0].id;
+        this.selectedLmeId = null;
+      } else if (patient.lmes && patient.lmes.length > 0) {
+        this.selectedRecipeId = null;
+        this.selectedLmeId = patient.lmes[0].id;
+      } else {
+        this.selectedRecipeId = null;
+        this.selectedLmeId = null;
+      }
 
       const listView = document.getElementById('prontuario-view-patients');
       const detailView = document.getElementById('prontuario-view-detail');
@@ -2249,7 +2497,7 @@
       }
       if (sidebar) sidebar.setAttribute('data-pront-subview', 'detail');
       if (counter) counter.classList.add('hidden');
-      this.morphHeaderTitle('Receitas do paciente');
+      this.morphHeaderTitle(patient.totalLmes > 0 ? 'Histórico do paciente' : 'Receitas do paciente');
 
       this.renderPatientDetail(true);
       this.updateA4PreviewState();
@@ -2259,6 +2507,7 @@
     backToPatientsList() {
       this.subView = 'patients';
       this.selectedRecipeId = null;
+      this.selectedLmeId = null;
       this.inlineConfirmRecipeId = null;
       this.openMoreMenuRecipeId = null;
       if (window.PrescriptRealtimeSync?.unregisterListener) {
@@ -2305,8 +2554,13 @@
         filtersWrap.classList.toggle('is-auto-hidden', patient.recipes.length <= 2);
       }
 
+      const secHead = document.getElementById('pront-recipes-section-head');
       const secTitle = document.getElementById('pront-recipes-section-title');
       const secHint = document.getElementById('pront-recipes-section-hint');
+      const hasLmes = Array.isArray(patient.lmes) && patient.lmes.length > 0;
+      if (secHead) {
+        secHead.classList.toggle('hidden', hasLmes);
+      }
       if (secTitle) {
         secTitle.textContent = patient.totalRecipes === 1
           ? '1 receita salva'
@@ -2325,10 +2579,7 @@
         const inits = escapeHtml(getInitials(patient.displayName));
         const hasCns = Boolean(patient.cns && String(patient.cns).trim());
         const cnsDisplay = hasCns ? maskCns(patient.cns, !this.cnsRevealed) : '';
-        const lastStr = patient.lastRecipeAt ? formatShortDate(patient.lastRecipeAt) : '—';
-        const statsStr = patient.totalRecipes > 0
-          ? `${patient.totalRecipes} ${patient.totalRecipes === 1 ? 'receita' : 'receitas'} · última em ${lastStr}`
-          : 'Nenhuma receita registrada';
+        const statsStr = this.formatPatientRowMeta(patient);
 
         cardEl.innerHTML = `
           <div class="pront-patient-card-top">
@@ -2413,6 +2664,100 @@
       });
     },
 
+    buildPatientLmesSectionHTML(patient) {
+      const lmes = Array.isArray(patient.lmes) ? patient.lmes : [];
+      if (lmes.length === 0) return '';
+
+      const recentLme = patient.recentLme || lmes.find((l) => l.recency && l.recency.isRecent) || null;
+      const alertBannerHtml = recentLme ? `
+        <div class="pront-lme-recent-alert" role="alert">
+          <div class="pront-lme-alert-icon">${ICO.warnTriangle}</div>
+          <div class="pront-lme-alert-copy">
+            <div class="pront-lme-alert-title">Alto-Custo recente (&lt; 6 meses)</div>
+            <div class="pront-lme-alert-desc">
+              Gerado em <strong>${escapeHtml(recentLme.recency.issuedStr)}</strong> (${escapeHtml(recentLme.recency.elapsedText)}) · ${escapeHtml(recentLme.recency.remainingText)}.
+            </div>
+          </div>
+        </div>
+      ` : '';
+
+      const cardsHtml = lmes.map((lme, idx) => {
+        const isSel = lme.id === this.selectedLmeId;
+        const isRec = Boolean(lme.recency && lme.recency.isRecent);
+        const items = Array.isArray(lme.items) ? lme.items : [];
+        const medsHtml = items.length > 0
+          ? items.map((it) => {
+              const qArr = Array.isArray(it.monthlyQtys) && it.monthlyQtys.length === 6 ? it.monthlyQtys : null;
+              const qtyLabel = qArr
+                ? (qArr.every((v) => v === qArr[0]) ? `${qArr[0]}/mês × 6m` : `Total ${qArr.reduce((a, b) => a + (parseInt(b, 10) || 0), 0)} em 6m`)
+                : '';
+              const posoClean = String(it.poso || '').trim();
+              return `
+                <div class="pront-simple-med-row">
+                  <span class="pront-simple-med-dot is-lme" aria-hidden="true"></span>
+                  <div class="pront-simple-med-text">
+                    <span class="pront-simple-med-name">${escapeHtml(it.med || 'Medicação')}${qtyLabel ? ` <span class="pront-lme-qty-tag">${escapeHtml(qtyLabel)}</span>` : ''}</span>
+                    ${posoClean ? `<span class="pront-simple-med-poso">${escapeHtml(posoClean)}</span>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : `<div class="pront-simple-med-poso">Medicação não registrada</div>`;
+
+        const metaParts = [];
+        if (lme.doctorName) metaParts.push(lme.doctorName);
+        if (lme.unitName) metaParts.push(String(lme.unitName).split(' Dr.')[0].split(' -')[0]);
+
+        return `
+          <article class="pront-lme-card${isSel ? ' is-selected' : ''}${isRec ? ' is-recent' : ''}"
+            data-lme-id="${escapeHtml(lme.id)}"
+            role="option"
+            aria-selected="${isSel ? 'true' : 'false'}"
+            tabindex="0">
+            <div class="pront-lme-card-head">
+              <div class="pront-lme-date-line">
+                <span class="pront-recipe-date">${escapeHtml(lme.recency?.issuedStr || formatShortDate(lme.dateObj))}</span>
+                ${lme.cidCode ? `<span class="pront-lme-cid-chip">CID ${escapeHtml(lme.cidCode)}</span>` : ''}
+                ${idx === 0 ? '<span class="pront-newest-pill">Mais recente</span>' : ''}
+              </div>
+              <span class="pront-lme-status-pill ${isRec ? 'is-amber' : 'is-ready'}" title="${escapeHtml(lme.recency?.remainingText || '')}">
+                ${escapeHtml(isRec ? `< 6m · ${lme.recency.daysRemaining}d rest.` : 'Renovável (6m+)')}
+              </span>
+            </div>
+
+            ${metaParts.length > 0 ? `<div class="pront-lme-meta-line">${escapeHtml(metaParts.join(' · '))}</div>` : ''}
+
+            <div class="pront-simple-meds-list pront-lme-meds-list">
+              ${medsHtml}
+            </div>
+
+            <div class="pront-recipe-actions pront-lme-actions" data-stop-card="1">
+              <button type="button" class="pront-btn-lme-renew" data-lme-action="renew-lme" data-lme-id="${escapeHtml(lme.id)}" title="Abrir no Alto-Custo com todos os dados preenchidos para renovação">
+                ${ICO.repeat}
+                <span>Renovar Alto-Custo</span>
+              </button>
+              <button type="button" class="pront-btn-dup-ghost pront-mobile-preview-btn" data-lme-action="preview-lme" data-lme-id="${escapeHtml(lme.id)}" title="Pré-visualizar laudo LME em A4">
+                Ver LME
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      return `
+        <div class="pront-lme-group" id="pront-lme-section" role="region" aria-label="Alto-Custos (LME) do paciente">
+          ${alertBannerHtml}
+          <div class="pront-inline-sec-head">
+            <span class="pront-recipes-section-title">Alto-Custo (LME) · ${lmes.length}</span>
+            <span class="pront-recipes-section-hint">Toque para visualizar o LME ao lado</span>
+          </div>
+          <div class="pront-lme-cards-stack">
+            ${cardsHtml}
+          </div>
+        </div>
+      `;
+    },
+
     renderRecipesTimeline(patient, withStagger = false) {
       const listEl = document.getElementById('pront-timeline-list');
       if (!listEl) return;
@@ -2425,8 +2770,24 @@
         : null;
       this._lastTimelinePatientKey = patient.dbKey;
 
+      const hasLmes = Array.isArray(patient.lmes) && patient.lmes.length > 0;
+      const lmesSectionHtml = hasLmes ? this.buildPatientLmesSectionHTML(patient) : '';
       const recipes = this.getFilteredPatientRecipes(patient);
+
       if (recipes.length === 0) {
+        if (hasLmes) {
+          // Garante que algum LME esteja selecionado para o preview A4
+          if (!this.selectedLmeId || !patient.lmes.some((l) => l.id === this.selectedLmeId)) {
+            this.selectedLmeId = patient.lmes[0].id;
+            this.selectedRecipeId = null;
+          }
+          const emptyRecipesNote = patient.recipes.length === 0
+            ? `<div class="pront-lme-only-note">Nenhuma receita comum salva para este paciente.</div>`
+            : `<div class="pront-lme-only-note">Nenhuma receita comum corresponde ao filtro atual.</div>`;
+          listEl.innerHTML = `${this.buildPatientLmesSectionHTML(patient)}${emptyRecipesNote}`;
+          this.updateA4PreviewState();
+          return;
+        }
         const msg = patient.recipes.length === 0
           ? 'Este paciente ainda não possui receitas salvas.'
           : 'Nenhuma receita encontrada neste filtro.';
@@ -2439,13 +2800,22 @@
         return;
       }
 
-      // Se a receita selecionada saiu do filtro, seleciona a primeira visível
-      if (!recipes.some((r) => r.id === this.selectedRecipeId)) {
+      // Se nenhuma receita nem LME válido está selecionado, seleciona a primeira receita visível
+      const hasValidLmeSel = Boolean(this.selectedLmeId && hasLmes && patient.lmes.some((l) => l.id === this.selectedLmeId));
+      if (!hasValidLmeSel && !recipes.some((r) => r.id === this.selectedRecipeId)) {
         this.selectedRecipeId = recipes[0].id;
+        this.selectedLmeId = null;
         this.updateA4PreviewState();
       }
 
-      listEl.innerHTML = recipes.map((r, recipeIdx) => {
+      const recipesDividerHtml = hasLmes ? `
+        <div class="pront-inline-sec-head pront-inline-sec-head--recipes">
+          <span class="pront-recipes-section-title">${patient.totalRecipes === 1 ? '1 receita salva' : `${patient.totalRecipes} receitas salvas`}</span>
+          <span class="pront-recipes-section-hint">Toque para visualizar ao lado</span>
+        </div>
+      ` : '';
+
+      const recipesCardsHtml = recipes.map((r, recipeIdx) => {
         const isSel = r.id === this.selectedRecipeId;
         const isExp = this.expandedRecipeIds.has(r.id);
         const medCount = r.items.length;
@@ -2567,6 +2937,8 @@
         `;
       }).join('');
 
+      listEl.innerHTML = `${lmesSectionHtml}${recipesDividerHtml}${recipesCardsHtml}`;
+
       // Paginação sob demanda Firestore (limit(50) + startAfter) para prontuários extensos
       const cloudPatientRef = patient.pacienteId || patient.dbKey;
       const histMeta = window.PrescriptRealtimeSync?.isCloudActive?.()
@@ -2673,6 +3045,53 @@
       return recipe ? { patient, recipe } : null;
     },
 
+    getSelectedLmeObject() {
+      if (this.subView !== 'detail' || !this.selectedPatientId || !this.selectedLmeId) return null;
+      const patient = this.patientsCache.find((p) => p.id === this.selectedPatientId);
+      if (!patient || !Array.isArray(patient.lmes)) return null;
+      const lme = patient.lmes.find((l) => l.id === this.selectedLmeId);
+      return lme ? { patient, lme } : null;
+    },
+
+    renderLmeInA4ReadOnly(patient, lme) {
+      const container = document.getElementById('preview-container');
+      if (!container) return;
+      if (!window.LmeStudio || typeof window.LmeStudio.buildOfficialLmeMarkup !== 'function') return;
+
+      this.isRenderingHistoryA4 = true;
+      try {
+        const pageHtml = window.LmeStudio.buildOfficialLmeMarkup({
+          items: Array.isArray(lme.items) ? lme.items : [],
+          patientName: lme.patientName || patient.displayName || '',
+          cidCode: lme.cidCode || '',
+          cidDesc: lme.cidDesc || '',
+          anamnese: lme.anamnese || '',
+          cns: lme.cns || patient.cns || '',
+          tel: lme.tel || '',
+          peso: lme.peso || '',
+          altura: lme.altura || '',
+          tratamentoPrevio: lme.tratamentoPrevio || 'nao',
+          tratamentoPrevioDesc: lme.tratamentoPrevioDesc || '',
+          capacidadeIncapaz: lme.capacidadeIncapaz || 'nao',
+          capacidadeResponsavel: lme.capacidadeResponsavel || '',
+          showDate: true
+        });
+        container.innerHTML = pageHtml;
+        const pageInd = document.getElementById('page-indicator');
+        if (pageInd) pageInd.innerText = 'Página 1 de 1';
+        const prevBtn = document.getElementById('prev-page');
+        if (prevBtn) prevBtn.disabled = true;
+        const nextBtn = document.getElementById('next-page');
+        if (nextBtn) nextBtn.disabled = true;
+        if (typeof window.updatePageNavPills === 'function') window.updatePageNavPills();
+        if (window.PreviewZoom && typeof window.PreviewZoom.syncVisibleLayout === 'function') {
+          window.PreviewZoom.syncVisibleLayout(true);
+        }
+      } finally {
+        this.isRenderingHistoryA4 = false;
+      }
+    },
+
     updateA4PreviewState() {
       const previewPane = document.querySelector('.preview-pane');
       const container = document.getElementById('preview-container');
@@ -2688,6 +3107,21 @@
       }
 
       previewPane.classList.add('is-history-preview');
+      const selLme = this.getSelectedLmeObject();
+      if (selLme) {
+        previewPane.classList.remove('is-history-empty');
+        if (emptyEl) emptyEl.classList.add('hidden');
+        if (pill) {
+          pill.classList.remove('hidden');
+          if (pillText) {
+            pillText.textContent = `Alto-Custo (LME) · ${selLme.lme.recency?.issuedStr || formatShortDate(selLme.lme.dateObj)}`;
+          }
+        }
+        container.classList.remove('is-crossfading');
+        this.renderLmeInA4ReadOnly(selLme.patient, selLme.lme);
+        return;
+      }
+
       const sel = this.getSelectedRecipeObject();
 
       if (!sel) {
@@ -3583,9 +4017,19 @@
         if (item && item.dataset.sort) this.setSortBy(item.dataset.sort);
       });
 
-      // Lista de pacientes: delegação de clique (suporta atalho 1-clique "Usar última" + abrir receitas)
+      // Lista de pacientes: delegação de clique (suporta atalho 1-clique "Usar última" / "Renovar LME" + abrir histórico)
       const listbox = document.getElementById('pront-patients-listbox');
       listbox?.addEventListener('click', (e) => {
+        const quickLmeBtn = e.target.closest('[data-quick-lme-patient-id]');
+        if (quickLmeBtn) {
+          e.stopPropagation();
+          const pid = quickLmeBtn.dataset.quickLmePatientId;
+          const patient = this.patientsCache.find((p) => p.id === pid);
+          if (patient && patient.lmes && patient.lmes.length > 0 && window.LmeStudio?.openForRenewal) {
+            window.LmeStudio.openForRenewal(patient.lmes[0]);
+          }
+          return;
+        }
         const quickBtn = e.target.closest('[data-quick-patient-id]');
         if (quickBtn) {
           e.stopPropagation();
@@ -3594,6 +4038,7 @@
           if (patient && patient.recipes && patient.recipes.length > 0) {
             this.selectedPatientId = patient.id;
             this.selectedRecipeId = patient.recipes[0].id;
+            this.selectedLmeId = null;
             this.requestLoadRecipe(patient.recipes[0].id, false, quickBtn);
           }
           return;
@@ -3724,8 +4169,59 @@
       }, { passive: true });
 
       timeline?.addEventListener('click', (e) => {
-        const actionBtn = e.target.closest('[data-action]');
+        const lmeActionBtn = e.target.closest('[data-lme-action]');
         const patient = this.patientsCache.find((p) => p.id === this.selectedPatientId);
+
+        if (lmeActionBtn && patient) {
+          e.stopPropagation();
+          const lmeAct = lmeActionBtn.dataset.lmeAction;
+          const lmeId = lmeActionBtn.dataset.lmeId;
+          const lme = (patient.lmes || []).find((l) => l.id === lmeId);
+          if (!lme) return;
+
+          if (lmeAct === 'renew-lme' && window.LmeStudio?.openForRenewal) {
+            window.LmeStudio.openForRenewal(lme);
+            return;
+          }
+          if (lmeAct === 'preview-lme') {
+            this.selectedLmeId = lme.id;
+            this.selectedRecipeId = null;
+            timeline.querySelectorAll('.pront-lme-card').forEach((c) => {
+              const sel = c.dataset.lmeId === lme.id;
+              c.classList.toggle('is-selected', sel);
+              c.setAttribute('aria-selected', sel ? 'true' : 'false');
+            });
+            timeline.querySelectorAll('.pront-recipe-card').forEach((c) => {
+              c.classList.remove('is-selected');
+              c.setAttribute('aria-selected', 'false');
+            });
+            this.updateA4PreviewState();
+            document.querySelector('.preview-pane')?.classList.add('is-mobile-fullscreen-preview');
+            return;
+          }
+        }
+
+        const lmeCard = e.target.closest('.pront-lme-card');
+        if (lmeCard && lmeCard.dataset.lmeId && !e.target.closest('[data-stop-card]')) {
+          const lmeId = lmeCard.dataset.lmeId;
+          if (this.selectedLmeId !== lmeId) {
+            this.selectedLmeId = lmeId;
+            this.selectedRecipeId = null;
+            timeline.querySelectorAll('.pront-lme-card').forEach((c) => {
+              const sel = c.dataset.lmeId === lmeId;
+              c.classList.toggle('is-selected', sel);
+              c.setAttribute('aria-selected', sel ? 'true' : 'false');
+            });
+            timeline.querySelectorAll('.pront-recipe-card').forEach((c) => {
+              c.classList.remove('is-selected');
+              c.setAttribute('aria-selected', 'false');
+            });
+            this.updateA4PreviewState();
+          }
+          return;
+        }
+
+        const actionBtn = e.target.closest('[data-action]');
 
         if (actionBtn && patient) {
           e.stopPropagation();
@@ -3801,8 +4297,13 @@
         const card = e.target.closest('.pront-recipe-card');
         if (card && card.dataset.recipeId && !e.target.closest('[data-stop-card]')) {
           const rid = card.dataset.recipeId;
-          if (this.selectedRecipeId !== rid) {
+          if (this.selectedRecipeId !== rid || this.selectedLmeId !== null) {
             this.selectedRecipeId = rid;
+            this.selectedLmeId = null;
+            timeline.querySelectorAll('.pront-lme-card').forEach((c) => {
+              c.classList.remove('is-selected');
+              c.setAttribute('aria-selected', 'false');
+            });
             timeline.querySelectorAll('.pront-recipe-card').forEach((c) => {
               const sel = c.dataset.recipeId === rid;
               c.classList.toggle('is-selected', sel);
@@ -3813,9 +4314,16 @@
         }
       });
 
-      // Duplo clique em qualquer receita já carrega direto na prescrição
+      // Duplo clique em qualquer receita carrega na prescrição; duplo clique em LME renova Alto-Custo
       timeline?.addEventListener('dblclick', (e) => {
         if (e.target.closest('[data-stop-card]')) return;
+        const lmeCard = e.target.closest('.pront-lme-card');
+        if (lmeCard && lmeCard.dataset.lmeId && window.LmeStudio?.openForRenewal) {
+          const patient = this.patientsCache.find((p) => p.id === this.selectedPatientId);
+          const lme = patient?.lmes?.find((l) => l.id === lmeCard.dataset.lmeId);
+          if (lme) window.LmeStudio.openForRenewal(lme);
+          return;
+        }
         const card = e.target.closest('.pront-recipe-card');
         if (card && card.dataset.recipeId) {
           this.requestLoadRecipe(card.dataset.recipeId, false, card.querySelector('.pront-btn-load-primary'));
@@ -3849,9 +4357,11 @@
         }
       });
 
-      // Status online/offline
+      // Status online/offline e sincronização de Alto-Custo (LME)
       window.addEventListener('online', () => this.updateOfflineChip());
       window.addEventListener('offline', () => this.updateOfflineChip());
+      window.addEventListener('prescript:sync-lmes', () => this.onRealtimeSyncUpdate());
+      window.addEventListener('prescript:lme-saved', () => this.onRealtimeSyncUpdate());
 
       // Atalhos de teclado: bloqueio LGPD (Espaço/Enter/Focus Trap) + Ctrl+H, "/", Esc, Alt+ArrowLeft, Ctrl+Enter
       document.addEventListener('keydown', (e) => {
