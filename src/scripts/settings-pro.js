@@ -639,6 +639,18 @@
         } catch (_) {}
     }
 
+    let lastInputModality = 'pointer';
+    let settingsOpenedByKeyboard = false;
+    if (!window.__prescriptSettingsModalityBound) {
+        window.__prescriptSettingsModalityBound = true;
+        document.addEventListener('pointerdown', () => { lastInputModality = 'pointer'; }, true);
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ' || e.key === 'Escape' || e.altKey || e.key.startsWith('Arrow')) {
+                lastInputModality = 'keyboard';
+            }
+        }, true);
+    }
+
     function openSettingsPro(targetTab, targetUnitId) {
         dismissWorkspaceFloatingPopovers();
         if (targetTab) {
@@ -648,6 +660,7 @@
         if (targetUnitId !== undefined) pendingTargetUnitId = targetUnitId;
 
         initialLivePreviewState = captureLivePreviewState();
+        settingsOpenedByKeyboard = lastInputModality === 'keyboard';
         lastFocusedTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         document.body.classList.add('hide-floating-menu', 'sp-settings-open');
         document.body.classList.remove('show-action-icons');
@@ -703,10 +716,17 @@
         tempSignatureImg = null;
         playProSound('click');
 
-        if (lastFocusedTrigger && document.contains(lastFocusedTrigger) && typeof lastFocusedTrigger.focus === 'function') {
+        const shouldRestoreFocus = settingsOpenedByKeyboard || lastInputModality === 'keyboard';
+        const triggerToFocus = lastFocusedTrigger;
+        settingsOpenedByKeyboard = false;
+        lastFocusedTrigger = null;
+
+        if (shouldRestoreFocus && triggerToFocus && document.contains(triggerToFocus) && typeof triggerToFocus.focus === 'function') {
             setTimeout(() => {
-                try { lastFocusedTrigger.focus(); } catch (e) {}
+                try { triggerToFocus.focus({ preventScroll: true }); } catch (e) {}
             }, 40);
+        } else if (document.activeElement && document.activeElement instanceof HTMLElement && document.activeElement.closest('#prescript-nav-sidebar')) {
+            try { document.activeElement.blur(); } catch (e) {}
         }
     }
 

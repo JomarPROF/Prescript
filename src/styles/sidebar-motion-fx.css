@@ -64,7 +64,8 @@ body.manual-mode-active #vsg-preview-toolbar {
       outline:none!important;box-shadow:none!important;
     }
     & :is(button,a,[role=button]):focus-visible {
-      outline:2px solid rgba(56,189,248,.55)!important;outline-offset:2px!important;
+      outline:none!important;
+      box-shadow:inset 0 0 0 1.5px rgba(124,200,255,.58),inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 14px rgba(56,189,248,.12)!important;
     }
     & .sidebar-search-box {text-align:left!important;cursor:pointer;font-family:inherit}
     & .sidebar-search-box svg {width:18px!important;height:18px!important;stroke-width:1.65!important}
@@ -86,6 +87,15 @@ body.manual-mode-active #vsg-preview-toolbar {
         transform:none!important;pointer-events:none!important;box-shadow:none!important;
       }
       &:is(:hover,:focus-visible)::before {opacity:1!important}
+      &:focus-visible {
+        outline:none!important;
+        border-color:transparent!important;
+        color:#ffffff!important;
+        box-shadow:inset 0 0 0 1.5px rgba(124,200,255,.55),inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 16px rgba(56,189,248,.12)!important;
+      }
+      &:focus-visible::before {
+        background:linear-gradient(90deg,rgba(124,200,255,.13),rgba(124,200,255,.04))!important;
+      }
       & .sidebar-nav-icon {width:18px!important;height:18px!important;stroke-width:1.65!important;
         flex:none!important;filter:none!important;transition:transform 150ms var(--rail-ease)!important}
       &:hover .sidebar-nav-icon {transform:scale(1.055)!important}

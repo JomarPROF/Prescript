@@ -47,7 +47,7 @@
   --field-border: rgba(255, 255, 255, 0.09);
   --field-border-hover: rgba(255, 255, 255, 0.16);
   --field-border-focus: rgba(255, 255, 255, 0.22);
-  --focus-ring-blue: 0 0 0 2px rgba(124, 200, 255, 0.55);
+  --focus-ring-blue: inset 0 0 0 1.5px rgba(124, 200, 255, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 12px rgba(56, 189, 248, 0.12);
 
   /* Espaçamento preservado */
   --s-1: 4px;
@@ -1783,7 +1783,7 @@ html[data-theme="classic-light"] body #sidebar-lg-tooltip.sidebar-lg-tooltip .lg
   color: rgba(15, 23, 42, 0.48) !important;
 }
 
-/* Foco visível por teclado em todos os controles */
+/* Foco visível por teclado em todos os controles (anel interno Liquid Glass, sem cortes por overflow) */
 html[data-theme] body #app-interface button:focus-visible,
 html[data-theme] body #app-interface a:focus-visible,
 html[data-theme] body #app-interface input:focus-visible,
@@ -1791,6 +1791,15 @@ html[data-theme] body #app-interface select:focus-visible,
 html[data-theme] body #app-interface textarea:focus-visible {
   outline: none !important;
   box-shadow: var(--focus-ring-blue) !important;
+}
+
+html[data-theme="classic-light"] body #app-interface button:focus-visible,
+html[data-theme="classic-light"] body #app-interface a:focus-visible,
+html[data-theme="classic-light"] body #app-interface input:focus-visible,
+html[data-theme="classic-light"] body #app-interface select:focus-visible,
+html[data-theme="classic-light"] body #app-interface textarea:focus-visible {
+  outline: none !important;
+  box-shadow: inset 0 0 0 1.5px rgba(37, 99, 235, 0.60), inset 0 0 10px rgba(37, 99, 235, 0.08) !important;
 }
 
 /* Respeito estrito a acessibilidade de movimento e transparência */
