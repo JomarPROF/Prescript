@@ -325,12 +325,8 @@
     uiState.active = true;
     document.body.classList.add('agenda-mode-active');
 
-    if (window.PrescriptSidebar?.setActiveItem) {
-      window.PrescriptSidebar.setActiveItem('nav-item-agenda');
-    } else {
-      document.querySelectorAll('.sidebar-nav-item').forEach(el => el.classList.remove('active'));
-      document.getElementById('nav-item-agenda')?.classList.add('active');
-    }
+    document.querySelectorAll('.sidebar-nav-item').forEach(el => el.classList.remove('active'));
+    document.getElementById('nav-item-agenda')?.classList.add('active');
 
     if (options.date) uiState.currentDate = new Date(options.date);
     if (options.view) uiState.view = options.view;

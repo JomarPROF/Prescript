@@ -2740,10 +2740,10 @@
         overlay.querySelector('#sp-btn-open-custom-meds')?.addEventListener('click', () => {
             closeSettingsPro();
             setTimeout(() => {
-                if (window.PrescriptManual && typeof window.PrescriptManual.open === 'function') {
-                    window.PrescriptManual.open({ tab: 'minhas' });
-                } else if (window.PrescriptCustomMeds && typeof window.PrescriptCustomMeds.open === 'function') {
+                if (window.PrescriptCustomMeds && typeof window.PrescriptCustomMeds.open === 'function') {
                     window.PrescriptCustomMeds.open();
+                } else {
+                    document.getElementById('nav-item-custom-meds')?.click();
                 }
             }, 60);
         });

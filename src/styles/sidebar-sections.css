@@ -1,1006 +1,341 @@
-/* ============================================================================
-   PRESCRIPT — BARRA LATERAL REFINADA (LIQUID GLASS · ESTADOS · ACESSIBILIDADE)
-   ============================================================================
-   Tokens reutilizados: --r-2 (12px), --font-ui, --border, --rail-ease
-   Constantes espelhadas em sidebar-sections.js:
-   - LARGURA_EXPANDIDA: 248px | LARGURA_RECOLHIDA: 72px | ALTURA_ITEM: 44px
-   - ZERO animação de width (recolher/expandir via transform/clip-path em JS)
-   - Exatamente 1 item ativo em vidro claro (sem preenchimento azul saturado)
-   - Hover apenas em ponteiros finos (@media (hover: hover) and (pointer: fine))
-   ============================================================================ */
-
-@keyframes sbBadgeRoll {
-  0% {
-    opacity: 0.25;
-    transform: translate3d(0, 6px, 0) scale(0.86);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
+/* A grade recolhe o conteúdo do grupo sem animar a altura por quadro. */
 @layer prescriptRail {
-  /* --------------------------------------------------------------------------
-     1. ESTRUTURA GERAL DO TRILHO (248px expandida · 72px recolhida · sem animar width)
-     -------------------------------------------------------------------------- */
-  #app-interface #prescript-nav-sidebar {
-    --sb-w-expanded: 248px;
-    --sb-w-collapsed: 72px;
-    --sb-item-h: 44px;
-    width: var(--sb-w-expanded) !important;
-    min-width: 0 !important;
-    max-width: none !important;
-    box-sizing: border-box !important;
-    padding: 0 12px !important;
-    display: flex !important;
-    flex-direction: column !important;
-    overflow: hidden !important;
-    transition: none !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed)
-    :is(#prescript-sidebar-header, .sidebar-unit-wrapper, .sidebar-search-wrapper, .sidebar-footer-profile, #sidebar-nav-list) {
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    margin-inline: 0 !important;
-    align-self: stretch !important;
-    box-sizing: border-box !important;
-  }
-
-  /* --------------------------------------------------------------------------
-     2. CABEÇALHO & LOGO COMPACTA (TILE DE VIDRO 40px)
-     -------------------------------------------------------------------------- */
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) #prescript-sidebar-header {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 8px !important;
-    height: auto !important;
-    min-height: 0 !important;
-    padding: 14px 0 12px 0 !important;
-    margin: 0 !important;
-    flex: 0 0 auto !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-brand-btn {
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 10px !important;
-    min-width: 0 !important;
-    padding: 0 !important;
-    text-decoration: none !important;
-    border-radius: var(--r-2, 12px) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-logo-tile {
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    min-height: 40px !important;
-    max-width: 40px !important;
-    max-height: 40px !important;
-    border-radius: var(--r-2, 12px) !important;
-    display: grid !important;
-    place-items: center !important;
-    padding: 0 !important;
-    flex: 0 0 40px !important;
-    background:
-      linear-gradient(180deg, rgba(124, 200, 255, 0.20) 0%, rgba(124, 200, 255, 0.05) 100%),
-      rgba(255, 255, 255, 0.07) !important;
-    border: 1px solid rgba(255, 255, 255, 0.16) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 14px rgba(2, 8, 26, 0.32) !important;
-    overflow: hidden !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-logo-tile .sidebar-logo-img {
-    width: 28px !important;
-    height: 28px !important;
-    max-width: 28px !important;
-    max-height: 28px !important;
-    object-fit: contain !important;
-    display: block !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-brand-text {
-    font: 600 15px/20px var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
-    letter-spacing: -0.015em !important;
-    color: rgba(255, 255, 255, 0.96) !important;
-    text-transform: none !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) #sidebar-collapse-btn {
-    width: 32px !important;
-    height: 32px !important;
-    min-width: 32px !important;
-    min-height: 32px !important;
-    border-radius: 10px !important;
-    padding: 0 !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    flex-shrink: 0 !important;
-    background: rgba(255, 255, 255, 0.04) !important;
-    border: 1px solid rgba(255, 255, 255, 0.10) !important;
-    color: rgba(255, 255, 255, 0.72) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-header-divider {
-    width: 100% !important;
-    height: 1px !important;
-    margin: 0 0 10px 0 !important;
-    background: rgba(255, 255, 255, 0.08) !important;
-    flex: 0 0 1px !important;
-  }
-
-  /* --------------------------------------------------------------------------
-     3. BLOCO DA UNIDADE (LEVE: 11px 60% · 13px/500 2 LINHAS · CHEVRON 16px · >=52px)
-     -------------------------------------------------------------------------- */
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-unit-wrapper {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 5px !important;
-    margin: 0 0 8px 0 !important;
-    padding: 0 !important;
-    flex: 0 0 auto !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-unit-label {
-    display: block !important;
-    font: 500 11px/14px var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
-    color: rgba(255, 255, 255, 0.60) !important;
-    text-transform: none !important;
-    letter-spacing: 0.01em !important;
-    margin: 0 !important;
-    padding: 0 2px !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) #sidebar-unit-btn {
-    width: 100% !important;
-    min-width: 100% !important;
-    min-height: 52px !important;
-    height: auto !important;
-    padding: 8px 10px 8px 12px !important;
-    gap: 10px !important;
-    border-radius: var(--r-2, 12px) !important;
-    display: flex !important;
-    align-items: center !important;
-    box-sizing: border-box !important;
-    background: rgba(255, 255, 255, 0.04) !important;
-    border: 1px solid rgba(255, 255, 255, 0.10) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-    color: rgba(255, 255, 255, 0.88) !important;
-    text-align: left !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) #sidebar-unit-btn .sidebar-unit-icon {
-    width: 18px !important;
-    height: 18px !important;
-    min-width: 18px !important;
-    min-height: 18px !important;
-    stroke-width: 1.6 !important;
-    color: rgba(255, 255, 255, 0.64) !important;
-    flex-shrink: 0 !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-unit-name,
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) #sidebar-current-unit {
-    flex: 1 1 auto !important;
-    min-width: 0 !important;
-    font: 500 13px/17px var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
-    font-weight: 500 !important;
-    color: rgba(255, 255, 255, 0.90) !important;
-    white-space: normal !important;
-    display: -webkit-box !important;
-    -webkit-line-clamp: 2 !important;
-    -webkit-box-orient: vertical !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    text-align: left !important;
-    text-transform: none !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) #sidebar-unit-btn .sidebar-chevron-icon {
-    width: 16px !important;
-    height: 16px !important;
-    min-width: 16px !important;
-    min-height: 16px !important;
-    stroke-width: 1.6 !important;
-    color: rgba(255, 255, 255, 0.56) !important;
-    flex-shrink: 0 !important;
-  }
-
-  /* --------------------------------------------------------------------------
-     4. BUSCA (MESMA LARGURA DOS ITENS)
-     -------------------------------------------------------------------------- */
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-search-wrapper {
-    margin: 0 0 8px 0 !important;
-    padding: 0 !important;
-    flex: 0 0 auto !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-search-box {
-    width: 100% !important;
-    height: 40px !important;
-    min-height: 40px !important;
-    padding: 0 10px 0 12px !important;
-    gap: 10px !important;
-    border-radius: var(--r-2, 12px) !important;
-    display: flex !important;
-    align-items: center !important;
-    box-sizing: border-box !important;
-    background: rgba(255, 255, 255, 0.04) !important;
-    border: 1px solid rgba(255, 255, 255, 0.10) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
-    color: rgba(255, 255, 255, 0.64) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-search-box svg {
-    width: 18px !important;
-    height: 18px !important;
-    min-width: 18px !important;
-    stroke-width: 1.6 !important;
-    color: rgba(255, 255, 255, 0.60) !important;
-    flex-shrink: 0 !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-search-placeholder {
-    flex: 1 1 auto !important;
-    min-width: 0 !important;
-    font: 400 13.5px/18px var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
-    color: rgba(255, 255, 255, 0.52) !important;
-    text-align: left !important;
-  }
-
-  /* --------------------------------------------------------------------------
-     5. LISTA ROLÁVEL (SCROLLBAR FINA 8px AO ROLAR + MÁSCARA DE FADE 16px)
-     -------------------------------------------------------------------------- */
-  #app-interface #prescript-nav-sidebar #sidebar-nav-list {
-    position: relative !important;
-    flex: 1 1 auto !important;
-    min-height: 0 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 0 !important;
-    margin: 0 !important;
-    padding: 2px 0 6px 0 !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    overscroll-behavior: contain !important;
-    scrollbar-width: thin !important;
-    scrollbar-color: transparent transparent !important;
-  }
-
-  #app-interface #prescript-nav-sidebar #sidebar-nav-list.is-scrolling,
-  #app-interface #prescript-nav-sidebar #sidebar-nav-list:hover {
-    scrollbar-color: rgba(186, 224, 255, 0.26) transparent !important;
-  }
-
-  #app-interface #prescript-nav-sidebar #sidebar-nav-list::-webkit-scrollbar {
-    width: 8px !important;
-  }
-
-  #app-interface #prescript-nav-sidebar #sidebar-nav-list::-webkit-scrollbar-track {
-    background: transparent !important;
-  }
-
-  #app-interface #prescript-nav-sidebar #sidebar-nav-list::-webkit-scrollbar-thumb {
-    background: transparent !important;
-    border: 2px solid transparent !important;
-    border-radius: 999px !important;
-    background-clip: content-box !important;
-  }
-
-  #app-interface #prescript-nav-sidebar #sidebar-nav-list.is-scrolling::-webkit-scrollbar-thumb,
-  #app-interface #prescript-nav-sidebar #sidebar-nav-list:hover::-webkit-scrollbar-thumb {
-    background: rgba(186, 224, 255, 0.26) !important;
-    background-clip: content-box !important;
-  }
-
-  /* Máscara de fade de 16px quando há conteúdo acima/abaixo */
-  #app-interface #prescript-nav-sidebar #sidebar-nav-list.has-scroll-bottom:not(.has-scroll-top) {
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 16px), transparent 100%) !important;
-    mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 16px), transparent 100%) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar #sidebar-nav-list.has-scroll-top:not(.has-scroll-bottom) {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 16px, #000 100%) !important;
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 16px, #000 100%) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar #sidebar-nav-list.has-scroll-top.has-scroll-bottom {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 16px, #000 calc(100% - 16px), transparent 100%) !important;
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 16px, #000 calc(100% - 16px), transparent 100%) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar #sidebar-nav-list .sidebar-nav-spacer {
-    flex: 1 0 8px !important;
-    min-height: 8px !important;
-  }
-
-  /* Grupos semânticos (Principal · Recursos · Sistema) */
-  #app-interface #prescript-nav-sidebar .sidebar-nav-group {
-    display: flex !important;
-    flex-direction: column !important;
-    width: 100% !important;
-    flex-shrink: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-nav-group-list {
-    list-style: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 2px !important;
-    width: 100% !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-nav-group-list > li {
-    list-style: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    width: 100% !important;
-    display: block !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-nav-group-list > li[hidden] {
-    display: none !important;
-  }
-
-  /* Rótulos de grupo: 11px/500 a 60%, SEM caixa-alta */
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-nav-section-title {
-    display: block !important;
-    font: 500 11px/16px var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
-    color: rgba(255, 255, 255, 0.60) !important;
-    text-transform: none !important;
-    letter-spacing: 0.01em !important;
-    padding: 4px 12px 4px 12px !important;
-    margin: 0 !important;
-    border-top: 0 !important;
-    user-select: none !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-nav-section-title.ps-section {
-    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
-    margin-top: 8px !important;
-    padding-top: 10px !important;
-  }
-
-  /* --------------------------------------------------------------------------
-     6. ITENS DE NAVEGAÇÃO (44px · raio --r-2 · 14px/500 · ícone 20px em x fixo)
-     -------------------------------------------------------------------------- */
-  #app-interface #prescript-nav-sidebar .sidebar-nav-item {
-    position: relative !important;
-    z-index: 2 !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: flex-start !important;
-    width: 100% !important;
-    height: var(--sb-item-h, 44px) !important;
-    min-height: var(--sb-item-h, 44px) !important;
-    max-height: var(--sb-item-h, 44px) !important;
-    padding: 0 10px 0 12px !important;
-    margin: 0 !important;
-    gap: 11px !important;
-    box-sizing: border-box !important;
-    border-radius: var(--r-2, 12px) !important;
-    border: 1px solid transparent !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    font: 500 14px/20px var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
-    text-transform: none !important;
-    letter-spacing: -0.005em !important;
-    color: rgba(255, 255, 255, 0.66) !important;
-    white-space: nowrap !important;
-    cursor: pointer !important;
-    transform: none !important;
-    transition: color 140ms ease !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-nav-item::after {
-    display: none !important;
-    content: none !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-nav-item::before {
-    content: "" !important;
-    display: block !important;
-    position: absolute !important;
-    inset: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    border-radius: inherit !important;
-    background: rgba(255, 255, 255, 0.06) !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
-    box-shadow: none !important;
-    transition: opacity 140ms ease-out !important;
-  }
-
-  /* Ícones 20px, stroke 1.6, x fixo (ZERO deslocamento ou escala no hover) */
-  #app-interface #prescript-nav-sidebar .sidebar-nav-item .sidebar-nav-icon {
-    width: 20px !important;
-    height: 20px !important;
-    min-width: 20px !important;
-    min-height: 20px !important;
-    stroke-width: 1.6 !important;
-    flex: 0 0 20px !important;
-    color: currentColor !important;
-    transform: none !important;
-    filter: none !important;
-    transition: color 140ms ease !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-nav-item .sidebar-nav-text {
-    flex: 1 1 auto !important;
-    min-width: 0 !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    white-space: nowrap !important;
-    text-align: left !important;
-    font: 500 14px/20px var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
-    text-transform: none !important;
-    color: inherit !important;
-  }
-
-  /* Hover EXCLUSIVO para dispositivos com ponteiro fino (nunca gruda em toque/clique) */
-  @media (hover: hover) and (pointer: fine) {
-    #app-interface #prescript-nav-sidebar .sidebar-nav-item:not(.active, [aria-current="page"]):hover {
-      color: rgba(255, 255, 255, 0.90) !important;
+  #prescript-nav-sidebar #sidebar-nav-list {
+    --ps-tree-x:23px;
+    min-height:0!important; position:relative!important;
+    overflow:auto!important; overflow-x:hidden!important;
+    scrollbar-width:none!important; overscroll-behavior:contain;
+    gap:var(--ps-gap,3px)!important;
+    & > * {flex-shrink:0!important}
+    & .sidebar-nav-spacer {flex:1 0 6px!important;height:auto!important}
+    & .ps-section {
+      border-top:1px solid var(--border,#ffffff16)!important;
+      margin-top:var(--ps-gap,7px)!important;padding-top:var(--ps-section,12px)!important;
     }
-
-    #app-interface #prescript-nav-sidebar .sidebar-nav-item:not(.active, [aria-current="page"]):hover::before {
-      opacity: 1 !important;
+    & .sidebar-nav-item {
+      height:var(--ps-row,44px)!important;min-height:var(--ps-row,44px)!important;
+      flex-shrink:0!important;width:100%!important;
     }
-
-    #app-interface #prescript-nav-sidebar .sidebar-nav-item:hover .sidebar-nav-icon {
-      transform: none !important;
+    & #ps-tools {
+      width:100%;min-height:0;display:grid!important;grid-template-rows:0fr;
+      transition:none!important; padding:0; border:0;
+      &[hidden], &[popover]:not(:popover-open) {display:none!important}
+      &.ps-open, &.ps-leaving {grid-template-rows:1fr}
+      &:not([popover]) {
+        padding:1px 0 3px 0!important;
+      }
+      &:not([popover]) .ps-tools-body {
+        display:flex;flex-direction:column;min-height:0;overflow:hidden;
+        position:relative;gap:2px!important;
+        padding:2px 0 3px 0!important;
+        background:transparent!important;
+        border:0!important;
+        box-shadow:none!important;
+      }
+      /* Linha guia vertical alinhada ao centro óptico do ícone de Ferramentas */
+      &:not([popover]) .ps-tools-body::before {
+        content:''!important;display:block!important;
+        position:absolute!important;
+        left:var(--ps-tree-x,23px)!important;
+        top:2px!important;bottom:11px!important;
+        width:1.5px!important;border-radius:999px!important;
+        pointer-events:none!important;z-index:1!important;
+        background:linear-gradient(
+          180deg,
+          rgba(124,200,255,.46) 0%,
+          rgba(148,163,184,.24) 24%,
+          rgba(148,163,184,.16) 80%,
+          rgba(148,163,184,.03) 100%
+        )!important;
+        transition:background 180ms ease,opacity 180ms ease!important;
+      }
+      &:not([popover]) .ps-tools-body:hover::before {
+        background:linear-gradient(
+          180deg,
+          rgba(124,200,255,.56) 0%,
+          rgba(148,163,184,.30) 26%,
+          rgba(148,163,184,.20) 80%,
+          rgba(148,163,184,.05) 100%
+        )!important;
+      }
+      &:not([popover]) .sidebar-nav-item {
+        position:relative!important;
+        padding:0 8px 0 calc(var(--ps-tree-x,23px) + 16px)!important;
+        height:33px!important;min-height:33px!important;
+        border-radius:9px!important;
+        gap:9px!important;
+        font-size:12.5px!important;
+        font-weight:500!important;
+        color:rgba(203,213,225,.80)!important;
+        background:transparent!important;
+        border:1px solid transparent!important;
+        box-shadow:none!important;
+        transition:color 140ms ease,transform 150ms var(--rail-ease)!important;
+      }
+      /* Superfície de hover restrita à direita da linha guia (sem atravessar o trilho) */
+      &:not([popover]) .sidebar-nav-item::before {
+        content:''!important;display:block!important;
+        position:absolute!important;
+        left:calc(var(--ps-tree-x,23px) + 8px)!important;
+        right:0!important;top:1px!important;bottom:1px!important;
+        width:auto!important;height:auto!important;
+        border-radius:8px!important;
+        background:rgba(124,200,255,.075)!important;
+        border:1px solid rgba(124,200,255,.13)!important;
+        box-shadow:none!important;
+        opacity:0!important;
+        pointer-events:none!important;
+        transition:opacity 150ms ease-out!important;
+      }
+      &:not([popover]) .sidebar-nav-item:is(:hover,:focus-visible)::before {
+        opacity:1!important;
+      }
+      &:not([popover]) .sidebar-nav-item:is(.active,.is-active)::before {
+        opacity:0!important;
+      }
+      /* Segmento luminoso diretamente sobre a linha guia no hover e no item ativo */
+      &:not([popover]) .sidebar-nav-item::after {
+        content:''!important;display:block!important;
+        position:absolute!important;
+        left:calc(var(--ps-tree-x,23px) - 1.5px)!important;
+        top:50%!important;
+        width:2.5px!important;height:15px!important;
+        border-radius:999px!important;
+        background:#7cc8ff!important;
+        box-shadow:0 0 8px rgba(124,200,255,.65)!important;
+        opacity:0!important;
+        transform:translateY(-50%) scaleY(.35)!important;
+        pointer-events:none!important;
+        transition:opacity 150ms ease,transform 180ms var(--rail-ease),background-color 150ms ease!important;
+      }
+      &:not([popover]) .sidebar-nav-item:is(:hover,:focus-visible)::after {
+        opacity:.92!important;
+        transform:translateY(-50%) scaleY(1)!important;
+      }
+      &:not([popover]) .sidebar-nav-item:is(.active,.is-active)::after {
+        opacity:1!important;
+        height:18px!important;
+        background:#38bdf8!important;
+        box-shadow:0 0 10px rgba(56,189,248,.85)!important;
+        transform:translateY(-50%) scaleY(1)!important;
+      }
+      &:not([popover]) .sidebar-nav-item .sidebar-nav-icon {
+        width:15px!important;height:15px!important;
+        min-width:15px!important;min-height:15px!important;
+        color:rgba(148,163,184,.72)!important;
+        flex-shrink:0!important;
+        transition:color 140ms ease,transform 150ms var(--rail-ease)!important;
+      }
+      &:not([popover]) .sidebar-nav-item .sidebar-nav-text {
+        font-size:inherit!important;
+        font-weight:500!important;
+        letter-spacing:-0.005em!important;
+        color:inherit!important;
+      }
+      &:not([popover]) .sidebar-nav-item:hover {
+        color:#f8fafc!important;
+      }
+      &:not([popover]) .sidebar-nav-item:hover .sidebar-nav-icon {
+        color:#7cc8ff!important;
+      }
+      &:not([popover]) .sidebar-nav-item:is(.active,.is-active) {
+        background:transparent!important;
+        border-color:transparent!important;
+        color:#ffffff!important;
+      }
+      &:not([popover]) .sidebar-nav-item:is(.active,.is-active) .sidebar-nav-icon {
+        color:#38bdf8!important;
+      }
+      & kbd.sidebar-nav-badge {
+        margin-left:auto!important;
+        padding:0 5px!important;
+        height:18px!important;min-height:18px!important;
+        display:inline-flex!important;align-items:center!important;justify-content:center!important;
+        border-radius:5px!important;
+        background:rgba(255,255,255,.04)!important;
+        border:1px solid rgba(255,255,255,.10)!important;
+        box-shadow:none!important;
+        font-size:10px!important;line-height:1!important;font-weight:500!important;
+        letter-spacing:.02em!important;
+        color:rgba(148,163,184,.76)!important;
+        transition:border-color 140ms ease,color 140ms ease,background-color 140ms ease!important;
+      }
+      &:not([popover]) .sidebar-nav-item:hover kbd.sidebar-nav-badge {
+        background:rgba(124,200,255,.09)!important;
+        border-color:rgba(124,200,255,.24)!important;
+        color:#dbeafe!important;
+      }
     }
-
-    #app-interface #prescript-nav-sidebar #sidebar-unit-btn:hover,
-    #app-interface #prescript-nav-sidebar .sidebar-search-box:hover,
-    #app-interface #prescript-nav-sidebar #sidebar-collapse-btn:hover {
-      background: rgba(255, 255, 255, 0.08) !important;
-      border-color: rgba(255, 255, 255, 0.16) !important;
-      color: rgba(255, 255, 255, 0.94) !important;
+    & #ps-tools:popover-open {
+      position:fixed!important;inset:auto;margin:0!important;
+      width:min(238px,calc(100vw - 108px))!important;
+      max-height:calc(100dvh - 16px);overflow:auto;
+      padding:6px!important;box-sizing:border-box;
+      background:linear-gradient(155deg,#ffffff0c,transparent 72%),rgba(10,18,36,.96)!important;
+      color:#edf5ff!important;backdrop-filter:blur(16px);
+      border:1px solid rgba(186,224,255,.16)!important;border-radius:14px!important;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 16px 38px rgba(2,7,23,.58)!important;
+      & .ps-tools-body {display:flex;flex-direction:column;gap:2px;overflow:auto;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+      & .sidebar-nav-item {
+        display:flex!important;gap:9px!important;justify-content:flex-start!important;
+        height:36px!important;min-height:36px!important;min-width:0!important;
+        width:100%!important;max-width:none!important; padding:0 10px!important;
+        border-radius:8px!important;border:1px solid transparent!important;
+        margin:0!important;background:transparent!important;color:#cbd5e1!important;
+        font-size:12.5px!important;font-weight:500!important;
+      }
+      & .sidebar-nav-item .sidebar-nav-icon {
+        width:15px!important;height:15px!important;color:rgba(148,163,184,.78)!important;flex-shrink:0!important;
+      }
+      & .sidebar-nav-item:hover {
+        background:rgba(124,200,255,.10)!important;border-color:rgba(124,200,255,.16)!important;color:#ffffff!important;
+      }
+      & .sidebar-nav-item:hover .sidebar-nav-icon {color:#7cc8ff!important}
+      & :is(.sidebar-nav-text,kbd) {
+        display:inline-flex!important;visibility:visible!important;opacity:1!important;
+        width:auto!important;max-width:none!important;color:inherit!important;
+        position:static!important;white-space:nowrap!important;
+      }
+      & kbd {margin-left:auto!important;padding:1px 5px!important;height:18px!important;align-items:center!important;border:1px solid rgba(255,255,255,.12)!important;
+        border-radius:5px!important;background:rgba(255,255,255,.05)!important;font:500 10px/1 var(--font-ui,system-ui)!important;color:rgba(148,163,184,.82)!important}
+      & .sidebar-nav-item:is(.active,.is-active) {background:rgba(56,189,248,.16)!important;border-color:rgba(124,200,255,.28)!important;color:white!important}
+      & .sidebar-nav-item:is(.active,.is-active) .sidebar-nav-icon {color:#38bdf8!important}
     }
   }
+  /* Quando um subitem dentro de Ferramentas está ativo e aberto, a pílula deslizante alinha-se à direita da linha guia */
+  #app-interface #prescript-nav-sidebar:not(.is-collapsed,.collapsed) #sidebar-nav-list:has(#ps-tools.ps-open .sidebar-nav-item:is(.active,.is-active)) #sidebar-active-indicator {
+    left:calc(var(--ps-tree-x,23px) + 9px)!important;
+    width:calc(100% - var(--ps-tree-x,23px) - 9px)!important;
+    border-radius:9px!important;
+  }
+  #app-interface #prescript-nav-sidebar:not(.is-collapsed,.collapsed) #sidebar-nav-list:has(#ps-tools.ps-open .sidebar-nav-item:is(.active,.is-active)) #sidebar-active-indicator::before {
+    opacity:0!important;
+  }
+  /* Cabeçalho de Ferramentas limpo (sem caixa pesada): sinalização por cor de ícone + chevron */
+  #prescript-nav-sidebar:not(.is-collapsed,.collapsed) #ps-tools-toggle[aria-expanded=true] {
+    background:transparent!important;
+    border-color:transparent!important;
+    color:#f1f5f9!important;
+  }
+  #prescript-nav-sidebar:not(.is-collapsed,.collapsed) #ps-tools-toggle[aria-expanded=true] .sidebar-nav-icon {
+    color:#7cc8ff!important;
+  }
+  #ps-tools-toggle .ps-expand {
+    margin-left:auto;width:13px;height:13px;opacity:.56;flex:none;
+    transition:transform 210ms var(--rail-ease),opacity 150ms ease,color 150ms ease!important;
+  }
+  #ps-tools-toggle:hover .ps-expand {opacity:.9}
+  #ps-tools-toggle[aria-expanded=true] .ps-expand {transform:rotate(180deg);opacity:.9;color:#7cc8ff}
 
-  /* Foco acessível visível (anel 2px #7cc8ff), nunca ao clicar com mouse */
-  #app-interface #prescript-nav-sidebar :is(button, a, [role="button"]):focus:not(:focus-visible) {
-    outline: none !important;
-    box-shadow: none !important;
+  /* Tema Claro (Classic Light) — Linha guia vertical e estados com contraste WCAG AA */
+  html[data-theme="classic-light"] #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .ps-tools-body::before {
+    background:linear-gradient(
+      180deg,
+      rgba(37,99,235,.44) 0%,
+      rgba(100,116,139,.26) 24%,
+      rgba(100,116,139,.18) 80%,
+      rgba(100,116,139,.04) 100%
+    )!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item {
+    color:#334155!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item::before {
+    background:rgba(37,99,235,.07)!important;
+    border-color:rgba(37,99,235,.15)!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item::after {
+    background:#3b82f6!important;
+    box-shadow:0 0 6px rgba(37,99,235,.35)!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item:is(.active,.is-active)::after {
+    background:#2563eb!important;
+    box-shadow:0 0 8px rgba(37,99,235,.45)!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item .sidebar-nav-icon {
+    color:#64748b!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item:hover {
+    color:#0f172a!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item:hover .sidebar-nav-icon {
+    color:#2563eb!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item:is(.active,.is-active) {
+    color:#1e3a8a!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item:is(.active,.is-active) .sidebar-nav-icon {
+    color:#2563eb!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar #sidebar-nav-list #ps-tools kbd.sidebar-nav-badge {
+    background:rgba(15,23,42,.05)!important;
+    border-color:rgba(15,23,42,.12)!important;
+    color:#475569!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item:hover kbd.sidebar-nav-badge {
+    background:rgba(37,99,235,.08)!important;
+    border-color:rgba(37,99,235,.22)!important;
+    color:#1e3a8a!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar:not(.is-collapsed,.collapsed) #ps-tools-toggle[aria-expanded=true] {
+    color:#0f172a!important;
+  }
+  html[data-theme="classic-light"] #prescript-nav-sidebar:not(.is-collapsed,.collapsed) #ps-tools-toggle[aria-expanded=true] .sidebar-nav-icon,
+  html[data-theme="classic-light"] #prescript-nav-sidebar:not(.is-collapsed,.collapsed) #ps-tools-toggle[aria-expanded=true] .ps-expand {
+    color:#2563eb!important;
   }
 
-  #app-interface #prescript-nav-sidebar :is(button, a, [role="button"]):focus-visible {
-    outline: 2px solid #7cc8ff !important;
-    outline-offset: -2px !important;
+  /* Indicador sutil (ponto ciano 5px) quando um subitem de Ferramentas está ativo e o acordeão está recolhido */
+  #ps-tools-toggle .ps-tools-active-dot {
+    display:none!important;
+    width:5px!important;height:5px!important;border-radius:999px!important;
+    background:#38BDF8!important;box-shadow:0 0 7px rgba(56,189,248,.65)!important;
+    flex:0 0 5px!important;margin-left:2px!important;pointer-events:none!important;
+  }
+  #prescript-nav-sidebar:not(.is-collapsed,.collapsed) #ps-tools-toggle.has-active-child .ps-tools-active-dot {
+    display:inline-block!important;
+  }
+  #ps-tools-toggle.has-active-child .sidebar-nav-icon {
+    color:#38BDF8!important;
   }
 
-  #app-interface #prescript-nav-sidebar .sidebar-nav-item:not(.active, [aria-current="page"]):focus-visible {
-    color: rgba(255, 255, 255, 0.92) !important;
+  /* Pista visual minimalista de submenu (micro-chevron 7px) alinhada ao eixo central direito quando retraído */
+  #ps-tools-toggle .ps-tools-subcue {
+    display:none!important;
+    position:absolute!important;right:1px!important;top:50%!important;bottom:auto!important;
+    width:7px!important;height:7px!important;
+    transform:translateY(-50%)!important;
+    color:rgba(255,255,255,.45)!important;pointer-events:none!important;
+    transition:color 150ms ease,transform 150ms var(--rail-ease)!important;
   }
-
-  #app-interface #prescript-nav-sidebar .sidebar-nav-item:not(.active, [aria-current="page"]):focus-visible::before {
-    opacity: 1 !important;
-  }
-
-  /* Estado ATIVO (exatamente 1 por vez, vidro claro sem preenchimento azul saturado) */
-  #app-interface #prescript-nav-sidebar .sidebar-nav-item:is(.active, [aria-current="page"]) {
-    color: #ffffff !important;
-    background: transparent !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-nav-item:is(.active, [aria-current="page"])::before {
-    opacity: 0 !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-nav-item:is(.active, [aria-current="page"]) .sidebar-nav-text {
-    color: #ffffff !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-nav-item:is(.active, [aria-current="page"]) .sidebar-nav-icon {
-    color: #7cc8ff !important;
-  }
-
-  /* Pílula ativa deslizante (UM elemento, vidro claro + barra 3px #7cc8ff) */
-  #app-interface #prescript-nav-sidebar #sidebar-active-indicator {
-    display: block !important;
-    position: absolute !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-    z-index: 1 !important;
-    pointer-events: none !important;
-    border-radius: var(--r-2, 12px) !important;
-    background:
-      linear-gradient(180deg, rgba(124, 200, 255, 0.22) 0%, rgba(124, 200, 255, 0.05) 100%),
-      rgba(255, 255, 255, 0.07) !important;
-    border: 1px solid rgba(255, 255, 255, 0.16) !important;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.20),
-      inset 0 0 14px rgba(124, 200, 255, 0.08) !important;
-    opacity: 0 !important;
-    transition: opacity 120ms ease-out !important;
-  }
-
-  #app-interface #prescript-nav-sidebar #sidebar-active-indicator.is-ready {
-    opacity: 1 !important;
-  }
-
-  #app-interface #prescript-nav-sidebar #sidebar-active-indicator::before {
-    content: "" !important;
-    position: absolute !important;
-    left: 0 !important;
-    top: 50% !important;
-    transform: translateY(-50%) !important;
-    width: 3px !important;
-    height: 22px !important;
-    border-radius: 999px !important;
-    background: #7cc8ff !important;
-    box-shadow: 0 0 8px rgba(124, 200, 255, 0.45) !important;
-  }
-
-  /* --------------------------------------------------------------------------
-     7. SELOS NUMÉRICOS (20px ciano #7cc8ff, texto #0a1f4a) & ATALHOS (11px)
-     -------------------------------------------------------------------------- */
-  #app-interface #prescript-nav-sidebar .sidebar-counter-pill[data-badge],
-  #app-interface #prescript-nav-sidebar [data-badge] {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    height: 20px !important;
-    min-height: 20px !important;
-    min-width: 20px !important;
-    padding: 0 6px !important;
-    border-radius: 999px !important;
-    background: #7cc8ff !important;
-    color: #0a1f4a !important;
-    border: 0 !important;
-    box-shadow: none !important;
-    font: 600 11px/20px var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
-    font-variant-numeric: tabular-nums !important;
-    flex-shrink: 0 !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-counter-pill.hidden,
-  #app-interface #prescript-nav-sidebar [data-badge].hidden {
-    display: none !important;
-  }
-
-  #app-interface #prescript-nav-sidebar [data-badge].is-rolling {
-    animation: sbBadgeRoll 200ms cubic-bezier(0.22, 1.12, 0.36, 1) both !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) kbd.sidebar-nav-kbd,
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) kbd.sidebar-search-kbd {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    height: 20px !important;
-    min-height: 20px !important;
-    padding: 0 6px !important;
-    border-radius: 6px !important;
-    background: rgba(255, 255, 255, 0.05) !important;
-    border: 1px solid rgba(255, 255, 255, 0.11) !important;
-    box-shadow: none !important;
-    font: 500 11px/1 var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
-    font-variant-numeric: tabular-nums !important;
-    color: rgba(255, 255, 255, 0.56) !important;
-    flex-shrink: 0 !important;
-    text-transform: none !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) kbd.sidebar-nav-kbd[hidden] {
-    display: none !important;
-  }
-
-  /* --------------------------------------------------------------------------
-     8. RODAPÉ DO USUÁRIO (Title Case 13px/600 · CRM 11px 60% · Avatar 36px · Menu 40x40)
-     -------------------------------------------------------------------------- */
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-footer-profile {
-    padding: 8px 0 12px 0 !important;
-    margin: 0 !important;
-    flex: 0 0 auto !important;
-    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-profile-card {
-    width: 100% !important;
-    padding: 6px 4px 6px 8px !important;
-    gap: 10px !important;
-    border-radius: var(--r-2, 12px) !important;
-    display: flex !important;
-    align-items: center !important;
-    box-sizing: border-box !important;
-    background: rgba(255, 255, 255, 0.04) !important;
-    border: 1px solid rgba(255, 255, 255, 0.10) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-profile-avatar {
-    position: relative !important;
-    width: 36px !important;
-    height: 36px !important;
-    min-width: 36px !important;
-    min-height: 36px !important;
-    max-width: 36px !important;
-    max-height: 36px !important;
-    border-radius: 10px !important;
-    display: grid !important;
-    place-items: center !important;
-    flex: 0 0 36px !important;
-    overflow: hidden !important;
-    font: 600 12px/1 var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
-    color: #ffffff !important;
-    transform: none !important;
-  }
-
-  /* Remove definitivamente o ponto azul decorativo sem significado no avatar */
-  #app-interface #prescript-nav-sidebar .sidebar-profile-avatar::before,
-  #app-interface #prescript-nav-sidebar .sidebar-profile-avatar::after {
-    content: none !important;
-    display: none !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-profile-info {
-    min-width: 0 !important;
-    flex: 1 1 auto !important;
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 2px !important;
-    text-align: left !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-profile-name {
-    font: 600 13px/17px var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
-    color: rgba(255, 255, 255, 0.94) !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    text-transform: none !important;
-  }
-
-  #app-interface #prescript-nav-sidebar .sidebar-profile-crm {
-    font: 500 11px/14px var(--font-ui, 'Inter', -apple-system, sans-serif) !important;
-    font-variant-numeric: tabular-nums !important;
-    color: rgba(255, 255, 255, 0.60) !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    text-transform: none !important;
-  }
-
-  /* Menu "..." de 40x40 */
-  #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) #sidebar-profile-more-btn {
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    min-height: 40px !important;
-    max-width: 40px !important;
-    max-height: 40px !important;
-    flex: 0 0 40px !important;
-    padding: 0 !important;
-    border-radius: 10px !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    background: transparent !important;
-    border: 1px solid transparent !important;
-    color: rgba(255, 255, 255, 0.66) !important;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) #sidebar-profile-more-btn:hover {
-      background: rgba(255, 255, 255, 0.08) !important;
-      border-color: rgba(255, 255, 255, 0.14) !important;
-      color: #ffffff !important;
+  @media(max-height:860px) {
+    #ps-tools-toggle .ps-tools-subcue {
+      right:1px!important;
+      width:6px!important;height:6px!important;
     }
   }
-
-  /* --------------------------------------------------------------------------
-     9. MODO RECOLHIDO (72px · ícones centralizados 44x44 · divisores · pontos 8px)
-     -------------------------------------------------------------------------- */
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) {
-    width: var(--sb-w-collapsed, 72px) !important;
-    padding: 0 12px !important;
-    align-items: center !important;
+  #prescript-nav-sidebar:is(.is-collapsed,.collapsed) #ps-tools-toggle .ps-tools-subcue {
+    display:block!important;
   }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed)
-    :is(.sidebar-brand-text, .sidebar-unit-label, .sidebar-unit-name, .sidebar-chevron-icon,
-        .sidebar-search-placeholder, .sidebar-search-kbd, .sidebar-profile-info,
-        .sidebar-profile-more-btn, .sidebar-nav-kbd, .sidebar-nav-badge, .sidebar-nav-text) {
-    display: none !important;
-    pointer-events: none !important;
+  #prescript-nav-sidebar:is(.is-collapsed,.collapsed) #ps-tools-toggle:is(:hover,.has-active-child,.ps-current,[aria-expanded="true"]) .ps-tools-subcue {
+    color:#38BDF8!important;
+    transform:translate(1px,-50%)!important;
   }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed)
-    :is(#prescript-sidebar-header, .sidebar-unit-wrapper, .sidebar-search-wrapper, .sidebar-footer-profile, #sidebar-nav-list) {
-    width: 48px !important;
-    min-width: 48px !important;
-    max-width: 48px !important;
-    padding-inline: 0 !important;
-    margin-inline: 0 !important;
-    align-self: center !important;
-    align-items: center !important;
+  html[data-theme="classic-light"] #prescript-nav-sidebar:is(.is-collapsed,.collapsed) #ps-tools-toggle .ps-tools-subcue {
+    color:rgba(226,238,255,.65)!important;
   }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #prescript-sidebar-header {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 8px !important;
-    padding: 12px 0 10px 0 !important;
+  html[data-theme="classic-light"] #prescript-nav-sidebar:is(.is-collapsed,.collapsed) #ps-tools-toggle:is(:hover,.has-active-child,.ps-current,[aria-expanded="true"]) .ps-tools-subcue {
+    color:#7CC8FF!important;
   }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-logo-tile {
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    min-height: 40px !important;
-    border-radius: 12px !important;
+  #prescript-nav-sidebar #nav-item-guide[data-attached=true] .sidebar-nav-icon {color:var(--success,#4cc38a)!important}
+  @media(max-height:1060px) {
+    #sidebar-nav-list {--ps-row:36px;--ps-gap:2px;--ps-section:6px}
   }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-collapse-btn {
-    width: 34px !important;
-    height: 28px !important;
-    min-width: 34px !important;
-    min-height: 28px !important;
-    border-radius: 9px !important;
-    display: grid !important;
-    place-items: center !important;
-    background: rgba(255, 255, 255, 0.04) !important;
-    border: 1px solid rgba(255, 255, 255, 0.10) !important;
-    color: rgba(255, 255, 255, 0.76) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-collapse-btn .collapse-icon-collapse {
-    transform: rotate(180deg) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-header-divider {
-    width: 24px !important;
-    margin: 0 auto 8px auto !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-unit-wrapper {
-    height: 44px !important;
-    flex: 0 0 44px !important;
-    margin: 0 0 6px 0 !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-search-wrapper {
-    height: 44px !important;
-    flex: 0 0 44px !important;
-    margin: 0 0 6px 0 !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-unit-btn,
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-search-box,
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-nav-item,
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-profile-card {
-    display: grid !important;
-    place-items: center !important;
-    width: 44px !important;
-    min-width: 44px !important;
-    max-width: 44px !important;
-    height: 44px !important;
-    min-height: 44px !important;
-    max-height: 44px !important;
-    flex: 0 0 44px !important;
-    padding: 0 !important;
-    margin: 0 auto !important;
-    gap: 0 !important;
-    border-radius: var(--r-2, 12px) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-unit-btn,
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-search-box {
-    background: rgba(255, 255, 255, 0.04) !important;
-    border: 1px solid rgba(255, 255, 255, 0.10) !important;
-    color: rgba(255, 255, 255, 0.78) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-nav-group {
-    align-items: center !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-nav-group-list {
-    align-items: center !important;
-    gap: 4px !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-nav-group-list > li {
-    display: flex !important;
-    justify-content: center !important;
-  }
-
-  /* Divisores no lugar dos rótulos de grupo no modo recolhido */
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-nav-section-title {
-    display: block !important;
-    width: 24px !important;
-    height: 1px !important;
-    min-height: 1px !important;
-    padding: 0 !important;
-    margin: 8px auto !important;
-    border: 0 !important;
-    border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
-    font-size: 0 !important;
-    line-height: 0 !important;
-    color: transparent !important;
-    overflow: hidden !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) .sidebar-nav-group[data-group="principal"] .sidebar-nav-section-title {
-    margin: 2px auto 6px auto !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-active-indicator {
-    width: 44px !important;
-    border-radius: var(--r-2, 12px) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-active-indicator::before {
-    left: 3px !important;
-    width: 3px !important;
-    height: 20px !important;
-  }
-
-  /* Selos viram pontos cianos de 8px no modo recolhido (mantendo número no DOM para acessibilidade/auditoria) */
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) [data-badge]:not(.hidden) {
-    position: absolute !important;
-    top: 7px !important;
-    right: 7px !important;
-    width: 8px !important;
-    height: 8px !important;
-    min-width: 8px !important;
-    min-height: 8px !important;
-    max-width: 8px !important;
-    max-height: 8px !important;
-    padding: 0 !important;
-    border-radius: 999px !important;
-    background: #7cc8ff !important;
-    border: 1.5px solid rgba(10, 19, 38, 0.92) !important;
-    box-shadow: 0 0 8px rgba(124, 200, 255, 0.65) !important;
-    font-size: 0 !important;
-    line-height: 0 !important;
-    color: transparent !important;
-    overflow: hidden !important;
-    display: block !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-footer-profile {
-    padding: 8px 0 12px 0 !important;
-    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
-  }
-
-  #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) #sidebar-profile-card {
-    background: transparent !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
-  }
-
-  /* --------------------------------------------------------------------------
-     10. CLASSIC LIGHT (CONTRASTE WCAG AA)
-     -------------------------------------------------------------------------- */
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-brand-text,
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-profile-name,
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-unit-name,
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar #sidebar-current-unit {
-    color: #0f172a !important;
-  }
-
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-unit-label,
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-nav-section-title,
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-profile-crm,
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-search-placeholder {
-    color: rgba(15, 23, 42, 0.62) !important;
-  }
-
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-header-divider,
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-nav-section-title.ps-section,
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-footer-profile {
-    border-color: rgba(15, 23, 42, 0.10) !important;
-    background-color: transparent !important;
-  }
-
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-header-divider {
-    background: rgba(15, 23, 42, 0.10) !important;
-  }
-
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar #sidebar-unit-btn,
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-search-box,
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar #sidebar-collapse-btn,
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-profile-card {
-    background: rgba(255, 255, 255, 0.72) !important;
-    border-color: rgba(15, 23, 42, 0.12) !important;
-    color: #0f172a !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90) !important;
-  }
-
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-nav-item {
-    color: rgba(15, 23, 42, 0.70) !important;
-  }
-
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-nav-item::before {
-    background: rgba(37, 99, 235, 0.07) !important;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-nav-item:not(.active, [aria-current="page"]):hover {
-      color: #0f172a !important;
-    }
-  }
-
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-nav-item:is(.active, [aria-current="page"]),
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-nav-item:is(.active, [aria-current="page"]) .sidebar-nav-text {
-    color: #0f172a !important;
-  }
-
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar .sidebar-nav-item:is(.active, [aria-current="page"]) .sidebar-nav-icon {
-    color: #1d4ed8 !important;
-  }
-
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar #sidebar-active-indicator {
-    background:
-      linear-gradient(180deg, rgba(37, 99, 235, 0.15) 0%, rgba(37, 99, 235, 0.05) 100%),
-      rgba(255, 255, 255, 0.72) !important;
-    border-color: rgba(37, 99, 235, 0.24) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
-  }
-
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar #sidebar-active-indicator::before {
-    background: #2563eb !important;
-    box-shadow: none !important;
-  }
-
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar kbd.sidebar-nav-kbd,
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar kbd.sidebar-search-kbd {
-    background: rgba(15, 23, 42, 0.06) !important;
-    border-color: rgba(15, 23, 42, 0.14) !important;
-    color: #475569 !important;
-  }
-
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar #sidebar-profile-more-btn {
-    color: #334155 !important;
-  }
-
-  html[data-theme="classic-light"] #app-interface #prescript-nav-sidebar:is(.is-collapsed, .collapsed) [data-badge]:not(.hidden) {
-    border-color: #ffffff !important;
-  }
-
-  /* --------------------------------------------------------------------------
-     11. REDUCED MOTION
-     -------------------------------------------------------------------------- */
-  @media (prefers-reduced-motion: reduce) {
-    #app-interface #prescript-nav-sidebar *,
-    #app-interface #prescript-nav-sidebar [data-badge].is-rolling {
-      transition: none !important;
-      animation: none !important;
-    }
-  }
-
-  html[data-motion="reduced"] #app-interface #prescript-nav-sidebar *,
-  html[data-motion="reduced"] #app-interface #prescript-nav-sidebar [data-badge].is-rolling {
-    transition: none !important;
-    animation: none !important;
+  @media(max-height:810px) {
+    #sidebar-nav-list {--ps-row:34px;--ps-gap:1px;--ps-section:6px}
   }
 }
-
-/* Modal de menu do Guia Visual (mantido para compatibilidade com chamadas diretas) */
-#pv-studio.ps-guide-menu #pv-form { display: grid; gap: 10px; padding: 18px 22px 22px; }
-#pv-studio.ps-guide-menu #pv-form p { margin: 0 0 5px; font-size: 14px; }
-#pv-studio.ps-guide-menu #pv-form button { width: 100%; justify-content: flex-start; padding: 13px 16px; }
-#pv-studio.ps-guide-menu #pv-form [data-do=remove] { color: var(--pv-warn); }
+#pv-studio.ps-guide-menu #pv-form {display:grid;gap:10px;padding:18px 22px 22px}
+#pv-studio.ps-guide-menu #pv-form p {margin:0 0 5px;font-size:14px}
+#pv-studio.ps-guide-menu #pv-form button {width:100%;justify-content:flex-start;padding:13px 16px}
+#pv-studio.ps-guide-menu #pv-form [data-do=remove] {color:var(--pv-warn)}

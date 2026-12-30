@@ -24,38 +24,22 @@
         }
     }
 
-    const PT_LOWER_CONNECTORS = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
-
-    function toPortugueseTitleCase(raw) {
-        if (!raw) return '';
-        return String(raw)
-            .trim()
-            .replace(/\s+/g, ' ')
-            .split(' ')
-            .map((word, idx) => {
-                if (!word) return '';
-                const lower = word.toLocaleLowerCase('pt-BR');
-                if (idx > 0 && PT_LOWER_CONNECTORS.has(lower)) return lower;
-                return lower.charAt(0).toLocaleUpperCase('pt-BR') + lower.slice(1);
-            })
-            .join(' ');
-    }
-
     function formatShortProfName(fullName) {
         if (!fullName) return '';
         const cleaned = String(fullName).trim().replace(/\s+/g, ' ');
         const noPrefix = cleaned.replace(/^(dr\.?|dra\.?)\s+/i, '');
         const parts = noPrefix.split(' ').filter(Boolean);
-        if (parts.length <= 2) return toPortugueseTitleCase(noPrefix);
+        if (parts.length <= 2) return noPrefix;
+        const connectors = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
         const first = parts[0];
         let last = parts[parts.length - 1];
         for (let i = parts.length - 1; i >= 1; i--) {
-            if (!PT_LOWER_CONNECTORS.has(parts[i].toLowerCase())) {
+            if (!connectors.has(parts[i].toLowerCase())) {
                 last = parts[i];
                 break;
             }
         }
-        return toPortugueseTitleCase(`${first} ${last}`);
+        return `${first} ${last}`;
     }
 
     function renderHeaderDate() {
@@ -202,16 +186,14 @@
         const nameEl = document.getElementById('sidebar-profile-name');
         const cardEl = document.getElementById('sidebar-profile-card');
         if (nameEl) {
-            const rawFull = (window.App && App.currentProfile && App.currentProfile.name)
+            const full = (window.App && App.currentProfile && App.currentProfile.name)
                 ? String(App.currentProfile.name).trim()
                 : (nameEl.getAttribute('data-full-name') || nameEl.textContent || '').trim();
-            if (rawFull && rawFull !== 'Carregando perfil...' && rawFull !== 'Carregando perfil…') {
-                const titleFull = toPortugueseTitleCase(rawFull.replace(/^(dr\.?|dra\.?)\s+/i, ''));
-                const shortDisplay = formatShortProfName(rawFull);
-                nameEl.setAttribute('data-full-name', titleFull);
-                if (nameEl.textContent !== shortDisplay) nameEl.textContent = shortDisplay;
+            if (full && full !== 'Carregando perfil...') {
+                nameEl.setAttribute('data-full-name', full);
+                nameEl.textContent = formatShortProfName(full);
                 if (nameEl.hasAttribute('title')) nameEl.removeAttribute('title');
-                if (cardEl) setSidebarTooltipText(cardEl, titleFull);
+                if (cardEl) setSidebarTooltipText(cardEl, full);
             }
         }
         const unitEl = document.getElementById('sidebar-current-unit');
@@ -277,36 +259,20 @@
 
         const showFor = (target, immediate = false) => {
             clearTimeout(showTimer);
-            const compact = sidebar.matches('.collapsed,.is-collapsed');
-            if (target?.matches('.sidebar-nav-item') && !compact) {
-                // Em modo expandido, exibe tooltip apenas quando há descrição estendida (ex.: Alto custo LME)
-                const labelTxt = (target.querySelector('.sidebar-nav-text')?.textContent || '').trim();
-                const rawTip = (target.getAttribute('data-lg-tooltip') || '').trim();
-                const hasExtendedMeaning = target.id === 'nav-item-lme' && rawTip && rawTip.toLowerCase() !== labelTxt.toLowerCase();
-                if (!hasExtendedMeaning) {
-                    hideTip();
-                    return;
-                }
+            if (target?.matches('.sidebar-nav-item') && !sidebar.matches('.collapsed,.is-collapsed')) {
+                hideTip();
+                return;
             }
+            const compact = sidebar.matches('.collapsed,.is-collapsed');
+            if (target?.closest('#ps-tools[popover],#ps-tools-toggle')) return hideTip();
             let text = target?.getAttribute('data-lg-tooltip');
             if (compact) {
                 if (target.matches('.sidebar-search-box')) text = 'Buscar (Ctrl K)';
-                else if (target.matches('.sidebar-unit-btn')) text = document.getElementById('sidebar-current-unit')?.textContent?.trim() || 'Alterar unidade';
+                else if (target.matches('.sidebar-unit-btn')) text = document.getElementById('sidebar-current-unit')?.textContent || '';
                 else if (target.matches('.sidebar-nav-item')) {
-                    const labelText = (target.querySelector('.sidebar-nav-text')?.textContent || '').trim();
-                    const kbdText = (target.querySelector('.sidebar-nav-kbd')?.textContent || '').trim();
-                    const badgeEl = target.querySelector('[data-badge]:not(.hidden)');
-                    const ariaText = (target.getAttribute('aria-label') || '').trim();
-                    if (badgeEl && ariaText && ariaText.includes(',')) {
-                        text = ariaText;
-                    } else if (target.id === 'nav-item-lme') {
-                        text = 'Alto custo (LME) · Laudo de alto custo';
-                    } else {
-                        text = labelText || text || '';
-                    }
-                    if (kbdText && text && !text.includes(`(${kbdText})`)) {
-                        text = `${text} (${kbdText})`;
-                    }
+                    const shortcut = text?.match(/\((Ctrl|Alt|Shift)\+(\w+)\)$/i);
+                    text = target.querySelector('.sidebar-nav-text')?.textContent || text;
+                    if (shortcut) text += ' (' + shortcut[1] + ' ' + shortcut[2] + ')';
                 }
             }
             if (!text) return;
@@ -536,9 +502,9 @@
         if (profName && typeof MutationObserver !== 'undefined') {
             new MutationObserver(() => {
                 const txt = profName.textContent.trim();
-                if (!txt || txt === 'Carregando perfil...' || txt === 'Carregando perfil…') return;
-                const needsNormalize = txt.split(' ').length > 2 || txt === txt.toUpperCase() || /^(dr\.?|dra\.?)\s+/i.test(txt);
-                if (needsNormalize) syncSidebarNames();
+                if (txt && txt !== 'Carregando perfil...' && txt.split(' ').length > 2) {
+                    syncSidebarNames();
+                }
             }).observe(profName, { childList: true, characterData: true, subtree: true });
         }
     }

@@ -28,38 +28,35 @@
   }
 
   const railEase = 'cubic-bezier(.22,1,.36,1)';
-  const springSnappy = 'cubic-bezier(.22,1.12,.36,1)';
   let indicatorRaf = 0;
   let indicatorPendingImmediate = false;
 
   function applyActiveIndicator(immediate) {
     const { sidebar, navList, indicator } = getSidebarEls();
     if (!sidebar || !navList || !indicator) return;
-    const allSelected = Array.from(navList.querySelectorAll('.sidebar-nav-item:is(.active,.is-active)'));
-    const selected = allSelected[allSelected.length - 1] || null;
-    if (allSelected.length > 1) {
-      allSelected.forEach((el) => {
-        if (el !== selected) el.classList.remove('active', 'is-active');
-      });
+    const selected = navList.querySelector('.sidebar-nav-item:is(.active,.is-active)');
+    const parent = document.getElementById('ps-tools-toggle');
+    const grouped = selected?.closest('#ps-tools[inert], #ps-tools[popover]');
+    const item = grouped ? parent : selected;
+
+    // Fase READ primeiro (evita reflow síncrono logo após mutar atributos/classes)
+    const itemH = item ? item.offsetHeight : 0;
+    const navW = navList.offsetWidth;
+    let y = 0, x = 0;
+    if (item && itemH && navW) {
+      for (let el = item; el && el !== navList; el = el.offsetParent) {
+        x += el.offsetLeft;
+        y += el.offsetTop;
+      }
     }
-    const item = selected;
-
-    // Fase READ via getBoundingClientRect (preciso mesmo com grupos <div>/<ul>/<li> e scroll interno)
-    const itemRect = item ? item.getBoundingClientRect() : null;
-    const navRect = navList.getBoundingClientRect();
-    const itemH = itemRect ? Math.round(itemRect.height) : 0;
-    const itemW = itemRect ? Math.round(itemRect.width) : 0;
-    const navW = Math.round(navRect.width);
-    const x = (itemRect && itemH && navW) ? Math.round(itemRect.left - navRect.left) : 0;
-    const y = (itemRect && itemH && navW) ? Math.round(itemRect.top - navRect.top + navList.scrollTop) : 0;
-
-    const key = [x, y, itemW, itemH].join(',');
+    const key = [x, y, itemH].join(',');
     const rectChanged = itemH && navW && indicator.dataset.rect !== key;
     const slide = rectChanged && lastActiveEl && item !== lastActiveEl && !immediate && !reducedMotion();
     const from = slide ? new DOMMatrixReadOnly(getComputedStyle(indicator).transform).m42 : y;
 
-    // Fase WRITE unificada (garante exatamente 1 aria-current="page")
-    navList.querySelectorAll('[aria-current]').forEach((el) => {
+    // Fase WRITE unificada
+    if (parent) parent.classList.toggle('ps-current', !!grouped);
+    navList.querySelectorAll('[aria-current]').forEach(el => {
       if (el !== selected) el.removeAttribute('aria-current');
     });
     if (selected && selected.getAttribute('aria-current') !== 'page') {
@@ -74,13 +71,12 @@
     if (rectChanged) {
       indicator.travel?.cancel();
       indicator.dataset.rect = key;
-      indicator.style.width = itemW + 'px';
       indicator.style.height = itemH + 'px';
-      const at = (top) => 'translate3d(' + x + 'px,' + top + 'px,0)';
+      const at = top => 'translate3d(' + x + 'px,' + top + 'px,0)';
       indicator.style.transform = at(y);
-      if (Math.abs(y - from) > 0.5) {
+      if (Math.abs(y - from) > .5) {
         indicator.travel = indicator.animate([{ transform: at(from) }, { transform: at(y) }],
-          { duration: 220, easing: springSnappy });
+          { duration: 200, easing: railEase });
       }
     }
     indicator.classList.add('is-ready');
@@ -100,25 +96,23 @@
 
   function beginResize() {
     const { sidebar, navList, indicator } = getSidebarEls();
-    if (!sidebar || reducedMotion()) return () => updateActiveIndicator(true);
+    if (reducedMotion()) return () => updateActiveIndicator(true);
     const closing = !sidebar.classList.contains('is-collapsed');
-    const prevRailRect = sidebar.getBoundingClientRect();
     const labels = '.sidebar-brand-text,.sidebar-unit-label,.sidebar-unit-name,.sidebar-search-placeholder,' +
       '.sidebar-nav-text,.sidebar-nav-section-title,.sidebar-profile-name,.sidebar-profile-crm,kbd,.sidebar-counter-pill';
     const nodes = sidebar.querySelectorAll('#sidebar-brand-btn,#sidebar-collapse-btn,#sidebar-unit-btn,' +
-      '.sidebar-search-box,#sidebar-profile-avatar,#sidebar-nav-list .sidebar-nav-item,#sidebar-nav-list .sidebar-nav-section-title');
-    const first = new Map([...nodes].map((el) => [el, el.getBoundingClientRect()]));
+      '.sidebar-search-box,#sidebar-profile-avatar,#sidebar-nav-list > button,#sidebar-nav-list > .ps-section');
+    const first = new Map([...nodes].map(el => [el, el.getBoundingClientRect()]));
     const panel = document.getElementById('prescription-pro-sidebar');
     const preview = document.querySelector('#app-interface > .preview-pane');
-    const fullWs = document.querySelector('#agenda-workspace, #rt-workspace, #manual-workspace');
-    for (const el of [panel, preview, fullWs, indicator]) {
+    for (const el of [panel, preview, indicator]) {
       if (el) first.set(el, el.getBoundingClientRect());
     }
     sidebar.classList.add('ps-rail-changing');
     clearTimeout(sidebar.resizeTimer);
     sidebar.querySelector('.ps-labels-out')?.remove();
     if (closing) {
-      const root = prevRailRect;
+      const root = sidebar.getBoundingClientRect();
       const layer = document.createElement('div');
       layer.className = 'ps-labels-out';
       layer.setAttribute('aria-hidden', 'true');
@@ -140,43 +134,31 @@
         layer.append(copy);
       }
       sidebar.append(layer);
-      const out = layer.animate([{ opacity: 1, transform: 'translate3d(0,0,0)' }, { opacity: 0, transform: 'translate3d(6px,0,0)' }],
-        { duration: 95, easing: 'ease-out', fill: 'forwards' });
+      const out = layer.animate([{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: 'translateX(8px)' }],
+        { duration: 100, easing: 'ease-out', fill: 'forwards' });
       out.onfinish = () => layer.remove();
     }
     return () => {
       updateActiveIndicator(true);
-      const nextRailRect = sidebar.getBoundingClientRect();
-      // Animação GPU pura via clip-path ao expandir/recolher (zero animação de width por quadro)
-      sidebar.clipAnim?.cancel();
-      if (!closing && nextRailRect.width > prevRailRect.width) {
-        const rightInset = Math.max(0, Math.round(nextRailRect.width - prevRailRect.width));
-        sidebar.clipAnim = sidebar.animate(
-          [
-            { clipPath: `inset(0 ${rightInset}px 0 0 round 22px)` },
-            { clipPath: 'inset(0 0px 0 0 round 22px)' }
-          ],
-          { duration: 240, easing: railEase }
-        );
-      }
       for (const el of first.keys()) el.settle?.cancel();
       const moves = [];
       first.forEach((rect, el) => {
         const next = el.getBoundingClientRect();
         if (!rect.height || !next.height) return;
         const center = el === preview ? (rect.width - next.width) / 2 : 0;
-        const x = rect.left - next.left + center;
-        const y = rect.top - next.top;
-        if (Math.abs(x) + Math.abs(y) >= 0.5) moves.push({ el, x, y });
+        const x = rect.left - next.left + center, y = rect.top - next.top;
+        if (Math.abs(x) + Math.abs(y) >= .5) moves.push({ el, x, y });
       });
       for (const { el, x, y } of moves) {
-        el.settle = el.animate([{ transform: `translate3d(${x}px,${y}px,0)` }, { transform: 'translate3d(0,0,0)' }],
-          { duration: 240, easing: railEase });
+        el.settle = el.animate([{ translate: x + 'px ' + y + 'px' }, { translate: '0 0' }],
+          { duration: 280, easing: railEase });
       }
-      sidebar.resizeTimer = setTimeout(() => sidebar.classList.remove('ps-rail-changing'), 260);
+      sidebar.resizeTimer = setTimeout(() => sidebar.classList.remove('ps-rail-changing'), 300);
       if (!closing) {
-        for (const el of sidebar.querySelectorAll(labels + ',.sidebar-chevron-icon,.sidebar-profile-more-btn')) {
-          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130, delay: 90, easing: 'ease-out', fill: 'backwards' });
+        for (const el of sidebar.querySelectorAll(labels + ',.ps-tools-body,.sidebar-chevron-icon,.ps-expand,.sidebar-profile-more-btn')) {
+          if (!el.closest('#ps-tools') || el.matches('.ps-tools-body')) {
+            el.animate([{ opacity: 0 }, {}], { duration: 140, delay: 140, easing: 'ease-out', fill: 'backwards' });
+          }
         }
       }
     };
@@ -223,16 +205,17 @@
   const ROUTE_INDEX = {
     prescription: 0,
     patients: 1,
-    rt: 2,
-    renewals: 3,
-    agenda: 4,
-    lme: 5,
-    internamento: 6,
+    lme: 2,
+    internamento: 3,
+    guide: 4,
+    rt: 5,
+    agenda: 6,
     meds: 7,
-    reports: 8,
-    notifications: 9,
-    settings: 10,
-    help: 11
+    'custom-meds': 8,
+    reports: 9,
+    notifications: 10,
+    settings: 11,
+    help: 12
   };
 
   const A4_ROUTES = new Set(['prescription', 'lme', 'internamento']);
@@ -532,7 +515,7 @@
     // 3. Dispara checagem na microtask imediata após cliques nos itens da barra lateral
     document.addEventListener('click', (e) => {
       const btn = e.target.closest(
-        '#nav-item-prescription, #nav-item-patients, #nav-item-lme, #nav-item-internamento, #nav-item-rt, #nav-item-renewals, #nav-item-agenda, #nav-item-meds, #btn-ward-detach, #tab-prescricao, #tab-prontuario, #panel-header-back-btn'
+        '#nav-item-prescription, #nav-item-patients, #nav-item-lme, #nav-item-internamento, #nav-item-rt, #nav-item-agenda, #nav-item-meds, #btn-ward-detach, #tab-prescricao, #tab-prontuario, #panel-header-back-btn'
       );
       if (!btn) return;
       Promise.resolve().then(scheduleRouteCheck);

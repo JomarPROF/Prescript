@@ -810,17 +810,10 @@ const App = {
         if (prontPane) prontPane.hidden = true;
         const prescPane = document.getElementById('panel-view-prescricao');
         if (prescPane) prescPane.hidden = false;
-        if (window.PrescriptSidebar && typeof PrescriptSidebar.setActiveItem === 'function') {
-            PrescriptSidebar.setActiveItem('nav-item-prescription');
-        } else {
-            document.querySelectorAll('#sidebar-nav-list .sidebar-nav-item').forEach((btn) => {
-                const isPresc = btn.id === 'nav-item-prescription';
-                btn.classList.toggle('active', isPresc);
-                btn.classList.remove('is-active');
-                if (isPresc) btn.setAttribute('aria-current', 'page');
-                else btn.removeAttribute('aria-current');
-            });
-        }
+        document.querySelectorAll('#sidebar-nav-list .sidebar-nav-item').forEach((btn) => {
+            btn.classList.toggle('active', btn.id === 'nav-item-prescription');
+            btn.classList.remove('is-active');
+        });
 
         presentSession(true, () => {
             this.executeLogin(0, true);
@@ -29309,24 +29302,6 @@ setTimeout(() => {
             this.sidebar.classList.remove('drawer-open');
         },
 
-        setActiveItem(targetId) {
-            if (window.PrescriptSidebarNav && typeof window.PrescriptSidebarNav.setActiveItem === 'function') {
-                window.PrescriptSidebarNav.setActiveItem(targetId);
-                return;
-            }
-            const nav = document.getElementById('sidebar-nav-list');
-            if (!nav) return;
-            const target = document.getElementById(targetId) || document.getElementById('nav-item-prescription');
-            nav.querySelectorAll('.sidebar-nav-item').forEach((el) => {
-                const isTarget = el === target;
-                el.classList.toggle('active', isTarget);
-                el.classList.remove('is-active');
-                if (isTarget) el.setAttribute('aria-current', 'page');
-                else el.removeAttribute('aria-current');
-            });
-            window.PrescriptSidebarMotion?.refresh?.();
-        },
-
         syncProfile() {
             if (!window.App) return;
             const p = App.currentProfile;
@@ -29334,18 +29309,6 @@ setTimeout(() => {
             const crmEl = document.getElementById('sidebar-profile-crm');
             const avatarEl = document.getElementById('sidebar-profile-avatar');
             const unitEl = document.getElementById('sidebar-current-unit');
-            const cardEl = document.getElementById('sidebar-profile-card');
-
-            const ptConnectors = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
-            const toTitleCaseName = (raw) => {
-                if (!raw) return '';
-                const clean = String(raw).trim().replace(/^(dr\.?|dra\.?)\s+/i, '').replace(/\s+/g, ' ');
-                return clean.split(' ').map((w, idx) => {
-                    const lw = w.toLocaleLowerCase('pt-BR');
-                    if (idx > 0 && ptConnectors.has(lw)) return lw;
-                    return lw.charAt(0).toLocaleUpperCase('pt-BR') + lw.slice(1);
-                }).join(' ');
-            };
 
             if (p) {
                 const avatarColors = {
@@ -29357,25 +29320,10 @@ setTimeout(() => {
                     violet: 'linear-gradient(135deg, #8b5cf6, #4c1d95)'
                 };
                 if (nameEl) {
-                    const fullTitle = toTitleCaseName(p.name || '');
-                    const parts = fullTitle.split(' ').filter(Boolean);
-                    let shortName = fullTitle;
-                    if (parts.length > 2) {
-                        let last = parts[parts.length - 1];
-                        for (let i = parts.length - 1; i >= 1; i--) {
-                            if (!ptConnectors.has(parts[i].toLowerCase())) {
-                                last = parts[i];
-                                break;
-                            }
-                        }
-                        shortName = `${parts[0]} ${last}`;
-                    }
-                    nameEl.setAttribute('data-full-name', fullTitle);
-                    nameEl.textContent = shortName;
-                    if (cardEl && fullTitle) {
-                        cardEl.setAttribute('data-lg-tooltip', fullTitle);
-                        cardEl.setAttribute('aria-label', `${fullTitle} — opções da conta`);
-                    }
+                    const formatted = (window.PrescriptProfileCarousel && typeof PrescriptProfileCarousel.toTitleCase === 'function')
+                        ? PrescriptProfileCarousel.toTitleCase(p.name)
+                        : p.name;
+                    nameEl.textContent = p.titlePrefix ? `${p.titlePrefix} ${formatted}` : formatted;
                 }
                 if (crmEl) {
                     const council = p.councilType || 'CRM';
@@ -29406,17 +29354,10 @@ setTimeout(() => {
                         }
                     }
                 }
-                window.PrescriptSidebarNav?.applyPermissions?.(p);
             }
             if (unitEl) {
                 const activeUnit = (App.UnitsDB && typeof App.UnitsDB.getActiveUnit === 'function') ? App.UnitsDB.getActiveUnit() : null;
-                const unitName = activeUnit ? activeUnit.name : (App.currentUnitFilter && App.currentUnitFilter !== 'TODOS' ? App.currentUnitFilter : 'CAPS III Dr. João Carlos Lopes Cavalcante');
-                unitEl.textContent = unitName;
-                const unitBtn = document.getElementById('sidebar-unit-btn');
-                if (unitBtn) {
-                    unitBtn.setAttribute('data-lg-tooltip', unitName);
-                    unitBtn.setAttribute('aria-label', `Unidade atual: ${unitName}. Alterar unidade`);
-                }
+                unitEl.textContent = activeUnit ? activeUnit.name : (App.currentUnitFilter && App.currentUnitFilter !== 'TODOS' ? App.currentUnitFilter : 'CAPS III Dr. João Carlos Lopes Cavalcante');
             }
         },
 
@@ -29447,7 +29388,10 @@ setTimeout(() => {
                 patientInput.focus();
                 patientInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
-            PrescriptSidebar.setActiveItem('nav-item-prescription');
+            const navItems = document.querySelectorAll('.sidebar-nav-item');
+            navItems.forEach(item => item.classList.remove('active'));
+            const prescItem = document.getElementById('nav-item-prescription');
+            if (prescItem) prescItem.classList.add('active');
         };
 
         // 1. ABRIR FAVORITOS CLÍNICOS (Nunca abre LME)

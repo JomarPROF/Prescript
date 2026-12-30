@@ -2210,7 +2210,7 @@
         }
         // #nav-item-lme e #nav-item-patients fecham Internamento sincronamente dentro de seus próprios open()
         // após ativar a nova aba — evita expor a tela de Prescrição por 1 frame antes da troca!
-        const otherNav = e.target.closest('#nav-item-rt, #nav-item-renewals, #nav-item-agenda, #nav-item-meds');
+        const otherNav = e.target.closest('#nav-item-rt, #nav-item-agenda, #nav-item-meds');
         if (otherNav && wardModeActive) {
           exitMode(true);
         }

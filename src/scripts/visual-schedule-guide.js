@@ -797,45 +797,6 @@
     btn.title=enabled?(attached.quick&&viewingGuide?'Remover guia':viewingGuide?'Personalizar guia':'Ver guia anexado'):'Gerar duas cópias do guia na mesma folha';
   }
   const needsTime=r=>r.interval && !r.recorded && !plan.quickEntry(r).literal;
-  function getMenuState() {
-    const outside=isHistoryPreviewActive() || document.body.matches('.lme-mode-active,.ward-mode-active');
-    const s=snapshot();
-    if(attached && attached.key!==s.key)detach();
-    const ready=!outside && Boolean(s.patient) && s.items.length>0;
-    const info=outside?'Volte à prescrição para preparar o guia.':
-      !ready?'Preencha o nome do paciente e inclua os medicamentos na prescrição para gerar o guia.':
-      attached?(attached.quick?'Guia em duas vias anexado à receita.':'Guia personalizado anexado à receita.'):
-      'O guia em duas vias organiza as doses por manhã, tarde e noite. A prévia mostra uma via e a impressão gera duas por folha A4.';
-    return {
-      outside,
-      ready,
-      attached: !!attached,
-      quick: !!attached?.quick,
-      needsTime: !!(attached?.quick && attached.rows.some(needsTime)),
-      patient: s.patient || '',
-      itemCount: s.items.length,
-      unit: s.unit || '',
-      info
-    };
-  }
-  function runMenuAction(action) {
-    const outside=isHistoryPreviewActive() || document.body.matches('.lme-mode-active,.ward-mode-active');
-    const s=snapshot();
-    if(action==='prescribe'){
-      byId('nav-item-prescription')?.click();
-      if(!outside)byId(s.patient?'med-search':'patient-name')?.focus();
-      return true;
-    }
-    if(!current(s))return false;
-    if(action==='add'&&!attached){byId('nav-item-prescription')?.click();quickGuide();return true;}
-    if(action==='view'&&attached){byId('nav-item-prescription')?.click();viewingGuide=true;renderIntoPreview(true);return true;}
-    if(action==='edit'){open();return true;}
-    if(action==='times'){openTimes();return true;}
-    if(action==='remove'){detach();return true;}
-    if(action==='whatsapp'){copyWhatsAppSummary();return true;}
-    if(action==='print'){printGuideOnly();return true;}
-    return false;
-  }
   function openMenu() {
     if(dialog)return;
     const outside=isHistoryPreviewActive() || document.body.matches('.lme-mode-active,.ward-mode-active');
@@ -1080,7 +1041,7 @@
   else boot();
   window.PrescriptVisualGuide={
     reset:()=>{close();detach();},checkBeforeOutput,exportStyles,
-    open,openMenu,getMenuState,runMenuAction,quickGuide,toggle:quickGuide,setEnabled:state=>state?(enabled||quickGuide()):detach(),isEnabled:()=>enabled,
+    open,openMenu,quickGuide,toggle:quickGuide,setEnabled:state=>state?(enabled||quickGuide()):detach(),isEnabled:()=>enabled,
     renderIntoPreview:()=>renderIntoPreview(true),copyWhatsAppSummary:()=>copyWhatsAppSummary(),
     printGuideOnly,parseItemSchedule:(i,n)=>plan.parseItemSchedule(guideItem(i),n)
   };

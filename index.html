@@ -669,8 +669,8 @@
     <link rel="stylesheet" href="src/styles/theme-system.css?v=20261227_auditfix1">
     <link rel="stylesheet" href="src/styles/liquid-glass-apple.css?v=20261227_posobtn1">
     <link rel="stylesheet" href="src/styles/design-theory-refine.css?v=20261229_multires1">
-    <link rel="stylesheet" href="src/styles/manual-medicamentos.css?v=20261229_sbref1">
-    <link rel="stylesheet" href="src/styles/custom-meds-studio.css?v=20261229_sbref3">
+    <link rel="stylesheet" href="src/styles/manual-medicamentos.css?v=20261227_auditfix1">
+    <link rel="stylesheet" href="src/styles/custom-meds-studio.css?v=20261227_auditfix1">
     <link rel="stylesheet" href="src/styles/med-autocomplete.css?v=20261227_searchbar1">
     <link rel="stylesheet" href="src/styles/admin-security.css?v=20261227_auditfix1">
     <link rel="stylesheet" href="src/styles/residencia-terapeutica.css?v=20261227_auditfix1">
@@ -679,8 +679,8 @@
     <link rel="stylesheet" href="src/styles/rx-reorder.css?v=20261227_auditfix1">
     <link rel="stylesheet" href="src/styles/visual-schedule-guide.css?v=20261227_auditfix1">
     <link rel="stylesheet" href="src/styles/internamento-pro.css?v=20261227_auditfix1">
-    <link rel="stylesheet" href="src/styles/sidebar-sections.css?v=20261229_sbref1">
-    <link rel="stylesheet" href="src/styles/sidebar-motion-fx.css?v=20261229_sbref1">
+    <link rel="stylesheet" href="src/styles/sidebar-sections.css?v=20261227_toolsrail2">
+    <link rel="stylesheet" href="src/styles/sidebar-motion-fx.css?v=20261229_multires1">
     <link rel="stylesheet" href="src/styles/state-b-motion.css?v=20261227_auditfix1">
     <link rel="stylesheet" href="src/styles/rx-swipe-item.css?v=20261229_multires1">
     <link rel="stylesheet" href="src/lib/liquid-glass/liquid-glass.css?v=20261227_chatdrag1">
@@ -1931,7 +1931,7 @@
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
         }
     </style>
-    <link rel="stylesheet" href="src/styles/ui-scale-compact.css?v=20261229_sbref1">
+    <link rel="stylesheet" href="src/styles/ui-scale-compact.css?v=20261229_multires1">
     <link rel="stylesheet" href="src/styles/animated-list.css?v=20261227_auditfix1">
     <link rel="stylesheet" href="src/styles/low-spec-mode.css?v=20261229_splashfix2">
 </head>
@@ -3313,20 +3313,20 @@
         </svg>
 
         <!-- ====================================================================
-             BARRA LATERAL DE NAVEGAÇÃO PRESCRIPT & CABEÇALHO COM MARCA (LIQUID GLASS)
+             BARRA LATERAL DE NAVEGAÇÃO PRESCRIPT & CABEÇALHO COM MARCA (APPLE GLASS)
              ==================================================================== -->
-        <aside class="prescript-nav-sidebar side glass" id="prescript-nav-sidebar" aria-label="Menu principal">
-            <!-- CABEÇALHO DA BARRA LATERAL (TILE DE VIDRO 40PX + LOGO COMPACTA <= 48PX) -->
+        <aside class="prescript-nav-sidebar side glass" id="prescript-nav-sidebar" aria-label="Navegação Principal">
+            <!-- CABEÇALHO DA BARRA LATERAL (ALTURA 64PX, PADDING 16PX) -->
             <header class="prescript-sidebar-header head" id="prescript-sidebar-header">
-                <a class="sidebar-brand-btn" id="sidebar-brand-btn" href="#/" role="button" aria-label="Prescript, ir para prescrição" onclick="App.focusPrescription(event)">
-                    <div class="sidebar-logo-tile" id="sidebar-logo-tile" data-lg-tooltip="Prescript">
+                <a class="sidebar-brand-btn" id="sidebar-brand-btn" href="#" role="button" aria-label="Prescript, ir para o início" onclick="App.focusPrescription(event)">
+                    <div class="sidebar-logo-tile" id="sidebar-logo-tile" title="Prescript">
                         <div class="sidebar-logo-specular" aria-hidden="true"></div>
-                        <img src="assets/img/prescript-mark-compact.svg" alt="" class="sidebar-logo-img has-entry-pulse" width="28" height="28">
+                        <img src="assets/splash/prescript-logo-mark.png" alt="" class="sidebar-logo-img has-entry-pulse" width="34" height="34">
                     </div>
                     <span class="sidebar-brand-text" id="sidebar-brand-text">Prescript</span>
                 </a>
-                <button type="button" class="sidebar-collapse-btn" id="sidebar-collapse-btn" aria-controls="sidebar-nav-list" aria-expanded="true" data-lg-tooltip="Recolher barra lateral" aria-label="Recolher barra lateral" onclick="PrescriptSidebar.toggleCollapse()">
-                    <svg class="collapse-icon-collapse" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <button type="button" class="sidebar-collapse-btn" id="sidebar-collapse-btn" aria-controls="sidebar-nav-list" aria-expanded="true" title="Recolher barra lateral" aria-label="Recolher barra lateral" onclick="PrescriptSidebar.toggleCollapse()">
+                    <svg class="collapse-icon-collapse" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="11 17 6 12 11 7"></polyline>
                         <polyline points="18 17 13 12 18 7"></polyline>
                     </svg>
@@ -3335,140 +3335,133 @@
             </header>
             <div class="sidebar-header-divider" aria-hidden="true"></div>
 
-            <!-- SELETOR DE UNIDADE (LEGENDA 11PX 60%, NOME 13PX/500 EM ATÉ 2 LINHAS, CHEVRON 16PX) -->
+            <!-- SELETOR DE UNIDADE -->
             <div class="sidebar-unit-wrapper unit" id="sidebar-unit-wrapper">
                 <span class="sidebar-unit-label">Unidade</span>
-                <button type="button" class="sidebar-unit-btn" id="sidebar-unit-btn" onclick="App.openUnitPortal()" data-lg-tooltip="Alterar unidade" aria-label="Alterar unidade">
-                    <svg class="sidebar-unit-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l8-4v18M13 21V3l6 4v14M9 9v.01M9 13v.01M9 17v.01M17 9v.01M17 13v.01M17 17v.01"/></svg>
+                <button type="button" class="sidebar-unit-btn" id="sidebar-unit-btn" onclick="App.openUnitPortal()" title="Alterar unidade">
+                    <svg class="sidebar-nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l8-4v18M13 21V3l6 4v14M9 9v.01M9 13v.01M9 17v.01M17 9v.01M17 13v.01M17 17v.01"/></svg>
                     <span class="sidebar-unit-name" id="sidebar-current-unit">CAPS III Dr. João Carlos Lopes Cavalcante</span>
-                    <svg class="sidebar-chevron-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    <svg class="sidebar-chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
                 </button>
             </div>
 
-            <!-- BARRA DE BUSCA (MESMA LARGURA DOS ITENS) -->
+            <!-- BARRA DE BUSCA -->
             <div class="sidebar-search-wrapper search" id="sidebar-search-wrapper">
-                <button class="sidebar-search-box" type="button" aria-keyshortcuts="Control+k Meta+k" aria-label="Buscar paciente ou histórico" data-lg-tooltip="Buscar (Ctrl K)" onclick="App.toggleDrawer()">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                    <span class="sidebar-search-placeholder">Buscar…</span>
+                <button class="sidebar-search-box" type="button" aria-keyshortcuts="Control+k Meta+k" aria-label="Buscar paciente ou histórico" onclick="App.toggleDrawer()" title="Buscar paciente ou histórico">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <span class="sidebar-search-placeholder">Buscar...</span>
                     <kbd class="sidebar-search-kbd">Ctrl K</kbd>
                 </button>
             </div>
 
-            <!-- NAVEGAÇÃO PRINCIPAL (SEMÂNTICA POR GRUPOS · MONTADA E GERENCIADA POR sidebar-sections.js) -->
-            <nav class="sidebar-nav-list" id="sidebar-nav-list" aria-label="Principal">
+            <!-- NAVEGAÇÃO PRINCIPAL -->
+            <nav class="sidebar-nav-list" id="sidebar-nav-list">
                 <div class="sidebar-active-indicator" id="sidebar-active-indicator" aria-hidden="true"></div>
+                <div class="sidebar-nav-section-title">Principal</div>
+                
+                <button type="button" class="sidebar-nav-item item active" id="nav-item-prescription" onclick="App.focusPrescription(event)" title="Prescrição">
+                    <div class="sidebar-nav-indicator" aria-hidden="true"></div>
+                    <svg class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    <span class="sidebar-nav-text">Prescrição</span>
+                </button>
 
-                <div class="sidebar-nav-group" data-group="principal" role="group" aria-labelledby="sidebar-group-principal">
-                    <div class="sidebar-nav-section-title" id="sidebar-group-principal">Principal</div>
-                    <ul class="sidebar-nav-group-list" role="list">
-                        <li>
-                            <button type="button" class="sidebar-nav-item item active" id="nav-item-prescription" data-route="#/" aria-current="page" tabindex="0" onclick="App.focusPrescription(event)">
-                                <svg class="sidebar-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.5"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M18.37 2.63a2.12 2.12 0 1 1 3 3L14 13l-4 1 1-4Z"/></svg>
-                                <span class="sidebar-nav-text">Prescrição</span>
-                            </button>
-                        </li>
-                        <li>
-                            <button type="button" class="sidebar-nav-item item" id="nav-item-patients" data-route="#/prontuario" aria-keyshortcuts="Control+h" tabindex="-1" onclick="(window.ProntuarioPanel ? ProntuarioPanel.open() : App.toggleDrawer())">
-                                <svg class="sidebar-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                <span class="sidebar-nav-text">Pacientes</span>
-                                <kbd class="sidebar-nav-kbd" aria-hidden="true">Ctrl H</kbd>
-                            </button>
-                        </li>
-                        <li>
-                            <button type="button" class="sidebar-nav-item item" id="nav-item-rt" data-route="#/residencia" aria-keyshortcuts="Alt+m" tabindex="-1">
-                                <svg class="sidebar-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9 21v-6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6"/></svg>
-                                <span class="sidebar-nav-text">Residências</span>
-                                <kbd class="sidebar-nav-kbd" aria-hidden="true">Alt M</kbd>
-                            </button>
-                        </li>
-                        <li>
-                            <button type="button" class="sidebar-nav-item item" id="nav-item-renewals" data-route="#/renovacoes" tabindex="-1">
-                                <svg class="sidebar-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-                                <span class="sidebar-nav-text">Renovações</span>
-                                <span class="sidebar-counter-pill hidden" id="renewals-sidebar-counter" data-badge="renewals" aria-hidden="true">0</span>
-                            </button>
-                        </li>
-                        <li>
-                            <button type="button" class="sidebar-nav-item item" id="nav-item-agenda" data-route="#/agenda" aria-keyshortcuts="Alt+a" tabindex="-1" onclick="(window.PrescriptAgenda && PrescriptAgenda.ui ? PrescriptAgenda.ui.open() : App.toggleScheduling())">
-                                <svg class="sidebar-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                                <span class="sidebar-nav-text">Agenda</span>
-                                <span class="sidebar-counter-pill agenda-counter-pill hidden" id="agenda-sidebar-counter" data-badge="agenda" aria-hidden="true">0</span>
-                                <kbd class="sidebar-nav-kbd" aria-hidden="true">Alt A</kbd>
-                            </button>
-                        </li>
-                        <li>
-                            <button type="button" class="sidebar-nav-item item" id="nav-item-lme" data-route="#/alto-custo" data-lg-tooltip="Laudo de medicamentos de alto custo" tabindex="-1" onclick="(window.LmeStudio ? LmeStudio.open(event) : App.openBatchLME())">
-                                <svg class="sidebar-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h6"/><path d="M14 2v6h6"/><path d="M20 11V8l-6-6"/><circle cx="17" cy="16" r="3"/><path d="m15.5 18.6-.7 3.4 2.2-1.2 2.2 1.2-.7-3.4"/></svg>
-                                <span class="sidebar-nav-text">Alto custo (LME)</span>
-                            </button>
-                        </li>
-                        <li>
-                            <button type="button" class="sidebar-nav-item item" id="nav-item-internamento" data-route="#/internamento" tabindex="-1" onclick="(window.PrescriptInternamento ? PrescriptInternamento.open(event) : App.generateAutoWardPrescription())">
-                                <svg class="sidebar-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v11"/><path d="M21 18v-5a4 4 0 0 0-4-4H3"/><path d="M3 14h18"/><path d="M7 11V9a2 2 0 0 1 2-2h2"/></svg>
-                                <span class="sidebar-nav-text">Internamento</span>
-                            </button>
-                        </li>
-                    </ul>
+                <button type="button" class="sidebar-nav-item item" id="nav-item-patients" onclick="(window.ProntuarioPanel ? ProntuarioPanel.open() : App.toggleDrawer())" title="Pacientes / Prontuário (Ctrl+H)">
+                    <svg class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                    <span class="sidebar-nav-text">Pacientes</span>
+                </button>
+
+                <button type="button" class="sidebar-nav-item item" id="nav-item-lme" onclick="(window.LmeStudio ? LmeStudio.open(event) : App.openBatchLME())" title="Alto-Custo / LME (Medicamentos Especializados)">
+                    <svg class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                        <path d="M12 11h4"></path>
+                        <path d="M12 16h4"></path>
+                        <path d="M8 11h.01"></path>
+                        <path d="M8 16h.01"></path>
+                    </svg>
+                    <span class="sidebar-nav-text">Alto-Custo</span>
+                    <span class="lme-nav-status-pill hidden" id="lme-nav-badge">Ativo</span>
+                </button>
+
+                <button type="button" class="sidebar-nav-item item" id="nav-item-internamento" onclick="(window.PrescriptInternamento ? PrescriptInternamento.open(event) : App.generateAutoWardPrescription())" title="Prescrição de Internamento (Folha CAPS III)">
+                    <svg class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v11"></path><path d="M21 18v-5a4 4 0 0 0-4-4H3"></path><path d="M3 14h18"></path><path d="M7 11V9a2 2 0 0 1 2-2h2"></path></svg>
+                    <span class="sidebar-nav-text">Internamento</span>
+                    <span class="ward-nav-status-pill hidden" id="internamento-nav-badge">Ativo</span>
+                </button>
+
+                <div class="sidebar-nav-section-title ps-section">Recursos</div>
+                <button type="button" class="sidebar-nav-item item" id="nav-item-guide" aria-haspopup="dialog" aria-label="Guia de medicamentos" title="Guia de medicamentos">
+                    <svg aria-hidden="true" class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14M5 9h4m-4 4h3m7-4h4m-4 4h3"/></svg>
+                    <span class="sidebar-nav-text">Guia de medicamentos</span>
+                </button>
+                <button type="button" class="sidebar-nav-item item" id="ps-tools-toggle" aria-expanded="false" aria-controls="ps-tools" aria-label="Ferramentas" title="Ferramentas">
+                    <svg aria-hidden="true" class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+                    <span class="sidebar-nav-text">Ferramentas</span>
+                    <svg class="ps-expand" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div id="ps-tools" role="group" aria-label="Ferramentas" inert>
+                    <div class="ps-tools-body">
+                        <button type="button" class="sidebar-nav-item item" id="nav-item-rt" title="Residências terapêuticas (Alt+M)">
+                            <svg class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path><path d="M9 21v-6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6"></path></svg>
+                            <span class="sidebar-nav-text">Residências</span>
+                            <span class="sidebar-counter-pill hidden" id="rt-sidebar-counter">0</span>
+                        </button>
+
+                        <button type="button" class="sidebar-nav-item item" id="nav-item-agenda" onclick="(window.PrescriptAgenda && PrescriptAgenda.ui ? PrescriptAgenda.ui.open() : App.toggleScheduling())" title="Agenda (Alt+A)">
+                            <svg class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                            <span class="sidebar-nav-text">Agenda</span>
+                            <span class="sidebar-counter-pill agenda-counter-pill hidden" id="agenda-sidebar-counter">0</span>
+                        </button>
+
+                        <button type="button" class="sidebar-nav-item item" id="nav-item-meds" title="Manual de Medicamentos">
+                            <svg class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
+                            <span class="sidebar-nav-text">Medicamentos</span>
+                        </button>
+
+                        <button type="button" class="sidebar-nav-item item" id="nav-item-custom-meds" onclick="window.PrescriptCustomMeds && PrescriptCustomMeds.open()" title="Personalizar minhas medicações e formas de uso">
+                            <svg class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                            <span class="sidebar-nav-text">Minhas medicações</span>
+                            <span class="sidebar-counter-pill hidden" id="custom-meds-sidebar-counter">0</span>
+                        </button>
+
+                        <button type="button" class="sidebar-nav-item item" id="nav-item-reports" aria-keyshortcuts="Alt+r" onclick="App.openStats()" title="Relatórios (Alt+R)">
+                            <svg class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                            <span class="sidebar-nav-text">Relatórios</span>
+                            <kbd class="sidebar-nav-badge">Alt R</kbd>
+                        </button>
+
+                    </div>
                 </div>
+                <div class="sidebar-nav-spacer"></div>
+                <div class="sidebar-nav-section-title ps-section">Sistema</div>
 
-                <div class="sidebar-nav-group" data-group="recursos" role="group" aria-labelledby="sidebar-group-recursos">
-                    <div class="sidebar-nav-section-title ps-section" id="sidebar-group-recursos">Recursos</div>
-                    <ul class="sidebar-nav-group-list" role="list">
-                        <li>
-                            <button type="button" class="sidebar-nav-item item" id="nav-item-meds" data-route="#/medicamentos" tabindex="-1">
-                                <svg class="sidebar-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
-                                <span class="sidebar-nav-text">Medicamentos</span>
-                            </button>
-                        </li>
-                        <li>
-                            <button type="button" class="sidebar-nav-item item" id="nav-item-reports" data-route="#/relatorios" aria-keyshortcuts="Alt+r" tabindex="-1" onclick="App.openStats()">
-                                <svg class="sidebar-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="3" y1="20" x2="21" y2="20"/></svg>
-                                <span class="sidebar-nav-text">Relatórios</span>
-                                <kbd class="sidebar-nav-kbd" aria-hidden="true">Alt R</kbd>
-                            </button>
-                        </li>
-                    </ul>
-                </div>
+                <button type="button" class="sidebar-nav-item item" id="nav-item-notifications" onclick="App.openNotifications(event)" title="Central de Notificações">
+                    <svg class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                    <span class="sidebar-nav-text">Notificações</span>
+                    <span class="sidebar-counter-pill hidden" id="sidebar-notif-badge" style="display:none">0</span>
+                </button>
 
-                <div class="sidebar-nav-spacer" aria-hidden="true"></div>
+                <button type="button" class="sidebar-nav-item item" id="nav-item-settings" onclick="(window.SettingsPro ? window.SettingsPro.open() : App.openSettings())" title="Configurações (Alt+C)">
+                    <svg class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    <span class="sidebar-nav-text">Configurações</span>
+                </button>
 
-                <div class="sidebar-nav-group" data-group="sistema" role="group" aria-labelledby="sidebar-group-sistema">
-                    <div class="sidebar-nav-section-title ps-section" id="sidebar-group-sistema">Sistema</div>
-                    <ul class="sidebar-nav-group-list" role="list">
-                        <li>
-                            <button type="button" class="sidebar-nav-item item" id="nav-item-notifications" data-route="#/notificacoes" tabindex="-1" onclick="App.openNotifications(event)">
-                                <svg class="sidebar-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                                <span class="sidebar-nav-text">Notificações</span>
-                                <span class="sidebar-counter-pill hidden" id="sidebar-notif-badge" data-badge="notifications" style="display:none" aria-hidden="true">0</span>
-                            </button>
-                        </li>
-                        <li>
-                            <button type="button" class="sidebar-nav-item item" id="nav-item-settings" data-route="#/configuracoes" aria-keyshortcuts="Alt+c" tabindex="-1" onclick="(window.SettingsPro ? window.SettingsPro.open() : App.openSettings())">
-                                <svg class="sidebar-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                                <span class="sidebar-nav-text">Configurações</span>
-                                <kbd class="sidebar-nav-kbd" aria-hidden="true">Alt C</kbd>
-                            </button>
-                        </li>
-                        <li>
-                            <button type="button" class="sidebar-nav-item item" id="nav-item-help" data-route="#/suporte" tabindex="-1" onclick="App.openSmartSupport(event)">
-                                <svg class="sidebar-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="4.93" y1="4.93" x2="9.17" y2="9.17"/><line x1="14.83" y1="14.83" x2="19.07" y2="19.07"/><line x1="14.83" y1="9.17" x2="19.07" y2="4.93"/><line x1="4.93" y1="19.07" x2="9.17" y2="14.83"/></svg>
-                                <span class="sidebar-nav-text">Ajuda e suporte</span>
-                            </button>
-                        </li>
-                    </ul>
-                </div>
+                <button type="button" class="sidebar-nav-item item" id="nav-item-help" onclick="App.openSmartSupport(event)" title="Suporte Inteligente Prescript IA">
+                    <svg class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                    <span class="sidebar-nav-text">Ajuda e suporte</span>
+                </button>
             </nav>
 
-            <!-- FOOTER DA BARRA: PERFIL DO PROFISSIONAL LOGADO (TITLE CASE, 36PX AVATAR, 40X40 MENU) -->
+            <!-- FOOTER DA BARRA: PERFIL DO PROFISSIONAL LOGADO -->
             <div class="sidebar-footer-profile" id="sidebar-footer-profile">
-                <div class="sidebar-profile-card" id="sidebar-profile-card" role="button" tabindex="0" aria-haspopup="menu" aria-expanded="false" onclick="App.toggleProfilePopover(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.toggleProfilePopover(event);}" data-lg-tooltip="Opções da conta">
-                    <div class="sidebar-profile-avatar avatar" id="sidebar-profile-avatar" aria-hidden="true">--</div>
+                <div class="sidebar-profile-card" id="sidebar-profile-card" role="button" tabindex="0" aria-haspopup="menu" aria-expanded="false" onclick="App.toggleProfilePopover(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.toggleProfilePopover(event);}" title="Opções da conta">
+                    <div class="sidebar-profile-avatar avatar" id="sidebar-profile-avatar">--</div>
                     <div class="sidebar-profile-info" id="sidebar-profile-info">
-                        <span class="sidebar-profile-name" id="sidebar-profile-name">Carregando perfil…</span>
+                        <span class="sidebar-profile-name" id="sidebar-profile-name">Carregando perfil...</span>
                         <span class="sidebar-profile-crm" id="sidebar-profile-crm">CRM</span>
                     </div>
-                    <button type="button" class="sidebar-profile-more-btn" id="sidebar-profile-more-btn" aria-label="Mais opções da conta" onclick="App.toggleProfilePopover(event)">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/><circle cx="5" cy="12" r="1.2"/></svg>
+                    <button type="button" class="sidebar-profile-more-btn" id="sidebar-profile-more-btn" aria-label="Mais opções de perfil" onclick="App.toggleProfilePopover(event)">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>
                     </button>
                 </div>
             </div>
@@ -4344,45 +4337,45 @@
     <script defer src="src/lib/gsap/DrawSVGPlugin.min.js?v=20261227_auditfix1"></script>
     <script defer src="src/lib/gsap/MotionPathPlugin.min.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/print-confirmation.js?v=20261227_auditfix1"></script>
-    <script type="module" src="src/scripts/script.js?v=20261229_sbref1"></script>
+    <script type="module" src="src/scripts/script.js?v=20261229_lmehist1"></script>
     <script type="module" src="src/scripts/state-b-motion.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/liquid-lens.js?v=20261229_lenssmooth1"></script>
     <script defer src="src/scripts/prescript-cursor-fx.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/animated-list.js?v=20261227_auditfix1"></script>
-    <script defer src="src/scripts/notifications-center.js?v=20261229_sbref1"></script>
+    <script defer src="src/scripts/notifications-center.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/unified-notifications.js?v=20261227_auditfix1"></script>
-    <script defer src="src/scripts/lme-studio.js?v=20261229_sbref1"></script>
+    <script defer src="src/scripts/lme-studio.js?v=20261229_lmehist1"></script>
     <script defer src="src/lib/liquid-glass/liquid-glass.js?v=20261227_auditfix1" data-manual></script>
     <script defer src="src/scripts/pz-page-nav-lg.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/preview-zoom.js?v=20261227_hdrpicker1"></script>
     <script defer src="src/scripts/lote-pro.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/theme-engine.js?v=20261229_splashfix2"></script>
     <script defer src="src/scripts/liquid-glass-engine.js?v=20261227_auditfix1"></script>
-    <script defer src="src/scripts/settings-pro.js?v=20261229_sbref1"></script>
+    <script defer src="src/scripts/settings-pro.js?v=20261229_inits1"></script>
     <script defer src="src/scripts/prescript-parallax-bg.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/suporte-chat.js?v=20261227_chatdrag1"></script>
     <script defer src="src/scripts/rx-swipe-item.js?v=20261227_auditfix1"></script>
-    <script defer src="src/scripts/prontuario-panel.js?v=20261229_sbref1"></script>
+    <script defer src="src/scripts/prontuario-panel.js?v=20261229_lmehist1"></script>
     <script defer src="src/scripts/agenda-core.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/agenda-components.js?v=20261227_auditfix1"></script>
-    <script defer src="src/scripts/agenda-ui.js?v=20261229_sbref1"></script>
-    <script defer src="src/scripts/design-theory-refine.js?v=20261229_sbref1"></script>
+    <script defer src="src/scripts/agenda-ui.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/design-theory-refine.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/manual-medicamentos-data.js?v=20261227_auditfix1"></script>
-    <script defer src="src/scripts/manual-medicamentos.js?v=20261229_sbref2"></script>
-    <script defer src="src/scripts/custom-meds-studio.js?v=20261229_sbref1"></script>
+    <script defer src="src/scripts/manual-medicamentos.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/custom-meds-studio.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/med-autocomplete.js?v=20261227_auditfix1"></script>
-    <script defer src="src/scripts/residencia-terapeutica.js?v=20261229_sbref1"></script>
+    <script defer src="src/scripts/residencia-terapeutica.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/prescript-skeleton.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/workspace-liquid-lens.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/rx-reorder.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/visual-plan.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/visual-library.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/visual-qr.js?v=20261227_auditfix1"></script>
-    <script defer src="src/scripts/visual-schedule-guide.js?v=20261229_sbref1"></script>
-    <script defer src="src/scripts/sidebar-sections.js?v=20261229_sbref1"></script>
-    <script defer src="src/scripts/internamento-pro.js?v=20261229_sbref1"></script>
+    <script defer src="src/scripts/visual-schedule-guide.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/sidebar-sections.js?v=20261227_auditfix1"></script>
+    <script defer src="src/scripts/internamento-pro.js?v=20261229_lmehist1"></script>
     <script defer src="src/scripts/radial-utility-wheel.js?v=20261227_hdrpicker1"></script>
-    <script defer src="src/scripts/sidebar-motion-fx.js?v=20261229_sbref1"></script>
+    <script defer src="src/scripts/sidebar-motion-fx.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/print-hub-pro.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/rx-top-edit.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/audit-logger.js?v=20261229_lmehist1"></script>
