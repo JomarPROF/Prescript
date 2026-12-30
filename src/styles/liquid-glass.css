@@ -1415,8 +1415,8 @@ html.has-liquid-refraction #login-screen .login-container {
   width: min(var(--sp-card-max-width), 92vw) !important;
   height: auto !important;
   min-height: 0 !important;
-  max-height: min(96vh, 860px) !important;
-  padding: 22px 24px 26px 24px !important;
+  max-height: none !important;
+  padding: clamp(12px, 2.1dvh, 22px) clamp(18px, 2.2vw, 24px) clamp(12px, 2.1dvh, 24px) clamp(18px, 2.2vw, 24px) !important;
   box-sizing: border-box !important;
   display: flex !important;
   flex-direction: column !important;
@@ -2528,17 +2528,16 @@ html.has-liquid-refraction #login-screen .login-container {
 }
 
 /* RESPONSIVIDADE E TELAS COMPACTAS */
-@media (max-height: 680px) {
-  #login-screen #prescript-login-card[data-state="B"] {
-    max-height: 94vh !important;
-    padding: 16px 18px 20px 18px !important;
+@media (max-height: 540px) {
+  #login-screen #prescript-login-card[data-state="B"]:not([data-morphing="true"]) {
+    max-height: calc(100dvh - 16px) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    scrollbar-width: none !important;
   }
-  #login-screen #prescript-login-card[data-state="B"] .login-header-glass {
-    margin-bottom: 8px !important;
-  }
-  .selected-profile-inner-card {
-    padding: 14px 16px 12px 16px !important;
-    margin-bottom: 10px !important;
+  #login-screen #prescript-login-card[data-state="B"]:not([data-morphing="true"])::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
   }
 }
 

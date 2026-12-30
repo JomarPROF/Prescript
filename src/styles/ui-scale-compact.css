@@ -26,12 +26,12 @@
     --pane-left-exp: calc(var(--app-gap) * 3 + var(--rail-exp-w) + var(--pro-panel-w));
     --pane-left-col: calc(var(--app-gap) * 3 + var(--rail-col-w) + var(--pro-panel-w));
 
-    /* Ritmo vertical proporcional à altura da viewport (600px a 1440px) */
-    --ps-row-fluid: clamp(24px, 3.45dvh, 32px);
-    --ps-sub-row-fluid: clamp(22px, 3.15dvh, 29px);
+    /* Ritmo vertical proporcional à altura da viewport (600px a 1440px — exibe 100% dos itens sem rolagem) */
+    --ps-row-fluid: clamp(21px, 3.25dvh, 32px);
+    --ps-sub-row-fluid: clamp(19px, 2.95dvh, 28px);
     --ui-fs-nav: clamp(11px, 0.82vw, 12.8px);
     --ui-fs-sub: clamp(10.5px, 0.78vw, 12px);
-    --ui-ico-nav: clamp(14px, 1.05vw, 16px);
+    --ui-ico-nav: clamp(13.5px, 1.02vw, 16px);
 
     --pro-pad-x: clamp(12px, 1.15vw, 18px);
     --pro-pad-top: clamp(8px, 1.35dvh, 14px);
@@ -63,6 +63,13 @@
     --pro-left-col: calc(var(--app-gap) * 2 + var(--rail-col-w));
     --pane-left-exp: calc(var(--app-gap) * 3 + var(--rail-exp-w) + var(--pro-panel-w));
     --pane-left-col: calc(var(--app-gap) * 3 + var(--rail-col-w) + var(--pro-panel-w));
+
+    /* Ritmo vertical fluido também no modo Padrão (100%) para exibir todos os itens da sidebar sem rolagem */
+    --ps-row-fluid: clamp(21px, 3.45dvh, 36px);
+    --ps-sub-row-fluid: clamp(19px, 3.05dvh, 31px);
+    --ui-fs-nav: clamp(11px, 0.86vw, 13.5px);
+    --ui-fs-sub: clamp(10.5px, 0.80vw, 12.5px);
+    --ui-ico-nav: clamp(13.5px, 1.05vw, 17px);
   }
 
   /* --------------------------------------------------------------------------
@@ -191,23 +198,44 @@
       font-size: clamp(10.5px, 1.35dvh, 12.5px) !important;
     }
 
-    /* Ritmo vertical fluido no modo Compacta (90%) */
-    html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) #prescript-sidebar-header {
-      padding: clamp(7px, 1.15dvh, 12px) 4px clamp(5px, 0.9dvh, 9px) 4px !important;
+    /* Ritmo vertical fluido em Compacta (90%) e Padrão (100%): todos os itens visíveis sem rolagem */
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) #prescript-sidebar-header {
+      padding: clamp(5px, 1.0dvh, 12px) 4px clamp(4px, 0.8dvh, 9px) 4px !important;
     }
 
-    html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-footer-profile {
-      padding: clamp(4px, 0.7dvh, 8px) 0 clamp(6px, 1.1dvh, 11px) 0 !important;
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-unit-wrapper {
+      padding: clamp(3px, 0.55dvh, 8px) 0 clamp(2px, 0.35dvh, 4px) 0 !important;
+      margin: 0 !important;
+      gap: clamp(2px, 0.35dvh, 4px) !important;
     }
 
-    html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar #sidebar-nav-list {
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-search-wrapper {
+      padding: clamp(2px, 0.4dvh, 5px) 0 clamp(2px, 0.45dvh, 6px) 0 !important;
+      margin: 0 !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) .sidebar-footer-profile {
+      padding: clamp(3px, 0.6dvh, 8px) 0 clamp(5px, 0.95dvh, 11px) 0 !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar #sidebar-nav-list {
       --ps-row: var(--ps-row-fluid) !important;
       --ps-gap: clamp(0px, 0.14dvh, 2px) !important;
-      --ps-section: clamp(3px, 0.6dvh, 6px) !important;
+      --ps-section: clamp(2px, 0.5dvh, 6px) !important;
       --ps-tree-x: calc(clamp(8px, 0.72vw, 12px) + var(--ui-ico-nav, 15px) / 2 + 0.25px) !important;
     }
 
-    html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) #sidebar-nav-list > .sidebar-nav-item {
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar #sidebar-nav-list .sidebar-nav-spacer {
+      flex: 1 1 0px !important;
+      min-height: 0 !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar #sidebar-nav-list .ps-section {
+      margin-top: clamp(2px, 0.45dvh, 6px) !important;
+      padding-top: clamp(3px, 0.55dvh, 7px) !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar:not(.is-collapsed, .collapsed) #sidebar-nav-list > .sidebar-nav-item {
       padding-inline: clamp(8px, 0.72vw, 12px) !important;
       height: var(--ps-row-fluid) !important;
       min-height: var(--ps-row-fluid) !important;
@@ -215,7 +243,16 @@
       gap: clamp(7px, 0.6vw, 10px) !important;
     }
 
-    html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item {
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) {
+      padding: 0 !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .ps-tools-body {
+      gap: clamp(0px, 0.15dvh, 2px) !important;
+      padding: clamp(1px, 0.2dvh, 3px) 0 !important;
+    }
+
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item {
       height: var(--ps-sub-row-fluid) !important;
       min-height: var(--ps-sub-row-fluid) !important;
       padding: 0 7px 0 calc(var(--ps-tree-x) + 16px) !important;
@@ -223,95 +260,100 @@
       font-size: var(--ui-fs-sub) !important;
     }
 
-    html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item .sidebar-nav-icon {
-      width: clamp(13px, 0.98vw, 15px) !important;
-      height: clamp(13px, 0.98vw, 15px) !important;
-      min-width: clamp(13px, 0.98vw, 15px) !important;
-      min-height: clamp(13px, 0.98vw, 15px) !important;
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .sidebar-nav-item .sidebar-nav-icon {
+      width: clamp(12.5px, 0.96vw, 15px) !important;
+      height: clamp(12.5px, 0.96vw, 15px) !important;
+      min-width: clamp(12.5px, 0.96vw, 15px) !important;
+      min-height: clamp(12.5px, 0.96vw, 15px) !important;
     }
 
-    html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .ps-tools-body::before {
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar #sidebar-nav-list #ps-tools:not([popover]) .ps-tools-body::before {
       left: var(--ps-tree-x) !important;
-      bottom: calc(var(--ps-sub-row-fluid, 28px) * 0.36) !important;
+      bottom: calc(var(--ps-sub-row-fluid, 24px) * 0.36) !important;
     }
 
-    html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar .sidebar-nav-item .sidebar-nav-icon,
-    html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar .sidebar-search-box svg,
-    html[data-ui-scale="compact"] #app-interface #prescript-nav-sidebar #sidebar-unit-btn .sidebar-nav-icon {
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar .sidebar-nav-item .sidebar-nav-icon,
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar .sidebar-search-box svg,
+    html[data-ui-scale] #app-interface #prescript-nav-sidebar #sidebar-unit-btn .sidebar-nav-icon {
       width: var(--ui-ico-nav) !important;
       height: var(--ui-ico-nav) !important;
     }
   }
 
-  /* Tipografia & blocos internos da barra lateral (Compacta 90% fluida) */
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-logo-tile {
-    width: clamp(26px, 2.1vw, 34px) !important;
-    height: clamp(26px, 2.1vw, 34px) !important;
+  /* Tipografia & blocos internos da barra lateral (fluida por altura em Compacta e Padrão) */
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-logo-tile {
+    width: clamp(24px, 3.2dvh, 34px) !important;
+    height: clamp(24px, 3.2dvh, 34px) !important;
     border-radius: 9px !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-brand-text {
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-brand-text {
     font-size: clamp(13px, 1vw, 16px) !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #prescript-sidebar-header button:not(#sidebar-brand-btn) {
-    width: clamp(24px, 1.9vw, 28px) !important;
-    height: clamp(24px, 1.9vw, 28px) !important;
-    min-width: clamp(24px, 1.9vw, 28px) !important;
-    min-height: clamp(24px, 1.9vw, 28px) !important;
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #prescript-sidebar-header button:not(#sidebar-brand-btn) {
+    width: clamp(24px, 3.0dvh, 28px) !important;
+    height: clamp(24px, 3.0dvh, 28px) !important;
+    min-width: clamp(24px, 3.0dvh, 28px) !important;
+    min-height: clamp(24px, 3.0dvh, 28px) !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-unit-label,
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-nav-section-title {
-    font-size: clamp(9px, 0.65vw, 10.5px) !important;
-    line-height: 1.25 !important;
-    margin-top: clamp(3px, 0.55dvh, 6px) !important;
-    margin-bottom: clamp(2px, 0.3dvh, 4px) !important;
-    padding-top: clamp(2px, 0.45dvh, 5px) !important;
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-unit-label,
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-nav-section-title {
+    font-size: clamp(9px, 1.25dvh, 10.5px) !important;
+    line-height: 1.2 !important;
+    margin-top: clamp(2px, 0.45dvh, 6px) !important;
+    margin-bottom: clamp(1px, 0.25dvh, 4px) !important;
+    padding-top: clamp(1px, 0.35dvh, 4px) !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #sidebar-unit-btn {
-    padding: clamp(4px, 0.65dvh, 7px) clamp(7px, 0.6vw, 10px) !important;
-    min-height: clamp(31px, 4.1dvh, 39px) !important;
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-unit-label {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+  }
+
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #sidebar-nav-list > .sidebar-nav-section-title:first-of-type {
+    margin-top: clamp(1px, 0.25dvh, 4px) !important;
+    padding-top: 0 !important;
+  }
+
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #sidebar-unit-btn {
+    padding: clamp(3px, 0.6dvh, 7px) clamp(7px, 0.6vw, 10px) !important;
+    min-height: clamp(28px, 3.9dvh, 40px) !important;
     border-radius: 10px !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-unit-name {
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-unit-name {
     font-size: clamp(10.5px, 0.76vw, 12px) !important;
-    line-height: 1.28 !important;
+    line-height: 1.25 !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-search-wrapper {
-    margin-top: clamp(4px, 0.65dvh, 7px) !important;
-    margin-bottom: clamp(2px, 0.45dvh, 5px) !important;
-  }
-
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-search-box {
-    height: clamp(27px, 3.6dvh, 33px) !important;
-    min-height: clamp(27px, 3.6dvh, 33px) !important;
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-search-box {
+    height: clamp(25px, 3.4dvh, 34px) !important;
+    min-height: clamp(25px, 3.4dvh, 34px) !important;
     padding: 0 clamp(7px, 0.6vw, 10px) !important;
     border-radius: 10px !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-search-placeholder {
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-search-placeholder {
     font-size: clamp(11px, 0.78vw, 12.2px) !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-nav-item,
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-nav-item .sidebar-nav-text {
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-nav-item,
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-nav-item .sidebar-nav-text {
     font-size: var(--ui-fs-nav) !important;
-    line-height: 1.3 !important;
+    line-height: 1.25 !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #ps-tools .sidebar-nav-item .sidebar-nav-text {
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #ps-tools .sidebar-nav-item .sidebar-nav-text {
     font-size: var(--ui-fs-sub) !important;
-    line-height: 1.28 !important;
+    line-height: 1.24 !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-counter-pill:not(.hidden),
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-badge:not(.hidden) {
-    height: clamp(16px, 2dvh, 18px) !important;
-    min-width: clamp(16px, 2dvh, 18px) !important;
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-counter-pill:not(.hidden),
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-badge:not(.hidden) {
+    height: clamp(15px, 1.95dvh, 18px) !important;
+    min-width: clamp(15px, 1.95dvh, 18px) !important;
     font-size: 10px !important;
     line-height: 1 !important;
     display: inline-flex !important;
@@ -319,46 +361,61 @@
     justify-content: center !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) kbd,
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-search-kbd,
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-nav-badge {
-    height: clamp(16px, 2dvh, 18px) !important;
-    min-height: clamp(16px, 2dvh, 18px) !important;
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) kbd,
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-search-kbd,
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-nav-badge {
+    height: clamp(15px, 1.95dvh, 18px) !important;
+    min-height: clamp(15px, 1.95dvh, 18px) !important;
     padding: 0 5px !important;
     font-size: 9.5px !important;
     line-height: 14px !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .rt-sync-badge,
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #sidebar-sync-pill {
-    min-height: clamp(20px, 2.6dvh, 24px) !important;
-    padding: 2px 8px !important;
-    font-size: clamp(9.5px, 0.7vw, 10.5px) !important;
-    margin-bottom: clamp(4px, 0.6dvh, 6px) !important;
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .rt-sync-badge,
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-cloud-sync-pill,
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #sidebar-sync-pill {
+    height: clamp(19px, 2.55dvh, 26px) !important;
+    min-height: clamp(19px, 2.55dvh, 26px) !important;
+    padding: 0 8px !important;
+    font-size: clamp(9.5px, 1.25dvh, 11px) !important;
+    margin-bottom: clamp(3px, 0.55dvh, 7px) !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-profile-card {
-    padding: clamp(5px, 0.75dvh, 8px) clamp(7px, 0.6vw, 10px) !important;
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-profile-card {
+    padding: clamp(4px, 0.65dvh, 8px) clamp(7px, 0.6vw, 10px) !important;
     border-radius: 11px !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-profile-avatar {
-    width: clamp(28px, 2.2vw, 34px) !important;
-    height: clamp(28px, 2.2vw, 34px) !important;
-    min-width: clamp(28px, 2.2vw, 34px) !important;
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-profile-avatar {
+    width: clamp(26px, 3.4dvh, 34px) !important;
+    height: clamp(26px, 3.4dvh, 34px) !important;
+    min-width: clamp(26px, 3.4dvh, 34px) !important;
     padding: 0 !important;
-    font-size: clamp(10px, 0.72vw, 11.5px) !important;
+    font-size: clamp(10px, 1.35dvh, 11.5px) !important;
     letter-spacing: 0 !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-profile-name {
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-profile-name {
     font-size: clamp(11px, 0.78vw, 12.5px) !important;
-    line-height: 1.25 !important;
+    line-height: 1.22 !important;
   }
 
-  html[data-ui-scale="compact"] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-profile-crm {
+  html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-profile-crm {
     font-size: clamp(9.5px, 0.68vw, 10.8px) !important;
-    line-height: 1.25 !important;
+    line-height: 1.2 !important;
+  }
+
+  /* Em monitores de altura reduzida (<= 780px), mantém o nome da unidade em 1 linha limpa (nome completo no tooltip)
+     liberando espaço vertical para TODOS os itens da barra lateral aparecerem de uma vez sem rolagem */
+  @media (max-height: 780px) {
+    html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) .sidebar-unit-name,
+    html[data-ui-scale] body #app-interface #prescript-nav-sidebar:not(.is-collapsed):not(.collapsed) #sidebar-current-unit {
+      display: block !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      -webkit-line-clamp: 1 !important;
+    }
   }
 
   /* --------------------------------------------------------------------------

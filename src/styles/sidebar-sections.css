@@ -7,7 +7,7 @@
     scrollbar-width:none!important; overscroll-behavior:contain;
     gap:var(--ps-gap,3px)!important;
     & > * {flex-shrink:0!important}
-    & .sidebar-nav-spacer {flex:1 0 6px!important;height:auto!important}
+    & .sidebar-nav-spacer {flex:1 1 0px!important;min-height:0!important;height:auto!important}
     & .ps-section {
       border-top:1px solid var(--border,#ffffff16)!important;
       margin-top:var(--ps-gap,7px)!important;padding-top:var(--ps-section,12px)!important;
