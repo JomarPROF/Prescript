@@ -663,7 +663,7 @@
     <link rel="stylesheet" href="src/styles/settings-pro.css?v=20261230_btnmorph2">
     <link rel="stylesheet" href="src/styles/prontuario-panel.css?v=20261230_histux1">
     <link rel="stylesheet" href="src/styles/prescription-liquid-glass.css?v=20261230_lmeux1">
-    <link rel="stylesheet" href="src/styles/print-confirmation.css?v=20261231_printanim1">
+    <link rel="stylesheet" href="src/styles/print-confirmation.css?v=20261231_checkseal1">
     <link rel="stylesheet" href="src/styles/lme-studio.css?v=20261230_lmeux1">
     <link rel="stylesheet" href="src/styles/agenda.css?v=20261227_auditfix1">
     <link rel="stylesheet" href="src/styles/theme-system.css?v=20261227_auditfix1">
@@ -2517,10 +2517,45 @@
                             <stop offset=".67" stop-color="#64E6FF"/>
                             <stop offset="1" stop-color="#1F79E0"/>
                         </linearGradient>
-                        <linearGradient id="ps-velvet" x1="0" y1=".8" x2=".92" y2=".2">
-                            <stop stop-color="#0A80CA"/><stop offset=".45" stop-color="#00B4E0"/>
-                            <stop offset=".83" stop-color="#19CAF0"/><stop offset="1" stop-color="#64E7FF"/>
+                        <linearGradient id="ps-velvet" x1=".12" y1=".88" x2=".92" y2=".14">
+                            <stop offset="0" stop-color="#2575FF"/>
+                            <stop offset=".42" stop-color="#38B2FF"/>
+                            <stop offset=".78" stop-color="#76E4FF"/>
+                            <stop offset="1" stop-color="#DDFBFF"/>
                         </linearGradient>
+                        <linearGradient id="ps-check-bevel" x1=".18" y1=".05" x2=".82" y2=".95">
+                            <stop offset="0" stop-color="#FFFFFF" stop-opacity=".95"/>
+                            <stop offset=".42" stop-color="#B8EEFF" stop-opacity=".42"/>
+                            <stop offset="1" stop-color="#1D5BD6" stop-opacity=".12"/>
+                        </linearGradient>
+                        <radialGradient id="ps-medallion-fill" cx=".34" cy=".22" r=".86">
+                            <stop offset="0" stop-color="#7CC8FF" stop-opacity=".22"/>
+                            <stop offset=".38" stop-color="#183A70" stop-opacity=".46"/>
+                            <stop offset=".78" stop-color="#0B1B3A" stop-opacity=".68"/>
+                            <stop offset="1" stop-color="#061024" stop-opacity=".78"/>
+                        </radialGradient>
+                        <linearGradient id="ps-medallion-dome" x1=".5" y1="0" x2=".5" y2="1">
+                            <stop offset="0" stop-color="#E6F7FF" stop-opacity=".24"/>
+                            <stop offset=".55" stop-color="#7CC8FF" stop-opacity=".06"/>
+                            <stop offset="1" stop-color="#7CC8FF" stop-opacity="0"/>
+                        </linearGradient>
+                        <linearGradient id="ps-medallion-rim" x1=".15" y1=".06" x2=".85" y2=".94">
+                            <stop offset="0" stop-color="#EBF9FF" stop-opacity=".72"/>
+                            <stop offset=".28" stop-color="#7CC8FF" stop-opacity=".34"/>
+                            <stop offset=".68" stop-color="#2F7DFF" stop-opacity=".18"/>
+                            <stop offset="1" stop-color="#9BE3FF" stop-opacity=".44"/>
+                        </linearGradient>
+                        <linearGradient id="ps-ring-grad" x1=".08" y1=".88" x2=".92" y2=".12">
+                            <stop offset="0" stop-color="#2F7DFF" stop-opacity=".55"/>
+                            <stop offset=".48" stop-color="#5CC8FF" stop-opacity=".95"/>
+                            <stop offset="1" stop-color="#DDFBFF" stop-opacity="1"/>
+                        </linearGradient>
+                        <radialGradient id="ps-medallion-glow" cx=".5" cy=".5" r=".5">
+                            <stop offset=".52" stop-color="#38B2FF" stop-opacity=".24"/>
+                            <stop offset=".78" stop-color="#2575FF" stop-opacity=".09"/>
+                            <stop offset="1" stop-color="#1D5BD6" stop-opacity="0"/>
+                        </radialGradient>
+                        <clipPath id="ps-medallion-cut"><circle cx="1024" cy="1024" r="866"/></clipPath>
                         <radialGradient id="ps-aura">
                             <stop stop-color="#A2F6FF" stop-opacity=".84"/>
                             <stop offset=".22" stop-color="#16DAFF" stop-opacity=".42"/>
@@ -2531,15 +2566,12 @@
                             <path class="ps-retract-line" stroke-linecap="round" fill="none" stroke="white" stroke-width="216"
                                 d="M369 1762 C152 1475 275 1244 605 1086 S1340 863 1668 540"/>
                         </mask>
-                        <path id="ps-check" d="M190 963 C357 1002 562 1150 747 1380
-                            C980 1055 1371 624 1573 454 Q1653 489 1734 607
-                            C1424 884 1054 1321 826 1670 Q753 1777 689 1663
-                            C531 1361 344 1111 190 963Z"/>
+                        <path id="ps-check" d="M 568.5 1081 L 799 1305.2 Q 823.4 1328.9 845.8 1303.4 L 1471.3 590.7 A 78 78 0 0 1 1588.7 693.3 L 921.1 1459.9 Q 831.8 1562.4 736 1465.9 L 461.5 1189 A 76 76 0 0 1 568.5 1081 Z"/>
                         <mask id="ps-write" maskUnits="userSpaceOnUse" x="0" y="0" width="2048" height="2048">
-                            <path class="ps-guide" fill="none" stroke="white" stroke-width="376"
+                            <path class="ps-guide" fill="none" stroke="white" stroke-width="430"
                                 d="M188 961 C379 1085.565 556 1267 680 1453 C706 1492 714 1543 753 1543 C792 1543 802 1492 831 1453 C1063 1141 1353 790 1682 499"/>
-                            <path class="ps-turn" fill="black" d="M747 1230 H1120 V1750 H751 Q908 1543 747 1380Z"/>
-                            <circle class="ps-pressure" cx="701" cy="1443" r="175" fill="white" opacity="0"/>
+                            <path class="ps-turn" fill="black" d="M824 1180 H1220 V1750 H826 Q970 1480 824 1330Z"/>
+                            <circle class="ps-pressure" cx="780" cy="1420" r="195" fill="white" opacity="0"/>
                         </mask>
                         <clipPath id="ps-check-cut"><use href="#ps-check"/></clipPath>
                         <linearGradient id="ps-light">
@@ -2594,10 +2626,24 @@
                         <path d="M1470 1543 C1470 1652 1149 1750 753 1750 S36 1652 36 1543 C36 1434 357 1360 753 1360 S1470 1434 1470 1543Z" stroke-width="9"/>
                         <path d="M90 1543 C90 1640 357 1713 753 1713 S1416 1640 1416 1543" stroke-width="5" opacity=".58"/>
                     </g>
+                    <!-- Medalhão Dark Liquid Glass que cristaliza ao redor do check final -->
+                    <g class="ps-medallion">
+                        <circle class="ps-medallion-glow" cx="1024" cy="1024" r="1020" fill="url(#ps-medallion-glow)"/>
+                        <circle class="ps-medallion-disc" cx="1024" cy="1024" r="868" fill="url(#ps-medallion-fill)"/>
+                        <g clip-path="url(#ps-medallion-cut)">
+                            <ellipse class="ps-medallion-dome" cx="1024" cy="395" rx="680" ry="320" fill="url(#ps-medallion-dome)"/>
+                        </g>
+                        <circle class="ps-medallion-rim" cx="1024" cy="1024" r="868" fill="none" stroke="url(#ps-medallion-rim)" stroke-width="16"/>
+                        <circle class="ps-ring-progress" cx="1024" cy="1024" r="894" fill="none" stroke="url(#ps-ring-grad)" stroke-width="24" stroke-linecap="round" transform="rotate(-128 1024 1024)"/>
+                    </g>
                     <g class="ps-signature">
-                        <use href="#ps-check" mask="url(#ps-write)" fill="url(#ps-velvet)"/>
-                        <g clip-path="url(#ps-check-cut)">
-                            <rect class="ps-shine" x="-850" y="-100" width="458" height="2400" transform="skewX(14)" fill="url(#ps-light)"/>
+                        <use class="ps-check-shadow" href="#ps-check" mask="url(#ps-write)" transform="translate(0 38)" fill="#04122B" opacity=".46"/>
+                        <use class="ps-check-body" href="#ps-check" mask="url(#ps-write)" fill="url(#ps-velvet)"/>
+                        <g mask="url(#ps-write)">
+                            <g clip-path="url(#ps-check-cut)">
+                                <use class="ps-check-rim" href="#ps-check" fill="none" stroke="url(#ps-check-bevel)" stroke-width="28" opacity=".68"/>
+                                <rect class="ps-shine" x="-850" y="-100" width="460" height="2400" transform="skewX(14)" fill="url(#ps-light)"/>
+                            </g>
                         </g>
                     </g>
                     <g data-logo="x"><path d="M 1464.3 1322 L 1405.1 1322.5 1364.3 1377.2 C 1341.8 1407.2, 1316 1442, 1306.7 1454.5 C 1297.5 1466.9, 1289.5 1476.8, 1289 1476.5 C 1288.5 1476.2, 1279.9 1464.8, 1269.9 1451.2 C 1255.3 1431.4, 1177.2 1325.3, 1176.5 1324.2 C 1176.4 1324.1, 1169.8 1325.5, 1161.9 1327.4 C 1134.2 1334, 1075.4 1343.8, 1062.7 1344 C 1062.2 1344, 1064 1346.8, 1066.7 1350.3 C 1069.3 1353.7, 1091.5 1382.6, 1116 1414.5 C 1210.2 1537, 1223.1 1554.1, 1222.3 1555.3 C 1221.9 1556, 1208.1 1574, 1191.5 1595.5 C 1174.9 1617, 1152.6 1646, 1141.8 1660 C 1131 1674, 1103.5 1709.8, 1080.6 1739.5 L 1039 1793.5 1100.8 1793.8 C 1134.7 1793.9, 1163 1793.8, 1163.6 1793.6 C 1164.6 1793.2, 1184.2 1766.9, 1257.8 1667 C 1271.8 1648, 1283.8 1631.9, 1284.5 1631.1 C 1286 1629.6, 1278.5 1619.6, 1398.5 1781.3 L 1407.5 1793.5 1471.7 1793.8 L 1535.9 1794 1520.8 1774.3 C 1512.5 1763.4, 1496.9 1743, 1486.1 1729 C 1475.4 1715, 1454.2 1687.3, 1439 1667.5 C 1423.8 1647.7, 1398 1614, 1381.7 1592.6 L 1352 1553.7 1354.7 1550.1 C 1362.1 1540.2, 1462.7 1408.3, 1492 1370 C 1532.7 1316.9, 1530 1320.8, 1525.8 1321.2 C 1524.5 1321.4, 1496.8 1321.7, 1464.3 1322Z"/></g>
@@ -4336,7 +4382,7 @@
     <script defer src="src/lib/gsap/gsap.min.js?v=20261227_auditfix1"></script>
     <script defer src="src/lib/gsap/DrawSVGPlugin.min.js?v=20261227_auditfix1"></script>
     <script defer src="src/lib/gsap/MotionPathPlugin.min.js?v=20261227_auditfix1"></script>
-    <script defer src="src/scripts/print-confirmation.js?v=20261231_printanim1"></script>
+    <script defer src="src/scripts/print-confirmation.js?v=20261231_checkseal1"></script>
     <script type="module" src="src/scripts/script.js?v=20261230_lmeux1"></script>
     <script type="module" src="src/scripts/state-b-motion.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/liquid-lens.js?v=20261229_lenssmooth1"></script>

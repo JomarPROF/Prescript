@@ -34,6 +34,7 @@
 
         const optics = find('.ps-optics'), bloom = find('.ps-bloom');
         const light = find('.ps-flare'), hit = find('.ps-impact');
+        const medallion = find('.ps-medallion'), ringProgress = find('.ps-ring-progress');
         // O vértice divide a guia em dois trechos com tangente horizontal comum.
         const { air, mark, airLen, markLen, turnLen } = getSvgGeometry(flight, guide);
         const unit = 6000;
@@ -49,9 +50,11 @@
         gsap.set(x, { svgOrigin: '1289 1558' });
         gsap.set([ripple, hit], { svgOrigin: '753 1543', scale: .08 });
         const pressure = find('.ps-pressure');
-        gsap.set(pressure, { svgOrigin: '701 1443', scale: .001, opacity: 1 });
+        gsap.set(pressure, { svgOrigin: '780 1420', scale: .001, opacity: 1 });
         gsap.set(light, { svgOrigin: '1682 499', scale: .18 });
         gsap.set([guide, flight], { drawSVG: '0% 0%' });
+        if (medallion) gsap.set(medallion, { svgOrigin: '1024 1024', scale: .84, opacity: 0 });
+        if (ringProgress) gsap.set(ringProgress, { drawSVG: '0% 0%', opacity: 0 });
         gsap.set([veil, halo, label, ripple, glint, bloom, hit, light, ...drops], { opacity: 0 });
         gsap.set(veil, { force3D: true });
         gsap.set(label, { y: 12, scale: .97, force3D: true });
@@ -155,6 +158,17 @@
             .to(light, { opacity: .64, duration: .058, ease: 'power2.inOut' }, end - .054)
             .to(light, { opacity: 0, duration: .266, ease: 'power2.out' }, end + .004)
             .to(find('.ps-shine'), { x: 2750, duration: .454, ease: 'power2.inOut' }, end - .102);
+
+        // Cristalização do medalhão Dark Liquid Glass + anel circular sincronizado ao check.
+        if (medallion) {
+            timeline.to(medallion, { opacity: 1, duration: .26, ease: 'power2.out' }, touchdown + .03)
+                .to(medallion, { scale: 1, duration: .44, ease: 'expo.out' }, touchdown + .03);
+        }
+        if (ringProgress) {
+            timeline.to(ringProgress, { opacity: .94, duration: .08, ease: 'power2.out' }, impact - .04)
+                .to(ringProgress, { drawSVG: '0% 100%', duration: .44, ease: 'power3.out' }, impact - .04)
+                .to(ringProgress, { opacity: .56, duration: .26, ease: 'power2.out' }, end + .04);
+        }
 
         // A tangente final é (329, -291). A elevação começa na mesma velocidade.
         const reach = Math.min(215, 18 * 2048 / seal.clientWidth);
