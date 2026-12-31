@@ -1895,8 +1895,8 @@
                                             </div>
                                             <div class="sp-row-control">
                                                 ${renderCustomSelect('sp-cfg-print-motion', [
-                                                    { value: 'full', label: 'Assinatura completa · 2,4 s' },
-                                                    { value: 'quick', label: 'Assinatura rápida · 1,45 s' },
+                                                    { value: 'full', label: 'Assinatura completa · 1,1 s' },
+                                                    { value: 'quick', label: 'Assinatura rápida · 0,7 s' },
                                                     { value: 'static', label: 'Sem movimento' }
                                                 ], printMotion, 'Confirmação de impressão')}
                                             </div>

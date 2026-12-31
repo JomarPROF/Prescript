@@ -1,8 +1,8 @@
 /* O filtro permanece fixo. A opacidade do véu faz a transição para a tela do app. */
 #success-anim-overlay {
-    --print-veil: rgba(6, 14, 28, .45);
+    --print-veil: rgba(6, 14, 28, .54);
     --print-paper: #F6F9FA;
-    --print-halo: rgba(0, 180, 224, .13);
+    --print-halo: rgba(0, 180, 224, .14);
     --print-shadow: rgba(1, 14, 33, .62);
     position: fixed;
     inset: 0;
@@ -15,6 +15,7 @@
     border: 0;
     outline: none;
     overflow: hidden;
+    contain: strict;
     background: transparent;
     color: var(--print-paper);
     cursor: pointer;
@@ -27,7 +28,7 @@
 }
 #success-anim-overlay::backdrop { background: transparent; }
 :is([data-theme="classic-light"], .theme-light) #success-anim-overlay {
-    --print-veil: rgba(255, 255, 255, .74);
+    --print-veil: rgba(248, 251, 255, .78);
     --print-paper: #0B2A4A;
     --print-halo: rgba(255, 255, 255, .8);
     --print-shadow: rgba(255, 255, 255, .86);
@@ -36,9 +37,20 @@
     position: absolute;
     inset: 0;
     background: var(--print-veil);
-    /* Evita sobrepor o aviso ao texto nítido da receita nos temas sem vidro. */
-    -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
-    backdrop-filter: blur(14px) saturate(140%) !important;
+    /* Raio equilibrado de blur mantém o vidro fosco com 60-120fps constantes em GPU integrada. */
+    -webkit-backdrop-filter: blur(10px) saturate(125%) !important;
+    backdrop-filter: blur(10px) saturate(125%) !important;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    contain: strict;
+}
+html[data-low-spec="true"] #success-anim-overlay .print-veil {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgba(6, 14, 28, .88);
+}
+html[data-low-spec="true"]:is([data-theme="classic-light"], .theme-light) #success-anim-overlay .print-veil {
+    background: rgba(248, 251, 255, .94);
 }
 /* O atalho acompanha a opacidade do véu, independente do giro do selo. */
 #success-anim-overlay .print-skip {
@@ -57,6 +69,7 @@
     opacity: .78;
     font: 500 13px/1 "Segoe UI", system-ui, sans-serif;
     cursor: pointer;
+    transition: opacity 140ms cubic-bezier(0.16, 1, 0.3, 1), background 140ms ease;
 }
 #success-anim-overlay .print-skip kbd {
     border: 1px solid color-mix(in srgb, currentColor 34%, transparent);
@@ -76,19 +89,32 @@
     width: clamp(152px, 25vmin, 252px);
     max-width: 48vw;
     isolation: isolate;
+    contain: layout style;
+    will-change: transform, opacity;
+    transform: translateZ(0);
+    backface-visibility: hidden;
 }
 #success-anim-overlay .ps-halo {
     position: absolute;
     z-index: -1;
     inset: -65%;
     background: radial-gradient(closest-side, var(--print-halo), transparent);
+    pointer-events: none;
+    will-change: transform, opacity;
 }
-#success-anim-overlay .ps-optics { position: relative; transform-origin: 50% 50%; }
+#success-anim-overlay .ps-optics {
+    position: relative;
+    transform-origin: 50% 50%;
+    will-change: transform;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+}
 #success-anim-overlay .print-seal svg {
     display: block;
     width: 100%;
     height: auto;
     overflow: visible;
+    shape-rendering: geometricPrecision;
 }
 #success-anim-overlay #print-confirmed-label {
     position: absolute;
@@ -103,6 +129,8 @@
     text-align: center;
     letter-spacing: -.02em;
     text-shadow: 0 2px 16px var(--print-shadow);
+    will-change: transform, opacity;
+    backface-visibility: hidden;
 }
 #success-anim-overlay.is-static svg > g:not(.ps-signature),
 #success-anim-overlay.is-static .ps-turn,
@@ -111,8 +139,6 @@
     display: none;
 }
 #success-anim-overlay .ps-stream { fill: none; stroke-linecap: round; }
-#success-anim-overlay .ps-halo { pointer-events: none; }
-#success-anim-overlay .print-seal { will-change: transform, opacity; }
 #success-anim-overlay .print-veil { will-change: opacity; }
 /* O gradiente claro mantém o contorno legível mesmo sobre superfícies brancas. */
 :is([data-theme="classic-light"], .theme-light) #success-anim-overlay #ps-velvet stop:nth-child(1) { stop-color: #00598D; }

@@ -6,6 +6,21 @@
     const canSign = gsap && DrawSVGPlugin && MotionPathPlugin;
     if (canSign) gsap.registerPlugin(DrawSVGPlugin, MotionPathPlugin);
 
+    // Cache das medidas estáticas do template SVG para evitar reflow síncrono a cada impressão.
+    let cachedGeom = null;
+    function getSvgGeometry(flight, guide) {
+        if (cachedGeom) return cachedGeom;
+        const air = flight.getAttribute('d');
+        const mark = guide.getAttribute('d');
+        const airLen = flight.getTotalLength();
+        const markLen = guide.getTotalLength();
+        const descent = document.createElementNS(guide.namespaceURI, 'path');
+        descent.setAttribute('d', mark.split(/(?=C)/).slice(0, 3).join(''));
+        const turnLen = descent.getTotalLength();
+        cachedGeom = { air, mark, airLen, markLen, turnLen };
+        return cachedGeom;
+    }
+
     function sign(dialog, timeline) {
         const find = selector => dialog.querySelector(selector);
         const logo = part => find('[data-logo="' + part + '"]');
@@ -19,17 +34,15 @@
 
         const optics = find('.ps-optics'), bloom = find('.ps-bloom');
         const light = find('.ps-flare'), hit = find('.ps-impact');
-        const air = flight.getAttribute('d'), mark = guide.getAttribute('d');
-        const airLen = flight.getTotalLength(), markLen = guide.getTotalLength();
         // O vértice divide a guia em dois trechos com tangente horizontal comum.
-        const descent = document.createElementNS(guide.namespaceURI, 'path');
-        descent.setAttribute('d', mark.split(/(?=C)/).slice(0, 3).join(''));
-        const unit = 6000, turnLen = descent.getTotalLength();
+        const { air, mark, airLen, markLen, turnLen } = getSvgGeometry(flight, guide);
+        const unit = 6000;
         const contact = airLen / unit, corner = (airLen + turnLen) / unit;
         const release = .340, touchdown = .765, impact = .930, end = 1.240;
         const core = gsap.timeline({ paused: true, defaults: { ease: 'none' } });
 
-        gsap.set(seal, { transformOrigin: '50% 50%', opacity: 0, rotation: 176, scale: .52 });
+        gsap.set(seal, { transformOrigin: '50% 50%', opacity: 0, rotation: 176, scale: .52, force3D: true });
+        gsap.set(optics, { force3D: true });
         gsap.set([nib, wake], { x: 1880, y: 318 });
         gsap.set([tilt, bloom], { svgOrigin: '0 0' });
         gsap.set(paper, { svgOrigin: '1024 1024' });
@@ -40,12 +53,13 @@
         gsap.set(light, { svgOrigin: '1682 499', scale: .18 });
         gsap.set([guide, flight], { drawSVG: '0% 0%' });
         gsap.set([veil, halo, label, ripple, glint, bloom, hit, light, ...drops], { opacity: 0 });
-        gsap.set(label, { y: 10 });
+        gsap.set(veil, { force3D: true });
+        gsap.set(label, { y: 12, scale: .97, force3D: true });
 
         // A tangente inicial do voo é perpendicular ao raio do giro.
         // O ponto de contato em (188,961) compartilha a tangente (23,15) com o check.
         // O relógio interno percorre distâncias reais no SVG, com velocidade constante.
-        const travel = (path, length) => ({ motionPath: { path, resolution: 80 }, duration: length / unit });
+        const travel = (path, length) => ({ motionPath: { path, resolution: 48 }, duration: length / unit });
         core.to([nib, wake], travel(air, airLen), 0)
             .to(flight, { drawSVG: '0% 100%', duration: contact }, 0)
             .to([nib, wake], travel(mark, markLen), contact)
@@ -108,7 +122,7 @@
 
         // A tinta se recolhe até o instante em que seu último segmento toca a pena.
         const pickUp = 74, retract = pickUp / unit;
-        core.to(ink, { motionPath: { path: air, end: pickUp / airLen, resolution: 80,
+        core.to(ink, { motionPath: { path: air, end: pickUp / airLen, resolution: 48,
                 offsetX: -1880, offsetY: -318 }, duration: retract }, 0)
             .to(ink, { opacity: 0, duration: .004 }, retract - .004);
         timeline.to(find('.ps-retract-line'), { drawSVG: '100% 100%', duration: .093,
@@ -183,12 +197,13 @@
         const veil = dialog.querySelector('.print-veil');
         const label = dialog.querySelector('#print-confirmed-label');
         if (message) label.textContent = message;
-        let timeline, motion, core, timer, finished = false;
+        let timeline, motion, core, timer, rafId = 0, finished = false;
         const events = new AbortController();
         const finish = () => {
             if (finished) return;
             finished = true;
             dismissCurrent = null;
+            if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
             clearTimeout(timer);
             events.abort();
             timeline?.kill();
@@ -219,34 +234,69 @@
             dialog.showModal();
             if (mode === 'static') {
                 dialog.classList.add('is-static');
-                const fade = { opacity: [0, 1, 1, 0], offset: [0, .08, .90, 1] };
-                veil.animate(fade, 1400);
-                seal.animate(fade, 1400).onfinish = finish;
-                timer = setTimeout(finish, 1650);
+                const fade = { opacity: [0, 1, 1, 0], offset: [0, .14, .82, 1] };
+                veil.animate(fade, { duration: 680, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+                seal.animate(fade, { duration: 680, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }).onfinish = finish;
+                timer = setTimeout(finish, 860);
                 return;
             }
 
-            // Compartilha a curva de velocidade. No modo rápido a pena já toca o papel.
+            // Compartilha a curva de velocidade. Ágil, fluida e contínua, sem pausa morta no final.
             motion = gsap.timeline({ paused: true });
             core = sign(dialog, motion);
             const start = quick ? .765 : 0;
-            const speed = quick ? 1.24 : 1.1;
-            const exit = quick ? 1.45 : 2.4;
-            const fade = quick ? .14 : .18;
-            const captionAt = quick ? .14 : 1.05;
-            motion.time(start);
+            const speed = quick ? 2.10 : 2.05;
+            const exit = quick ? .72 : 1.12;
+            const fade = quick ? .13 : .17;
+            const captionAt = quick ? .08 : .46;
             timeline = gsap.timeline({ paused: true, onComplete: finish });
-            timeline.to(motion, { time: motion.duration(), duration: (motion.duration() - start) / speed, ease: 'none' }, 0)
-                .to(veil, { opacity: 1, duration: quick ? .106 : .192, ease: 'power2.out' }, 0)
-                .to(seal, { opacity: 1, duration: .115, ease: 'power2.out' }, quick ? 0 : .025)
-                .to(label, { y: 0, opacity: 1, duration: .126, ease: 'power3.out' }, captionAt)
-                .to(seal, { y: -8, scale: .97, opacity: 0, duration: fade, ease: 'power2.inOut' }, exit - fade - .04)
+            if (start === 0) {
+                motion.paused(false).timeScale(speed);
+                timeline.add(motion, 0);
+            } else {
+                motion.time(start);
+                timeline.to(motion, { time: motion.duration(), duration: (motion.duration() - start) / speed, ease: 'none' }, 0);
+            }
+            timeline
+                .to(veil, { opacity: 1, duration: quick ? .08 : .11, ease: 'power3.out' }, 0)
+                .to(seal, { opacity: 1, duration: .07, ease: 'power2.out' }, quick ? 0 : .01)
+                .to(label, { y: 0, scale: 1, opacity: 1, duration: quick ? .16 : .21, ease: 'expo.out' }, captionAt)
+                .to(seal, { y: -10, scale: .965, opacity: 0, duration: fade, ease: 'power2.in', force3D: true }, exit - fade - .015)
                 .to(veil, { opacity: 0, duration: fade, ease: 'power2.inOut' }, exit - fade);
-            timeline.timeScale(slow ? .35 : 1).play();
-            timer = setTimeout(finish, exit * 1000 / timeline.timeScale() + 1200);
+
+            const scale = slow ? .35 : 1;
+            timeline.timeScale(scale);
+            // Aguarda 2 rAFs para o Chrome finalizar a promoção da camada do <dialog> antes do frame 1 (zero salto inicial).
+            rafId = requestAnimationFrame(() => {
+                if (finished) return;
+                rafId = requestAnimationFrame(() => {
+                    rafId = 0;
+                    if (finished) return;
+                    timeline.play(0);
+                });
+            });
+            timer = setTimeout(finish, exit * 1000 / scale + 850);
         } catch (error) {
             console.warn('Prescript: animação de impressão indisponível.', error);
             finish();
+        }
+    }
+
+    // Pré-aquece o parser de curvas SVG do MotionPathPlugin em tempo ocioso (zero impacto visual).
+    if (canSign && typeof MotionPathPlugin?.stringToRawPath === 'function') {
+        const warm = () => {
+            try {
+                const tpl = document.getElementById('print-confirmation')?.content;
+                const f = tpl?.querySelector('.ps-flight')?.getAttribute('d');
+                const g = tpl?.querySelector('.ps-guide')?.getAttribute('d');
+                if (f) MotionPathPlugin.stringToRawPath(f);
+                if (g) MotionPathPlugin.stringToRawPath(g);
+            } catch (_) {}
+        };
+        if (typeof window.requestIdleCallback === 'function') {
+            window.requestIdleCallback(warm, { timeout: 2500 });
+        } else {
+            setTimeout(warm, 1800);
         }
     }
 
