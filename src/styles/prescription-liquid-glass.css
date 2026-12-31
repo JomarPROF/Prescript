@@ -4729,6 +4729,148 @@ html body #after-print-modal .ap-btn:active {
   transform: scale(0.98) !important;
 }
 
+/* Ponte clínica Receita -> Alto-Custo (LME) dentro do modal pós-impressão */
+html body #after-print-modal .ap-modal-content.has-lme-bridge {
+  width: 432px !important;
+  padding-top: var(--s-6) !important;
+}
+
+html body #after-print-modal .ap-lme-bridge {
+  position: relative !important;
+  z-index: 2 !important;
+  width: 100% !important;
+  margin: -10px 0 14px 0 !important;
+  padding: 10px 12px !important;
+  border-radius: 14px !important;
+  text-align: left !important;
+  background: rgba(56, 189, 248, 0.08) !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+}
+
+html body #after-print-modal .ap-lme-bridge.is-amber {
+  background: rgba(245, 158, 11, 0.09) !important;
+  border-color: rgba(251, 191, 36, 0.28) !important;
+}
+
+html body #after-print-modal .ap-lme-bridge.is-ready {
+  background: rgba(16, 185, 129, 0.09) !important;
+  border-color: rgba(52, 211, 153, 0.28) !important;
+}
+
+html body #after-print-modal .ap-lme-bridge-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+html body #after-print-modal .ap-lme-bridge-kicker {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  color: rgba(224, 242, 254, 0.92) !important;
+}
+
+html body #after-print-modal .ap-lme-bridge-kicker svg {
+  color: #7cc8ff !important;
+  flex-shrink: 0 !important;
+}
+
+html body #after-print-modal .ap-lme-status-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 2px 8px !important;
+  border-radius: 999px !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+html body #after-print-modal .ap-lme-status-pill.is-cyan {
+  background: rgba(56, 189, 248, 0.16) !important;
+  color: #bae6fd !important;
+}
+
+html body #after-print-modal .ap-lme-status-pill.is-ready {
+  background: rgba(16, 185, 129, 0.18) !important;
+  color: #a7f3d0 !important;
+}
+
+html body #after-print-modal .ap-lme-status-pill.is-amber {
+  background: rgba(245, 158, 11, 0.18) !important;
+  color: #fde68a !important;
+}
+
+html body #after-print-modal .ap-lme-bridge-meds {
+  font-size: 12px !important;
+  line-height: 1.35 !important;
+  color: rgba(226, 232, 240, 0.78) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+html body #after-print-modal .ap-btn-lme,
+html body #after-print-modal .ap-btn-lme-alt {
+  justify-content: space-between !important;
+  height: 44px !important;
+  padding: 0 var(--s-4) !important;
+  border-radius: 14px !important;
+  background: rgba(56, 189, 248, 0.12) !important;
+  border: 1px solid rgba(124, 200, 255, 0.34) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  color: #e0f2fe !important;
+}
+
+html body #after-print-modal .ap-btn-lme:hover,
+html body #after-print-modal .ap-btn-lme-alt:hover {
+  background: rgba(56, 189, 248, 0.22) !important;
+  border-color: rgba(124, 200, 255, 0.54) !important;
+  color: #ffffff !important;
+}
+
+html body #after-print-modal .ap-btn-lme .ap-btn-main svg,
+html body #after-print-modal .ap-btn-lme-hero .ap-btn-main svg {
+  color: #7cc8ff !important;
+}
+
+html[data-theme="classic-light"] body #after-print-modal .ap-lme-bridge {
+  background: rgba(37, 99, 235, 0.06) !important;
+  border-color: rgba(37, 99, 235, 0.22) !important;
+}
+html[data-theme="classic-light"] body #after-print-modal .ap-lme-bridge.is-amber {
+  background: rgba(254, 243, 199, 0.85) !important;
+  border-color: rgba(217, 119, 6, 0.36) !important;
+}
+html[data-theme="classic-light"] body #after-print-modal .ap-lme-bridge.is-ready {
+  background: rgba(209, 250, 229, 0.78) !important;
+  border-color: rgba(5, 150, 105, 0.32) !important;
+}
+html[data-theme="classic-light"] body #after-print-modal .ap-lme-bridge-kicker { color: #0f172a !important; }
+html[data-theme="classic-light"] body #after-print-modal .ap-lme-bridge-kicker svg { color: #2563eb !important; }
+html[data-theme="classic-light"] body #after-print-modal .ap-lme-bridge-meds { color: #334155 !important; }
+html[data-theme="classic-light"] body #after-print-modal .ap-lme-status-pill.is-cyan { background: rgba(37, 99, 235, 0.12) !important; color: #1d4ed8 !important; }
+html[data-theme="classic-light"] body #after-print-modal .ap-lme-status-pill.is-ready { background: rgba(5, 150, 105, 0.14) !important; color: #065f46 !important; }
+html[data-theme="classic-light"] body #after-print-modal .ap-lme-status-pill.is-amber { background: rgba(217, 119, 6, 0.16) !important; color: #92400e !important; }
+html[data-theme="classic-light"] body #after-print-modal .ap-btn-lme,
+html[data-theme="classic-light"] body #after-print-modal .ap-btn-lme-alt {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.26) !important;
+  color: #1e3a8a !important;
+}
+html[data-theme="classic-light"] body #after-print-modal .ap-btn-lme:hover,
+html[data-theme="classic-light"] body #after-print-modal .ap-btn-lme-alt:hover {
+  background: rgba(37, 99, 235, 0.15) !important;
+  color: #0f172a !important;
+}
+
 /* ==========================================================================
    20. LEMBRETE FLUTUANTE "RECEITA AZUL (B)" — LIQUID GLASS & GLASSMORPHISM
        (#blue-auto-reminder)

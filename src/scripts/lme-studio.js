@@ -799,6 +799,10 @@
               </div>
             </div>
             <div class="lme-header-controls">
+              <button type="button" class="lme-ghost-pill lme-back-rx-pill hidden" id="lme-btn-back-to-rx" title="Voltar à prescrição aberta sem perder os dados do LME">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                <span id="lme-btn-back-to-rx-label">Receita</span>
+              </button>
               <div style="position:relative;">
                 <button type="button" class="lme-ghost-pill" id="lme-btn-templates" aria-expanded="false" aria-haspopup="true" title="Salvar ou aplicar modelo de LME">
                   ${ICONS.bookmark}<span>Modelos</span>
@@ -832,7 +836,10 @@
           <!-- Corpo Rolável Guiado + Scrollbar Flutuante Auto-Hide -->
           <div class="lme-body-shell" id="lme-body-shell">
           <div class="lme-body" id="lme-scroll-body">
-            <!-- Faixa de Renovação ativa (quando carregado de um LME anterior) -->
+            <!-- Continuidade: Retomar Alto-Custo da última receita recém-registrada -->
+            <div class="lme-last-rx-banner hidden" id="lme-last-rx-banner" role="region" aria-label="Retomar Alto-Custo da última receita registrada"></div>
+
+            <!-- Faixa de Renovação ativa (quando carregado de um LME anterior ou importado da receita) -->
             <div class="lme-active-renewal-pill hidden" id="lme-active-renewal-pill" role="status">
               <span class="lme-active-renewal-copy" id="lme-active-renewal-text"></span>
               <button type="button" class="lme-active-renewal-clear" id="lme-btn-clear-renewal-tag" title="Desvincular referência de renovação" aria-label="Desvincular referência de renovação">${ICONS.close}</button>
@@ -1307,6 +1314,11 @@
       // Limpar formulário
       panel.querySelector('#lme-btn-reset-form').addEventListener('click', () => this.resetForm());
 
+      // Retorno rápido à receita aberta (preserva rascunho do LME)
+      panel.querySelector('#lme-btn-back-to-rx')?.addEventListener('click', () => {
+        this.exitMode({ returnToPrescription: true });
+      });
+
       // Stepper navegação por clique
       panel.querySelectorAll('.lme-step-btn').forEach((btn) => {
         btn.addEventListener('click', () => this.jumpToSection(btn.dataset.step));
@@ -1389,12 +1401,13 @@
         this.copyLastPatientLME(this._selectedHistoryLmeId || null);
       });
 
-      // Desvincular selo de renovação ativa
+      // Desvincular selo de renovação / continuidade ativa
       const clearRenTag = panel.querySelector('#lme-btn-clear-renewal-tag');
       if (clearRenTag) {
         clearRenTag.addEventListener('click', () => {
           this._renewedFromId = null;
           this._renewedFromMeta = null;
+          this._importedFromRxMeta = null;
           this.syncActiveRenewalPillUI();
         });
       }
@@ -1899,9 +1912,12 @@
 
       this.syncAppTempItems();
 
-      // Se o paciente já teve LME anteriormente e ainda não tem CID preenchido, preenche automaticamente!
-      if (this.state.patientName.trim() && !this.state.cidCode) {
-        this.applySavedPatientCidIfAny(this.state.patientName, { force: true });
+      // Se o paciente já teve LME anteriormente, aproveita CNS/CID/anamnese/dados clínicos vazios sem sobrescrever doses novas da receita
+      if (this.state.patientName.trim()) {
+        this.hydrateClinicalFieldsFromLastLme(this.state.patientName, { force: false });
+        if (!this.state.cidCode) {
+          this.applySavedPatientCidIfAny(this.state.patientName, { force: true });
+        }
       }
 
       // Mostra compositor aberto quando ainda não há itens
@@ -1931,6 +1947,8 @@
       this.renderSelectedCidChip();
       this.renderTratQuickMeds();
       this.checkPatientLinkAndRenewal();
+      this.renderLastFinalizedRxBanner();
+      this.syncReturnToRxButton();
 
       const firstStep = !this.state.patientName.trim()
         ? 'paciente'
@@ -2016,6 +2034,15 @@
           App.currentPage = 0;
           if (typeof App.render === 'function') App.render({ rxImmediate: true });
           if (typeof App.updatePrintButton === 'function') App.updatePrintButton();
+          if (App._deferredControlledReminder && App._deferredControlledReminder.queue?.length > 0) {
+            const def = App._deferredControlledReminder;
+            App._deferredControlledReminder = null;
+            setTimeout(() => {
+              if (typeof App.showBlueRecipeReminder === 'function') {
+                App.showBlueRecipeReminder(def.patientName, def.queue);
+              }
+            }, 350);
+          }
         }
         if (window.PreviewZoom && typeof window.PreviewZoom.syncVisibleLayout === 'function') {
           window.PreviewZoom.syncVisibleLayout(true);
@@ -2027,6 +2054,226 @@
           }
         });
       }
+    },
+
+    hasActivePrescriptionForCurrentPatient() {
+      const App = window.App;
+      if (!App || !Array.isArray(App.items) || App.items.length === 0) return false;
+      const rxName = normalizeText(document.getElementById('patient-name')?.value || '');
+      const lmeName = normalizeText(this.state?.patientName || '');
+      return !rxName || !lmeName || rxName === lmeName;
+    },
+
+    syncReturnToRxButton() {
+      const btn = document.getElementById('lme-btn-back-to-rx');
+      const lbl = document.getElementById('lme-btn-back-to-rx-label');
+      if (!btn) return;
+      const App = window.App;
+      const count = (App && Array.isArray(App.items)) ? App.items.length : 0;
+      if (count > 0) {
+        if (lbl) lbl.textContent = `Receita (${count})`;
+        btn.classList.remove('hidden');
+      } else {
+        btn.classList.add('hidden');
+      }
+    },
+
+    hydrateClinicalFieldsFromLastLme(patientName, opts = {}) {
+      const norm = normalizeText(patientName);
+      if (!norm) return { hydrated: false, latest: null };
+      const list = this.getPatientLmes(patientName);
+      const latest = Array.isArray(list) && list.length > 0 ? list[0] : null;
+      if (!latest) return { hydrated: false, latest: null };
+
+      const force = Boolean(opts && opts.force);
+      let hydrated = false;
+
+      if ((force || !this.state.cns) && latest.cns) {
+        this.state.cns = formatCNS(latest.cns);
+        hydrated = true;
+      }
+      if ((force || !this.state.tel) && latest.tel) {
+        this.state.tel = formatPhone(latest.tel);
+        hydrated = true;
+      }
+      if ((force || !this.state.cidCode) && latest.cidCode) {
+        this.state.cidCode = latest.cidCode;
+        this.state.cidDesc = latest.cidDesc || '';
+        this._lastAutoCidPatient = norm;
+        this._cidAutoFilledFromPatient = true;
+        hydrated = true;
+      }
+      if ((force || !this.state.anamnese) && latest.anamnese) {
+        this.state.anamnese = latest.anamnese;
+        hydrated = true;
+      }
+      if ((force || !this.state.peso) && latest.peso) {
+        this.state.peso = latest.peso;
+        hydrated = true;
+      }
+      if ((force || !this.state.altura) && latest.altura) {
+        this.state.altura = latest.altura;
+        hydrated = true;
+      }
+      if ((force || this.state.tratamentoPrevio !== 'sim') && latest.tratamentoPrevio === 'sim') {
+        this.state.tratamentoPrevio = 'sim';
+        if (latest.tratamentoPrevioDesc) this.state.tratamentoPrevioDesc = latest.tratamentoPrevioDesc;
+        hydrated = true;
+      }
+      if ((force || this.state.capacidadeIncapaz !== 'sim') && latest.capacidadeIncapaz === 'sim') {
+        this.state.capacidadeIncapaz = 'sim';
+        if (latest.capacidadeResponsavel) this.state.capacidadeResponsavel = latest.capacidadeResponsavel;
+        hydrated = true;
+      }
+      if ((force || !this.state.observacoes) && latest.observacoes) {
+        this.state.observacoes = latest.observacoes;
+        hydrated = true;
+      }
+
+      return { hydrated, latest };
+    },
+
+    openWithPrescriptionContext(snapshot) {
+      if (!snapshot || !String(snapshot.patientName || '').trim()) {
+        this.open();
+        return false;
+      }
+
+      this._ignoredPatientAfterClear = null;
+      this._activeLmeRecordId = null;
+      this._renewedFromId = null;
+      this._renewedFromMeta = null;
+
+      if (!this.isOpen) {
+        this.open();
+      }
+
+      const patientName = String(snapshot.patientName || '').trim();
+      const matchedPatient = this.findPatientInProntuario(patientName);
+      const rawItems = Array.isArray(snapshot.items) ? snapshot.items : [];
+      const importedItems = rawItems.map((it) => {
+        const clone = JSON.parse(JSON.stringify(it));
+        clone.poso = stripLeadingUso(clone.poso);
+        const q = calcDefaultMonthlyQty(clone);
+        clone.imported = true;
+        clone.monthlyQtys = Array.isArray(clone.monthlyQtys) && clone.monthlyQtys.length === 6
+          ? clone.monthlyQtys.slice()
+          : [q, q, q, q, q, q];
+        return clone;
+      });
+
+      this.state = {
+        patientName,
+        cns: formatCNS(matchedPatient?.cns || ''),
+        tel: formatPhone(matchedPatient?.tel || matchedPatient?.phone || ''),
+        linkedPatientId: matchedPatient ? matchedPatient.id : null,
+        items: importedItems,
+        cidCode: '',
+        cidDesc: '',
+        anamnese: '',
+        peso: '',
+        altura: '',
+        tratamentoPrevio: 'nao',
+        tratamentoPrevioDesc: '',
+        capacidadeIncapaz: 'nao',
+        capacidadeResponsavel: '',
+        observacoes: ''
+      };
+
+      const { hydrated, latest } = this.hydrateClinicalFieldsFromLastLme(patientName, { force: true });
+      if (!this.state.cidCode) {
+        this.applySavedPatientCidIfAny(patientName, { force: true });
+      }
+
+      this._importedFromRxMeta = {
+        patientName,
+        medCount: importedItems.length,
+        hydratedFromLastLme: hydrated,
+        lastLmeDate: latest?.recency?.issuedStr || '',
+        source: snapshot.source || 'rx'
+      };
+
+      this.addMedOpen = importedItems.length === 0;
+      this.syncAppTempItems();
+      this.syncInputsFromState();
+      this.syncAddMedPanelVisibility();
+      this.renderMeds();
+      this.renderSelectedCidChip();
+      this.renderTratQuickMeds();
+      this.checkPatientLinkAndRenewal();
+      this.renderLastFinalizedRxBanner();
+      this.syncReturnToRxButton();
+      this.markDirty();
+
+      const nextStep = !this.state.cidCode ? 'diagnostico' : 'medicamento';
+      this.activeStep = nextStep;
+      this.mirrorZone = nextStep;
+      this.setActiveStep(nextStep);
+      this.validateAndRefresh(false);
+      this.renderLiveWorkspacePreview();
+
+      if (window.PreviewZoom && typeof window.PreviewZoom.syncVisibleLayout === 'function') {
+        window.PreviewZoom.syncVisibleLayout(true);
+      }
+
+      if (!this.state.cidCode) {
+        setTimeout(() => document.getElementById('lme-cid-input')?.focus(), 80);
+      }
+      return true;
+    },
+
+    renderLastFinalizedRxBanner() {
+      const el = document.getElementById('lme-last-rx-banner');
+      if (!el) return;
+      const snap = window.App?._lastFinalizedHighCostRx || null;
+      const isFresh = snap && !snap.completed && Array.isArray(snap.items) && snap.items.length > 0 && (Date.now() - (snap.savedAt || 0) < 2 * 60 * 60 * 1000);
+      const curNameNorm = normalizeText(this.state?.patientName || '');
+      const snapNameNorm = normalizeText(snap?.patientName || '');
+      const alreadyLoaded = Boolean(curNameNorm && curNameNorm === snapNameNorm && this.state?.items?.length > 0);
+
+      if (!isFresh || alreadyLoaded) {
+        el.classList.add('hidden');
+        el.innerHTML = '';
+        return;
+      }
+
+      const medsShort = snap.items.slice(0, 2).map((it) => String(it.med || '').trim()).filter(Boolean).join(' · ')
+        + (snap.items.length > 2 ? ` +${snap.items.length - 2}` : '');
+      const hist = this.getPatientLmes(snap.patientName);
+      const latestRec = hist[0]?.recency || null;
+      const badgeHtml = latestRec
+        ? `<span class="lme-renewal-item-badge ${latestRec.isRecent ? 'is-amber' : 'is-ready'}">${escapeHtml(latestRec.isRecent ? `Vigente · ${latestRec.daysRemaining}d` : 'Pronto p/ renovar')}</span>`
+        : `<span class="lme-renewal-item-badge is-ready">Receita recente</span>`;
+
+      el.innerHTML = `
+        <div class="lme-last-rx-main">
+          <div class="lme-last-rx-top">
+            <span class="lme-last-rx-kicker">Última receita registrada</span>
+            ${badgeHtml}
+          </div>
+          <div class="lme-last-rx-name">${escapeHtml(snap.patientName.toUpperCase())}</div>
+          <div class="lme-last-rx-meds" title="${escapeHtml(medsShort)}">${escapeHtml(medsShort)}</div>
+        </div>
+        <div class="lme-last-rx-actions">
+          <button type="button" class="lme-last-rx-cta" id="lme-btn-pull-last-rx">
+            ${ICONS.repeat}<span>Puxar p/ LME</span>
+          </button>
+          <button type="button" class="lme-last-rx-dismiss" id="lme-btn-dismiss-last-rx" title="Dispensar" aria-label="Dispensar">${ICONS.close}</button>
+        </div>
+      `;
+      el.classList.remove('hidden');
+
+      el.querySelector('#lme-btn-pull-last-rx')?.addEventListener('click', () => {
+        this.openWithPrescriptionContext({
+          patientName: snap.patientName,
+          items: snap.items,
+          source: 'last-rx-banner'
+        });
+      });
+      el.querySelector('#lme-btn-dismiss-last-rx')?.addEventListener('click', () => {
+        if (window.App?._lastFinalizedHighCostRx) window.App._lastFinalizedHighCostRx.completed = true;
+        this.renderLastFinalizedRxBanner();
+      });
     },
 
     closeImmediate() {
@@ -2072,6 +2319,7 @@
       this._activeLmeRecordId = null;
       this._renewedFromId = null;
       this._renewedFromMeta = null;
+      this._importedFromRxMeta = null;
       this._selectedHistoryLmeId = null;
 
       try { localStorage.removeItem(LS_DRAFT); } catch (_) {}
@@ -2094,6 +2342,8 @@
         this.renderSelectedCidChip();
         this.renderTratQuickMeds();
         this.checkPatientLinkAndRenewal();
+        this.renderLastFinalizedRxBanner();
+        this.syncReturnToRxButton();
         if (this.isOpen) {
           this.validateAndRefresh(false);
         }
@@ -2105,6 +2355,12 @@
       this._memDraft = null;
       this._memTemplates = [];
       this._memRecords = [];
+      this._importedFromRxMeta = null;
+      if (window.App) {
+        window.App._lastFinalizedHighCostRx = null;
+        window.App._pendingAutoLmeAfterPrint = false;
+        window.App._deferredControlledReminder = null;
+      }
       this.exitMode({ silent: true });
       this.clearFromExternalReset();
       try {
@@ -2661,6 +2917,12 @@
       if (this._renewedFromMeta) {
         const m = this._renewedFromMeta;
         txt.textContent = `Renovando Alto-Custo de ${m.dateStr || 'anterior'}${m.cidCode ? ` · CID ${m.cidCode}` : ''} (gerará novo registro)`;
+        pill.classList.remove('hidden');
+      } else if (this._importedFromRxMeta) {
+        const m = this._importedFromRxMeta;
+        const medTxt = `${m.medCount} ${m.medCount === 1 ? 'medicação' : 'medicações'} da receita`;
+        const extra = m.hydratedFromLastLme ? ' · dados clínicos anteriores aproveitados' : '';
+        txt.textContent = `Continuidade da receita · ${medTxt}${extra}`;
         pill.classList.remove('hidden');
       } else {
         pill.classList.add('hidden');
@@ -4520,11 +4782,22 @@
         this._memDraft = null;
         try { localStorage.removeItem(LS_DRAFT); } catch (_) {}
         this.dirty = false;
+        this._importedFromRxMeta = null;
+
+        // Marca snapshot pós-receita como concluído se corresponder ao mesmo paciente
+        if (window.App?._lastFinalizedHighCostRx) {
+          if (normalizeText(window.App._lastFinalizedHighCostRx.patientName) === normalizeText(this.state.patientName)) {
+            window.App._lastFinalizedHighCostRx.completed = true;
+          }
+        }
 
         // Atualiza imediatamente histórico na aba Alto-Custo e na aba Pacientes
         try {
           if (typeof this.checkPatientLinkAndRenewal === 'function') {
             this.checkPatientLinkAndRenewal();
+          }
+          if (typeof this.renderLastFinalizedRxBanner === 'function') {
+            this.renderLastFinalizedRxBanner();
           }
         } catch (_) {}
         try {
@@ -4649,6 +4922,9 @@
         ? `${gCount} laudos LME e ${gCount} receitas de 6 meses`
         : 'Laudo LME e receita de 6 meses';
 
+      const hasPendingRx = this.hasActivePrescriptionForCurrentPatient();
+      const pendingRxCount = hasPendingRx ? (window.App?.items?.length || 0) : 0;
+
       const modal = document.createElement('div');
       modal.id = 'lme-after-print-modal';
       modal.className = 'lme-modal-backdrop';
@@ -4665,11 +4941,12 @@
             </div>
           </div>
           <p class="lme-alert-copy">
-            ${escapeHtml(summary)} para <strong>${escapeHtml(this.state.patientName.trim().toUpperCase())}</strong>. O registro ficará salvo em <strong>Pacientes</strong> e em <strong>Alto-Custo</strong> para consulta e renovação futura.
+            ${escapeHtml(summary)} para <strong>${escapeHtml(this.state.patientName.trim().toUpperCase())}</strong>. O registro ficará salvo em <strong>Pacientes</strong> e em <strong>Alto-Custo</strong> para consulta e renovação futura.${hasPendingRx ? ` A receita com ${pendingRxCount} ${pendingRxCount === 1 ? 'medicação' : 'medicações'} continua pronta na aba Prescrição.` : ''}
           </p>
           <div class="lme-alert-actions">
             <button type="button" class="lme-alert-btn is-secondary" id="lme-ap-cancel">Manter rascunho</button>
-            <button type="button" class="lme-alert-btn is-primary" id="lme-ap-confirm">Confirmar e salvar</button>
+            ${hasPendingRx ? `<button type="button" class="lme-alert-btn is-secondary" id="lme-ap-confirm">Apenas salvar</button>` : ''}
+            <button type="button" class="lme-alert-btn is-primary" id="${hasPendingRx ? 'lme-ap-confirm-return' : 'lme-ap-confirm'}">${hasPendingRx ? 'Salvar e voltar à receita' : 'Confirmar e salvar'}</button>
           </div>
         </div>
       `;
@@ -4684,11 +4961,11 @@
         close();
       });
 
-      const confirmBtn = modal.querySelector('#lme-ap-confirm');
-      setTimeout(() => confirmBtn?.focus(), 20);
-      confirmBtn.addEventListener('click', async () => {
-        confirmBtn.disabled = true;
-        confirmBtn.textContent = 'Salvando...';
+      const handleConfirmSave = async (btnEl, returnToRx) => {
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.textContent = 'Salvando...';
+        }
         const res = await this.commitStateToApp();
         document.removeEventListener('keydown', onKey);
         close();
@@ -4696,14 +4973,25 @@
           this._renewedFromId = null;
           this._renewedFromMeta = null;
           this.syncActiveRenewalPillUI();
-          this.showToast('Alto-Custo (LME) registrado com sucesso no histórico do paciente.');
+          if (returnToRx) {
+            this.exitMode({ returnToPrescription: true });
+            this.showToast('Alto-Custo (LME) registrado! Receita pronta para impressão.');
+          } else {
+            this.showToast('Alto-Custo (LME) registrado com sucesso no histórico do paciente.');
+          }
         } else {
           const notify = window.PrescriptNotify || window.App?.showNotification;
           if (typeof notify === 'function') {
             notify('Não foi possível salvar a LME agora. Seu rascunho foi preservado para nova tentativa.', 'error');
           }
         }
-      });
+      };
+
+      const confirmReturnBtn = modal.querySelector('#lme-ap-confirm-return');
+      const confirmBtn = modal.querySelector('#lme-ap-confirm');
+      setTimeout(() => (confirmReturnBtn || confirmBtn)?.focus(), 20);
+      confirmReturnBtn?.addEventListener('click', () => handleConfirmSave(confirmReturnBtn, true));
+      confirmBtn?.addEventListener('click', () => handleConfirmSave(confirmBtn, false));
     },
 
     async executeRegisterOnly() {
@@ -4713,12 +5001,28 @@
         regBtn.classList.add('is-busy');
       }
       try {
+        const hasPendingRx = this.hasActivePrescriptionForCurrentPatient();
         const res = await this.commitStateToApp();
         if (res && res.ok) {
           this._renewedFromId = null;
           this._renewedFromMeta = null;
           this.syncActiveRenewalPillUI();
-          this.showToast(`Alto-Custo (LME) registrado para ${this.state.patientName.trim().toUpperCase()}.`);
+          if (hasPendingRx) {
+            const notify = window.PrescriptNotify || window.App?.showNotification;
+            if (typeof notify === 'function') {
+              notify(
+                `Alto-Custo (LME) registrado para ${this.state.patientName.trim().toUpperCase()}.`,
+                'success',
+                {
+                  duration: 6000,
+                  actionLabel: 'Voltar à receita',
+                  onAction: () => this.exitMode({ returnToPrescription: true })
+                }
+              );
+            }
+          } else {
+            this.showToast(`Alto-Custo (LME) registrado para ${this.state.patientName.trim().toUpperCase()}.`);
+          }
         } else {
           const notify = window.PrescriptNotify || window.App?.showNotification;
           if (typeof notify === 'function') {

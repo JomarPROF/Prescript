@@ -1685,6 +1685,9 @@ const App = {
 
     // 🔴 RETORNO SUAVE AO MENU INICIAL COM TELA DE LOGOUT ULTRA-PREMIUM APPLE LIQUID GLASS
     logout() {
+        this._lastFinalizedHighCostRx = null;
+        this._pendingAutoLmeAfterPrint = false;
+        this._deferredControlledReminder = null;
         window.PrescriptVisualGuide?.reset();
         try {
             window.PrescriptAudit?.log('logout', { entidade: 'sessao', entidadeId: this.userUID || 'local', detalhesResumidos: 'Encerramento seguro de sessão' });
@@ -2287,13 +2290,101 @@ injectLoginStyles() {
         callback?.();
     },
 
+    getPrescriptionHighCostSnapshot() {
+        const items = Array.isArray(this.items) ? this.items : [];
+        const highCostItems = items.filter((it) => it && typeof this.isHighCost === 'function' && this.isHighCost(it.med));
+        const patientName = (this.DOM?.patientInput?.value || document.getElementById('patient-name')?.value || '').trim();
+        if (!highCostItems.length || !patientName) return null;
+
+        let latestLme = null;
+        try {
+            if (window.LmeStudio && typeof window.LmeStudio.getPatientLmes === 'function') {
+                const hist = window.LmeStudio.getPatientLmes(patientName);
+                if (Array.isArray(hist) && hist.length > 0) latestLme = hist[0];
+            }
+        } catch (_) {}
+
+        return {
+            patientName,
+            items: JSON.parse(JSON.stringify(highCostItems)),
+            capturedAt: Date.now(),
+            latestLme
+        };
+    },
+
     showAfterPrintModal() {
         const legacyCss = document.getElementById('after-print-css');
         if (legacyCss) legacyCss.remove();
 
+        const pendingAutoLme = Boolean(this._pendingAutoLmeAfterPrint);
         this.closeAfterPrintModal();
 
         this._printOpener = document.activeElement;
+        const hcSnap = this.getPrescriptionHighCostSnapshot();
+        const autoLmePreferred = Boolean(pendingAutoLme && hcSnap);
+        const esc = (v) => (this.escapeHtml ? this.escapeHtml(v) : String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+
+        let lmeBridgeHtml = '';
+        let lmeActionBtnHtml = '';
+        if (hcSnap) {
+            const medsPreview = hcSnap.items.slice(0, 2).map((it) => String(it.med || '').trim()).filter(Boolean).join(' · ')
+                + (hcSnap.items.length > 2 ? ` +${hcSnap.items.length - 2}` : '');
+            const rec = hcSnap.latestLme?.recency || null;
+            let statusCls = 'is-cyan';
+            let statusLabel = 'Sem LME anterior';
+            if (rec && rec.isRecent) {
+                statusCls = 'is-amber';
+                statusLabel = `LME vigente · ${rec.daysRemaining}d`;
+            } else if (rec && !rec.isRecent) {
+                statusCls = 'is-ready';
+                statusLabel = 'Pronto p/ renovar';
+            }
+
+            lmeBridgeHtml = `
+                <div class="ap-lme-bridge ${statusCls}" id="ap-lme-bridge">
+                    <div class="ap-lme-bridge-head">
+                        <span class="ap-lme-bridge-kicker">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>
+                            <span>Alto-Custo na receita (${hcSnap.items.length})</span>
+                        </span>
+                        <span class="ap-lme-status-pill ${statusCls}">${esc(statusLabel)}</span>
+                    </div>
+                    <div class="ap-lme-bridge-meds" title="${esc(medsPreview)}">${esc(medsPreview)}</div>
+                </div>
+            `;
+
+            const lmeBtnClass = autoLmePreferred ? 'ap-btn ap-btn-primary ap-btn-lme-hero' : 'ap-btn ap-btn-lme';
+            const lmeBtnKbd = autoLmePreferred ? 'Enter' : 'L';
+            lmeActionBtnHtml = `
+                <button type="button" class="${lmeBtnClass}" id="btn-after-print-lme" onclick="App.confirmPrintSuccess({ openLmeAfter: true })">
+                    <span class="ap-btn-main">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="8" y="2" width="8" height="4" rx="1"></rect>
+                            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                            <path d="M12 11h4"></path>
+                            <path d="M12 16h4"></path>
+                        </svg>
+                        <span>Registrar e gerar Alto-Custo (LME)</span>
+                    </span>
+                    <kbd class="ap-kbd">${lmeBtnKbd}</kbd>
+                </button>
+            `;
+        }
+
+        const confirmBtnClass = autoLmePreferred ? 'ap-btn ap-btn-lme-alt' : 'ap-btn ap-btn-primary';
+        const confirmBtnLabel = autoLmePreferred ? 'Apenas registrar receita' : 'Sim, registrar';
+        const confirmBtnHtml = `
+            <button type="button" class="${confirmBtnClass}" id="btn-after-print-confirm" onclick="App.confirmPrintSuccess()">
+                <span class="ap-btn-main">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    <span>${confirmBtnLabel}</span>
+                </span>
+                <kbd class="ap-kbd">Esc</kbd>
+            </button>
+        `;
+
         const modal = document.createElement('div');
         modal.className = 'ap-modal-overlay';
         modal.id = 'after-print-modal';
@@ -2302,7 +2393,7 @@ injectLoginStyles() {
         modal.setAttribute('aria-labelledby', 'ap-modal-title');
 
         modal.innerHTML = `
-            <div class="ap-modal-content glass">
+            <div class="ap-modal-content glass${hcSnap ? ' has-lme-bridge' : ''}">
                 <div class="ap-icon-wrapper" aria-hidden="true">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="6 9 6 2 18 2 18 9"></polyline>
@@ -2317,17 +2408,10 @@ injectLoginStyles() {
                 </div>
                 <h2 id="ap-modal-title" class="ap-title">Impressão realizada?</h2>
                 <p class="ap-text">Confirme se a receita foi impressa corretamente para registrá-la no histórico do paciente.</p>
+                ${lmeBridgeHtml}
                 <p class="ap-save-error" role="alert" hidden></p>
                 <div class="ap-actions">
-                    <button type="button" class="ap-btn ap-btn-primary" id="btn-after-print-confirm" onclick="App.confirmPrintSuccess()">
-                        <span class="ap-btn-main">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                            <span>Sim, registrar</span>
-                        </span>
-                        <kbd class="ap-kbd">Esc</kbd>
-                    </button>
+                    ${autoLmePreferred ? `${lmeActionBtnHtml}${confirmBtnHtml}` : `${confirmBtnHtml}${lmeActionBtnHtml}`}
                     <button type="button" class="ap-btn ap-btn-secondary" id="btn-after-print-cancel" onclick="App.closeAfterPrintModal()">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -2346,20 +2430,34 @@ injectLoginStyles() {
             }
         });
 
-        // Preserva o atalho de registro. Depois de um erro, Esc volta ao formulário.
+        // Preserva o atalho de registro (Esc), suporta 'L' para seguir direto ao Alto-Custo e cicla Tab entre todos os botões.
         const keyHandler = (e) => {
             if (e.key === 'Tab') {
                 e.preventDefault();
                 e.stopPropagation();
-                const confirm = modal.querySelector('#btn-after-print-confirm');
-                const cancel = modal.querySelector('#btn-after-print-cancel');
-                (document.activeElement === confirm ? cancel : confirm).focus();
+                const focusables = Array.from(modal.querySelectorAll('.ap-actions button:not([hidden]):not(:disabled)'));
+                if (focusables.length > 0) {
+                    const idx = focusables.indexOf(document.activeElement);
+                    const nextIdx = e.shiftKey
+                        ? (idx <= 0 ? focusables.length - 1 : idx - 1)
+                        : (idx === -1 || idx >= focusables.length - 1 ? 0 : idx + 1);
+                    focusables[nextIdx].focus();
+                }
                 return;
             }
             if (e.repeat && (e.key === 'Escape' || e.key === 'Enter')) {
                 e.preventDefault();
                 e.stopPropagation();
                 return;
+            }
+            if ((e.key === 'l' || e.key === 'L') && !e.ctrlKey && !e.metaKey && !e.altKey && !modal.dataset.saveFailed) {
+                const lmeBtn = modal.querySelector('#btn-after-print-lme');
+                if (lmeBtn && !lmeBtn.disabled) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.confirmPrintSuccess({ openLmeAfter: true });
+                    return;
+                }
             }
             if (e.key === 'Escape') {
                 e.preventDefault();
@@ -2371,10 +2469,14 @@ injectLoginStyles() {
                     e.preventDefault();
                     e.stopPropagation();
                     this.closeAfterPrintModal();
+                } else if (e.target && e.target.id === 'btn-after-print-lme') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.confirmPrintSuccess({ openLmeAfter: true });
                 } else {
                     e.preventDefault();
                     e.stopPropagation();
-                    this.confirmPrintSuccess();
+                    this.confirmPrintSuccess({ openLmeAfter: autoLmePreferred && !modal.dataset.saveFailed });
                 }
             }
         };
@@ -2386,11 +2488,15 @@ injectLoginStyles() {
         modal.classList.remove('hidden', 'ap-closing');
         modal.removeAttribute('aria-hidden');
         modal.style.setProperty('display', 'flex', 'important');
-        modal.querySelector('#btn-after-print-confirm').focus({ preventScroll: true });
+        const initialFocusBtn = autoLmePreferred
+            ? (modal.querySelector('#btn-after-print-lme') || modal.querySelector('#btn-after-print-confirm'))
+            : modal.querySelector('#btn-after-print-confirm');
+        initialFocusBtn?.focus({ preventScroll: true });
     },
 
     // 🟢 FECHAMENTO TOTALMENTE RESILIENTE E BLINDADO
     closeAfterPrintModal() {
+        this._pendingAutoLmeAfterPrint = false;
         if (this._afterPrintKeyHandler) {
             document.removeEventListener('keydown', this._afterPrintKeyHandler, true);
             this._afterPrintKeyHandler = null;
@@ -2407,10 +2513,15 @@ injectLoginStyles() {
         this._printOpener = null;
     },
 
-    async confirmPrintSuccess() {
+    async confirmPrintSuccess(opts = {}) {
         const modal = document.getElementById('after-print-modal');
         if (!modal || modal.dataset.saving) return false;
         modal.dataset.saving = '1';
+
+        const hcSnap = this.getPrescriptionHighCostSnapshot();
+        const openLmeAfter = Boolean(opts && opts.openLmeAfter && hcSnap);
+        this._pendingAutoLmeAfterPrint = false;
+
         let saved = false;
         let offlineBlocked = false;
         try {
@@ -2429,6 +2540,8 @@ injectLoginStyles() {
             modal.dataset.saveFailed = '1';
             const alert = modal.querySelector('.ap-save-error');
             const confirm = modal.querySelector('#btn-after-print-confirm');
+            const lmeBtn = modal.querySelector('#btn-after-print-lme');
+            if (lmeBtn) lmeBtn.hidden = true;
             modal.querySelector('.ap-title').textContent = offlineBlocked ? 'Sem conexão com a nuvem' : 'Registro pendente';
             modal.querySelector('.ap-text').hidden = true;
             alert.hidden = false;
@@ -2445,19 +2558,66 @@ injectLoginStyles() {
             return false;
         }
 
+        // Guarda snapshot em RAM (limpo no logout LGPD) para continuidade imediata ou retomada tardia do LME
+        if (hcSnap) {
+            this._lastFinalizedHighCostRx = {
+                patientName: hcSnap.patientName,
+                items: JSON.parse(JSON.stringify(hcSnap.items)),
+                savedAt: Date.now(),
+                completed: false
+            };
+        }
+
         // Limpa rascunho ativo na nuvem após confirmação real de registro
         try { window.PrescriptRealtimeSync?.clearCloudDraft?.(); } catch (e) {}
 
         this.closeAfterPrintModal();
-        
+
         try {
             const postPrintPref = localStorage.getItem('cerebrum_post_print');
             const shouldClearAfterPrint = postPrintPref
                 ? postPrintPref !== 'keep'
                 : (!this.config || this.config.autoClearAfterPrint !== false);
+
+            if (openLmeAfter && window.LmeStudio && typeof window.LmeStudio.openWithPrescriptionContext === 'function') {
+                const controlledQueue = this.getControlledNotificationItems(this.items);
+                const patName = hcSnap.patientName;
+                if (shouldClearAfterPrint) {
+                    this.items = [];
+                    this.lmeData = null;
+                    if (this.selectedExams) this.selectedExams.clear();
+                    this.examJustification = "";
+                    if (this.DOM.patientInput) this.DOM.patientInput.value = "";
+                    if (this.DOM.obsInput) this.DOM.obsInput.value = "";
+                    this._finalizedPatientBadgeKey = "";
+                    if (typeof this.updatePatientLiveBadge === 'function') this.updatePatientLiveBadge('');
+                    this.currentPage = 0;
+                    this.render();
+                } else {
+                    this._finalizedPatientBadgeKey = patName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+                    if (typeof this.updatePatientLiveBadge === 'function') this.updatePatientLiveBadge('');
+                }
+
+                if (controlledQueue.length > 0) {
+                    this._deferredControlledReminder = { patientName: patName, queue: controlledQueue };
+                }
+
+                window.LmeStudio.openWithPrescriptionContext({
+                    patientName: patName,
+                    items: hcSnap.items,
+                    source: 'post-print'
+                });
+                this.showNotification(
+                    `Receita registrada · Alto-Custo (LME) carregado para ${patName.toUpperCase()}.`,
+                    'success',
+                    { duration: 4800 }
+                );
+                return true;
+            }
+
             if (shouldClearAfterPrint) {
                 this._finalizedPatientBadgeKey = "";
-                this.confirmNextPatient();
+                this.confirmNextPatient({ highCostSnapshot: hcSnap });
             } else {
                 const notifQueueKeep = this.getControlledNotificationItems(this.items);
                 const patNameKeep = (this.DOM.patientInput ? this.DOM.patientInput.value : "Paciente").trim() || "Paciente";
@@ -2496,9 +2656,10 @@ injectLoginStyles() {
         return null;
     },
 
-    confirmNextPatient() {
+    confirmNextPatient(opts = {}) {
         const controlledQueue = this.getControlledNotificationItems(this.items);
         const patientName = (this.DOM.patientInput ? this.DOM.patientInput.value : "Paciente").trim() || "Paciente";
+        const hcSnap = (opts && opts.highCostSnapshot) || this.getPrescriptionHighCostSnapshot();
 
         this.closeAfterPrintModal();
         this._finalizedPatientBadgeKey = "";
@@ -2516,6 +2677,27 @@ injectLoginStyles() {
             this.currentPage = 0; 
             this.render(); 
             this.DOM.patientInput?.focus({ preventScroll: true });
+
+            // Rede de segurança: se havia Alto-Custo na receita recém-limpa, oferece atalho 1-clique no toast para gerar o LME
+            if (hcSnap && window.LmeStudio && typeof window.LmeStudio.openWithPrescriptionContext === 'function') {
+                const medsShort = hcSnap.items.slice(0, 2).map((it) => String(it.med || '').trim()).filter(Boolean).join(', ');
+                this.showNotification(
+                    `Alto-Custo em ${hcSnap.patientName.toUpperCase()} (${medsShort}) pronto para LME.`,
+                    'info',
+                    {
+                        duration: 8500,
+                        actionLabel: 'Gerar LME',
+                        onAction: () => {
+                            const snap = this._lastFinalizedHighCostRx || hcSnap;
+                            window.LmeStudio.openWithPrescriptionContext({
+                                patientName: snap.patientName,
+                                items: snap.items,
+                                source: 'post-print-toast'
+                            });
+                        }
+                    }
+                );
+            }
             
             if (controlledQueue.length > 0) {
                 setTimeout(() => {

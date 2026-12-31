@@ -730,6 +730,73 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
 }
 
+#print-hub-modal.ph-pro-v2 .ph-footer-left-slot {
+  display: flex !important;
+  align-items: center !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-footer-hint.hidden,
+#print-hub-modal.ph-pro-v2 .ph-lme-followup-pill.hidden {
+  display: none !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-lme-followup-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  height: 36px !important;
+  padding: 0 12px 0 9px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(124, 200, 255, 0.24) !important;
+  background: rgba(56, 189, 248, 0.08) !important;
+  color: rgba(224, 242, 254, 0.88) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  max-width: 100% !important;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-lme-followup-pill:hover {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border-color: rgba(124, 200, 255, 0.44) !important;
+  color: #ffffff !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-lme-followup-pill.is-active {
+  background: rgba(47, 125, 255, 0.24) !important;
+  border-color: rgba(124, 200, 255, 0.56) !important;
+  color: #ffffff !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-lme-check {
+  width: 17px !important;
+  height: 17px !important;
+  border-radius: 50% !important;
+  border: 1.5px solid rgba(186, 230, 253, 0.52) !important;
+  background: transparent !important;
+  color: transparent !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-lme-followup-pill.is-active .ph-lme-check {
+  background: #2f7dff !important;
+  border-color: #7cc8ff !important;
+  color: #ffffff !important;
+}
+
+#print-hub-modal.ph-pro-v2 .ph-lme-followup-text {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
 #print-hub-modal.ph-pro-v2 .ph-footer-hint {
   display: inline-flex !important;
   align-items: center !important;
@@ -1116,6 +1183,20 @@ html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-btn-cancel,
 html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-btn-export,
 html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-toggle-all-btn {
   color: #334155 !important;
+}
+
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-lme-followup-pill {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.24) !important;
+  color: #1e3a8a !important;
+}
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-lme-followup-pill.is-active {
+  background: rgba(37, 99, 235, 0.16) !important;
+  border-color: #2563eb !important;
+  color: #1e3a8a !important;
+}
+html[data-theme="classic-light"] #print-hub-modal.ph-pro-v2 .ph-lme-check {
+  border-color: rgba(37, 99, 235, 0.45) !important;
 }
 
 /* Reduced motion */

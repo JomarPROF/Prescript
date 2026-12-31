@@ -473,3 +473,74 @@ test('LGPD Logout: preserva prescript_lme_records_v1 no Modo Offline e apaga 100
   assert.equal(lsCloud.getItem('prescript_lme_patient_history_v1'), null);
   assert.equal(lsCloud.getItem('prescript_lme_draft_v1'), null);
 });
+
+test('Continuidade Receita <-> Alto-Custo: openWithPrescriptionContext preserva novas doses, aproveita CID/anamnese anteriores e limpa RAM no logout', async () => {
+  const prevLme = {
+    id: 'lme_prev_01',
+    patientName: 'JOAO PEREIRA DA SILVA',
+    cns: '708000012345678',
+    tel: '(75) 99999-1111',
+    cidCode: 'F20.0',
+    cidDesc: 'Esquizofrenia paranoide',
+    anamnese: 'Mantém estabilidade clínica em seguimento no CAPS III.',
+    peso: '76',
+    altura: '172',
+    tratamentoPrevio: 'sim',
+    tratamentoPrevioDesc: 'Haloperidol 5 mg sem resposta plena',
+    items: [
+      { med: 'OLANZAPINA 5 MG', poso: '1 comprimido à noite', monthlyQtys: [30, 30, 30, 30, 30, 30] }
+    ],
+    createdAt: new Date(2025, 4, 10, 10, 0).toISOString()
+  };
+
+  const env = bootLmeStudioEnv({
+    cloudActive: false,
+    localInit: { prescript_lme_records_v1: JSON.stringify([prevLme]) }
+  });
+  const { LmeStudio, sandbox } = env;
+
+  // Simula receita recém-registrada onde a dose foi ajustada de 5 mg para 10 mg e o painel de Prescrição foi limpo
+  sandbox.App._lastFinalizedHighCostRx = {
+    patientName: 'JOAO PEREIRA DA SILVA',
+    items: [
+      {
+        med: 'OLANZAPINA 10 MG',
+        poso: 'Uso: Tomar 01 comprimido pela manhã e 01 à noite.',
+        data: { m: 1, t: 0, n: 1, type: 'COMPRIMIDO' }
+      }
+    ],
+    savedAt: Date.now(),
+    completed: false
+  };
+
+  const opened = LmeStudio.openWithPrescriptionContext({
+    patientName: 'JOAO PEREIRA DA SILVA',
+    items: sandbox.App._lastFinalizedHighCostRx.items,
+    source: 'post-print'
+  });
+
+  assert.equal(opened, true);
+  assert.equal(LmeStudio.state.patientName, 'JOAO PEREIRA DA SILVA');
+  assert.equal(LmeStudio.state.items.length, 1);
+  assert.equal(LmeStudio.state.items[0].med, 'OLANZAPINA 10 MG', 'Deve manter a nova medicação/dose da receita e não a antiga de 5 mg');
+  assert.deepEqual(Array.from(LmeStudio.state.items[0].monthlyQtys), [60, 60, 60, 60, 60, 60], 'Deve recalcular 2 comp/dia = 60/mês x 6 meses');
+  assert.equal(LmeStudio.state.cidCode, 'F20.0', 'Deve aproveitar CID do LME anterior');
+  assert.equal(LmeStudio.state.anamnese, 'Mantém estabilidade clínica em seguimento no CAPS III.', 'Deve aproveitar anamnese anterior');
+  assert.equal(LmeStudio.state.peso, '76');
+  assert.equal(LmeStudio.state.tratamentoPrevio, 'sim');
+  assert.ok(LmeStudio._importedFromRxMeta && LmeStudio._importedFromRxMeta.hydratedFromLastLme);
+
+  // Ao salvar o novo LME, marca o snapshot pós-receita como concluído
+  const saved = await LmeStudio.commitStateToApp();
+  assert.equal(saved.ok, true);
+  assert.equal(sandbox.App._lastFinalizedHighCostRx.completed, true);
+
+  // Retorno bidirecional detecta receita ativa na aba Prescrição
+  sandbox.App.items = [{ med: 'CLONAZEPAM 2 MG', poso: '1 cp à noite' }];
+  assert.equal(LmeStudio.hasActivePrescriptionForCurrentPatient(), true);
+
+  // Logout LGPD limpa snapshot em RAM
+  LmeStudio.resetForLogout({ keepOfflineData: false });
+  assert.equal(sandbox.App._lastFinalizedHighCostRx, null);
+  assert.equal(LmeStudio._importedFromRxMeta, null);
+});

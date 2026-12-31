@@ -96,9 +96,15 @@
           </div>
 
           <footer class="ph-footer">
-            <div class="ph-footer-hint" id="ph-footer-hint">
-              ${ICO.info}
-              <span id="ph-footer-hint-text">Confira a receita acima e clique em imprimir</span>
+            <div class="ph-footer-left-slot">
+              <div class="ph-footer-hint" id="ph-footer-hint">
+                ${ICO.info}
+                <span id="ph-footer-hint-text">Confira a receita acima e clique em imprimir</span>
+              </div>
+              <button type="button" class="ph-lme-followup-pill hidden" id="ph-lme-followup-toggle" aria-pressed="false" title="Ao confirmar a impressão, registrar a receita e abrir o Alto-Custo (LME) já preenchido">
+                <span class="ph-lme-check" aria-hidden="true">${ICO.check}</span>
+                <span class="ph-lme-followup-text" id="ph-lme-followup-text">Abrir Alto-Custo (LME) após imprimir</span>
+              </button>
             </div>
             <div class="ph-footer-right">
               <div class="ph-export-wrap" id="ph-export-wrap">
@@ -138,8 +144,21 @@
         if (e.target === modal) window.App?.closePrintHub?.();
       });
 
-      modal.querySelector('#ph-btn-close')?.addEventListener('click', () => window.App?.closePrintHub?.());
-      modal.querySelector('#ph-btn-cancel')?.addEventListener('click', () => window.App?.closePrintHub?.());
+      modal.querySelector('#ph-btn-close')?.addEventListener('click', () => {
+        if (window.App) window.App._pendingAutoLmeAfterPrint = false;
+        window.App?.closePrintHub?.();
+      });
+      modal.querySelector('#ph-btn-cancel')?.addEventListener('click', () => {
+        if (window.App) window.App._pendingAutoLmeAfterPrint = false;
+        window.App?.closePrintHub?.();
+      });
+      modal.querySelector('#ph-lme-followup-toggle')?.addEventListener('click', (e) => {
+        const btn = e.currentTarget;
+        const next = btn.getAttribute('aria-pressed') !== 'true';
+        btn.setAttribute('aria-pressed', next ? 'true' : 'false');
+        btn.classList.toggle('is-active', next);
+        if (window.App) window.App._pendingAutoLmeAfterPrint = next;
+      });
       modal.querySelector('#ph-btn-prev')?.addEventListener('click', () => window.App?.prevPrintHubPage?.());
       modal.querySelector('#ph-btn-next')?.addEventListener('click', () => window.App?.nextPrintHubPage?.());
       modal.querySelector('#ph-main-action-btn')?.addEventListener('click', () => {
@@ -292,7 +311,35 @@
       const metaEl = document.getElementById('ph-patient-meta');
       if (metaEl) metaEl.textContent = metaParts.join(' · ');
 
+      const hintWrap = document.getElementById('ph-footer-hint');
       const hintEl = document.getElementById('ph-footer-hint-text');
+      const lmeToggle = document.getElementById('ph-lme-followup-toggle');
+      const lmeToggleText = document.getElementById('ph-lme-followup-text');
+      const hasLmeSheet = pageEls.some((p) => p.classList.contains('lme-bg-page'));
+      const hcSnap = (!inWard && !hasLmeSheet && typeof App.getPrescriptionHighCostSnapshot === 'function')
+        ? App.getPrescriptionHighCostSnapshot()
+        : null;
+
+      if (lmeToggle) {
+        App._pendingAutoLmeAfterPrint = false;
+        lmeToggle.setAttribute('aria-pressed', 'false');
+        lmeToggle.classList.remove('is-active');
+        if (hcSnap) {
+          const rec = hcSnap.latestLme?.recency || null;
+          const statusTitle = rec && rec.isRecent
+            ? `LME vigente (faltam ${rec.daysRemaining}d para 6 meses)`
+            : (rec ? 'LME anterior pronto para renovar' : 'Sem LME anterior');
+          if (lmeToggleText) {
+            lmeToggleText.textContent = `Seguir p/ Alto-Custo (${hcSnap.items.length})`;
+          }
+          lmeToggle.title = `Após imprimir e registrar a receita, abrir Alto-Custo (LME) já preenchido · ${statusTitle}`;
+          lmeToggle.classList.remove('hidden');
+          if (hintWrap) hintWrap.classList.add('hidden');
+        } else {
+          lmeToggle.classList.add('hidden');
+          if (hintWrap) hintWrap.classList.remove('hidden');
+        }
+      }
       if (hintEl) {
         hintEl.textContent = pageEls.length > 1
           ? 'Toque em uma folha para incluir ou retirar da impressão'
