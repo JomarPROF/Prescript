@@ -25583,12 +25583,12 @@ setTimeout(() => {
         const isHidden = pageIndex !== this.currentPage ? 'hidden' : '';
         const quadDateClass = showDate ? '' : 'invisible';
 
-        let fMedBase = 12, fPoso = 11, mBot = 10, lHeight = 1.3, logoSize = 40, headFont = 10, patFont = 12.5, space = 8, footSpace = 15, quadPadV = 30, quadPadH = 38;
-        // O limite define a paginação. Só a quantidade nesta folha define o espaçamento.
+        let fMedBase = 12, fPoso = 11, mBot = 10, lHeight = 1.3, logoSize = 40, headFont = 10, patFont = 12.5, space = 8, footSpace = 15, quadPadV = 30, quadPadH = 38, sigPadTop = 40;
+        // O limite define a paginação. Só a quantidade nesta folha define o espaçamento (preservando folga para carimbo + assinatura).
         const count = itemsSlice.length;
-        if (count === 6) { fMedBase = 12; fPoso = 10.5; mBot = 16; lHeight = 1.2; logoSize = 40; headFont = 10; patFont = 12.5; space = 12; footSpace = 30; quadPadV = 12; quadPadH = 34; }
-        if (count === 7) { fMedBase = 12; fPoso = 10; mBot = 10; lHeight = 1.15; logoSize = 40; headFont = 10; patFont = 12.5; space = 12; footSpace = 30; quadPadV = 10; quadPadH = 28; }
-        if (count >= 8) { fMedBase = 10.3; fPoso = 9.5;  mBot = 10; lHeight = 1.1; logoSize = 40; headFont = 10; patFont = 12.5; space = 12; footSpace = 30; quadPadV = 8; quadPadH = 24; }
+        if (count === 6) { fMedBase = 12; fPoso = 10.5; mBot = 13; lHeight = 1.2; logoSize = 40; headFont = 10; patFont = 12.5; space = 10; footSpace = 30; quadPadV = 12; quadPadH = 34; sigPadTop = 38; }
+        if (count === 7) { fMedBase = 12; fPoso = 10; mBot = 9; lHeight = 1.15; logoSize = 40; headFont = 10; patFont = 12.5; space = 9; footSpace = 30; quadPadV = 10; quadPadH = 28; sigPadTop = 34; }
+        if (count >= 8) { fMedBase = 10.3; fPoso = 9.5;  mBot = 8; lHeight = 1.1; logoSize = 40; headFont = 10; patFont = 12.5; space = 8; footSpace = 30; quadPadV = 8; quadPadH = 24; sigPadTop = 30; }
 
         const userFontScale = parseFloat(localStorage.getItem('cerebrum_preview_font_scale') || 100) / 100;
         fMedBase *= userFontScale;
@@ -25686,11 +25686,11 @@ setTimeout(() => {
         const patientHtml = `<div class="patient-block" style="font-size:${patFont}px; margin-bottom:${space}px; line-height:1.2;">Sr.(a): <b>${safeName}</b><br>End:<br><span class="r-symbol" style="display:inline-block; margin-top:0px; margin-bottom:0px; padding-bottom:0px; font-weight:bold; font-size:${patFont+2}px;">R/</span></div>`;
         const obsBlock = safeObsHtml ? `<div class="obs-block" style="font-size:${S(fPoso)} !important; margin-top:${S(mBot)} !important;"><b>Obs:</b> ${safeObsHtml}</div>` : '';
         
-        // Espaçamento vertical equilibrado: libera +85px para até 5 medicações sem encolher a fonte
-        const dateHtml1 = `<div class="date-right ${quadDateClass}" style="text-align:right; font-size:${patFont}px; margin-top:8px; margin-bottom: 4px;">${escRx(dataFormatada)}</div>`;
-        const dateHtmlOthers = `<div class="date-right ${quadDateClass}" style="text-align:right; font-size:${patFont}px; margin-top:8px; margin-bottom: 4px;">${escRx(textoDataOutras)}</div>`;
+        // Espaçamento vertical equilibrado: folga real para carimbo + assinatura manuscrita sem comprometer o limite de medicações por receita
+        const dateHtml1 = `<div class="date-right ${quadDateClass}" style="text-align:right; font-size:${patFont}px; margin-top:6px; margin-bottom: 6px;">${escRx(dataFormatada)}</div>`;
+        const dateHtmlOthers = `<div class="date-right ${quadDateClass}" style="text-align:right; font-size:${patFont}px; margin-top:6px; margin-bottom: 6px;">${escRx(textoDataOutras)}</div>`;
 
-        const footerHtml = `<div class="footer-mini" style="position:relative; padding-top:22px !important; margin-top:6px; margin-bottom:10px; text-align:center; font-size:${patFont}px;">${signatureHtml}<div class="sig-line-mini" style="width:60%; border-top:1px solid #000; margin:0 auto 3px auto;"></div>Assinatura e carimbo</div>`;
+        const footerHtml = `<div class="footer-mini" style="position:relative; padding-top:${sigPadTop}px !important; margin-top:6px; margin-bottom:4px; text-align:center; font-size:${patFont}px;">${signatureHtml}<div class="sig-line-mini" style="width:68%; border-top:1px solid #000; margin:0 auto 4px auto;"></div>Assinatura e carimbo</div>`;
 
         const content1 = `${patientHtml}<div class="content-mini" style="--rx-s:__RXS__; flex:1; min-height:0; overflow:hidden; padding-top:0px; margin-top:0px;"><div class="rx-fit-inner" style="display:flow-root;">${listHtml}${obsBlock}</div></div>${dateHtml1}${footerHtml}`;
         const contentOthers = `${patientHtml}<div class="content-mini" style="--rx-s:__RXS__; flex:1; min-height:0; overflow:hidden; padding-top:0px; margin-top:0px;"><div class="rx-fit-inner" style="display:flow-root;">${listHtml}${obsBlock}</div></div>${dateHtmlOthers}${footerHtml}`;
@@ -25835,11 +25835,12 @@ setTimeout(() => {
         
         var patientHtml = '<div class="patient-block" style="font-size:' + patFont + 'px; margin-bottom:' + space + 'px; line-height:1.2;">Sr.(a): <b>' + safeName + '</b><br>End:<br><span class="r-symbol" style="display:inline-block; margin-top:0px; margin-bottom:0px; padding-bottom:0px; font-weight:bold; font-size:' + (patFont+2) + 'px;">R/</span></div>';
         
-        // 🚀 Data também rebaixada no LME 🚀
-        var dateHtml1 = `<div class="date-right ${quad1DateClass}" style="text-align:right; font-size:${patFont}px; margin-top:10px; margin-bottom:30px;">${esc6mTop(dataFormatada)}</div>`;
-        var dateHtmlOthers = `<div class="date-right ${quadOthersDateClass}" style="text-align:right; font-size:${patFont}px; margin-top:10px; margin-bottom:30px;">${esc6mTop(dataFormatada)}</div>`;
+        // Espaço generoso para carimbo e assinatura também no receituário de 6 meses (LME)
+        var sigPad6m = limitLME >= 7 ? 32 : (limitLME === 6 ? 38 : 44);
+        var dateHtml1 = `<div class="date-right ${quad1DateClass}" style="text-align:right; font-size:${patFont}px; margin-top:8px; margin-bottom:6px;">${esc6mTop(dataFormatada)}</div>`;
+        var dateHtmlOthers = `<div class="date-right ${quadOthersDateClass}" style="text-align:right; font-size:${patFont}px; margin-top:8px; margin-bottom:6px;">${esc6mTop(dataFormatada)}</div>`;
         
-        var footerHtml = '<div class="footer-mini" style="position:relative; margin-top:10px; margin-bottom:25px; text-align:center; font-size:'+patFont+'px;">' + signatureHtml + '<div class="sig-line-mini" style="width:60%; border-top:1px solid #000; margin:0 auto 3px auto;"></div>Assinatura e carimbo</div>';
+        var footerHtml = '<div class="footer-mini" style="position:relative; padding-top:' + sigPad6m + 'px !important; margin-top:6px; margin-bottom:8px; text-align:center; font-size:'+patFont+'px;">' + signatureHtml + '<div class="sig-line-mini" style="width:68%; border-top:1px solid #000; margin:0 auto 4px auto;"></div>Assinatura e carimbo</div>';
 
         var content1 = patientHtml + '<div class="content-mini" style="flex:1; min-height:0; overflow:hidden;">' + recipeContent + '</div>' + dateHtml1 + footerHtml;
         var contentOthers = patientHtml + '<div class="content-mini" style="flex:1; min-height:0; overflow:hidden;">' + recipeContent + '</div>' + dateHtmlOthers + footerHtml;

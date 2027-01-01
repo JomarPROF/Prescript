@@ -215,7 +215,7 @@ test('Regressão: auto-ajuste da receita protege contra reflow estagnado e mant�
   assert.match(src, /hMin >= h1 - 2/, 'Deve proteger contra falha de reflow de calc(var(--rx-s)) no sandbox');
   assert.match(src, /opacity:0;overflow:hidden/, 'Sandbox de medição deve usar opacity:0 em vez de visibility:hidden');
   assert.match(src, /height:auto !important; min-height:56px;/, 'Header da receita não deve desperdiçar altura fixa de 2.5cm');
-  assert.match(src, /padding-top:22px !important; margin-top:6px; margin-bottom:10px;/, 'Footer da receita deve liberar espaço vertical para 4–5 itens em escala 100%');
+  assert.match(src, /padding-top:\$\{sigPadTop\}px !important; margin-top:6px; margin-bottom:4px;/, 'Footer da receita deve equilibrar folga de carimbo/assinatura e espaço vertical dos medicamentos');
 });
 
 test('Regressão: Splash Screen e animações funcionam em notebooks fracos e com controle PrescriptMotion', () => {
