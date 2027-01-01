@@ -71,6 +71,8 @@
         "DONAREN": "TRAZODONA",
         "REMERON": "MIRTAZAPINA",
         "TRYPTANOL": "AMITRIPTILINA",
+        "AMYTRIL": "AMITRIPTILINA",
+        "AMITRIL": "AMITRIPTILINA",
         "TOFRANIL": "IMIPRAMINA",
         "ANAFRANIL": "CLOMIPRAMINA",
         "PAMELOR": "NORTRIPTILINA",
@@ -417,9 +419,18 @@
         return { original: rawName, resolved: clean, matchedBy: 'NONE' };
     }
 
+    // Converte frações mistas coladas usadas em evoluções PEP/IDS (ex.: 00-00-11/2 -> 00-00-1,5; 00-00-01/2 -> 00-00-1/2)
+    function normalizeGluedMixedFractions(str) {
+        return String(str || '')
+            .replace(/(^|[\s\-xX])0(1\/2|1\/4|3\/4)(?=$|[\s\-xX,;]|CP\b|COMP)/gi, '$1$2')
+            .replace(/(^|[\s\-xX])([1-4])1\/2(?=$|[\s\-xX,;]|CP\b|COMP)/gi, '$1$2,5')
+            .replace(/(^|[\s\-xX])([1-4])1\/4(?=$|[\s\-xX,;]|CP\b|COMP)/gi, '$1$2,25')
+            .replace(/(^|[\s\-xX])([1-4])3\/4(?=$|[\s\-xX,;]|CP\b|COMP)/gi, '$1$2,75');
+    }
+
     // Normaliza posologias flexíveis (1-0-1, 1/0/1, 1x0x1, "ao dormir", "até 6/6h", etc.)
     function normalizePosologyString(rawPoso, medNameHint = '') {
-        let p = String(rawPoso || '').trim().toUpperCase();
+        let p = normalizeGluedMixedFractions(String(rawPoso || '').trim().toUpperCase());
         if (!p) return '';
 
         // 1. Expressões de horário comuns em clínica (apenas quando não há unidade/dose customizada à frente)
@@ -538,7 +549,7 @@
             line = `${hyphenDelim[1].trim()} ${hyphenDelim[2].trim()}`;
         }
 
-        let text = normalizeUnitsSpacing(line).toUpperCase();
+        let text = normalizeGluedMixedFractions(normalizeUnitsSpacing(line).toUpperCase());
 
         // 3. Extrai observação/condição médica no final se houver (ex: SE DOR, SOS, S/N, SE NECESSÁRIO)
         let obs = '';
@@ -1336,7 +1347,7 @@
             // Remove "COMPRIMIDO(S) / CÁPSULA(S)" apenas quando for forma farmacêutica após concentração (não após dose numérica de posologia)
             l = l.replace(/(\b\d+(?:[.,]\d+)?\s*(?:MG|MCG|µG|UG|G|UI|U|%))\s*(?:COMPRIMIDOS?(?:\s+REVESTIDOS?)?|C[AÁ]PSULAS?(?:\s+DURAS?)?)\b/gi, '$1');
             l = l.replace(/\s*[-–—]+\s*/g, ' ');
-            l = normalizeUnitsSpacing(l);
+            l = normalizeGluedMixedFractions(normalizeUnitsSpacing(l));
 
             // Extrai condição clínica no final (SOS / SE DOR / SE NECESSÁRIO) para preservar após a conversão
             let condSuffix = '';

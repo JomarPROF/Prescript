@@ -17,6 +17,7 @@
   let extensionConnected = false;
   let extensionVersion = '';
   let lastExportPayload = null;
+  let pendingInboundPayload = null;
   let idsWindowRef = null;
   let splitViewPreviewOpen = false;
   let splitAutoCollapsed = false;
@@ -66,10 +67,18 @@
 
   const PROSE_NOISE_RE = /^(?:(?:data|hora|atendimento|evolu[cç][aã]o|queixa|hma|hmp|exame\s+ps[ií]quico|exame\s+f[ií]sico|estado\s+mental|impress[aã]o|hip[oó]tese|diagn[oó]stico|conduta|plano|retorno|observa[cç][oõ]es?|encaminhamento|profissional|m[eé]dico|unidade|estabelecimento|cnes|prontu[aá]rio|cpf|rg|data\s+de\s+nasc|nascimento|idade|sexo|m[aã]e|endere[cç]o|telefone|fone|cid(?:-?10)?|assinatura|carimbo|crm)\b|\[?\d{2}\/\d{2}\/\d{2,4}(?:\s+[àa]s?\s+\d{2}:\d{2})?\]?$)/i;
 
-  const CLINICAL_NARRATIVE_RE = /\b(?:comparece|relata|refere|nega\s+(?:idea[cç][aã]o|alucina|del[ií]rio|queixa|intercorr|uso\s+de)|consciente|orientad[oa]|alopsiquic|autopsiquic|eut[ií]mic|normot[ií]mic|discurso\s+coerente|pensamento\s+l[oó]gico|cr[ií]tica\s+preservada|boa\s+ades[aã]o|sem\s+altera[cç][oõ]es|sem\s+intercorr[eê]ncias|solicita\s+renova[cç][aã]o|mant[eé]m\s+estabilidade|est[aá]vel\s+clinicamente|retorno\s+em\s+\d+|agendad[oa]\s+para|fornecid[oa]\s+receita|emitid[oa]\s+lme|encaminhad[oa]\s+para|alta\s+ambulatorial|acompanhad[oa]\s+pela|presen[cç]a\s+de\s+familiar)\b/i;
+  const CLINICAL_NARRATIVE_RE = /\b(?:comparece|relata|refere|nega\s+(?:idea[cç][aã]o|alucina|del[ií]rio|queixa|intercorr|uso\s+de)|consciente|orientad[oa]|alopsiquic|autopsiquic|eut[ií]mic|normot[ií]mic|discurso\s+coerente|pensamento\s+l[oó]gico|cr[ií]tica\s+preservada|boa\s+ades[aã]o|sem\s+altera[cç][oõ]es|sem\s+intercorr[eê]ncias|solicita\s+renova[cç][aã]o|renova[cç][aã]o\s+(?:de\s+)?receita|forne[cç]o\b|mant[eé]m\s+estabilidade|est[aá]vel\s+clinicamente|retorno\s+em\s+\d+|agendad[oa]\s+para|fornecid[oa]\s+receita|emitid[oa]\s+lme|encaminhad[oa]\s+para|alta\s+ambulatorial|acompanhad[oa]\s+pela|presen[cç]a\s+de\s+familiar|sem\s+queixas\s+informadas)\b/i;
 
   const CONCENTRATION_RE = /\b\d+(?:[.,]\d+)?(?:\s*\/\s*\d+(?:[.,]\d+)?)?\s*(?:MG\/ML|MCG\/ML|MG\/5\s*ML|MG\/2\s*ML|G\/2\s*ML|MG\/24H|MCG\/H|MG|MCG|µG|UG|G|UI|%|ML)\b/i;
-  const POSOLOGY_RE = /(?:\b\d{1,2}\s*[-/]\s*\d{1,2}\s*[-/]\s*\d{1,2}\b|\b(?:0?[1-9]|1\/2|1\/4|3\/4)\s+(?:0?[0-9]|1\/2|1\/4|3\/4)\s+(?:0?[0-9]|1\/2|1\/4|3\/4)\b|\b(?:tomar|usar|aplicar|administrar|comp(?:rimido)?s?|c[aá]ps(?:ula)?s?|cp\b|gotas?|gts\b|amp(?:ola)?s?|frasco|manh[ãa]|tarde|noite|ao\s+deitar|ao\s+dormir|12\/12|8\/8|6\/6|24\/24|a\s+cada\s+\d+|de\s+\d+\/\d+|dias?\s+im|intramuscular|via\s+oral|uso\s+cont[ií]nuo|s\.?o\.?s\.?|se\s+necess[aá]rio)\b)/i;
+  const POSOLOGY_RE = /(?:\b\d{1,2}\s*[-/xX]\s*\d{1,2}\s*[-/xX]\s*(?:\d{1,2}(?:1\/2|1\/4|3\/4|[.,]\d+)?|1\/2|1\/4|3\/4)\b|\b(?:0?[1-9]|1\/2|1\/4|3\/4)\s+(?:0?[0-9]|1\/2|1\/4|3\/4)\s+(?:0?[0-9]|1\/2|1\/4|3\/4)\b|\b(?:tomar|usar|aplicar|administrar|comp(?:rimido)?s?|c[aá]ps(?:ula)?s?|cp\b|gotas?|gts\b|amp(?:ola)?s?|frasco|manh[ãa]|tarde|noite|ao\s+deitar|ao\s+dormir|12\/12|8\/8|6\/6|24\/24|a\s+cada\s+\d+|de\s+\d+\/\d+|dias?\s+im|intramuscular|via\s+oral|uso\s+cont[ií]nuo|s\.?o\.?s\.?|se\s+necess[aá]rio)\b)/i;
+
+  function normalizeGluedFractions(str) {
+    return String(str || '')
+      .replace(/(^|[\s\-xX])0(1\/2|1\/4|3\/4)(?=$|[\s\-xX,;]|CP\b|COMP)/gi, '$1$2')
+      .replace(/(^|[\s\-xX])([1-4])1\/2(?=$|[\s\-xX,;]|CP\b|COMP)/gi, '$1$2,5')
+      .replace(/(^|[\s\-xX])([1-4])1\/4(?=$|[\s\-xX,;]|CP\b|COMP)/gi, '$1$2,25')
+      .replace(/(^|[\s\-xX])([1-4])3\/4(?=$|[\s\-xX,;]|CP\b|COMP)/gi, '$1$2,75');
+  }
 
   function buildKnownDrugPrefixes() {
     const set = new Set();
@@ -105,7 +114,8 @@
       'ATENOLOL', 'PROPRANOLOL', 'CAPTOPRIL', 'ENALAPRIL', 'PREGABALINA', 'GABAPENTINA', 'FENOBARBITAL',
       'FENITOINA', 'DONEPEZILA', 'RIVASTIGMINA', 'GALANTAMINA', 'MEMANTINA', 'RIVOTRIL', 'DEPAKENE',
       'DEPAKOTE', 'HALDOL', 'NEOZINE', 'AMPLICTIL', 'FENERGAN', 'AKINETON', 'CARBOLITIUM', 'TEGRETOL',
-      'GARDENAL', 'PONDERA', 'DONAREN', 'RECONTER', 'LEXAPRO', 'ZOLOFT', 'PROZAC', 'EFEXOR', 'WELLBUTRIN'
+      'GARDENAL', 'PONDERA', 'DONAREN', 'RECONTER', 'LEXAPRO', 'ZOLOFT', 'PROZAC', 'EFEXOR', 'WELLBUTRIN',
+      'AMYTRIL', 'AMITRIL', 'TRYPTANOL', 'TOFRANIL', 'ANAFRANIL', 'PAMELOR', 'RISPERDAL', 'ZYPREXA', 'SEROQUEL'
     ].forEach((w) => set.add(w));
     return set;
   }
@@ -158,7 +168,14 @@
 
   function cleanPatientCandidate(raw) {
     let name = String(raw || '').trim();
-    name = name.replace(/\s*(?:[-–—|•]|(?:cns|cpf|rg|idade|nasc|prontu[aá]rio|sexo)\s*[:\-]?).*$/i, '').trim();
+    // Suporte direto ao formato IDS Saúde: "941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000 - 086.689.195-12"
+    const idsBanner = name.match(/^\d{2,12}\s*[-–—]\s*([A-ZÀ-Ýa-zà-ý][A-ZÀ-Ýa-zà-ý\s'.]{3,90}?)\s*[-–—]\s*\d{2}\/\d{2}\/\d{4}/);
+    if (idsBanner && idsBanner[1]) {
+      name = idsBanner[1].trim();
+    } else {
+      name = name.replace(/^\d{2,12}\s*[-–—]\s*/, '').trim();
+      name = name.replace(/\s*(?:[-–—|•]|\b(?:cns|cpf|rg|idade|data\s+de\s+nasc(?:imento)?|dt\.?\s*nasc\.?|nasc\.?|prontu[aá]rio|sexo)\s*[:\-]|\b\d{2}\/\d{2}\/\d{4}\b).*$/i, '').trim();
+    }
     name = name.replace(/[^\p{L}\s'.-]/gu, ' ').replace(/\s+/g, ' ').trim();
     if (name.length < 4 || name.length > 90) return '';
     if (/\d/.test(name)) return '';
@@ -236,10 +253,28 @@
       }
     }
 
-    const joined = uniqueRaw.join('\n');
-    const cleanedText = (joined && window.LotePro && typeof window.LotePro.sanitizePepPrescription === 'function')
+    const joined = normalizeGluedFractions(uniqueRaw.join('\n'));
+    let cleanedText = (joined && window.LotePro && typeof window.LotePro.sanitizePepPrescription === 'function')
       ? window.LotePro.sanitizePepPrescription(joined)
       : joined.toUpperCase();
+
+    // Normaliza cada linha pelo motor LotePro (ex.: AMYTRIL 25MG -> AMITRIPTILINA 25 MG, 00-00-11/2 -> 00-00-1,5)
+    if (cleanedText && window.LotePro && typeof window.LotePro.normalizeFullLine === 'function') {
+      cleanedText = cleanedText
+        .split('\n')
+        .map((ln) => {
+          const trimmed = ln.trim();
+          if (!trimmed) return '';
+          try {
+            const res = window.LotePro.normalizeFullLine(trimmed);
+            return (res && res.normalized) ? res.normalized : trimmed;
+          } catch (_) {
+            return trimmed;
+          }
+        })
+        .filter(Boolean)
+        .join('\n');
+    }
 
     const finalLines = cleanedText ? cleanedText.split('\n').map((s) => s.trim()).filter(Boolean) : [];
     const isEvolutionBlock = Boolean(
@@ -258,17 +293,122 @@
     };
   }
 
-  function applyImportedContextToPrescript(parsed, opts = {}) {
+  function normKey(str) {
+    return removeAccents(String(str || '')).toUpperCase().replace(/\s+/g, ' ').trim();
+  }
+
+  function focusPrescriptionScreen() {
+    try { window.App?.closeSettings?.(); } catch (_) {}
+    try { if (window.ProntuarioPanel?.isOpen) window.ProntuarioPanel.close(); } catch (_) {}
+    try { if (window.PrescriptAgenda?.ui?.close) window.PrescriptAgenda.ui.close(); } catch (_) {}
+    try { if (window.PrescriptManual?.close) window.PrescriptManual.close(); } catch (_) {}
+    try { if (window.ResidenciaTerapeutica?.active) window.ResidenciaTerapeutica.close(); } catch (_) {}
+    try { if (window.InternamentoPro?.isOpen) window.InternamentoPro.close(); } catch (_) {}
+    try { if (window.LmeStudio?.isOpen) window.LmeStudio.close(); } catch (_) {}
+    try {
+      const navPresc = document.getElementById('nav-item-prescricao');
+      if (navPresc && !navPresc.classList.contains('active')) navPresc.click();
+    } catch (_) {}
+  }
+
+  function askReplacePatientConfirm(currentName, incomingName, incomingCount) {
+    return new Promise((resolve) => {
+      const existing = document.getElementById('ids-switch-patient-modal');
+      if (existing) existing.remove();
+
+      const overlay = document.createElement('div');
+      overlay.id = 'ids-switch-patient-modal';
+      overlay.className = 'ids-switch-overlay';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+
+      const card = document.createElement('div');
+      card.className = 'ids-switch-card';
+
+      const title = document.createElement('h3');
+      title.className = 'ids-switch-title';
+      title.textContent = 'Substituir receita em andamento?';
+
+      const desc = document.createElement('p');
+      desc.className = 'ids-switch-desc';
+      const medsTxt = incomingCount > 0 ? ` com ${incomingCount} ${incomingCount === 1 ? 'medicação' : 'medicações'}` : '';
+      desc.textContent = `A tela atual tem itens não finalizados de "${currentName}". Deseja limpar e preencher "${incomingName}"${medsTxt} do IDS Saúde?`;
+
+      const actions = document.createElement('div');
+      actions.className = 'ids-switch-actions';
+
+      const btnCancel = document.createElement('button');
+      btnCancel.type = 'button';
+      btnCancel.className = 'ids-switch-btn is-secondary';
+      btnCancel.textContent = 'Manter atual';
+
+      const btnConfirm = document.createElement('button');
+      btnConfirm.type = 'button';
+      btnConfirm.className = 'ids-switch-btn is-primary';
+      btnConfirm.textContent = 'Substituir e preencher';
+
+      actions.append(btnCancel, btnConfirm);
+      card.append(title, desc, actions);
+      overlay.appendChild(card);
+      document.body.appendChild(overlay);
+
+      const finish = (choice) => {
+        document.removeEventListener('keydown', onKey);
+        overlay.remove();
+        resolve(choice);
+      };
+      const onKey = (ev) => {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          finish(false);
+        }
+      };
+      document.addEventListener('keydown', onKey);
+      overlay.addEventListener('click', (ev) => { if (ev.target === overlay) finish(false); });
+      btnCancel.addEventListener('click', () => finish(false));
+      btnConfirm.addEventListener('click', () => finish(true));
+      btnConfirm.focus();
+    });
+  }
+
+  async function applyImportedContextToPrescript(parsed, opts = {}) {
     if (!parsed) return { ok: false, count: 0 };
     const App = window.App;
     let filledPatient = false;
+    let addedDirectCount = 0;
+
+    if (opts.autoFillPrescription) {
+      focusPrescriptionScreen();
+    }
+
+    const patInput = document.getElementById('patient-name');
+    const curName = (patInput?.value || '').trim();
+    const incomingName = String(parsed.patientName || '').trim();
+    const hasActiveItems = Boolean(App && Array.isArray(App.items) && App.items.length > 0);
+    const isDifferentPatient = Boolean(
+      hasActiveItems &&
+      incomingName &&
+      curName &&
+      normKey(curName) !== normKey(incomingName)
+    );
+
+    // Salvaguarda clínica: nunca misturar medicações de dois pacientes diferentes
+    if (isDifferentPatient && opts.autoFillPrescription) {
+      const confirmed = await askReplacePatientConfirm(curName, incomingName, parsed.medLines.length);
+      if (!confirmed) {
+        return { ok: false, cancelled: true, count: 0, parsed };
+      }
+      if (App) {
+        App.items = [];
+        App.editingIndex = -1;
+        if (typeof App.render === 'function') App.render();
+      }
+    }
 
     // 1. Preenche nome do paciente se informado e (campo vazio ou troca explícita vinda da extensão)
-    if (parsed.patientName) {
-      const patInput = document.getElementById('patient-name');
-      const curName = (patInput?.value || '').trim();
+    if (incomingName) {
       if (patInput && (!curName || opts.forcePatient)) {
-        patInput.value = parsed.patientName;
+        patInput.value = incomingName;
         patInput.dispatchEvent(new Event('input', { bubbles: true }));
         filledPatient = true;
       }
@@ -277,7 +417,7 @@
     // 2. Guarda CNS/CID em RAM para aproveitamento automático no LME (nunca grava em URL)
     if (parsed.cns || parsed.cidCode) {
       window.__prescriptIdsPatientMeta = {
-        patientName: parsed.patientName || (document.getElementById('patient-name')?.value || '').trim(),
+        patientName: incomingName || (document.getElementById('patient-name')?.value || '').trim(),
         cns: parsed.cns || '',
         cidCode: parsed.cidCode || '',
         capturedAt: Date.now()
@@ -289,22 +429,59 @@
       }
     }
 
-    // 3. Se houver medicações extraídas, abre/preenche o Modo Lote (#fast-input) para conferência segura em 1 clique
-    if (parsed.cleanedText && parsed.medLines.length > 0) {
-      if (opts.openLote !== false) {
-        const modeFast = document.getElementById('mode-fast');
-        const fastUi = document.getElementById('fast-ui');
-        const isFastOpen = Boolean((modeFast && modeFast.checked) || (fastUi && !fastUi.classList.contains('hidden')));
-        if (!isFastOpen && modeFast) {
+    // 3. Medicações extraídas: no fluxo 1-clique da extensão, valida e insere direto na receita + folha A4!
+    let linesToApply = Array.isArray(parsed.medLines) ? parsed.medLines.slice() : [];
+    const samePatientAlreadyFilled = Boolean(
+      opts.autoFillPrescription &&
+      App && Array.isArray(App.items) && App.items.length > 0 &&
+      (!incomingName || !curName || normKey(curName) === normKey(incomingName))
+    );
+
+    if (samePatientAlreadyFilled && linesToApply.length > 0) {
+      // Evita duplicar medicações se o médico clicar duas vezes em "Enviar p/ Prescript" para o mesmo paciente
+      const existingMeds = new Set(App.items.map((it) => normKey(it?.med || '')));
+      linesToApply = linesToApply.filter((ln) => {
+        const drugHead = normKey(ln).replace(/\s+(?:\d{1,2}[-xX\s]\d{1,2}[-xX\s].*|TOMAR\b.*|USO\b.*)$/i, '').trim();
+        return !existingMeds.has(drugHead);
+      });
+      if (linesToApply.length === 0) {
+        App?.showNotification?.(`Receita de ${incomingName || curName} já está preenchida (${App.items.length} itens).`, 'info', { duration: 3600 });
+        return { ok: true, filledPatient, count: 0, alreadyLoaded: true, parsed };
+      }
+    }
+
+    const textToApply = linesToApply.join('\n').trim();
+    if (textToApply && linesToApply.length > 0) {
+      const modeFast = document.getElementById('mode-fast');
+      const fastUi = document.getElementById('fast-ui');
+      const wasFastOpen = Boolean((modeFast && modeFast.checked) || (fastUi && !fastUi.classList.contains('hidden')));
+
+      if (opts.openLote !== false || opts.autoFillPrescription) {
+        if (!wasFastOpen && modeFast) {
           modeFast.checked = true;
           modeFast.dispatchEvent(new Event('change', { bubbles: true }));
         }
       }
       const textarea = document.getElementById('fast-input') || document.getElementById('batch-input');
       if (textarea) {
-        textarea.value = parsed.cleanedText;
+        textarea.value = textToApply;
         textarea.dispatchEvent(new Event('input', { bubbles: true }));
-        if (opts.focusLote !== false) {
+
+        if (opts.autoFillPrescription && App && typeof App.handleSave === 'function' && (patInput?.value || '').trim()) {
+          const countBefore = Array.isArray(App.items) ? App.items.length : 0;
+          try {
+            await App.handleSave();
+          } catch (_) {}
+          const countAfter = Array.isArray(App.items) ? App.items.length : countBefore;
+          addedDirectCount = Math.max(0, countAfter - countBefore);
+
+          // Se 100% das linhas foram validadas e inseridas na receita, fecha o Modo Lote para mostrar a receita pronta
+          const remaining = String(textarea.value || '').trim();
+          if (!remaining && addedDirectCount > 0 && modeFast && modeFast.checked && !wasFastOpen) {
+            modeFast.checked = false;
+            modeFast.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        } else if (opts.focusLote !== false) {
           try { textarea.focus(); } catch (_) {}
         }
       }
@@ -312,9 +489,11 @@
 
     if (App && typeof App.showNotification === 'function' && !opts.silent) {
       const parts = [];
-      if (filledPatient) parts.push(`paciente ${parsed.patientName.toUpperCase()}`);
-      if (parsed.medLines.length > 0) {
-        parts.push(`${parsed.medLines.length} ${parsed.medLines.length === 1 ? 'medicação extraída' : 'medicações extraídas'}`);
+      if (filledPatient) parts.push(incomingName.toUpperCase());
+      if (addedDirectCount > 0) {
+        parts.push(`${addedDirectCount} ${addedDirectCount === 1 ? 'medicação adicionada à receita' : 'medicações adicionadas à receita'}`);
+      } else if (linesToApply.length > 0) {
+        parts.push(`${linesToApply.length} ${linesToApply.length === 1 ? 'medicação extraída' : 'medicações extraídas'}`);
       }
       if (parsed.cidCode) parts.push(`CID ${parsed.cidCode}`);
       if (parts.length > 0) {
@@ -323,9 +502,10 @@
     }
 
     return {
-      ok: Boolean(filledPatient || parsed.medLines.length > 0 || parsed.cns || parsed.cidCode),
+      ok: Boolean(filledPatient || addedDirectCount > 0 || linesToApply.length > 0 || parsed.cns || parsed.cidCode),
       filledPatient,
-      count: parsed.medLines.length,
+      addedDirectCount,
+      count: linesToApply.length,
       parsed
     };
   }
@@ -496,8 +676,51 @@
 
   function clearMemoryForLogout() {
     lastExportPayload = null;
+    pendingInboundPayload = null;
     window.__prescriptIdsPatientMeta = null;
+    document.getElementById('ids-switch-patient-modal')?.remove();
     broadcastToExtension('PRESCRIPT_LOGOUT_CLEAR', {});
+  }
+
+  function isWorkspaceReadyForImport() {
+    const appEl = document.getElementById('app-interface');
+    const visibleApp = appEl ? !appEl.classList.contains('hidden') : Boolean(document.getElementById('patient-name'));
+    return Boolean(visibleApp && (!window.App || window.App.isLoggedIn !== false));
+  }
+
+  function processInboundPayload(p) {
+    if (!p || typeof p !== 'object') return;
+    const combinedText = [p.medsText || '', p.evolutionText || ''].filter(Boolean).join('\n');
+    const parsed = combinedText ? parseIdsEvolution(combinedText) : {
+      patientName: '',
+      cns: '',
+      cidCode: '',
+      medLines: [],
+      cleanedText: ''
+    };
+    if (p.patientName && cleanPatientCandidate(p.patientName)) {
+      parsed.patientName = cleanPatientCandidate(p.patientName);
+    }
+    if (p.cns) {
+      const d = String(p.cns).replace(/\D/g, '');
+      if (d.length === 15) parsed.cns = d;
+    }
+    if (p.cidCode) {
+      parsed.cidCode = String(p.cidCode).trim().toUpperCase();
+    }
+    applyImportedContextToPrescript(parsed, {
+      forcePatient: true,
+      openLote: parsed.medLines.length > 0,
+      autoFillPrescription: p.autoFillPrescription !== false
+    });
+    broadcastToExtension('PRESCRIPT_HANDOFF_ACK', { requestId: p.requestId || '' });
+  }
+
+  function flushPendingInboundIfReady() {
+    if (!pendingInboundPayload || !isWorkspaceReadyForImport()) return;
+    const queued = pendingInboundPayload;
+    pendingInboundPayload = null;
+    processInboundPayload(queued);
   }
 
   /* ──────────────────────────────────────────────────────────────────────────
@@ -511,7 +734,7 @@
 
     if (msg.type === 'IDS_BRIDGE_PONG' || msg.type === 'IDS_BRIDGE_READY') {
       extensionConnected = true;
-      extensionVersion = String(msg.payload?.version || '1.0.0');
+      extensionVersion = String(msg.payload?.version || '1.1.0');
       window.dispatchEvent(new CustomEvent('prescript:ids-bridge-status', {
         detail: { connected: true, version: extensionVersion }
       }));
@@ -523,31 +746,21 @@
     }
 
     if (msg.type === 'IDS_TO_PRESCRIPT_LOAD_PATIENT' && msg.payload) {
-      const p = msg.payload;
-      const combinedText = [p.medsText || '', p.evolutionText || ''].filter(Boolean).join('\n');
-      const parsed = combinedText ? parseIdsEvolution(combinedText) : {
-        patientName: '',
-        cns: '',
-        cidCode: '',
-        medLines: [],
-        cleanedText: ''
-      };
-      if (p.patientName && cleanPatientCandidate(p.patientName)) {
-        parsed.patientName = cleanPatientCandidate(p.patientName);
+      if (!isWorkspaceReadyForImport()) {
+        pendingInboundPayload = msg.payload;
+        broadcastToExtension('PRESCRIPT_HANDOFF_ACK', { requestId: msg.payload.requestId || '' });
+        // Aguarda login concluir para preencher automaticamente
+        const waitTimer = setInterval(() => {
+          if (!pendingInboundPayload) { clearInterval(waitTimer); return; }
+          if (isWorkspaceReadyForImport()) {
+            clearInterval(waitTimer);
+            flushPendingInboundIfReady();
+          }
+        }, 450);
+        setTimeout(() => clearInterval(waitTimer), 120000);
+        return;
       }
-      if (p.cns) {
-        const d = String(p.cns).replace(/\D/g, '');
-        if (d.length === 15) parsed.cns = d;
-      }
-      if (p.cidCode) {
-        parsed.cidCode = String(p.cidCode).trim().toUpperCase();
-      }
-      applyImportedContextToPrescript(parsed, {
-        forcePatient: true,
-        openLote: parsed.medLines.length > 0
-      });
-      // Confirma recebimento para a extensão limpar o buffer de entrada (one-shot)
-      broadcastToExtension('PRESCRIPT_HANDOFF_ACK', { requestId: p.requestId || '' });
+      processInboundPayload(msg.payload);
     }
   }
 

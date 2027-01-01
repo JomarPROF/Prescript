@@ -170,3 +170,81 @@ test('Extensão Chrome/Edge MV3: manifest válido, escopo mínimo LGPD, todos os
   assert.ok(fs.existsSync(zipPath), 'Pacote assets/downloads/prescript-ids-bridge.zip deve existir');
   assert.ok(fs.statSync(zipPath).size > 4000, 'Pacote .zip não pode estar vazio');
 });
+
+test('IDS Bridge (Print 03/04 real): extrai Grace de Jesus Nascimento, ignora Mãe/Profissional e converte AMYTRIL + 00-00-11/2 -> 1,5', () => {
+  const { bridge } = loadIdsBridgeEnv();
+  const realDrGilbertoText = [
+    'Profissional: GILBERTO JULIEN CERQUEIRA DE FREITAS',
+    'Especialidade: MÉDICO PSIQUIATRA',
+    'Unidade de Saúde de Atendimento: CAPS III DR JOAO CARLOS LOPES CAVALCANTE',
+    'Setor: ATENDIMENTO CLINICO',
+    'Queixas Principais',
+    'Sem Queixas Informadas',
+    'Anamnese',
+    'PACIENTE SOLICITA RENOVAÇAO RECEITA.FORNEÇO',
+    'AMYTRIL 25MG 00-00-02',
+    'RIVOTRIL 2MG 00-00-11/2',
+    'LÍTIO 300MG 01-01-01',
+    'FLUOXETINA 20MG 02-01-00',
+    'OLANZAPINA 5MG 00-00-01',
+    'Exame Físico'
+  ].join('\n');
+
+  const parsed = bridge.parseIdsEvolution(realDrGilbertoText);
+  assert.equal(parsed.medLines.length, 5, 'Deve extrair exatamente as 5 medicações da evolução real');
+  assert.ok(parsed.medLines[0].includes('AMYTRIL') && parsed.medLines[0].includes('25MG'));
+  assert.ok(parsed.medLines[1].includes('RIVOTRIL') && parsed.medLines[1].includes('00-00-1,5'), '11/2 colado deve virar 1,5 e nunca 11/2 (5,5 comp)');
+  assert.ok(parsed.medLines[2].includes('LÍTIO') || parsed.medLines[2].includes('LITIO'));
+  assert.ok(parsed.medLines[3].includes('FLUOXETINA'));
+  assert.ok(parsed.medLines[4].includes('OLANZAPINA'));
+  assert.ok(!parsed.cleanedText.includes('GILBERTO'), 'Não deve incluir nome do médico');
+  assert.ok(!parsed.cleanedText.includes('FORNEÇO'), 'Não deve incluir frase narrativa');
+});
+
+test('Extensão content-ids.js (v1.1.0): isola atendimento visível e lê banner "941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000"', () => {
+  const code = fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'content-ids.js'), 'utf8');
+  const sandbox = {
+    RegExp, String, Array, Object, Set, Map, Math, Number, Boolean, Date, JSON,
+    document: { addEventListener() {}, querySelectorAll: () => [], body: { innerText: '' } },
+    window: null
+  };
+  sandbox.window = sandbox;
+  sandbox.window.top = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+
+  const ext = sandbox.window.__PrescriptIdsDomExtractor;
+  assert.ok(ext, 'Extrator DOM deve estar exposto');
+
+  // Print 04 e Print 02: banners exatos do IDS Saúde
+  assert.equal(ext.extractBannerName('941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000'), 'GRACE DE JESUS NASCIMENTO');
+  assert.equal(ext.extractBannerName('941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000 - 086.689.195-12 | 26 Anos e 1 Mês'), 'GRACE DE JESUS NASCIMENTO');
+  // Rodapé do profissional NÃO tem data de nascimento -> nunca deve ser confundido com paciente
+  assert.equal(ext.extractBannerName('7754 - GILBERTO JULIEN CERQUEIRA DE FREITAS'), '');
+
+  // Print 03: múltiplos atendimentos na timeline -> isola apenas o atendimento atual (23/04/2026) sem misturar 2025
+  const multiTimeline = [
+    'Profissional: GILBERTO JULIEN CERQUEIRA DE FREITAS',
+    'Especialidade: MÉDICO PSIQUIATRA',
+    'Anamnese',
+    'PACIENTE SOLICITA RENOVAÇAO RECEITA.FORNEÇO',
+    'AMYTRIL 25MG 00-00-02',
+    'RIVOTRIL 2MG 00-00-11/2',
+    'LÍTIO 300MG 01-01-01',
+    'FLUOXETINA 20MG 02-01-00',
+    'OLANZAPINA 5MG 00-00-01',
+    'Exame Físico',
+    '',
+    'Profissional: OUTRO MEDICO ANTIGO',
+    'Especialidade: MÉDICO PSIQUIATRA',
+    'Anamnese',
+    'HALOPERIDOL 5MG 00-00-01'
+  ].join('\n');
+
+  const activeBlock = ext.pickActiveAttendanceFromTimelineText(multiTimeline, 0);
+  const sec = ext.extractClinicalSectionsFromAttendance(activeBlock);
+  assert.equal(sec.medHintCount, 5);
+  assert.ok(sec.clinicalText.includes('AMYTRIL 25MG 00-00-02'));
+  assert.ok(!sec.clinicalText.includes('HALOPERIDOL 5MG'), 'Não deve misturar receita de atendimento anterior (2025)');
+  assert.ok(!sec.clinicalText.includes('GILBERTO'), 'Não deve incluir linha de Profissional');
+});

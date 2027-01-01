@@ -94,6 +94,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           cidCode: String(p.cidCode || '').trim().slice(0, 12),
           medsText: String(p.medsText || '').trim().slice(0, 8000),
           evolutionText: String(p.evolutionText || '').trim().slice(0, 12000),
+          sourceScreen: String(p.sourceScreen || '').trim().slice(0, 40),
+          autoFillPrescription: p.autoFillPrescription !== false,
           capturedAt: Date.now()
         };
         await sessionStore.set({ [KEY_INBOUND]: inbound });
