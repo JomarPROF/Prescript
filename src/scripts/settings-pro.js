@@ -1249,6 +1249,19 @@
                                                 ], gpuModeVal, { ariaLabel: 'Modo PC Fraco e desempenho gráfico' })}
                                             </div>
                                         </div>
+
+                                        <div class="sp-row" id="sp-row-pwa-install">
+                                            <div class="sp-row-info">
+                                                <div class="sp-row-label">Aplicativo no computador (Offline)</div>
+                                                <div class="sp-row-desc" id="sp-pwa-install-desc">Instale o Prescript neste PC para abrir em janela própria e continuar usando mesmo sem internet.</div>
+                                            </div>
+                                            <div class="sp-row-control" id="sp-pwa-install-control">
+                                                <button type="button" class="sp-btn sp-btn-secondary is-sm" id="sp-btn-install-pwa">
+                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                                    <span>Instalar no PC</span>
+                                                </button>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -2501,6 +2514,43 @@
             playProSound('click');
             markDirty();
         });
+
+        // ── 1b. APLICATIVO DESKTOP / PWA OFFLINE (Configurações) ──
+        const syncSettingsPwaRow = () => {
+            const ctrl = overlay.querySelector('#sp-pwa-install-control');
+            const desc = overlay.querySelector('#sp-pwa-install-desc');
+            if (!ctrl || !desc) return;
+            const st = window.PrescriptPWA?.getStatus?.() || { installed: false, canInstall: false, offlineReady: false };
+            if (st.installed) {
+                desc.textContent = 'Prescript já está instalado como aplicativo neste computador com suporte offline ativo.';
+                ctrl.innerHTML = `<span class="sp-pwa-installed-badge" aria-label="Aplicativo instalado"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Instalado</span></span>`;
+                return;
+            }
+            desc.textContent = st.canInstall
+                ? 'Instale o Prescript neste computador para abrir em janela própria direto da Área de Trabalho e funcionar mesmo sem internet.'
+                : 'Instale pelo botão abaixo ou pelo ícone de instalação na barra de endereço do navegador para usar em janela própria e offline.';
+            ctrl.innerHTML = `<button type="button" class="sp-btn sp-btn-secondary is-sm" id="sp-btn-install-pwa"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>${st.canInstall ? 'Instalar no PC' : 'Baixar / Instalar'}</span></button>`;
+            ctrl.querySelector('#sp-btn-install-pwa')?.addEventListener('click', async () => {
+                playProSound('click');
+                if (!window.PrescriptPWA) return;
+                const res = await window.PrescriptPWA.install();
+                if (res?.outcome === 'accepted' || res?.outcome === 'already-installed') {
+                    showProToast('Prescript instalado neste computador!', 'success');
+                } else if (res?.outcome === 'unavailable') {
+                    showProToast('Clique no ícone de instalar (monitor com seta) no canto direito da barra de endereço do Chrome/Edge.', 'info');
+                }
+                syncSettingsPwaRow();
+            });
+        };
+        syncSettingsPwaRow();
+        const onPwaStateUpdate = () => {
+            if (!document.body.contains(overlay)) {
+                window.removeEventListener('prescript:pwa-state', onPwaStateUpdate);
+                return;
+            }
+            syncSettingsPwaRow();
+        };
+        window.addEventListener('prescript:pwa-state', onPwaStateUpdate);
 
         overlay.querySelector('#sp-cfg-hold-delete')?.addEventListener('change', (e) => {
             if (window.RxSwipeItem && typeof window.RxSwipeItem.setMode === 'function') {

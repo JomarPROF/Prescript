@@ -1,9 +1,10 @@
 /* ============================================================================
-   PRESCRIPT — PWA MANAGER (INSTALAÇÃO DESKTOP + CACHE OFFLINE + AUTO-UPDATE)
+   PRESCRIPT — PWA MANAGER (PROMPT DE 1ª SESSÃO + CONFIGURAÇÕES + AUTO-UPDATE)
    ============================================================================ */
 (() => {
   'use strict';
 
+  const FIRST_RUN_KEY = 'prescript_pwa_install_prompted_v1';
   const IS_SECURE_CONTEXT = (
     location.protocol === 'https:' ||
     location.hostname === 'localhost' ||
@@ -14,7 +15,8 @@
   let swRegistration = null;
   let offlineReady = false;
   let refreshingOnControllerChange = false;
-  let installBtnEl = null;
+  let firstRunPromptEl = null;
+  let firstRunScheduleTimer = null;
   let updateBannerEl = null;
 
   function isStandaloneInstalled() {
@@ -28,60 +30,139 @@
     }
   }
 
+  function getFirstRunState() {
+    try {
+      return localStorage.getItem(FIRST_RUN_KEY) || '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function setFirstRunState(val) {
+    try {
+      localStorage.setItem(FIRST_RUN_KEY, String(val || 'dismissed'));
+    } catch (_) {}
+  }
+
   function showAppToast(msg, type = 'info', opts = {}) {
     if (window.App && typeof window.App.showNotification === 'function') {
       window.App.showNotification(msg, type, opts);
     }
   }
 
-  function syncInstallButton() {
-    const canShow = Boolean(deferredInstallPrompt && !isStandaloneInstalled());
-    if (!installBtnEl) {
-      mountLoginInstallButton();
-    }
-    if (installBtnEl) {
-      installBtnEl.classList.toggle('hidden', !canShow);
-      installBtnEl.setAttribute('aria-hidden', canShow ? 'false' : 'true');
-    }
+  function notifyStateChange() {
     window.dispatchEvent(new CustomEvent('prescript:pwa-state', {
       detail: {
-        canInstall: canShow,
+        canInstall: Boolean(deferredInstallPrompt && !isStandaloneInstalled()),
         installed: isStandaloneInstalled(),
-        offlineReady
+        offlineReady,
+        firstRunState: getFirstRunState()
       }
     }));
   }
 
-  function mountLoginInstallButton() {
-    if (installBtnEl && document.body.contains(installBtnEl)) return;
-    const lowSpecBtn = document.getElementById('btn-login-low-spec');
-    const parent = lowSpecBtn?.parentElement || document.querySelector('#login-screen .portal-footer, #login-screen .login-footer-actions');
-    if (!parent) return;
+  function closeFirstRunPrompt(markDismissed) {
+    if (firstRunScheduleTimer) {
+      clearTimeout(firstRunScheduleTimer);
+      firstRunScheduleTimer = null;
+    }
+    if (markDismissed && !getFirstRunState()) {
+      setFirstRunState('dismissed');
+    }
+    if (firstRunPromptEl) {
+      const el = firstRunPromptEl;
+      firstRunPromptEl = null;
+      el.classList.add('is-leaving');
+      setTimeout(() => el.remove(), 180);
+    }
+    notifyStateChange();
+  }
 
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'btn-login-install-pwa';
-    btn.className = 'pwa-install-pill hidden';
-    btn.setAttribute('aria-hidden', 'true');
-    btn.title = 'Instalar o Prescript como aplicativo no computador (funciona offline)';
-    btn.innerHTML = `
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-        <polyline points="7 10 12 15 17 10"></polyline>
-        <line x1="12" y1="15" x2="12" y2="3"></line>
-      </svg>
-      <span>Instalar no PC</span>
+  function isSplashStillVisible() {
+    if (document.documentElement.hasAttribute('data-splash-open')) return true;
+    const intro = document.querySelector('#prescript-intro, #prescript-intro-overlay, .prescript-intro-overlay');
+    if (intro && intro.offsetParent !== null) return true;
+    const loading = document.getElementById('loading-screen');
+    if (loading && !loading.classList.contains('hidden')) return true;
+    return false;
+  }
+
+  function showFirstRunInstallPrompt() {
+    if (firstRunPromptEl || isStandaloneInstalled() || !deferredInstallPrompt) return;
+    if (getFirstRunState()) return;
+
+    const card = document.createElement('aside');
+    card.id = 'pwa-first-run-prompt';
+    card.className = 'pwa-first-run-card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-labelledby', 'pwa-first-run-title');
+    card.setAttribute('aria-describedby', 'pwa-first-run-desc');
+    card.innerHTML = `
+      <div class="pwa-fr-head">
+        <img class="pwa-fr-icon" src="assets/icons/icon-192.png" alt="" width="40" height="40" decoding="async">
+        <div class="pwa-fr-titles">
+          <h3 class="pwa-fr-title" id="pwa-first-run-title">Instalar Prescript neste PC?</h3>
+          <p class="pwa-fr-desc" id="pwa-first-run-desc">Abre direto da Área de Trabalho em janela própria e funciona mesmo sem internet.</p>
+        </div>
+        <button type="button" class="pwa-fr-close" id="pwa-fr-close-btn" aria-label="Agora não" title="Agora não">×</button>
+      </div>
+      <div class="pwa-fr-actions">
+        <button type="button" class="pwa-fr-btn-secondary" id="pwa-fr-later-btn">Agora não</button>
+        <button type="button" class="pwa-fr-btn-primary" id="pwa-fr-install-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Instalar aplicativo</span>
+        </button>
+      </div>
+      <div class="pwa-fr-foot">Caso recuse, a opção continuará disponível em Configurações.</div>
     `;
-    btn.addEventListener('click', () => {
-      window.PrescriptPWA.install();
+    document.body.appendChild(card);
+    firstRunPromptEl = card;
+
+    const handleDecline = () => {
+      closeFirstRunPrompt(true);
+      showAppToast('Você pode instalar o aplicativo depois em Configurações → Aparência & Tema.', 'info', { duration: 4800 });
+    };
+
+    card.querySelector('#pwa-fr-later-btn')?.addEventListener('click', handleDecline);
+    card.querySelector('#pwa-fr-close-btn')?.addEventListener('click', handleDecline);
+    card.querySelector('#pwa-fr-install-btn')?.addEventListener('click', async () => {
+      const res = await window.PrescriptPWA.install();
+      if (res && res.outcome === 'accepted') {
+        setFirstRunState('installed');
+      } else {
+        setFirstRunState('dismissed');
+      }
+      closeFirstRunPrompt(false);
     });
 
-    if (lowSpecBtn && lowSpecBtn.parentElement === parent) {
-      lowSpecBtn.insertAdjacentElement('afterend', btn);
-    } else {
-      parent.appendChild(btn);
+    const onEsc = (e) => {
+      if (!firstRunPromptEl) {
+        document.removeEventListener('keydown', onEsc);
+        return;
+      }
+      if (e.key === 'Escape') {
+        document.removeEventListener('keydown', onEsc);
+        handleDecline();
+      }
+    };
+    document.addEventListener('keydown', onEsc);
+  }
+
+  function scheduleFirstRunPrompt(attempt = 0) {
+    if (isStandaloneInstalled() || !deferredInstallPrompt || getFirstRunState() || firstRunPromptEl) return;
+    if (firstRunScheduleTimer) clearTimeout(firstRunScheduleTimer);
+    if (isSplashStillVisible() && attempt < 25) {
+      firstRunScheduleTimer = setTimeout(() => scheduleFirstRunPrompt(attempt + 1), 350);
+      return;
     }
-    installBtnEl = btn;
+    firstRunScheduleTimer = setTimeout(() => {
+      firstRunScheduleTimer = null;
+      showFirstRunInstallPrompt();
+    }, 850);
   }
 
   function showUpdateBanner(waitingWorker) {
@@ -128,12 +209,10 @@
     worker.addEventListener('statechange', () => {
       if (worker.state === 'installed') {
         if (navigator.serviceWorker.controller) {
-          // Atualização de versão em segundo plano
           showUpdateBanner(worker);
         } else {
-          // Primeira instalação concluída: app 100% pronto offline
           offlineReady = true;
-          syncInstallButton();
+          notifyStateChange();
         }
       }
     });
@@ -150,7 +229,7 @@
 
       if (reg.active && !reg.waiting) {
         offlineReady = true;
-        syncInstallButton();
+        notifyStateChange();
       }
       if (reg.waiting) {
         showUpdateBanner(reg.waiting);
@@ -168,7 +247,6 @@
         location.reload();
       });
 
-      // Verifica atualizações discretamente quando a janela volta ao foco (online)
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden && navigator.onLine && swRegistration) {
           swRegistration.update().catch(() => {});
@@ -182,12 +260,14 @@
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
-    syncInstallButton();
+    notifyStateChange();
+    scheduleFirstRunPrompt(0);
   });
 
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = null;
-    syncInstallButton();
+    setFirstRunState('installed');
+    closeFirstRunPrompt(false);
     showAppToast('Prescript instalado como aplicativo no computador!', 'success', { duration: 4500 });
   });
 
@@ -207,16 +287,25 @@
     isInstalled: isStandaloneInstalled,
     canInstall: () => Boolean(deferredInstallPrompt && !isStandaloneInstalled()),
     isOfflineReady: () => offlineReady,
+    getFirstRunState,
     async install() {
+      if (isStandaloneInstalled()) return { outcome: 'already-installed' };
       if (!deferredInstallPrompt) return { outcome: 'unavailable' };
       const promptEvent = deferredInstallPrompt;
       deferredInstallPrompt = null;
-      syncInstallButton();
+      closeFirstRunPrompt(false);
       try {
         await promptEvent.prompt();
         const choice = await promptEvent.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          setFirstRunState('installed');
+        } else {
+          setFirstRunState('dismissed');
+        }
+        notifyStateChange();
         return choice || { outcome: 'dismissed' };
       } catch (_) {
+        notifyStateChange();
         return { outcome: 'error' };
       }
     },
@@ -235,15 +324,16 @@
         installed: isStandaloneInstalled(),
         canInstall: Boolean(deferredInstallPrompt && !isStandaloneInstalled()),
         offlineReady,
-        online: navigator.onLine
+        online: navigator.onLine,
+        firstRunState: getFirstRunState()
       };
     }
   };
 
   function boot() {
     document.documentElement.setAttribute('data-network', navigator.onLine ? 'online' : 'offline');
-    mountLoginInstallButton();
-    syncInstallButton();
+    if (isStandaloneInstalled()) setFirstRunState('installed');
+    notifyStateChange();
     if (document.readyState === 'complete') {
       registerServiceWorker();
     } else {
