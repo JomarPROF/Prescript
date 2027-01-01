@@ -412,6 +412,11 @@
       if (patInput && (!curName || opts.forcePatient)) {
         patInput.value = incomingName;
         patInput.dispatchEvent(new Event('input', { bubbles: true }));
+        patInput.dispatchEvent(new Event('change', { bubbles: true }));
+        try {
+          if (App && typeof App.updatePatientLiveBadge === 'function') App.updatePatientLiveBadge(incomingName);
+          if (App && typeof App.render === 'function') App.render();
+        } catch (_) {}
         filledPatient = true;
       }
     }

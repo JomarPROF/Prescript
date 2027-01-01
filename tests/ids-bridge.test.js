@@ -216,9 +216,15 @@ test('Extensão content-ids.js (v1.1.0): isola atendimento visível e lê banner
   const ext = sandbox.window.__PrescriptIdsDomExtractor;
   assert.ok(ext, 'Extrator DOM deve estar exposto');
 
-  // Print 04 e Print 02: banners exatos do IDS Saúde
+  // Print 04 e Print 02: banners exatos do IDS Saúde (inclusive colado após "Usuário:")
   assert.equal(ext.extractBannerName('941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000'), 'GRACE DE JESUS NASCIMENTO');
+  assert.equal(ext.extractBannerName('Usuário:941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000'), 'GRACE DE JESUS NASCIMENTO');
   assert.equal(ext.extractBannerName('941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000 - 086.689.195-12 | 26 Anos e 1 Mês'), 'GRACE DE JESUS NASCIMENTO');
+  // Input desabilitado usando placeholder (comum em lookup do IDS Saúde)
+  assert.deepEqual(
+    Array.from(ext.readControlCandidates({ tagName: 'INPUT', value: '', placeholder: '941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000', getAttribute: () => '' })),
+    ['941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000']
+  );
   // Rodapé do profissional NÃO tem data de nascimento -> nunca deve ser confundido com paciente
   assert.equal(ext.extractBannerName('7754 - GILBERTO JULIEN CERQUEIRA DE FREITAS'), '');
   // Regressão: nunca aceitar rótulos de 1 palavra como "Data" quando Usuário: tem input vazio em innerText
