@@ -223,11 +223,14 @@
         }
       }
 
-      // 3. Extrai CID-10 (prioriza psiquiatria/neuro F/G ou rótulo explícito CID)
+      // 3. Extrai CID-10 (aceita com ou sem ponto, ex.: "Principal: F314" -> "F31.4")
       if (!cidCode) {
-        const cidM = line.match(/\bcid(?:-?10)?\s*[:\-]?\s*([A-Z]\d{2}(?:\.\d)?)\b/i)
+        const cidM = line.match(/\b(?:cid(?:-?10)?|principal)\s*[:\-]?\s*([A-Z]\d{2}(?:\.?\d)?)\b/i)
           || line.match(/\b([FG]\d{2}\.\d)\b/);
-        if (cidM) cidCode = cidM[1].toUpperCase();
+        if (cidM) {
+          const rawC = cidM[1].toUpperCase();
+          cidCode = /^[A-Z]\d{3}$/.test(rawC) ? `${rawC.slice(0, 3)}.${rawC.slice(3)}` : rawC;
+        }
       }
 
       // 4. Verifica se a linha tem prefixo "Conduta: ..." / "Prescrição: ..." contendo medicações na mesma linha
@@ -407,7 +410,8 @@
       }
     }
 
-    // 1. Preenche nome do paciente se informado e (campo vazio ou troca explícita vinda da extensão)
+    // 1. Preenche nome do paciente — ou protege contra nome antigo caso o IDS não tenha enviado nome!
+    let missingIncomingNameWithStale = false;
     if (incomingName) {
       if (patInput && (!curName || opts.forcePatient)) {
         patInput.value = incomingName;
@@ -418,6 +422,18 @@
           if (App && typeof App.render === 'function') App.render();
         } catch (_) {}
         filledPatient = true;
+      }
+    } else if (opts.autoFillPrescription && curName && !hasActiveItems && parsed.medLines.length > 0) {
+      // Salvaguarda clínica: nunca lançar medicações novas sob um nome antigo deixado no campo!
+      missingIncomingNameWithStale = true;
+      if (patInput) {
+        patInput.value = '';
+        patInput.dispatchEvent(new Event('input', { bubbles: true }));
+        patInput.dispatchEvent(new Event('change', { bubbles: true }));
+        try {
+          if (App && typeof App.updatePatientLiveBadge === 'function') App.updatePatientLiveBadge('');
+          if (App && typeof App.render === 'function') App.render();
+        } catch (_) {}
       }
     }
 
@@ -474,7 +490,7 @@
         textarea.value = textToApply;
         textarea.dispatchEvent(new Event('input', { bubbles: true }));
 
-        if (opts.autoFillPrescription && App && typeof App.handleSave === 'function' && (patInput?.value || '').trim()) {
+        if (opts.autoFillPrescription && !missingIncomingNameWithStale && App && typeof App.handleSave === 'function' && (patInput?.value || '').trim()) {
           const countBefore = Array.isArray(App.items) ? App.items.length : 0;
           try {
             await App.handleSave();
@@ -495,16 +511,20 @@
     }
 
     if (App && typeof App.showNotification === 'function' && !opts.silent) {
-      const parts = [];
-      if (filledPatient) parts.push(incomingName.toUpperCase());
-      if (addedDirectCount > 0) {
-        parts.push(`${addedDirectCount} ${addedDirectCount === 1 ? 'medicação adicionada à receita' : 'medicações adicionadas à receita'}`);
-      } else if (linesToApply.length > 0) {
-        parts.push(`${linesToApply.length} ${linesToApply.length === 1 ? 'medicação extraída' : 'medicações extraídas'}`);
-      }
-      if (parsed.cidCode) parts.push(`CID ${parsed.cidCode}`);
-      if (parts.length > 0) {
-        App.showNotification(`IDS Saúde importado: ${parts.join(' · ')}.`, 'success', { duration: 4800 });
+      if (missingIncomingNameWithStale) {
+        App.showNotification(`Medicações importadas no Modo Lote, mas o nome do paciente não foi lido no IDS Saúde — preencha o nome antes de adicionar.`, 'warning', { duration: 5800 });
+      } else {
+        const parts = [];
+        if (filledPatient) parts.push(incomingName.toUpperCase());
+        if (addedDirectCount > 0) {
+          parts.push(`${addedDirectCount} ${addedDirectCount === 1 ? 'medicação adicionada à receita' : 'medicações adicionadas à receita'}`);
+        } else if (linesToApply.length > 0) {
+          parts.push(`${linesToApply.length} ${linesToApply.length === 1 ? 'medicação extraída' : 'medicações extraídas'}`);
+        }
+        if (parsed.cidCode) parts.push(`CID ${parsed.cidCode}`);
+        if (parts.length > 0) {
+          App.showNotification(`IDS Saúde importado: ${parts.join(' · ')}.`, 'success', { duration: 4800 });
+        }
       }
     }
 

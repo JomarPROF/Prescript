@@ -1,30 +1,33 @@
 /* ============================================================================
-   IDS SAÚDE CONTENT BRIDGE (v1.3.0) — LEITURA UNIVERSAL DAS TELAS & COLAGEM
+   IDS SAÚDE CONTENT BRIDGE (v1.4.0) — LEITURA PRIORITÁRIA DO MODAL ATIVO
    Injetado exclusivamente em https://feira.voipy.com.br/* (all_frames: true).
-   Projetado para IDSSaude.dll (Delphi UniGUI / ExtJS / iframes / absolute layout):
-     1. Lê value, placeholder, title, <select> e TreeWalker (text nodes) + Shadow DOM
-     2. Assinatura inequívoca "CODIGO - NOME - DD/MM/AAAA" em inputs/banners (visíveis
-        e fallback global no documento inteiro sem corte de 22k chars)
-     3. Vizinho geométrico à direita de "Usuário:" e "C.N.S.:" (Delphi UniGUI absolute)
-     4. Localiza "Histórico de Atendimentos de Consultas" sem depender de classes CSS
-        e isola apenas o atendimento atualmente visível (Anamnese/Conduta/Prescrições)
-     5. Coleta também em iframes isolados/aninhados via postMessage
-     6. Cola a evolução pronta do Prescript em 1 clique no campo ativo.
+   Garantias clínicas (IDSSaude.dll — Delphi UniGUI / ExtJS / iframes):
+     1. Prioridade ABSOLUTA ao modal "Histórico de Atendimentos de Consultas"
+        mais alto na tela (campo "Usuário: CODIGO - NOME - DD/MM/AAAA" +
+        atendimento visível), NUNCA sendo sobrescrito por um paciente anterior
+        em aba/consulta coberta ao fundo!
+     2. Verifica cobertura visual (elementFromPoint) para ignorar banners/inputs
+        de consultas antigas cobertas pelo modal ativo.
+     3. Lê value, placeholder, title, <select>, TreeWalker, Shadow DOM e vizinho
+        geométrico à direita de "Usuário:" / à esquerda de "X Anos, Y Meses".
+     4. Normaliza CID-10 com ou sem ponto (ex.: "Principal: F314" -> "F31.4").
+     5. Coleta em iframes isolados/aninhados via postMessage priorizando o frame
+        do modal de Histórico (sobrescreve qualquer nome de fundo).
    100% local (zero servidores externos, LGPD-safe).
    ============================================================================ */
 (() => {
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '1.3.0';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '1.4.0';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
 
   let lastFocusedEditable = null;
   let currentExport = null;
 
-  // Assinatura inequívoca do paciente no IDS Saúde (Prints 02, 03 e 04):
-  // "941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000"
-  // "Usuário:941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000 - 086.689.195-12 | 26 Anos e 1 Mês"
+  // Assinatura inequívoca do paciente no IDS Saúde:
+  // "499593 - DANIELA DE OLIVEIRA - 29/09/1983"
+  // "941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000 - 086.689.195-12 | 26 Anos e 1 Mês"
   const IDS_PATIENT_BANNER_RE = /(?:^|[^\d])(\d{1,14})\s*[-–—]\s*([\p{L}][\p{L}\s'.]{3,90}?)\s*[-–—]\s*(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s*[-–—]\s*(\d{3}\.?\d{3}\.?\d{3}-?\d{2}))?/u;
   const IDS_PATIENT_BANNER_RE_G = /(?:^|[^\d])(\d{1,14})\s*[-–—]\s*([\p{L}][\p{L}\s'.]{3,90}?)\s*[-–—]\s*(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s*[-–—]\s*(\d{3}\.?\d{3}\.?\d{3}-?\d{2}))?/gu;
 
@@ -67,13 +70,35 @@
     return true;
   }
 
+  // Verifica se o elemento NÃO está coberto por um modal ou backdrop por cima dele
+  function isUncoveredAtCenter(el) {
+    if (!el || !el.getBoundingClientRect || !el.ownerDocument?.elementFromPoint) return false;
+    try {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return false;
+      const cx = Math.max(1, Math.min((el.ownerDocument.defaultView?.innerWidth || 1920) - 2, r.left + r.width / 2));
+      const cy = Math.max(1, Math.min((el.ownerDocument.defaultView?.innerHeight || 1080) - 2, r.top + r.height / 2));
+      const hit = el.ownerDocument.elementFromPoint(cx, cy);
+      if (!hit) return true;
+      return hit === el || el.contains(hit) || hit.contains(el);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function normalizeCidCode(raw) {
+    const clean = String(raw || '').trim().toUpperCase();
+    const m = clean.match(/^([A-Z]\d{2})\.?(\d)?$/);
+    if (!m) return '';
+    return m[2] ? `${m[1]}.${m[2]}` : m[1];
+  }
+
   function queryAllDeep(root, selector) {
     const out = [];
     if (!root || !root.querySelectorAll) return out;
     try {
       out.push(...root.querySelectorAll(selector));
     } catch (_) {}
-    // Percorre eventual Shadow DOM aberto
     try {
       const all = root.querySelectorAll('*');
       for (const el of all) {
@@ -179,6 +204,10 @@
       if (el.title) list.push(el.title);
       const aria = el.getAttribute?.('aria-label');
       if (aria) list.push(aria);
+      const ariaVal = el.getAttribute?.('aria-valuetext');
+      if (ariaVal) list.push(ariaVal);
+      const dataVal = el.getAttribute?.('data-value');
+      if (dataVal) list.push(dataVal);
       const qtip = el.getAttribute?.('data-qtip') || el.getAttribute?.('data-original-title');
       if (qtip) list.push(qtip);
     }
@@ -229,25 +258,21 @@
   }
 
   /* ──────────────────────────────────────────────────────────────────────────
-     1. LOCALIZAÇÃO UNIVERSAL DO MODAL "HISTÓRICO DE ATENDIMENTOS DE CONSULTAS"
+     1. LOCALIZAÇÃO DO MODAL EXTERNO "HISTÓRICO DE ATENDIMENTOS DE CONSULTAS"
+        Garante que o escopo retornado SEMPRE engloba o cabeçalho ("Usuário:")
+        e não apenas o iframe interno da linha do tempo!
      ────────────────────────────────────────────────────────────────────────── */
 
-  function findTopmostHistoryScope(docs) {
-    let best = null;
-    let bestScore = -1;
+  function findTopmostHistoryModal(docs) {
+    let bestOuterModal = null;
+    let bestOuterScore = -1;
+    let bestIframeTimeline = null;
+    let bestIframeScore = -1;
 
     for (const doc of docs) {
       if (!doc || !doc.body) continue;
 
-      const docBodyTxt = String(doc.body.innerText || doc.body.textContent || '');
-      if (doc !== (window.top?.document || document) && /(?:hist[oó]rico\s+de\s+atendimentos|resumo\s+dos\s+atendimentos|queixas?\s+principais?|anamnese)/i.test(docBodyTxt)) {
-        const sc = 80000 + (MED_LINE_HINT_RE.test(docBodyTxt) ? 30000 : 0);
-        if (sc > bestScore) {
-          bestScore = sc;
-          best = doc.body;
-        }
-      }
-
+      // 1a. Procura o container COMPLETO pelo título visível "Histórico de Atendimentos"
       const titleEls = queryAllDeep(doc, 'div, span, header, h1, h2, h3, h4, td, th, label, p');
       for (const el of titleEls) {
         if (!isVisible(el, 80, 12)) continue;
@@ -260,14 +285,17 @@
           const r = cur.getBoundingClientRect();
           if (r.width >= 480 && r.height >= 260) {
             const cTxt = String(cur.innerText || cur.textContent || '');
-            const hasContent = /(?:anamnese|conduta|profissional\s*:|queixas?\s+principais?|resumo\s+dos\s+atendimentos|todas\s+as\s+fats)/i.test(cTxt)
+            const hasFilterBar = /usu[aá]rio\s*:|unid\.\s*sa[uú]de\s*:|per[ií]odo\s+de\s*:/i.test(cTxt);
+            const hasHistoryContent = /(?:anamnese|conduta|profissional\s*:|queixas?\s+principais?|resumo\s+dos\s+atendimentos|todas\s+as\s+fats|em\s+exibi[cç][aã]o\s+as\s+[uú]ltimas)/i.test(cTxt)
               || Boolean(cur.querySelector('iframe, frame'));
-            if (hasContent) {
+            if (hasFilterBar || hasHistoryContent) {
               const z = getZIndex(cur);
-              const sc = 100000 + z * 50 + (MED_LINE_HINT_RE.test(cTxt) ? 25000 : 0);
-              if (sc > bestScore) {
-                bestScore = sc;
-                best = cur;
+              const uncovered = isUncoveredAtCenter(el) ? 500000 : 0;
+              // Modal externo com barra "Usuário:" tem prioridade ABSOLUTA sobre qualquer iframe filho!
+              const sc = 1000000 + uncovered + (hasFilterBar ? 400000 : 0) + z * 50 + (MED_LINE_HINT_RE.test(cTxt) ? 20000 : 0);
+              if (sc > bestOuterScore) {
+                bestOuterScore = sc;
+                bestOuterModal = cur;
               }
               break;
             }
@@ -275,32 +303,55 @@
           cur = cur.parentElement;
         }
       }
+
+      // 1b. Caso o próprio documento de um iframe contenha o Histórico inteiro (com barra "Usuário:" + timeline)
+      const isChildDoc = doc !== (window.top?.document || document);
+      if (isChildDoc) {
+        const docBodyTxt = String(doc.body.innerText || doc.body.textContent || '');
+        const hasFilterBar = /usu[aá]rio\s*:|per[ií]odo\s+de\s*:/i.test(docBodyTxt);
+        const hasHistory = /(?:hist[oó]rico\s+de\s+atendimentos|resumo\s+dos\s+atendimentos|queixas?\s+principais?|anamnese|conduta|prescri[cç][oõ]es)/i.test(docBodyTxt);
+        if (hasFilterBar && hasHistory) {
+          const sc = 900000 + (MED_LINE_HINT_RE.test(docBodyTxt) ? 30000 : 0);
+          if (sc > bestOuterScore) {
+            bestOuterScore = sc;
+            bestOuterModal = doc.body;
+          }
+        } else if (hasHistory) {
+          const sc = 80000 + (MED_LINE_HINT_RE.test(docBodyTxt) ? 30000 : 0);
+          if (sc > bestIframeScore) {
+            bestIframeScore = sc;
+            bestIframeTimeline = doc.body;
+          }
+        }
+      }
     }
 
-    return best;
+    return {
+      modalEl: bestOuterModal,
+      fallbackTimelineEl: bestIframeTimeline
+    };
   }
 
   /* ──────────────────────────────────────────────────────────────────────────
      2. EXTRAÇÃO MULTICAMADA DE PACIENTE, C.N.S. E CID
-        (inputs/placeholder/select + TreeWalker + vizinho geométrico UniGUI)
      ────────────────────────────────────────────────────────────────────────── */
 
-  function findSpatialNeighborValue(scopeEl, labelRegex) {
+  function findSpatialNeighborValue(scopeEl, labelRegex, direction = 'right') {
     if (!scopeEl) return '';
-    const labels = queryAllDeep(scopeEl, 'label, span, div, td, th, b, strong, p');
+    const labels = queryAllDeep(scopeEl, 'label, span, div, td, th, b, strong, p, input');
     const matchedLabels = [];
     for (const el of labels) {
       if (!isVisible(el, 18, 8)) continue;
-      // Só folhas ou elementos compactos de rótulo
-      const t = String(el.textContent || '').trim();
-      if (t.length < 3 || t.length > 26) continue;
+      const t = el.tagName === 'INPUT'
+        ? (readControlCandidates(el)[0] || '')
+        : String(el.textContent || '').trim();
+      if (t.length < 3 || t.length > 42) continue;
       if (labelRegex.test(t)) {
-        matchedLabels.push({ el, rect: el.getBoundingClientRect(), z: getZIndex(el) });
+        matchedLabels.push({ el, rect: el.getBoundingClientRect(), z: getZIndex(el), uncovered: isUncoveredAtCenter(el) ? 1 : 0 });
       }
     }
     if (matchedLabels.length === 0) return '';
-    // Prioriza rótulo com maior z-index (modal no topo) e mais recente no DOM
-    matchedLabels.sort((a, b) => (b.z - a.z));
+    matchedLabels.sort((a, b) => (b.uncovered - a.uncovered) || (b.z - a.z));
 
     const controls = queryAllDeep(scopeEl, 'input, select, textarea, div, span, td');
     for (const lbl of matchedLabels) {
@@ -312,18 +363,22 @@
         if (ctrl === lbl.el || ctrl.contains?.(lbl.el) || lbl.el.contains?.(ctrl)) continue;
         if (!isVisible(ctrl, 30, 8)) continue;
         const cr = ctrl.getBoundingClientRect();
-        // Mesma faixa horizontal e à direita do rótulo "Usuário:" / "C.N.S.:"
         const verticalDelta = Math.abs((cr.top + cr.height / 2) - (lr.top + lr.height / 2));
         if (verticalDelta > 18) continue;
-        const horizGap = cr.left - lr.right;
-        if (horizGap < -10 || horizGap > 180) continue;
+
+        const horizGap = direction === 'left'
+          ? (lr.left - cr.right)
+          : (cr.left - lr.right);
+        if (horizGap < -12 || horizGap > 190) continue;
 
         let val = '';
         if (ctrl.tagName === 'INPUT' || ctrl.tagName === 'TEXTAREA' || ctrl.tagName === 'SELECT') {
           val = readControlCandidates(ctrl)[0] || '';
-        } else if (ctrl.children && ctrl.children.length === 0) {
+        } else if (ctrl.children && ctrl.children.length <= 3) {
           const txt = String(ctrl.textContent || '').trim();
-          if (txt.length >= 6 && txt.length <= 160 && !/^digite\s+o\s+filtro/i.test(txt)) val = txt;
+          if (txt.length >= 6 && txt.length <= 160 && !/^digite\s+o\s+filtro/i.test(txt)) {
+            if (ctrl.children.length === 0 || IDS_PATIENT_BANNER_RE.test(txt)) val = txt;
+          }
         }
         if (!val) continue;
 
@@ -338,14 +393,16 @@
     return '';
   }
 
-  function scanTreeWalkerForBanner(scopeEl) {
+  function scanTreeWalkerForBanner(scopeEl, requireUncovered = false) {
     if (!scopeEl || !scopeEl.ownerDocument?.createTreeWalker) return '';
     let bestName = '';
-    let bestZ = -1;
+    let bestScore = -1;
+    let idx = 0;
     try {
       const walker = scopeEl.ownerDocument.createTreeWalker(scopeEl, 4 /* NodeFilter.SHOW_TEXT */);
       let node;
       while ((node = walker.nextNode())) {
+        idx++;
         const raw = String(node.nodeValue || '').trim();
         if (raw.length < 16) continue;
         const parent = node.parentElement;
@@ -355,26 +412,33 @@
         const name = extractBannerName(raw, true);
         if (!name) continue;
         const vis = isVisible(parent, 12, 6);
-        const z = (vis ? 10000 : 0) + getZIndex(parent);
-        if (z >= bestZ) {
+        if (!vis) continue;
+        const uncovered = isUncoveredAtCenter(parent);
+        if (requireUncovered && !uncovered) continue;
+        const score = (uncovered ? 5000000 : 0) + getZIndex(parent) * 100 + idx;
+        if (score >= bestScore) {
           bestName = name;
-          bestZ = z;
+          bestScore = score;
         }
       }
     } catch (_) {}
     return bestName;
   }
 
-  function extractPatientFromScope(scopeEl) {
-    if (!scopeEl) return { patientName: '', cns: '', cidCode: '' };
+  function extractPatientFromScope(scopeEl, opts = {}) {
+    if (!scopeEl) return { patientName: '', cns: '', cidCode: '', isUncovered: false };
+    const allowHiddenFallback = Boolean(opts.allowHiddenFallback);
+    const preferUncoveredOnly = Boolean(opts.preferUncoveredOnly);
+
     let bestBannerName = '';
     let bestBannerScore = -1;
+    let bestBannerUncovered = false;
     let labeledName = '';
     let labeledScore = -1;
     let cns = '';
     let cidCode = '';
 
-    // 1. TODOS os inputs, textareas e selects (inclusive disabled/readOnly e placeholder/title!)
+    // 1. TODOS os inputs, textareas e selects (value + placeholder + title + aria-label)
     const controls = queryAllDeep(scopeEl, 'input, textarea, select');
     for (let idx = 0; idx < controls.length; idx++) {
       const inp = controls[idx];
@@ -383,24 +447,28 @@
       if (candidates.length === 0) continue;
 
       const vis = isVisible(inp, 8, 6);
-      const z = getZIndex(inp);
-      const score = (vis ? 1000000 : 0) + z * 100 + idx;
+      if (!vis && !allowHiddenFallback) continue;
+      const uncovered = vis ? isUncoveredAtCenter(inp) : false;
+      if (preferUncoveredOnly && !uncovered) continue;
 
-      // 1a. Assinatura inequívoca "941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000" (inclusive em fallback oculto!)
+      const z = getZIndex(inp);
+      const label = getFieldLabelText(inp);
+      const isUserField = /(?:^|\b)(?:usu[aá]ri[oa]|paciente|nome\s+do\s+(?:usu[aá]rio|paciente)|cidad[aã]o)\b/i.test(label) && !EXCLUDED_LABEL_RE.test(label);
+      const score = (uncovered ? 5000000 : 0) + (vis ? 1000000 : 0) + (isUserField ? 200000 : 0) + z * 100 + idx;
+
       for (const cand of candidates) {
         const fromBanner = extractBannerName(cand, true);
         if (fromBanner && score >= bestBannerScore) {
           bestBannerName = fromBanner;
           bestBannerScore = score;
+          bestBannerUncovered = uncovered;
         }
       }
 
       if (!vis) continue;
-      const label = getFieldLabelText(inp);
       const firstVal = candidates[0];
 
-      // 1b. Campo rotulado como Usuário / Paciente (nunca Mãe, Pai ou Profissional)
-      if (/(?:^|\b)(?:usu[aá]ri[oa]|paciente|nome\s+do\s+(?:usu[aá]rio|paciente)|cidad[aã]o)\b/i.test(label) && !EXCLUDED_LABEL_RE.test(label)) {
+      if (isUserField) {
         const c = cleanName(firstVal);
         if (c && score >= labeledScore) {
           labeledName = c;
@@ -408,54 +476,83 @@
         }
       }
 
-      // 1c. C.N.S. (aceita pontuação do IDS: "704.8075.6291.7744")
       if (!cns && /(?:c\.?n\.?s\.?|cart[aã]o\s+(?:nacional|sus))/i.test(label)) {
         const digits = firstVal.replace(/\D/g, '');
         if (digits.length === 15 && /^[12789]/.test(digits)) cns = digits;
       }
 
-      // 1d. CID
       if (!cidCode && /\bcid\b/i.test(label)) {
-        const m = firstVal.match(/\b([A-Z]\d{2}(?:\.\d)?)\b/i);
-        if (m) cidCode = m[1].toUpperCase();
+        const m = firstVal.match(/\b([A-Z]\d{2}(?:\.?\d)?)\b/i);
+        if (m) cidCode = normalizeCidCode(m[1]);
       }
     }
 
-    // 2. TreeWalker em todos os nós de texto (encontra o banner do Print 02 independente da tag ou tamanho do pai!)
+    // 2. Vizinho geométrico à direita de "Usuário:" OU à esquerda de "43 Anos, 3 Meses e 3 Dias" (campo exato circulado no Print!)
     if (!bestBannerName) {
-      const twName = scanTreeWalkerForBanner(scopeEl);
-      if (twName) bestBannerName = twName;
+      const spatialRight = findSpatialNeighborValue(scopeEl, /^usu[aá]ri[oa]\s*:?$|^paciente\s*:?$/i, 'right');
+      if (spatialRight) {
+        const c = extractBannerName(spatialRight, true) || cleanName(spatialRight);
+        if (c) bestBannerName = c;
+      }
+    }
+    if (!bestBannerName) {
+      const spatialLeftOfAge = findSpatialNeighborValue(scopeEl, /^\d{1,3}\s+anos?,\s*\d{1,2}\s+m[eê]s/i, 'left');
+      if (spatialLeftOfAge) {
+        const c = extractBannerName(spatialLeftOfAge, true) || cleanName(spatialLeftOfAge);
+        if (c) bestBannerName = c;
+      }
     }
 
-    // 3. Vizinho geométrico à direita de "Usuário:" (resolve layouts Delphi UniGUI com position:absolute!)
-    if (!bestBannerName && !labeledName) {
-      const spatialUser = findSpatialNeighborValue(scopeEl, /^usu[aá]ri[oa]\s*:?$|^paciente\s*:?$/i);
-      if (spatialUser) {
-        const c = extractBannerName(spatialUser, true) || cleanName(spatialUser);
-        if (c) labeledName = c;
-      }
+    // 3. TreeWalker em todos os nós de texto visíveis
+    if (!bestBannerName) {
+      const twName = scanTreeWalkerForBanner(scopeEl, preferUncoveredOnly);
+      if (twName) bestBannerName = twName;
     }
 
     // 4. Vizinho geométrico à direita de "C.N.S.:" e "CID Consulta:"
     if (!cns) {
-      const spatialCns = findSpatialNeighborValue(scopeEl, /^c\.?n\.?s\.?\s*:?$/i);
+      const spatialCns = findSpatialNeighborValue(scopeEl, /^c\.?n\.?s\.?\s*:?$/i, 'right');
       if (spatialCns) {
         const d = spatialCns.replace(/\D/g, '');
         if (d.length === 15 && /^[12789]/.test(d)) cns = d;
       }
     }
     if (!cidCode) {
-      const spatialCid = findSpatialNeighborValue(scopeEl, /^cid(?:\s+consulta)?\s*:?$/i);
+      const spatialCid = findSpatialNeighborValue(scopeEl, /^cid(?:\s+consulta)?\s*:?$/i, 'right');
       if (spatialCid) {
-        const m = spatialCid.match(/\b([A-Z]\d{2}(?:\.\d)?)\b/i);
-        if (m) cidCode = m[1].toUpperCase();
+        const m = spatialCid.match(/\b([A-Z]\d{2}(?:\.?\d)?)\b/i);
+        if (m) cidCode = normalizeCidCode(m[1]);
       }
     }
 
+    let finalName = bestBannerName || labeledName;
+
+    // 5. Se scopeEl (ex.: modal externo) contém iframes same-origin, procura dentro deles também
+    if (!finalName && !opts._insideNestedFrame) {
+      try {
+        const nestedFrames = queryAllDeep(scopeEl, 'iframe, frame');
+        for (const fr of nestedFrames) {
+          if (!isVisible(fr, 100, 40)) continue;
+          try {
+            const fBody = fr.contentDocument?.body;
+            if (!fBody) continue;
+            const nested = extractPatientFromScope(fBody, { ...opts, _insideNestedFrame: true });
+            if (nested.patientName) {
+              finalName = nested.patientName;
+              if (!cns && nested.cns) cns = nested.cns;
+              if (!cidCode && nested.cidCode) cidCode = nested.cidCode;
+              break;
+            }
+          } catch (_) {}
+        }
+      } catch (_) {}
+    }
+
     return {
-      patientName: bestBannerName || labeledName,
+      patientName: finalName,
       cns,
-      cidCode
+      cidCode,
+      isUncovered: bestBannerUncovered
     };
   }
 
@@ -467,11 +564,12 @@
     const text = String(rawBlock || '').replace(/\r\n/g, '\n').trim();
     if (!text) return { clinicalText: '', cidCode: '', medHintCount: 0 };
 
+    // Suporta CID com ou sem ponto: "CID\nPrincipal: F314 - TRANSTORNO AFETIVO BIPOLAR..." -> "F31.4"
     let cidCode = '';
-    const cidM = text.match(/\bcid(?:-?10)?[ \t]*[:\-]?[ \t]*([A-Z]\d{2}(?:\.\d)?)\b/i)
-      || text.match(/(?:hip[oó]tese\s+diagn[oó]stica|diagn[oó]stico)[\s\S]{0,120}?\b([FG]\d{2}(?:\.\d)?)\b/i)
+    const cidM = text.match(/\b(?:cid(?:-?10)?|principal)[ \t]*[:\-]?[ \t]*([A-Z]\d{2}(?:\.?\d)?)\b/i)
+      || text.match(/(?:hip[oó]tese\s+diagn[oó]stica|diagn[oó]stico)[\s\S]{0,120}?\b([FG]\d{2}(?:\.?\d)?)\b/i)
       || text.match(/\b([FG]\d{2}\.\d)\b/);
-    if (cidM) cidCode = cidM[1].toUpperCase();
+    if (cidM) cidCode = normalizeCidCode(cidM[1]);
 
     const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
     const sections = {};
@@ -481,13 +579,13 @@
       { key: 'conduta', re: /^(?:condutas?|plano\s+terap[eê]utico|orienta[cç][oõ]es?)\s*:?$/i },
       { key: 'anamnese', re: /^(?:anamnese(?:s)?(?:\/hda'?s?)?|evolu[cç][aã]o(?:\s+m[eé]dica|\s+cl[ií]nica)?|hda|hist[oó]ria\s+da\s+doen[cç]a)\s*:?$/i },
       { key: 'queixas', re: /^(?:queixas?\s+principais?|motivo\s+da\s+consulta)\s*:?$/i },
-      { key: 'exame', re: /^(?:exame\s+f[ií]sico|exame\s+ps[ií]quico|sinais\s+vitais|triagem|antropometria)\s*:?$/i },
+      { key: 'exame', re: /^(?:exame\s+f[ií]sico|exame\s+ps[ií]quico|sinais\s+vitais|triagem|informa[cç][oõ]es\s+da\s+triagem|antropometria|exames\s+solicitados|ciap)\s*:?$/i },
       { key: 'hipotese', re: /^(?:hip[oó]tese\s+diagn[oó]stica|diagn[oó]stico|cid(?:-?10)?|avalia[cç][aã]o)\s*:?$/i },
       { key: 'observacoes', re: /^(?:observa[cç][oõ]es?)\s*:?$/i }
     ];
 
     for (const line of lines) {
-      if (/^(?:profissional|especialidade|unidade\s+de\s+sa[uú]de(?:\s+de\s+atendimento)?|setor|sem\s+queixas\s+informadas|n[aã]o\s+informad[oa]|sem\s+informa[cç][aã]o)\s*[:.]?/i.test(line)) {
+      if (/^(?:profissional(?:\s+da\s+triagem)?|especialidade|unidade\s+de\s+sa[uú]de(?:\s+de\s+atendimento)?|setor|sem\s+queixas\s+informadas|sem\s+conduta\s+informada|sem\s+medicamentos?\s+prescritos?|sem\s+ciap\s+informada|sem\s+exames\s+solicitados|n[aã]o\s+informad[oa]|sem\s+informa[cç][aã]o)\s*[:.]?/i.test(line)) {
         continue;
       }
       const matchedHeading = HEADING_MAP.find((h) => h.re.test(line));
@@ -568,11 +666,11 @@
       if (subRoots.length === 0 && el !== scopeEl && !isVisible(el, 180, 100)) continue;
       const txt = String(el.innerText || el.textContent || '');
       if (txt.length < 30) continue;
-      const hasClinical = /(?:anamnese|conduta|prescri[cç][oõ]es?|queixas?\s+principais?|exame\s+f[ií]sico)/i.test(txt);
+      const hasClinical = /(?:anamnese|conduta|prescri[cç][oõ]es?|queixas?\s+principais?|exame\s+f[ií]sico|informa[cç][oõ]es\s+da\s+triagem)/i.test(txt);
       if (!hasClinical) continue;
 
       const r = el.getBoundingClientRect ? el.getBoundingClientRect() : scopeRect;
-      const includesLeftNav = /carregar\s+mais\s+25|resumo\s+dos\s+atendimentos|todas\s+as\s+fats/i.test(txt);
+      const includesLeftNav = /carregar\s+mais\s+25|resumo\s+dos\s+atendimentos|todas\s+as\s+fats|em\s+exibi[cç][aã]o\s+as\s+[uú]ltimas/i.test(txt);
       const isRightSide = subRoots.length > 0 || (r.left >= scopeRect.left + scopeRect.width * 0.20);
       const isScrollable = el.scrollHeight > el.clientHeight + 10;
 
@@ -631,10 +729,11 @@
      ────────────────────────────────────────────────────────────────────────── */
 
   function extractSelectedRowPatientFromGrid(docs) {
-    for (const doc of docs) {
+    for (let dIdx = docs.length - 1; dIdx >= 0; dIdx--) {
+      const doc = docs[dIdx];
       const selectedRows = queryAllDeep(doc, '.x-grid-item-selected, .x-grid-row-selected, tr[aria-selected="true"], tr.selected, tr.active');
       for (const row of selectedRows) {
-        if (!isVisible(row, 120, 14)) continue;
+        if (!isVisible(row, 120, 14) || !isUncoveredAtCenter(row)) continue;
         const cells = Array.from(row.querySelectorAll('td, .x-grid-cell')).map((c) => String(c.innerText || c.textContent || '').trim());
         if (cells.length < 3) continue;
 
@@ -660,7 +759,7 @@
   }
 
   /* ──────────────────────────────────────────────────────────────────────────
-     5. ORQUESTRADOR SÍNCRONO + COLETA EM IFRAMES ISOLADOS (POSTMESSAGE)
+     5. ORQUESTRADOR COM PRIORIDADE ABSOLUTA AO MODAL EM PRIMEIRO PLANO
      ────────────────────────────────────────────────────────────────────────── */
 
   function extractFromIdsDom(rootWin = window.top) {
@@ -668,6 +767,7 @@
     const selectedText = getSelectedTextAcrossDocs(docs);
 
     let patientName = '';
+    let patientFromModal = false;
     let cns = '';
     let cidCode = '';
     let historyText = '';
@@ -676,33 +776,58 @@
     let sourceScreen = 'ids_generic';
     let medHintCount = 0;
 
-    // PASSO 1 (Prints 03 e 04): Modal/Iframe "Histórico de Atendimentos de Consultas"
-    const historyScope = findTopmostHistoryScope(docs);
-    if (historyScope) {
+    // PASSO 1 (Prints 03 e 04): Modal EXTERNO "Histórico de Atendimentos de Consultas" tem prioridade ABSOLUTA!
+    const { modalEl, fallbackTimelineEl } = findTopmostHistoryModal(docs);
+    if (modalEl) {
       sourceScreen = 'ids_history_modal';
-      const modalMeta = extractPatientFromScope(historyScope);
-      if (modalMeta.patientName) patientName = modalMeta.patientName;
+      // Lê o nome EXATAMENTE do campo "Usuário:" dentro do modal ativo (NUNCA de abas de fundo!)
+      const modalMeta = extractPatientFromScope(modalEl, { allowHiddenFallback: true, preferUncoveredOnly: false });
+      if (modalMeta.patientName) {
+        patientName = modalMeta.patientName;
+        patientFromModal = true;
+      }
       if (modalMeta.cns) cns = modalMeta.cns;
       if (modalMeta.cidCode) cidCode = modalMeta.cidCode;
 
       if (!selectedText) {
-        const att = extractAttendanceFromContainer(historyScope);
+        const att = extractAttendanceFromContainer(modalEl);
+        if (att.clinicalText) historyText = att.clinicalText;
+        if (!cidCode && att.cidCode) cidCode = att.cidCode;
+        medHintCount = att.medHintCount;
+      }
+    } else if (fallbackTimelineEl) {
+      sourceScreen = 'ids_history_iframe';
+      if (!selectedText) {
+        const att = extractAttendanceFromContainer(fallbackTimelineEl);
         if (att.clinicalText) historyText = att.clinicalText;
         if (!cidCode && att.cidCode) cidCode = att.cidCode;
         medHintCount = att.medHintCount;
       }
     }
 
-    // PASSO 2 (Print 02 + fallback universal): todos os documentos acessíveis
-    for (const doc of docs) {
+    // PASSO 2: Varre os demais documentos do MAIS RECENTE para o mais antigo (apenas elementos visíveis e descobertos para nome!)
+    for (let i = docs.length - 1; i >= 0; i--) {
+      const doc = docs[i];
       if (!doc.body) continue;
-      const docMeta = extractPatientFromScope(doc.body);
-      if (!patientName && docMeta.patientName) {
+
+      // Só busca nome fora do modal se o modal não forneceu nome; exige elemento DESCOBERTO (nunca lê aba de paciente anterior coberta pelo modal!)
+      const docMeta = extractPatientFromScope(doc.body, {
+        allowHiddenFallback: false,
+        preferUncoveredOnly: true
+      });
+      if (!patientName && !modalEl && docMeta.patientName) {
         patientName = docMeta.patientName;
         if (sourceScreen === 'ids_generic') sourceScreen = 'ids_consultation';
       }
-      if (!cns && docMeta.cns) cns = docMeta.cns;
-      if (!cidCode && docMeta.cidCode) cidCode = docMeta.cidCode;
+      // Só herda C.N.S. do fundo se for o MESMO paciente (ou se o modal não tiver paciente diferente!)
+      if (!cns && docMeta.cns) {
+        const samePatient = !patientFromModal || !docMeta.patientName || (docMeta.patientName.toUpperCase() === patientName.toUpperCase());
+        if (samePatient) cns = docMeta.cns;
+      }
+      if (!cidCode && docMeta.cidCode) {
+        const samePatient = !patientFromModal || !docMeta.patientName || (docMeta.patientName.toUpperCase() === patientName.toUpperCase());
+        if (samePatient) cidCode = docMeta.cidCode;
+      }
 
       if (!historyText && !selectedText) {
         const bodyTxt = String(doc.body.innerText || '');
@@ -737,7 +862,7 @@
       }
     }
 
-    // PASSO 3 (Print 01): Grade de Usuários em Atendimento (linha selecionada)
+    // PASSO 3 (Print 01): Grade de Usuários em Atendimento (linha selecionada e descoberta)
     if (!patientName) {
       const fromGrid = extractSelectedRowPatientFromGrid(docs);
       if (fromGrid) {
@@ -746,11 +871,11 @@
       }
     }
 
-    // PASSO 4: Fallback completo no texto inteiro do documento (sem corte de 22k chars; prefere última ocorrência = modal/aba ativa!)
+    // PASSO 4: Fallback textual seguro (somente se nenhum nome foi encontrado nos passos 1–3; prefere última ocorrência!)
     if (!patientName || !cns || !cidCode) {
-      for (let i = docs.length - 1; i >= 0; i--) {
-        const doc = docs[i];
-        const bodyText = String(doc.body?.innerText || doc.body?.textContent || '').slice(0, 250000);
+      const textSources = modalEl ? [modalEl] : docs.slice().reverse().map((d) => d.body).filter(Boolean);
+      for (const srcEl of textSources) {
+        const bodyText = String(srcEl.innerText || srcEl.textContent || '').slice(0, 250000);
         if (!patientName) {
           const bName = extractBannerName(bodyText, true);
           if (bName) patientName = bName;
@@ -762,7 +887,7 @@
             if (c) patientName = c;
           }
         }
-        if (!cns) {
+        if (!cns && !modalEl) {
           const cm = bodyText.match(/(?:c\.?n\.?s\.?|cart[aã]o\s+(?:nacional|sus))[ \t]*[:\-]?[ \t]*([12789][\d .\-]{13,20})/i);
           if (cm) {
             const d = cm[1].replace(/\D/g, '');
@@ -770,8 +895,8 @@
           }
         }
         if (!cidCode) {
-          const cidM = bodyText.match(/\bcid(?:-?10)?[ \t]*[:\-]?[ \t]*([A-Z]\d{2}(?:\.\d)?)\b/i);
-          if (cidM) cidCode = cidM[1].toUpperCase();
+          const cidM = bodyText.match(/\b(?:cid(?:-?10)?|principal)[ \t]*[:\-]?[ \t]*([A-Z]\d{2}(?:\.?\d)?)\b/i);
+          if (cidM) cidCode = normalizeCidCode(cidM[1]);
         }
       }
     }
@@ -783,6 +908,7 @@
 
     return {
       patientName,
+      patientFromModal,
       cns,
       cidCode,
       medsText: selectedText || '',
@@ -793,11 +919,11 @@
     };
   }
 
+  // Coleta em iframes isolados/aninhados: um frame de modal de Histórico SEMPRE vence um paciente de fundo!
   async function extractAcrossAllFrames() {
     const base = extractFromIdsDom(window.top);
-    if (base.patientName && base.medHintCount > 0) return base;
+    if (base.patientFromModal && base.patientName && base.medHintCount > 0) return base;
 
-    // Se não há iframes filhos, não precisa aguardar postMessage
     const hasChildFrames = (() => {
       try { return window.top.frames.length > 0 || document.querySelectorAll('iframe, frame').length > 0; } catch (_) { return false; }
     })();
@@ -814,22 +940,31 @@
       };
       window.addEventListener('message', onMsg);
 
-      const fanOut = (win) => {
-        try {
-          for (let i = 0; i < win.frames.length; i++) {
-            try { win.frames[i].postMessage({ channel: FRAME_MSG_CH, type: 'REQ', reqId }, '*'); } catch (_) {}
-          }
-        } catch (_) {}
-      };
-      fanOut(window.top);
+      try {
+        for (let i = 0; i < window.top.frames.length; i++) {
+          try { window.top.frames[i].postMessage({ channel: FRAME_MSG_CH, type: 'REQ', reqId }, '*'); } catch (_) {}
+        }
+      } catch (_) {}
 
       setTimeout(() => {
         window.removeEventListener('message', onMsg);
         const merged = { ...base };
         for (const r of replies) {
-          if (!merged.patientName && r.patientName) merged.patientName = r.patientName;
-          if (!merged.cns && r.cns) merged.cns = r.cns;
-          if (!merged.cidCode && r.cidCode) merged.cidCode = r.cidCode;
+          // Modal de Histórico em iframe filho SOBRESCREVE paciente de fundo!
+          if (r.patientName && (r.patientFromModal || r.sourceScreen === 'ids_history_modal')) {
+            merged.patientName = r.patientName;
+            merged.patientFromModal = true;
+            if (r.cns) merged.cns = r.cns;
+            else if (base.patientName && base.patientName.toUpperCase() !== r.patientName.toUpperCase()) merged.cns = '';
+          } else if (!merged.patientName && r.patientName) {
+            merged.patientName = r.patientName;
+          }
+          if (!merged.cns && r.cns && (!merged.patientName || !r.patientName || merged.patientName.toUpperCase() === r.patientName.toUpperCase())) {
+            merged.cns = r.cns;
+          }
+          if (r.cidCode && (r.patientFromModal || !merged.cidCode)) {
+            merged.cidCode = r.cidCode;
+          }
           if ((r.medHintCount || 0) > (merged.medHintCount || 0) && r.evolutionText) {
             merged.evolutionText = r.evolutionText;
             merged.medHintCount = r.medHintCount;
@@ -923,6 +1058,7 @@
     extractClinicalSectionsFromAttendance,
     pickActiveAttendanceFromTimelineText,
     readControlCandidates,
+    normalizeCidCode,
     cleanName
   };
 
@@ -1017,8 +1153,8 @@
           : '';
         const info = extracted.patientName
           ? `Enviado "${extracted.patientName}"${medsPart} para o Prescript.`
-          : `Histórico enviado${medsPart} para o Prescript (nome não detectado).`;
-        showWidgetToast(info, extracted.patientName ? 'success' : 'info');
+          : `Histórico enviado${medsPart} (nome não detectado — confira no Prescript).`;
+        showWidgetToast(info, extracted.patientName ? 'success' : 'warning');
       } else {
         showWidgetToast('Não foi possível comunicar com o Prescript.', 'warning');
       }

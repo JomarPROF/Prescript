@@ -258,3 +258,41 @@ test('Extensão content-ids.js (v1.1.0): isola atendimento visível e lê banner
   assert.ok(!sec.clinicalText.includes('HALOPERIDOL 5MG'), 'Não deve misturar receita de atendimento anterior (2025)');
   assert.ok(!sec.clinicalText.includes('GILBERTO'), 'Não deve incluir linha de Profissional');
 });
+
+test('Regressão v1.4.0 (Daniela de Oliveira + CID sem ponto F314): extrai banner com × e normaliza F314 -> F31.4', () => {
+  const { bridge } = loadIdsBridgeEnv();
+  const danielaEvolution = [
+    'Sem Conduta Informada',
+    'Informações da Triagem',
+    'Profissional da Triagem: GILBERTO JULIEN CERQUEIRA DE FREITAS',
+    'CID',
+    'Principal: F314 - TRANSTORNO AFETIVO BIPOLAR, EPISODIO ATUAL DEPRESSIVO GRAVE SEM SINTOMAS PSICOTICOS',
+    'Anamnese',
+    'SERTRALINA 50MG 01-00-00',
+    'QUETIAPINA 100MG 00-00-01'
+  ].join('\n');
+
+  const parsed = bridge.parseIdsEvolution(danielaEvolution);
+  assert.equal(parsed.cidCode, 'F31.4', 'CID sem ponto F314 deve ser normalizado para F31.4');
+  assert.equal(parsed.medLines.length, 2);
+
+  const code = fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'content-ids.js'), 'utf8');
+  const sandbox = {
+    RegExp, String, Array, Object, Set, Map, Math, Number, Boolean, Date, JSON,
+    document: { addEventListener() {}, querySelectorAll: () => [], body: { innerText: '' } },
+    window: null
+  };
+  sandbox.window = sandbox;
+  sandbox.window.top = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+
+  const ext = sandbox.window.__PrescriptIdsDomExtractor;
+  assert.equal(ext.extractBannerName('499593 - DANIELA DE OLIVEIRA - 29/09/1983'), 'DANIELA DE OLIVEIRA');
+  assert.equal(ext.extractBannerName('499593 - DANIELA DE OLIVEIRA - 29/09/1983 ×'), 'DANIELA DE OLIVEIRA');
+  assert.equal(ext.normalizeCidCode('F314'), 'F31.4');
+  assert.equal(ext.normalizeCidCode('F20.0'), 'F20.0');
+  const sec = ext.extractClinicalSectionsFromAttendance(danielaEvolution);
+  assert.equal(sec.cidCode, 'F31.4');
+  assert.equal(sec.medHintCount, 2);
+});
