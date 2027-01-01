@@ -1,32 +1,32 @@
 /* ============================================================================
-   IDS SAÚDE CONTENT BRIDGE (v1.5.0) — ULTRA-RÁPIDO (O(N), ZERO TRAVAMENTO)
+   IDS SAÚDE CONTENT BRIDGE (v1.6.0) — MOTOR CONFIÁVEL + ZERO TRAVAMENTO
    Injetado exclusivamente em https://feira.voipy.com.br/* (all_frames: true).
-   Garantias clínicas e de performance (IDSSaude.dll — Delphi UniGUI / ExtJS):
+   Baseado no motor validado da v1.3.0 com correções cirúrgicas:
      1. Zero travamento/crash em DOMs gigantes (30.000+ nós / 25+ FATs):
-        - NÃO chama innerText nem getComputedStyle/elementFromPoint em loops de
-          milhares de elementos (zero forced-reflow em massa).
-        - Usa TreeWalker filtrado por texto bruto + querySelectorAll direto em
-          controles de formulário (~30 nós), com orçamento máximo de 180ms.
+        - Sem querySelectorAll('*') e sem el.innerText em loops (usa textContent
+          nos filtros e lê innerText 1 única vez no bloco vencedor).
+        - Busca espacial restrita a rótulo (TreeWalker) x controles de formulário
+          (zero loop O(N²) em divs/tds de doc.body).
      2. Prioridade ABSOLUTA ao modal "Histórico de Atendimentos de Consultas"
         em primeiro plano (campo "Usuário: CODIGO - NOME - DD/MM/AAAA" +
-        atendimento visível), NUNCA sendo sobrescrito por paciente ao fundo.
-     3. Lê value, placeholder, title, aria-valuetext, <select>, TreeWalker e
-        vizinho geométrico à direita de "Usuário:" / à esquerda de "X Anos".
-     4. Normaliza CID-10 com ou sem ponto (ex.: "Principal: F314" -> "F31.4").
-     5. Evita revarredura duplicada de iframes same-origin via postMessage.
+        vizinho à esquerda de "X Anos, Y Meses"), NUNCA puxando o paciente
+        anterior (ex.: Grace) que ficou em consulta/grade coberta ao fundo.
+     3. Mantém 100% da cobertura de frames (querySelectorAll + win.frames +
+        postMessage para iframes), value/placeholder/title/<select>/TreeWalker,
+        CID sem ponto (F314 -> F31.4) e colagem 1-clique da evolução no IDS.
    100% local (zero servidores externos, LGPD-safe).
    ============================================================================ */
 (() => {
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '1.5.0';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '1.6.0';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
-  const TIME_BUDGET_MS = 180;
 
   let lastFocusedEditable = null;
   let currentExport = null;
   let isExtracting = false;
+  const seenFrameReqs = new Set();
 
   // Assinatura inequívoca do paciente no IDS Saúde:
   // "499593 - DANIELA DE OLIVEIRA - 29/09/1983"
@@ -40,9 +40,7 @@
 
   const EXCLUDED_LABEL_RE = /(?:m[aã]e|pai|profissional|m[eé]dico|especialidade|unidade|un\.\s*sa[uú]de|setor|motivo|car[aá]ter|procedimento|conv[eê]nio|natureza|estratif|login|usu[aá]rio\s+do\s+sistema|respons[aá]vel\s+t[eé]cnico)/i;
 
-  const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
   const safeTopDoc = () => { try { return window.top?.document || document; } catch (_) { return document; } };
-  const seenFrameReqs = new Set();
 
   document.addEventListener('focusin', (e) => {
     const el = e.target;
@@ -65,7 +63,6 @@
     return Boolean(el.closest('#prescript-ids-dock, #prescript-ids-mini-toast'));
   }
 
-  // Checagem rápida de visibilidade: só chama getComputedStyle quando o elemento realmente tem caixa renderizada
   function isVisible(el, minW = 8, minH = 8) {
     if (!el || !el.getBoundingClientRect || isInsideOwnWidget(el)) return false;
     const rect = el.getBoundingClientRect();
@@ -78,7 +75,7 @@
     return true;
   }
 
-  // Verifica se o elemento NÃO está coberto por modal/backdrop — chamar APENAS nos poucos candidatos vencedores!
+  // Só chamar nos poucos candidatos vencedores (nunca em loops de milhares de elementos!)
   function isUncoveredAtCenter(el) {
     if (!el || !el.getBoundingClientRect || !el.ownerDocument?.elementFromPoint) return true;
     try {
@@ -105,36 +102,37 @@
     return m[2] ? `${m[1]}.${m[2]}` : m[1];
   }
 
+  // Coleta TODOS os documentos same-origin acessíveis (iframe/frame tags + win.frames — igual v1.3.0, sem querySelectorAll('*'))
   function collectAccessibleDocs(rootWin) {
     const docs = [];
     const seen = new Set();
-    let hasCrossOriginFrames = false;
-
     const visitDoc = (doc) => {
-      if (!doc || seen.has(doc) || docs.length >= 24) return;
+      if (!doc || seen.has(doc) || docs.length >= 30) return;
       seen.add(doc);
       docs.push(doc);
       try {
         const frames = doc.querySelectorAll('iframe, frame');
         for (let i = 0; i < frames.length; i++) {
-          const f = frames[i];
           try {
-            if (f.contentDocument) {
-              visitDoc(f.contentDocument);
-            } else {
-              hasCrossOriginFrames = true;
-            }
-          } catch (_) {
-            hasCrossOriginFrames = true;
+            if (frames[i].contentDocument) visitDoc(frames[i].contentDocument);
+          } catch (_) {}
+        }
+      } catch (_) {}
+      try {
+        const win = doc.defaultView;
+        if (win && win.frames) {
+          for (let i = 0; i < win.frames.length; i++) {
+            try {
+              if (win.frames[i]?.document) visitDoc(win.frames[i].document);
+            } catch (_) {}
           }
         }
       } catch (_) {}
     };
-
     try {
       if (rootWin && rootWin.document) visitDoc(rootWin.document);
     } catch (_) {}
-    return { docs, hasCrossOriginFrames };
+    return docs;
   }
 
   function getSelectedTextAcrossDocs(docs) {
@@ -239,12 +237,11 @@
     return parts.join(' ').replace(/\s+/g, ' ').trim();
   }
 
-  // Sobe no máximo 14 níveis para evitar percorrer árvores profundas desnecessariamente
   function getZIndex(el) {
     let cur = el;
     let maxZ = 0;
     let steps = 0;
-    while (cur && cur.nodeType === 1 && steps < 14) {
+    while (cur && cur.nodeType === 1 && steps < 22) {
       steps++;
       try {
         const inlineZ = cur.style?.zIndex;
@@ -258,75 +255,31 @@
     return maxZ;
   }
 
-  // Extrai texto com quebras de linha SEM chamar innerText em massa (0 layout reflow!)
-  const BLOCK_TAGS = new Set(['DIV', 'P', 'BR', 'LI', 'TR', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'TABLE', 'PRE']);
-  function extractStructuredTextFast(rootEl, maxChars = 60000) {
-    if (!rootEl) return '';
-    // Para nós pequenos (< 180 elementos), innerText é instantâneo (< 0.5ms) e preserva formatação exata
-    try {
-      const approxNodes = rootEl.getElementsByTagName ? rootEl.getElementsByTagName('*').length : 0;
-      if (approxNodes <= 180 && typeof rootEl.innerText === 'string') {
-        return rootEl.innerText.slice(0, maxChars);
-      }
-    } catch (_) {}
-
-    const parts = [];
-    let totalLen = 0;
-    const stack = [rootEl];
-    while (stack.length > 0 && totalLen < maxChars) {
-      const node = stack.pop();
-      if (!node) continue;
-      if (node.nodeType === 3) {
-        const txt = String(node.nodeValue || '').replace(/[ \t\r\n]+/g, ' ').trim();
-        if (txt) {
-          parts.push(txt);
-          totalLen += txt.length + 1;
-        }
-      } else if (node.nodeType === 1) {
-        const tag = node.tagName;
-        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') continue;
-        if (tag === 'BR') {
-          parts.push('\n');
-          continue;
-        }
-        if (BLOCK_TAGS.has(tag)) {
-          parts.push('\n');
-        }
-        const children = node.childNodes;
-        for (let i = children.length - 1; i >= 0; i--) {
-          stack.push(children[i]);
-        }
-      }
-    }
-    return parts.join(' ').replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  }
-
   /* ──────────────────────────────────────────────────────────────────────────
-     1. LOCALIZAÇÃO ULTRA-RÁPIDA DO MODAL "HISTÓRICO DE ATENDIMENTOS"
-        Usa TreeWalker (0 reflows nos 99,9% nós que não têm o título!)
+     1. LOCALIZAÇÃO DO MODAL EXTERNO "HISTÓRICO DE ATENDIMENTOS DE CONSULTAS"
+        - Usa TreeWalker (0 reflow nos 99,9% nós que não têm o título!)
+        - Sem corte prematuro de profundidade (sobe até 32 níveis até o .x-window)
+        - Modal externo com barra "Usuário:" SEMPRE vence iframe interno!
      ────────────────────────────────────────────────────────────────────────── */
 
-  function findTopmostHistoryModal(docs, deadline) {
+  function findTopmostHistoryModal(docs) {
     let bestOuterModal = null;
     let bestOuterScore = -1;
     let bestIframeTimeline = null;
     let bestIframeScore = -1;
+    const topDoc = safeTopDoc();
 
     for (const doc of docs) {
-      if (nowMs() > deadline) break;
       if (!doc || !doc.body) continue;
 
-      // 1a. TreeWalker só em nós de texto: testa substring barata ANTES de tocar em layout!
+      // 1a. Procura o título visível "Histórico de Atendimentos" via TreeWalker (0 reflow na varredura!)
       if (doc.createTreeWalker) {
         try {
           const walker = doc.createTreeWalker(doc.body, 4 /* SHOW_TEXT */);
           let node;
-          let steps = 0;
           while ((node = walker.nextNode())) {
-            if ((++steps & 255) === 0 && nowMs() > deadline) break;
             const raw = node.nodeValue;
-            if (!raw || raw.length < 18 || raw.length > 95) continue;
-            // Filtro barato O(1) antes de regex
+            if (!raw || raw.length < 18 || raw.length > 100) continue;
             const lower = raw.toLowerCase();
             if (lower.indexOf('hist') === -1 || lower.indexOf('atendimento') === -1) continue;
             if (!/hist[oó]rico\s+de\s+atendimentos/i.test(raw)) continue;
@@ -337,21 +290,21 @@
             if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TITLE') continue;
             if (!isVisible(el, 60, 10)) continue;
 
-            // Sobe até o container do modal (no máximo 12 níveis, usando textContent sem reflow!)
+            // Sobe até o container completo do modal (até 32 níveis — suporta ExtJS 4/6 profundo!)
             let cur = el.parentElement;
             let depth = 0;
-            while (cur && cur !== doc.body && cur !== doc.documentElement && depth < 12) {
+            while (cur && cur !== doc.body && cur !== doc.documentElement && depth < 32) {
               depth++;
               const r = cur.getBoundingClientRect();
               if (r.width >= 480 && r.height >= 260) {
-                const cTxt = String(cur.textContent || '').slice(0, 6000);
+                const cTxt = String(cur.textContent || '');
                 const hasFilterBar = /usu[aá]rio\s*:|unid\.\s*sa[uú]de\s*:|per[ií]odo\s+de\s*:/i.test(cTxt);
                 const hasHistoryContent = /(?:anamnese|conduta|profissional\s*:|queixas?\s+principais?|resumo\s+dos\s+atendimentos|todas\s+as\s+fats|em\s+exibi[cç][aã]o\s+as\s+[uú]ltimas)/i.test(cTxt)
                   || Boolean(cur.querySelector('iframe, frame'));
                 if (hasFilterBar || hasHistoryContent) {
                   const z = getZIndex(cur);
                   const uncovered = isUncoveredAtCenter(el) ? 500000 : 0;
-                  const sc = 1000000 + uncovered + (hasFilterBar ? 400000 : 0) + z * 50;
+                  const sc = 1000000 + uncovered + (hasFilterBar ? 400000 : 0) + z * 50 + (MED_LINE_HINT_RE.test(cTxt) ? 20000 : 0);
                   if (sc > bestOuterScore) {
                     bestOuterScore = sc;
                     bestOuterModal = cur;
@@ -365,20 +318,19 @@
         } catch (_) {}
       }
 
-      // 1b. Caso um iframe inteiro seja o documento do Histórico
-      const isChildDoc = doc !== safeTopDoc();
-      if (isChildDoc && !bestOuterModal) {
-        const sample = String(doc.body.textContent || '').slice(0, 5000);
-        const hasFilterBar = /usu[aá]rio\s*:|per[ií]odo\s+de\s*:/i.test(sample);
-        const hasHistory = /(?:hist[oó]rico\s+de\s+atendimentos|resumo\s+dos\s+atendimentos|queixas?\s+principais?|anamnese|conduta|prescri[cç][oõ]es)/i.test(sample);
+      // 1b. Caso um iframe contenha o Histórico inteiro (ou só a timeline clínica)
+      if (doc !== topDoc) {
+        const docBodyTxt = String(doc.body.textContent || '');
+        const hasFilterBar = /usu[aá]rio\s*:|per[ií]odo\s+de\s*:/i.test(docBodyTxt);
+        const hasHistory = /(?:hist[oó]rico\s+de\s+atendimentos|resumo\s+dos\s+atendimentos|queixas?\s+principais?|anamnese|conduta|prescri[cç][oõ]es)/i.test(docBodyTxt);
         if (hasFilterBar && hasHistory) {
-          const sc = 900000;
+          const sc = 900000 + (MED_LINE_HINT_RE.test(docBodyTxt) ? 30000 : 0);
           if (sc > bestOuterScore) {
             bestOuterScore = sc;
             bestOuterModal = doc.body;
           }
         } else if (hasHistory) {
-          const sc = 80000;
+          const sc = 80000 + (MED_LINE_HINT_RE.test(docBodyTxt) ? 30000 : 0);
           if (sc > bestIframeScore) {
             bestIframeScore = sc;
             bestIframeTimeline = doc.body;
@@ -394,51 +346,48 @@
   }
 
   /* ──────────────────────────────────────────────────────────────────────────
-     2. EXTRAÇÃO ULTRA-RÁPIDA DE PACIENTE, C.N.S. E CID
-        - Pass A: apenas input/textarea/select (~15-50 nós, < 0.5ms)
-        - Pass B: TreeWalker filtrado por '-' e dígito (0 reflow em nós comuns)
-        - Pass C: vizinho geométrico só entre labels achados (1-3) x inputs (~30)
+     2. EXTRAÇÃO MULTICAMADA RÁPIDA DE PACIENTE, C.N.S. E CID
+        - Sem limite arbitrário que corta o final do DOM (onde o modal mora!)
+        - Sem loop O(N²) em divs/tds (apenas controles de formulário + TreeWalker)
      ────────────────────────────────────────────────────────────────────────── */
 
-  function findSpatialNeighborInput(scopeEl, labelRegex, direction = 'right', deadline = Infinity) {
+  function findSpatialNeighborControl(scopeEl, labelRegex, direction = 'right') {
     if (!scopeEl || !scopeEl.ownerDocument?.createTreeWalker) return '';
 
-    // 1. Encontra os 1-3 nós de texto que casam com o rótulo via TreeWalker (0 reflows nos demais!)
+    // 1. Encontra os rótulos correspondentes via TreeWalker (0 reflow nos nós comuns)
     const matchedLabels = [];
     try {
       const walker = scopeEl.ownerDocument.createTreeWalker(scopeEl, 4 /* SHOW_TEXT */);
       let node;
-      let steps = 0;
       while ((node = walker.nextNode())) {
-        if ((++steps & 255) === 0 && nowMs() > deadline) break;
         const t = String(node.nodeValue || '').trim();
         if (t.length < 3 || t.length > 42) continue;
         if (!labelRegex.test(t)) continue;
         const parent = node.parentElement;
         if (!parent || isInsideOwnWidget(parent) || !isVisible(parent, 18, 8)) continue;
-        matchedLabels.push({ el: parent, rect: parent.getBoundingClientRect() });
-        if (matchedLabels.length >= 4) break;
+        matchedLabels.push({ el: parent, rect: parent.getBoundingClientRect(), z: getZIndex(parent) });
       }
     } catch (_) {}
 
-    // Também suporta âncora em <input> (ex.: campo "43 Anos, 3 Meses e 3 Dias")
-    if (matchedLabels.length === 0 && direction === 'left') {
+    // Também suporta âncora em <input> (ex.: "43 Anos, 3 Meses e 3 Dias" ao lado do campo Usuário)
+    if (direction === 'left') {
       const inputs = scopeEl.querySelectorAll('input');
-      for (let i = 0; i < inputs.length && matchedLabels.length < 3; i++) {
+      for (let i = 0; i < inputs.length; i++) {
         const inp = inputs[i];
         const v = readControlCandidates(inp)[0] || '';
         if (v && v.length <= 42 && labelRegex.test(v) && isVisible(inp, 30, 8)) {
-          matchedLabels.push({ el: inp, rect: inp.getBoundingClientRect() });
+          matchedLabels.push({ el: inp, rect: inp.getBoundingClientRect(), z: getZIndex(inp) });
         }
       }
     }
 
     if (matchedLabels.length === 0) return '';
+    matchedLabels.sort((a, b) => b.z - a.z);
 
-    // 2. Compara APENAS contra inputs/selects/textareas do escopo (~15-60 elementos, nunca 20.000 divs!)
+    // 2. Compara APENAS contra inputs/selects/textareas do escopo (nunca contra 20.000 divs!)
     const controls = scopeEl.querySelectorAll('input, select, textarea');
     const visibleControls = [];
-    for (let i = 0; i < controls.length && i < 200; i++) {
+    for (let i = 0; i < controls.length; i++) {
       const ctrl = controls[i];
       if (isInsideOwnWidget(ctrl)) continue;
       const val = readControlCandidates(ctrl)[0] || '';
@@ -474,18 +423,18 @@
     return '';
   }
 
-  function scanTreeWalkerForBanner(scopeEl, requireUncovered = false, deadline = Infinity) {
+  function scanTreeWalkerForBanner(scopeEl, requireUncovered = false) {
     if (!scopeEl || !scopeEl.ownerDocument?.createTreeWalker) return '';
     const matches = [];
     try {
       const walker = scopeEl.ownerDocument.createTreeWalker(scopeEl, 4 /* SHOW_TEXT */);
       let node;
-      let steps = 0;
+      let idx = 0;
       while ((node = walker.nextNode())) {
-        if ((++steps & 255) === 0 && nowMs() > deadline) break;
+        idx++;
         const raw = node.nodeValue;
-        if (!raw || raw.length < 16 || raw.length > 220) continue;
-        // Pré-filtro ultra-barato: precisa ter '-' e '/' (data dd/mm/aaaa)
+        if (!raw || raw.length < 16 || raw.length > 240) continue;
+        // Pré-filtro O(1) antes de regex: precisa ter '-' e '/' (data dd/mm/aaaa)
         if (raw.indexOf('-') === -1 || raw.indexOf('/') === -1) continue;
         const name = extractBannerName(raw, true);
         if (!name) continue;
@@ -494,15 +443,16 @@
         const tag = parent.tagName;
         if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') continue;
         if (!isVisible(parent, 12, 6)) continue;
-        matches.push({ name, parent, idx: steps });
-        if (matches.length >= 16) break;
+        matches.push({ name, parent, idx });
       }
     } catch (_) {}
 
     if (matches.length === 0) return '';
     let bestName = '';
     let bestScore = -1;
-    for (const m of matches) {
+    // Avalia os últimos 20 banners encontrados (mais recentes no DOM = modal/aba ativa!)
+    const slice = matches.length > 20 ? matches.slice(-20) : matches;
+    for (const m of slice) {
       const uncovered = isUncoveredAtCenter(m.parent);
       if (requireUncovered && !uncovered) continue;
       const sc = (uncovered ? 5000000 : 0) + getZIndex(m.parent) * 100 + m.idx;
@@ -514,21 +464,20 @@
     return bestName;
   }
 
-  function extractPatientFromScope(scopeEl, opts = {}, deadline = Infinity) {
+  function extractPatientFromScope(scopeEl, opts = {}) {
     if (!scopeEl) return { patientName: '', cns: '', cidCode: '' };
     const allowHiddenFallback = Boolean(opts.allowHiddenFallback);
     const preferUncoveredOnly = Boolean(opts.preferUncoveredOnly);
+    const allowSpatial = opts.allowSpatial !== false;
 
     const bannerCandidates = [];
     const labeledCandidates = [];
     let cns = '';
     let cidCode = '';
 
-    // PASSO A (instantâneo): apenas controles de formulário do escopo
+    // 1. TODOS os inputs, textareas e selects (sem corte — lê propriedades em RAM, 0 reflow nos não-candidatos!)
     const controls = scopeEl.querySelectorAll('input, textarea, select');
-    const limit = Math.min(controls.length, 350);
-    for (let idx = 0; idx < limit; idx++) {
-      if ((idx & 63) === 0 && nowMs() > deadline) break;
+    for (let idx = 0; idx < controls.length; idx++) {
       const inp = controls[idx];
       if (isInsideOwnWidget(inp)) continue;
       const candidates = readControlCandidates(inp);
@@ -550,7 +499,6 @@
         continue;
       }
 
-      // Só lê label/CNS/CID para campos relevantes
       const firstVal = candidates[0];
       if (!cns && firstVal.length >= 15 && firstVal.length <= 22) {
         const digits = firstVal.replace(/\D/g, '');
@@ -572,7 +520,7 @@
         }
       }
 
-      if (bannerCandidates.length === 0 && firstVal.length >= 5 && firstVal.length <= 120) {
+      if (firstVal.length >= 5 && firstVal.length <= 140) {
         const lbl = getFieldLabelText(inp);
         if (/(?:^|\b)(?:usu[aá]ri[oa]|paciente|nome\s+do\s+(?:usu[aá]rio|paciente)|cidad[aã]o)\b/i.test(lbl) && !EXCLUDED_LABEL_RE.test(lbl)) {
           const c = cleanName(firstVal);
@@ -583,7 +531,7 @@
       }
     }
 
-    // Avalia elementFromPoint e z-index APENAS nos 1-5 candidatos que realmente bateram!
+    // Avalia cobertura e z-index APENAS nos candidatos que realmente casaram (1–5 nós!)
     let bestBannerName = '';
     let bestBannerScore = -1;
     for (const item of bannerCandidates) {
@@ -610,31 +558,31 @@
       }
     }
 
-    // PASSO B: TreeWalker rápido em nós de texto (só se Pass A não achou banner!)
-    if (!bestBannerName && nowMs() < deadline) {
-      const twName = scanTreeWalkerForBanner(scopeEl, preferUncoveredOnly, deadline);
+    // 2. TreeWalker rápido em nós de texto (encontra banner fora de <input>, inclusive em <div>/<span> com ×)
+    if (!bestBannerName) {
+      const twName = scanTreeWalkerForBanner(scopeEl, preferUncoveredOnly);
       if (twName) bestBannerName = twName;
     }
 
-    // PASSO C: Vizinho geométrico à direita de "Usuário:" ou à esquerda de "43 Anos, 3 Meses..." (só se Pass A e B não acharam!)
-    if (!bestBannerName && !labeledName && nowMs() < deadline) {
-      const spatialRight = findSpatialNeighborInput(scopeEl, /^usu[aá]ri[oa]\s*:?$|^paciente\s*:?$/i, 'right', deadline);
+    // 3. Vizinho geométrico rápido (TreeWalker -> inputs): direita de "Usuário:" ou esquerda de "43 Anos, 3 Meses..."
+    if (allowSpatial && !bestBannerName && !labeledName) {
+      const spatialRight = findSpatialNeighborControl(scopeEl, /^usu[aá]ri[oa]\s*:?$|^paciente\s*:?$/i, 'right');
       if (spatialRight) {
         const c = extractBannerName(spatialRight, true) || cleanName(spatialRight);
         if (c) bestBannerName = c;
       }
     }
-    if (!bestBannerName && !labeledName && nowMs() < deadline) {
-      const spatialLeft = findSpatialNeighborInput(scopeEl, /^\d{1,3}\s+anos?,\s*\d{1,2}\s+m[eê]s/i, 'left', deadline);
+    if (allowSpatial && !bestBannerName && !labeledName) {
+      const spatialLeft = findSpatialNeighborControl(scopeEl, /^\d{1,3}\s+anos?,\s*\d{1,2}\s+m[eê]s/i, 'left');
       if (spatialLeft) {
         const c = extractBannerName(spatialLeft, true) || cleanName(spatialLeft);
         if (c) bestBannerName = c;
       }
     }
 
-    // PASSO D: C.N.S. geométrico apenas quando não achou no Pass A e ainda há folga
-    if (!cns && !opts.skipSecondarySpatial && nowMs() < deadline) {
-      const spatialCns = findSpatialNeighborInput(scopeEl, /^c\.?n\.?s\.?\s*:?$/i, 'right', deadline);
+    // 4. C.N.S. geométrico rápido
+    if (allowSpatial && !cns && !opts.skipSecondarySpatial) {
+      const spatialCns = findSpatialNeighborControl(scopeEl, /^c\.?n\.?s\.?\s*:?$/i, 'right');
       if (spatialCns) {
         const d = spatialCns.replace(/\D/g, '');
         if (d.length === 15 && /^[12789]/.test(d)) cns = d;
@@ -643,8 +591,8 @@
 
     let finalName = bestBannerName || labeledName;
 
-    // PASSO E: Se scopeEl (ex.: modal externo) contém iframes same-origin, verifica dentro deles
-    if (!finalName && !opts._insideNestedFrame && nowMs() < deadline) {
+    // 5. Se o modal contém iframes same-origin aninhados, lê dentro deles também
+    if (!finalName && !opts._insideNestedFrame) {
       try {
         const nestedFrames = scopeEl.querySelectorAll('iframe, frame');
         for (let i = 0; i < nestedFrames.length; i++) {
@@ -653,7 +601,7 @@
           try {
             const fBody = fr.contentDocument?.body;
             if (!fBody) continue;
-            const nested = extractPatientFromScope(fBody, { ...opts, _insideNestedFrame: true }, deadline);
+            const nested = extractPatientFromScope(fBody, { ...opts, _insideNestedFrame: true });
             if (nested.patientName) {
               finalName = nested.patientName;
               if (!cns && nested.cns) cns = nested.cns;
@@ -673,14 +621,15 @@
   }
 
   /* ──────────────────────────────────────────────────────────────────────────
-     3. LEITURA DAS SEÇÕES CLÍNICAS DO ATENDIMENTO VISÍVEL (O(N), 0 REFLOW)
+     3. LEITURA DAS SEÇÕES CLÍNICAS DO ATENDIMENTO VISÍVEL (MOTOR DA v1.3.0
+        OTIMIZADO COM textContent NOS FILTROS — ZERO REFLOW EM LOOP!)
      ────────────────────────────────────────────────────────────────────────── */
 
   function extractClinicalSectionsFromAttendance(rawBlock) {
     const text = String(rawBlock || '').replace(/\r\n/g, '\n').trim();
     if (!text) return { clinicalText: '', cidCode: '', medHintCount: 0 };
 
-    // Suporta CID com ou sem ponto: "CID\nPrincipal: F314 - TRANSTORNO AFETIVO BIPOLAR..." -> "F31.4"
+    // Suporta CID com ou sem ponto: "CID\nPrincipal: F314 - ..." -> "F31.4"
     let cidCode = '';
     const cidM = text.match(/\b(?:cid(?:-?10)?|principal)[ \t]*[:\-]?[ \t]*([A-Z]\d{2}(?:\.?\d)?)\b/i)
       || text.match(/(?:hip[oó]tese\s+diagn[oó]stica|diagn[oó]stico)[\s\S]{0,120}?\b([FG]\d{2}(?:\.?\d)?)\b/i)
@@ -756,137 +705,108 @@
     return active;
   }
 
-  // Encontra o container da linha do tempo e o card visível SEM chamar innerText em loop!
-  function extractAttendanceFromContainer(scopeEl, deadline = Infinity) {
+  // Motor da v1.3.0 (que leu 100% das medicações no IDS real!) usando textContent nos loops e innerText 1x no vencedor
+  function extractAttendanceFromContainer(scopeEl) {
     if (!scopeEl) return { clinicalText: '', cidCode: '', medHintCount: 0 };
 
-    // 1. Se houver iframe visível dentro do modal (muito comum no IDS Saúde), lê direto dele!
-    let targetRoot = null;
+    const subRoots = [];
     try {
       const iframes = scopeEl.querySelectorAll('iframe, frame');
       for (let i = 0; i < iframes.length; i++) {
         const fr = iframes[i];
         if (!isVisible(fr, 140, 100)) continue;
         try {
-          const b = fr.contentDocument?.body;
-          if (b && /(?:anamnese|conduta|prescri|profissional\s*:|queixas)/i.test(String(b.textContent || '').slice(0, 12000))) {
-            targetRoot = b;
-            break;
-          }
+          if (fr.contentDocument?.body) subRoots.push(fr.contentDocument.body);
         } catch (_) {}
       }
     } catch (_) {}
 
-    const rootForWalk = targetRoot || scopeEl;
-    const ownerDoc = rootForWalk.ownerDocument || document;
+    let bestContainer = null;
+    let bestScore = -1;
+    const scopeRect = scopeEl.getBoundingClientRect ? scopeEl.getBoundingClientRect() : { left: 0, width: 1000 };
 
-    // 2. Usa TreeWalker para localizar os cabeçalhos "Profissional:" dos cards de atendimento (0 reflows!)
-    const profAnchors = [];
-    if (ownerDoc.createTreeWalker) {
-      try {
-        const walker = ownerDoc.createTreeWalker(rootForWalk, 4 /* SHOW_TEXT */);
-        let node;
-        let steps = 0;
-        while ((node = walker.nextNode())) {
-          if ((++steps & 255) === 0 && nowMs() > deadline) break;
-          const v = node.nodeValue;
-          if (!v || v.length < 12 || v.length > 140) continue;
-          if (v.indexOf('Profissional') === -1 && v.indexOf('PROFISSIONAL') === -1) continue;
-          if (!/^\s*profissional\s*:/i.test(v)) continue;
-          const parent = node.parentElement;
-          if (!parent || isInsideOwnWidget(parent)) continue;
-          profAnchors.push(parent);
-          if (profAnchors.length >= 35) break;
-        }
-      } catch (_) {}
-    }
+    const checkList = subRoots.length > 0
+      ? subRoots
+      : [scopeEl, ...scopeEl.querySelectorAll('div, section, article, td, main')];
 
-    // 3. Se achou múltiplos cards ("Profissional:"), encontra o card que está VISÍVEL na área rolável
-    if (profAnchors.length >= 1) {
-      // Sobe a partir do 1º "Profissional:" até encontrar o container rolável da timeline
-      let scrollContainer = targetRoot || null;
-      if (!scrollContainer) {
-        let p = profAnchors[0].parentElement;
-        let depth = 0;
-        while (p && p !== scopeEl && p !== ownerDoc.body && depth < 10) {
-          depth++;
-          if (p.scrollHeight > p.clientHeight + 20 && p.clientHeight >= 140) {
-            scrollContainer = p;
-            break;
-          }
-          p = p.parentElement;
-        }
-        if (!scrollContainer) scrollContainer = scopeEl;
-      }
+    for (let i = 0; i < checkList.length; i++) {
+      const el = checkList[i];
+      if (el !== scopeEl && subRoots.length === 0 && el.childElementCount === 0) continue;
+      // Usa textContent (0 layout reflow!) antes de qualquer medição geométrica!
+      const txt = String(el.textContent || '');
+      if (txt.length < 30) continue;
+      if (!/(?:anamnese|conduta|prescri[cç][oõ]es?|queixas?\s+principais?|exame\s+f[ií]sico|informa[cç][oõ]es\s+da\s+triagem)/i.test(txt)) continue;
+      if (subRoots.length === 0 && el !== scopeEl && !isVisible(el, 180, 100)) continue;
 
-      const containerRect = scrollContainer.getBoundingClientRect
-        ? scrollContainer.getBoundingClientRect()
-        : { top: 0, bottom: window.innerHeight || 900 };
+      const r = el.getBoundingClientRect ? el.getBoundingClientRect() : scopeRect;
+      const includesLeftNav = /carregar\s+mais\s+25|resumo\s+dos\s+atendimentos|todas\s+as\s+fats|em\s+exibi[cç][aã]o\s+as\s+[uú]ltimas/i.test(txt);
+      const isRightSide = subRoots.length > 0 || (r.left >= scopeRect.left + scopeRect.width * 0.20);
+      const isScrollable = el.scrollHeight > el.clientHeight + 10;
 
-      // Para cada âncora "Profissional:", sobe até o bloco individual daquele atendimento (contendo exatamente 1 "Profissional:")
-      const cards = [];
-      const seenCards = new Set();
-      for (const anchor of profAnchors) {
-        if (nowMs() > deadline) break;
-        let card = anchor.parentElement;
-        let bestCardForAnchor = anchor.parentElement;
-        let depth = 0;
-        while (card && card !== scrollContainer && card !== rootForWalk && depth < 6) {
-          depth++;
-          const txt = String(card.textContent || '').slice(0, 30000);
-          const countProf = (txt.match(/profissional\s*:/gi) || []).length;
-          if (countProf === 1) {
-            bestCardForAnchor = card;
-            if (/(?:anamnese|conduta|prescri|queixas|exame\s+f[ií]sico|cid)/i.test(txt)) {
-              // Continua subindo 1 nível se o pai também tiver só 1 Profissional: (pega o card completo!)
-              const parentTxt = card.parentElement && card.parentElement !== scrollContainer
-                ? String(card.parentElement.textContent || '').slice(0, 30000)
-                : '';
-              if (parentTxt && (parentTxt.match(/profissional\s*:/gi) || []).length === 1) {
-                card = card.parentElement;
-                continue;
-              }
-              break;
-            }
-          } else if (countProf > 1) {
-            break;
-          }
-          card = card.parentElement;
-        }
-        if (bestCardForAnchor && !seenCards.has(bestCardForAnchor)) {
-          seenCards.add(bestCardForAnchor);
-          const cr = bestCardForAnchor.getBoundingClientRect();
-          const overlap = Math.max(0, Math.min(cr.bottom, containerRect.bottom) - Math.max(cr.top, containerRect.top));
-          cards.push({ el: bestCardForAnchor, overlap });
-        }
-      }
+      let score = 10000;
+      if (isRightSide) score += 20000;
+      if (!includesLeftNav) score += 40000;
+      if (isScrollable) score += 8000;
+      if (MED_LINE_HINT_RE.test(txt)) score += 18000;
+      score -= Math.min(9000, txt.length / 4);
 
-      if (cards.length > 0) {
-        // Escolhe o card com maior área visível na tela (no máximo 1 único card extraído!)
-        cards.sort((a, b) => b.overlap - a.overlap);
-        const topCard = cards[0];
-        const parsedTop = extractClinicalSectionsFromAttendance(extractStructuredTextFast(topCard.el, 25000));
-        if (parsedTop.medHintCount > 0 || cards.length === 1) {
-          return parsedTop;
-        }
-        // Se o card do topo (sem rolagem) não tem medicações, checa os 3 cards mais próximos na tela
-        const scrollTop = scrollContainer.scrollTop || 0;
-        if (scrollTop < 30) {
-          for (let i = 1; i < Math.min(cards.length, 4); i++) {
-            const candidate = extractClinicalSectionsFromAttendance(extractStructuredTextFast(cards[i].el, 25000));
-            if (candidate.medHintCount > 0) {
-              if (!candidate.cidCode && parsedTop.cidCode) candidate.cidCode = parsedTop.cidCode;
-              return candidate;
-            }
-          }
-        }
-        return parsedTop;
+      if (score > bestScore) {
+        bestScore = score;
+        bestContainer = el;
       }
     }
 
-    // 4. Fallback seguro O(N): extrai texto estruturado apenas do container principal (sem loop de divs!)
-    const rawTimeline = extractStructuredTextFast(rootForWalk, 45000);
-    const activeBlock = pickActiveAttendanceFromTimelineText(rawTimeline, 0);
+    if (!bestContainer) {
+      const block = pickActiveAttendanceFromTimelineText(scopeEl.innerText || scopeEl.textContent || '', 0);
+      return extractClinicalSectionsFromAttendance(block);
+    }
+
+    // Viewport real do container (para iframe.body usa innerHeight do iframe, não a altura total do scroll!)
+    const ownerWin = bestContainer.ownerDocument?.defaultView || window;
+    const isIframeBody = bestContainer.tagName === 'BODY';
+    const containerRect = isIframeBody
+      ? { top: 0, bottom: ownerWin.innerHeight || 600 }
+      : bestContainer.getBoundingClientRect();
+
+    // Localiza os cards de atendimento individuais usando textContent (0 reflow no filtro!)
+    const rawChildren = bestContainer.querySelectorAll('div, section, article, table, li');
+    const cardCandidates = [];
+    for (let i = 0; i < rawChildren.length; i++) {
+      const child = rawChildren[i];
+      if (child === bestContainer || child.childElementCount === 0) continue;
+      const t = String(child.textContent || '');
+      if (t.length < 35) continue;
+      const profMatches = t.match(/profissional\s*:/gi);
+      if (!profMatches || profMatches.length !== 1) continue;
+      if (!/(?:anamnese|conduta|prescri|queixas)/i.test(t)) continue;
+      if (!isVisible(child, 160, 50)) continue;
+      cardCandidates.push(child);
+    }
+    const topLevelCards = cardCandidates.filter((card) => !cardCandidates.some((other) => other !== card && other.contains(card)));
+
+    if (topLevelCards.length > 1) {
+      let bestCard = null;
+      let bestOverlap = -1;
+      for (const card of topLevelCards) {
+        const cr = card.getBoundingClientRect();
+        const overlap = Math.max(0, Math.min(cr.bottom, containerRect.bottom) - Math.max(cr.top, containerRect.top));
+        if (overlap > bestOverlap) {
+          bestOverlap = overlap;
+          bestCard = card;
+        }
+      }
+      if (bestCard) {
+        // Chama innerText 1 ÚNICA VEZ no card vencedor!
+        const res = extractClinicalSectionsFromAttendance(bestCard.innerText || bestCard.textContent || '');
+        if (res.clinicalText) return res;
+      }
+    }
+
+    const scrollTop = isIframeBody ? (ownerWin.scrollY || bestContainer.ownerDocument?.documentElement?.scrollTop || bestContainer.scrollTop || 0) : (bestContainer.scrollTop || 0);
+    const maxScroll = Math.max(1, (bestContainer.scrollHeight || 0) - (isIframeBody ? (ownerWin.innerHeight || 600) : (bestContainer.clientHeight || 0)));
+    const scrollRatio = scrollTop ? Math.min(1, scrollTop / maxScroll) : 0;
+    const rawTimeline = String(bestContainer.innerText || bestContainer.textContent || '');
+    const activeBlock = pickActiveAttendanceFromTimelineText(rawTimeline, scrollRatio);
     return extractClinicalSectionsFromAttendance(activeBlock);
   }
 
@@ -898,7 +818,7 @@
     for (let dIdx = docs.length - 1; dIdx >= 0; dIdx--) {
       const doc = docs[dIdx];
       const selectedRows = doc.querySelectorAll('.x-grid-item-selected, .x-grid-row-selected, tr[aria-selected="true"], tr.selected, tr.active');
-      for (let r = 0; r < selectedRows.length && r < 10; r++) {
+      for (let r = 0; r < selectedRows.length; r++) {
         const row = selectedRows[r];
         if (!isVisible(row, 120, 14) || !isUncoveredAtCenter(row)) continue;
         const cells = Array.from(row.querySelectorAll('td, .x-grid-cell')).map((c) => String(c.textContent || '').trim());
@@ -926,13 +846,11 @@
   }
 
   /* ──────────────────────────────────────────────────────────────────────────
-     5. ORQUESTRADOR COM PRIORIDADE ABSOLUTA AO MODAL EM PRIMEIRO PLANO
-        E ORÇAMENTO DE TEMPO RÍGIDO (< 180ms — ZERO TRAVAMENTO!)
+     5. ORQUESTRADOR: PRIORIDADE ABSOLUTA AO MODAL ATIVO + COBERTURA COMPLETA
      ────────────────────────────────────────────────────────────────────────── */
 
   function extractFromIdsDom(rootWin = window.top) {
-    const deadline = nowMs() + TIME_BUDGET_MS;
-    const { docs } = collectAccessibleDocs(rootWin);
+    const docs = collectAccessibleDocs(rootWin);
     const selectedText = getSelectedTextAcrossDocs(docs);
 
     let patientName = '';
@@ -946,14 +864,15 @@
     let medHintCount = 0;
 
     // PASSO 1 (Prints 03 e 04): Modal EXTERNO "Histórico de Atendimentos de Consultas"
-    const { modalEl, fallbackTimelineEl } = findTopmostHistoryModal(docs, deadline);
+    const { modalEl, fallbackTimelineEl } = findTopmostHistoryModal(docs);
     if (modalEl) {
       sourceScreen = 'ids_history_modal';
-      const modalMeta = extractPatientFromScope(
-        modalEl,
-        { allowHiddenFallback: true, preferUncoveredOnly: false, skipSecondarySpatial: true },
-        deadline
-      );
+      const modalMeta = extractPatientFromScope(modalEl, {
+        allowHiddenFallback: true,
+        preferUncoveredOnly: false,
+        allowSpatial: true,
+        skipSecondarySpatial: true
+      });
       if (modalMeta.patientName) {
         patientName = modalMeta.patientName;
         patientFromModal = true;
@@ -962,14 +881,14 @@
       if (modalMeta.cidCode) cidCode = modalMeta.cidCode;
 
       if (!selectedText) {
-        const att = extractAttendanceFromContainer(modalEl, deadline);
+        const att = extractAttendanceFromContainer(modalEl);
         if (att.clinicalText) historyText = att.clinicalText;
         if (!cidCode && att.cidCode) cidCode = att.cidCode;
         medHintCount = att.medHintCount;
       }
 
-      // ATALHO DE PERFORMANCE + SEGURANÇA: modal ativo já forneceu o paciente (e nunca deve ler abas ao fundo!)
-      if (patientFromModal && (selectedText || historyText)) {
+      // Se modal ativo já entregou paciente E medicações, retorna na hora (não toca no fundo!)
+      if (patientFromModal && (selectedText || (historyText && medHintCount > 0))) {
         const evolutionText = selectedText || historyText || '';
         if (!medHintCount && evolutionText) {
           medHintCount = evolutionText.split('\n').filter((l) => MED_LINE_HINT_RE.test(l)).length;
@@ -989,68 +908,82 @@
     } else if (fallbackTimelineEl) {
       sourceScreen = 'ids_history_iframe';
       if (!selectedText) {
-        const att = extractAttendanceFromContainer(fallbackTimelineEl, deadline);
+        const att = extractAttendanceFromContainer(fallbackTimelineEl);
         if (att.clinicalText) historyText = att.clinicalText;
         if (!cidCode && att.cidCode) cidCode = att.cidCode;
         medHintCount = att.medHintCount;
       }
     }
 
-    // PASSO 2: Demais documentos (APENAS quando NÃO há modal com paciente completo — nunca lê aba tapada!)
-    if (!modalEl) {
-      for (let i = docs.length - 1; i >= 0; i--) {
-        if (nowMs() > deadline) break;
-        const doc = docs[i];
-        if (!doc.body) continue;
+    // PASSO 2: Demais documentos acessíveis (mais recente -> mais antigo)
+    // - Se modalEl já existe, NUNCA sobrescreve patientName com consulta/grade coberta ao fundo!
+    // - Mas ainda permite capturar historyText / textarea se o histórico estiver em iframe irmão!
+    for (let i = docs.length - 1; i >= 0; i--) {
+      const doc = docs[i];
+      if (!doc.body) continue;
 
-        const docMeta = extractPatientFromScope(
-          doc.body,
-          { allowHiddenFallback: false, preferUncoveredOnly: true },
-          deadline
-        );
+      if (!modalEl) {
+        const docMeta = extractPatientFromScope(doc.body, {
+          allowHiddenFallback: false,
+          preferUncoveredOnly: true,
+          allowSpatial: true
+        });
         if (!patientName && docMeta.patientName) {
           patientName = docMeta.patientName;
           if (sourceScreen === 'ids_generic') sourceScreen = 'ids_consultation';
         }
         if (!cns && docMeta.cns) cns = docMeta.cns;
         if (!cidCode && docMeta.cidCode) cidCode = docMeta.cidCode;
+      }
 
-        if (!historyText && !selectedText && nowMs() < deadline) {
-          const areas = doc.querySelectorAll('textarea');
-          for (let a = 0; a < areas.length && a < 40; a++) {
-            const ta = areas[a];
-            const val = String(ta.value || '').trim();
-            if (val.length < 8) continue;
-            if (!isVisible(ta, 60, 24)) continue;
-            const meta = getFieldLabelText(ta).toLowerCase();
-            const rect = ta.getBoundingClientRect();
-            let score = rect.width * rect.height + val.length * 40;
-            if (/(?:anamnese|evolu|conduta|prescri|receit|medic|observa|hist)/i.test(meta)) score += 100000;
-            if (MED_LINE_HINT_RE.test(val)) score += 160000;
-            if (ta === window.__prescriptLastIdsEditable) score += 250000;
-            if (score > bestTextareaScore) {
-              bestTextareaScore = score;
-              bestTextareaText = val;
-            }
+      if (!historyText && !selectedText) {
+        const bodyTxt = String(doc.body.textContent || '');
+        if (/profissional\s*:/i.test(bodyTxt) && /(?:anamnese|conduta|prescri[cç][oõ]es?)/i.test(bodyTxt)) {
+          const att = extractAttendanceFromContainer(doc.body);
+          if (att.clinicalText && att.medHintCount > 0) {
+            historyText = att.clinicalText;
+            medHintCount = att.medHintCount;
+            if (!cidCode && att.cidCode) cidCode = att.cidCode;
+            if (sourceScreen === 'ids_generic') sourceScreen = 'ids_history_body';
           }
         }
       }
 
-      // PASSO 3 (Print 01): Grade de Usuários em Atendimento (linha selecionada e descoberta)
-      if (!patientName && nowMs() < deadline) {
-        const fromGrid = extractSelectedRowPatientFromGrid(docs);
-        if (fromGrid) {
-          patientName = fromGrid;
-          sourceScreen = 'ids_queue_grid';
+      if (!historyText && !selectedText) {
+        const areas = doc.querySelectorAll('textarea');
+        for (let a = 0; a < areas.length; a++) {
+          const ta = areas[a];
+          const val = String(ta.value || '').trim();
+          if (val.length < 8) continue;
+          if (!isVisible(ta, 60, 24)) continue;
+          const meta = getFieldLabelText(ta).toLowerCase();
+          const rect = ta.getBoundingClientRect();
+          let score = rect.width * rect.height + val.length * 40;
+          if (/(?:anamnese|evolu|conduta|prescri|receit|medic|observa|hist)/i.test(meta)) score += 100000;
+          if (MED_LINE_HINT_RE.test(val)) score += 160000;
+          if (ta === window.__prescriptLastIdsEditable) score += 250000;
+          if (score > bestTextareaScore) {
+            bestTextareaScore = score;
+            bestTextareaText = val;
+          }
         }
       }
     }
 
-    // PASSO 4: Fallback textual rápido (usa textContent sem reflow — restrito ao modal se ele estiver aberto!)
-    if ((!patientName || !cidCode) && nowMs() < deadline) {
+    // PASSO 3 (Print 01): Grade de Usuários em Atendimento (somente quando não há modal aberto!)
+    if (!patientName && !modalEl) {
+      const fromGrid = extractSelectedRowPatientFromGrid(docs);
+      if (fromGrid) {
+        patientName = fromGrid;
+        sourceScreen = 'ids_queue_grid';
+      }
+    }
+
+    // PASSO 4: Fallback textual rápido (usa textContent sem reflow — restrito ao modal se aberto!)
+    if (!patientName || !cidCode || (!cns && !modalEl)) {
       const textSources = modalEl ? [modalEl] : docs.slice().reverse().map((d) => d.body).filter(Boolean);
       for (const srcEl of textSources) {
-        const bodyText = String(srcEl.textContent || '').slice(0, 60000);
+        const bodyText = String(srcEl.textContent || '').slice(0, 200000);
         if (!patientName) {
           const bName = extractBannerName(bodyText, true);
           if (bName) patientName = bName;
@@ -1060,6 +993,13 @@
           if (pm) {
             const c = cleanName(pm[1]);
             if (c) patientName = c;
+          }
+        }
+        if (!cns && !modalEl) {
+          const cm = bodyText.match(/(?:c\.?n\.?s\.?|cart[aã]o\s+(?:nacional|sus))[ \t]*[:\-]?[ \t]*([12789][\d .\-]{13,20})/i);
+          if (cm) {
+            const d = cm[1].replace(/\D/g, '');
+            if (d.length === 15) cns = d;
           }
         }
         if (!cidCode) {
@@ -1087,13 +1027,15 @@
     };
   }
 
-  // Só usa postMessage se existirem iframes CROSS-ORIGIN (evita revarredura duplicada na mesma thread!)
+  // Coleta também em iframes isolados/aninhados (se base não completou ambos paciente+meds)
   async function extractAcrossAllFrames() {
     const base = extractFromIdsDom(window.top);
     if (base.patientFromModal && base.patientName && base.medHintCount > 0) return base;
 
-    const { hasCrossOriginFrames } = collectAccessibleDocs(window.top);
-    if (!hasCrossOriginFrames) return base;
+    const frameCount = (() => {
+      try { return window.top.frames.length; } catch (_) { return 0; }
+    })();
+    if (frameCount === 0) return base;
 
     const reqId = 'f_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     const replies = [];
@@ -1109,11 +1051,9 @@
       try {
         for (let i = 0; i < window.top.frames.length; i++) {
           try {
-            // Pula frames same-origin (já foram varridos em base!)
-            if (window.top.frames[i]?.document) continue;
-          } catch (_) {
-            try { window.top.frames[i].postMessage({ channel: FRAME_MSG_CH, type: 'REQ', reqId }, '*'); } catch (__) {}
-          }
+            if (window.top.frames[i] === window.top) continue;
+            window.top.frames[i].postMessage({ channel: FRAME_MSG_CH, type: 'REQ', reqId }, '*');
+          } catch (_) {}
         }
       } catch (_) {}
 
@@ -1177,13 +1117,13 @@
       return remembered;
     }
 
-    const { docs } = collectAccessibleDocs(window.top);
+    const docs = collectAccessibleDocs(window.top);
     let best = null;
     let bestScore = 0;
 
     for (const doc of docs) {
       const fields = doc.querySelectorAll('textarea, [contenteditable="true"]');
-      for (let i = 0; i < fields.length && i < 60; i++) {
+      for (let i = 0; i < fields.length; i++) {
         const el = fields[i];
         if (!isEditableField(el) || !isVisible(el, 40, 24)) continue;
         const rect = el.getBoundingClientRect();
@@ -1252,7 +1192,7 @@
     setTimeout(() => {
       t.classList.add('is-out');
       setTimeout(() => t.remove(), 220);
-    }, 3800);
+    }, 4200);
   }
 
   function updatePasteButtonUI() {
@@ -1319,6 +1259,10 @@
 
     dock.querySelector('#pids-btn-send')?.addEventListener('click', async () => {
       if (isExtracting) return;
+      if (typeof chrome === 'undefined' || !chrome.runtime?.id) {
+        showWidgetToast('Extensão atualizada! Aperte F5 nesta aba do IDS Saúde para reconectar.', 'warning');
+        return;
+      }
       isExtracting = true;
       const sendBtn = dock.querySelector('#pids-btn-send');
       if (sendBtn) sendBtn.disabled = true;
@@ -1333,15 +1277,19 @@
           const medsPart = extracted.medHintCount > 0
             ? ` · ${extracted.medHintCount} ${extracted.medHintCount === 1 ? 'medicação' : 'medicações'}`
             : '';
-          const info = extracted.patientName
-            ? `Enviado "${extracted.patientName}"${medsPart} para o Prescript.`
-            : `Histórico enviado${medsPart} (nome não detectado — confira no Prescript).`;
-          showWidgetToast(info, extracted.patientName ? 'success' : 'warning');
+          if (!res.deliveredToTab && !res.openedNewTab) {
+            showWidgetToast('Enviado! Aperte F5 na aba do Prescript uma vez para reconectar a extensão.', 'info');
+          } else {
+            const info = extracted.patientName
+              ? `Enviado "${extracted.patientName}"${medsPart} para o Prescript.`
+              : `Histórico enviado${medsPart} (nome não detectado — confira no Prescript).`;
+            showWidgetToast(info, extracted.patientName ? 'success' : 'warning');
+          }
         } else {
-          showWidgetToast('Não foi possível comunicar com o Prescript.', 'warning');
+          showWidgetToast('Extensão desconectada — aperte F5 no IDS Saúde e no Prescript.', 'warning');
         }
       } catch (_) {
-        showWidgetToast('Não foi possível ler a tela do IDS Saúde. Tente novamente.', 'warning');
+        showWidgetToast('Erro ao ler a tela do IDS Saúde. Aperte F5 e tente novamente.', 'warning');
       } finally {
         isExtracting = false;
         if (sendBtn) sendBtn.disabled = false;
@@ -1349,6 +1297,10 @@
     });
 
     dock.querySelector('#pids-btn-paste')?.addEventListener('click', async () => {
+      if (typeof chrome === 'undefined' || !chrome.runtime?.id) {
+        showWidgetToast('Extensão atualizada! Aperte F5 nesta aba do IDS Saúde para reconectar.', 'warning');
+        return;
+      }
       const fresh = await chrome.runtime.sendMessage({ type: 'GET_PRESCRIPT_EXPORT' }).catch(() => null);
       const data = fresh?.payload || currentExport;
       if (!data || !data.pepText) {

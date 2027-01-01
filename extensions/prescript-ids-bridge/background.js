@@ -103,12 +103,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*'],
           PRESCRIPT_URL
         );
+        let deliveredToTab = false;
         if (!created && tab && tab.id) {
-          chrome.tabs.sendMessage(tab.id, { type: 'DELIVER_IDS_INBOUND', payload: inbound })
-            .then(() => sessionStore.remove(KEY_INBOUND).catch(() => {}))
-            .catch(() => {});
+          deliveredToTab = await chrome.tabs.sendMessage(tab.id, { type: 'DELIVER_IDS_INBOUND', payload: inbound })
+            .then(() => {
+              sessionStore.remove(KEY_INBOUND).catch(() => {});
+              return true;
+            })
+            .catch(() => false);
         }
-        sendResponse({ ok: true, requestId: inbound.requestId });
+        sendResponse({ ok: true, requestId: inbound.requestId, deliveredToTab, openedNewTab: created });
         break;
       }
 
