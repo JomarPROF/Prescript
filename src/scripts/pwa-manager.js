@@ -79,7 +79,7 @@
   }
 
   function isSplashStillVisible() {
-    if (document.documentElement.hasAttribute('data-splash-open')) return true;
+    if (document.documentElement.getAttribute('data-splash-open') === 'true') return true;
     const intro = document.querySelector('#prescript-intro, #prescript-intro-overlay, .prescript-intro-overlay');
     if (intro && intro.offsetParent !== null) return true;
     const loading = document.getElementById('loading-screen');
@@ -98,26 +98,21 @@
     card.setAttribute('aria-labelledby', 'pwa-first-run-title');
     card.setAttribute('aria-describedby', 'pwa-first-run-desc');
     card.innerHTML = `
-      <div class="pwa-fr-head">
-        <img class="pwa-fr-icon" src="assets/icons/icon-192.png" alt="" width="40" height="40" decoding="async">
-        <div class="pwa-fr-titles">
-          <h3 class="pwa-fr-title" id="pwa-first-run-title">Instalar Prescript neste PC?</h3>
-          <p class="pwa-fr-desc" id="pwa-first-run-desc">Abre direto da Área de Trabalho em janela própria e funciona mesmo sem internet.</p>
+      <button type="button" class="pwa-fr-close" id="pwa-fr-close-btn" aria-label="Agora não" title="Agora não">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="pwa-fr-hero">
+        <div class="pwa-fr-icon-wrap">
+          <img class="pwa-fr-icon" src="assets/icons/icon-192.png" alt="" width="52" height="52" decoding="async">
         </div>
-        <button type="button" class="pwa-fr-close" id="pwa-fr-close-btn" aria-label="Agora não" title="Agora não">×</button>
+        <h3 class="pwa-fr-title" id="pwa-first-run-title">Instalar Prescript</h3>
+        <p class="pwa-fr-desc" id="pwa-first-run-desc">Acesso direto pela Área de Trabalho, mesmo sem internet.</p>
       </div>
       <div class="pwa-fr-actions">
         <button type="button" class="pwa-fr-btn-secondary" id="pwa-fr-later-btn">Agora não</button>
-        <button type="button" class="pwa-fr-btn-primary" id="pwa-fr-install-btn">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
-          <span>Instalar aplicativo</span>
-        </button>
+        <button type="button" class="pwa-fr-btn-primary" id="pwa-fr-install-btn">Instalar</button>
       </div>
-      <div class="pwa-fr-foot">Caso recuse, a opção continuará disponível em Configurações.</div>
+      <p class="pwa-fr-foot">Disponível depois em Configurações</p>
     `;
     document.body.appendChild(card);
     firstRunPromptEl = card;
