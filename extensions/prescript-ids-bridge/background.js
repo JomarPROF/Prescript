@@ -104,7 +104,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           PRESCRIPT_URL
         );
         if (!created && tab && tab.id) {
-          chrome.tabs.sendMessage(tab.id, { type: 'DELIVER_IDS_INBOUND', payload: inbound }).catch(() => {});
+          chrome.tabs.sendMessage(tab.id, { type: 'DELIVER_IDS_INBOUND', payload: inbound })
+            .then(() => sessionStore.remove(KEY_INBOUND).catch(() => {}))
+            .catch(() => {});
         }
         sendResponse({ ok: true, requestId: inbound.requestId });
         break;

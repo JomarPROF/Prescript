@@ -18,6 +18,7 @@
   let extensionVersion = '';
   let lastExportPayload = null;
   let pendingInboundPayload = null;
+  const handledRequestIds = new Set();
   let idsWindowRef = null;
   let splitViewPreviewOpen = false;
   let splitAutoCollapsed = false;
@@ -179,7 +180,8 @@
     name = name.replace(/[^\p{L}\s'.-]/gu, ' ').replace(/\s+/g, ' ').trim();
     if (name.length < 4 || name.length > 90) return '';
     if (/\d/.test(name)) return '';
-    if (/^(?:dr|dra|dr\(a\)|caps|ubs|hospital|secretaria|prefeitura|sistema|ids)\b/i.test(name)) return '';
+    if (name.split(/\s+/).length < 2) return '';
+    if (/^(?:dr|dra|dr\(a\)|caps|ubs|hospital|secretaria|prefeitura|sistema|ids|data|hor[aá]rio|per[ií]odo|situa[cç][aã]o|interna[cç][aã]o|todas|nenhuma|consulta|atendimento)\b/i.test(name)) return '';
     return name;
   }
 
@@ -690,6 +692,14 @@
 
   function processInboundPayload(p) {
     if (!p || typeof p !== 'object') return;
+    if (p.requestId) {
+      if (handledRequestIds.has(p.requestId)) return;
+      handledRequestIds.add(p.requestId);
+      if (handledRequestIds.size > 30) {
+        const first = handledRequestIds.values().next().value;
+        handledRequestIds.delete(first);
+      }
+    }
     const combinedText = [p.medsText || '', p.evolutionText || ''].filter(Boolean).join('\n');
     const parsed = combinedText ? parseIdsEvolution(combinedText) : {
       patientName: '',

@@ -221,6 +221,10 @@ test('Extensão content-ids.js (v1.1.0): isola atendimento visível e lê banner
   assert.equal(ext.extractBannerName('941287 - GRACE DE JESUS NASCIMENTO - 19/10/2000 - 086.689.195-12 | 26 Anos e 1 Mês'), 'GRACE DE JESUS NASCIMENTO');
   // Rodapé do profissional NÃO tem data de nascimento -> nunca deve ser confundido com paciente
   assert.equal(ext.extractBannerName('7754 - GILBERTO JULIEN CERQUEIRA DE FREITAS'), '');
+  // Regressão: nunca aceitar rótulos de 1 palavra como "Data" quando Usuário: tem input vazio em innerText
+  assert.equal(ext.cleanName('Data'), '');
+  assert.equal(ext.cleanName('Data:'), '');
+  assert.equal(ext.cleanName('Todas'), '');
 
   // Print 03: múltiplos atendimentos na timeline -> isola apenas o atendimento atual (23/04/2026) sem misturar 2025
   const multiTimeline = [
