@@ -1658,13 +1658,25 @@
                 /\b(?:VIA\s+ORAL|USO\s+ORAL|USO\s+CONT[IÍ]NUO|USO\s+CONTINUO|USO\s+INTERNO|TOMAR\s+\d|COMPRIMIDO\s+REVESTIDO|C[AÁ]PSULA\s+DURA)\b/i.test(raw);
         };
 
-        // Higienização instantânea ao colar diretamente com Ctrl+V no Modo Lote
+        // Higienização instantânea ao colar diretamente com Ctrl+V no Modo Lote (inclui evolução completa do IDS Saúde)
         if (!textarea.dataset.loteAutoCleanBound) {
             textarea.dataset.loteAutoCleanBound = '1';
             textarea.addEventListener('paste', (ev) => {
                 if (!shouldAutoCleanOnPaste()) return;
                 const raw = (ev.clipboardData || window.clipboardData)?.getData('text');
-                if (!raw || !looksLikePepPaste(raw)) return;
+                if (!raw) return;
+
+                // 1. Detecta bloco completo de evolução do IDS Saúde (separa paciente/CNS/CID e ignora prosa clínica)
+                if (window.PrescriptIdsBridge && typeof window.PrescriptIdsBridge.parseIdsEvolution === 'function') {
+                    const parsed = window.PrescriptIdsBridge.parseIdsEvolution(raw);
+                    if (parsed && parsed.isEvolutionBlock && parsed.medLines.length > 0) {
+                        ev.preventDefault();
+                        window.PrescriptIdsBridge.applyImportedContextToPrescript(parsed, { openLote: false, focusLote: true });
+                        return;
+                    }
+                }
+
+                if (!looksLikePepPaste(raw)) return;
                 const cleaned = sanitizePepPrescription(raw);
                 if (!cleaned || cleaned === raw.trim()) return;
                 ev.preventDefault();
@@ -1687,6 +1699,13 @@
                 try {
                     const text = await navigator.clipboard.readText();
                     if (text) {
+                        if (shouldAutoCleanOnPaste() && window.PrescriptIdsBridge && typeof window.PrescriptIdsBridge.parseIdsEvolution === 'function') {
+                            const parsed = window.PrescriptIdsBridge.parseIdsEvolution(text);
+                            if (parsed && parsed.isEvolutionBlock && parsed.medLines.length > 0) {
+                                window.PrescriptIdsBridge.applyImportedContextToPrescript(parsed, { openLote: false, focusLote: true });
+                                return;
+                            }
+                        }
                         const autoClean = shouldAutoCleanOnPaste() && looksLikePepPaste(text);
                         const finalVal = autoClean ? (sanitizePepPrescription(text) || text) : text;
                         textarea.value = finalVal;
@@ -1704,7 +1723,7 @@
             });
         }
 
-        // Botão Higienizar PEP
+        // Botão Higienizar PEP (suporta também evolução completa do IDS Saúde)
         const btnClean = document.getElementById('btn-lote-clean-pep');
         if (btnClean) {
             btnClean.addEventListener('click', () => {
@@ -1714,6 +1733,13 @@
                         window.App.showNotification("Cole primeiro o texto do prontuário para higienizar.", "warning");
                     }
                     return;
+                }
+                if (window.PrescriptIdsBridge && typeof window.PrescriptIdsBridge.parseIdsEvolution === 'function') {
+                    const parsed = window.PrescriptIdsBridge.parseIdsEvolution(raw);
+                    if (parsed && parsed.isEvolutionBlock && parsed.medLines.length > 0) {
+                        window.PrescriptIdsBridge.applyImportedContextToPrescript(parsed, { openLote: false, focusLote: true });
+                        return;
+                    }
                 }
                 const cleaned = sanitizePepPrescription(raw);
                 textarea.value = cleaned;

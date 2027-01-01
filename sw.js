@@ -6,7 +6,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'prescript-pwa-';
-const CACHE_VERSION = 'v20270101-3';
+const CACHE_VERSION = 'v20270101-4';
 const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`;
 const FONT_CACHE = `${CACHE_PREFIX}fonts-${CACHE_VERSION}`;
 
@@ -92,6 +92,7 @@ const CORE_PRECACHE_URLS = [
   '/src/scripts/visual-qr.js',
   '/src/scripts/visual-schedule-guide.js',
   '/src/scripts/pwa-manager.js',
+  '/src/scripts/ids-bridge.js',
   '/src/styles/styles.css',
   '/src/styles/enterprise.css',
   '/src/styles/theme-system.css',
@@ -134,7 +135,8 @@ const CORE_PRECACHE_URLS = [
   '/src/styles/ui-scale-compact.css',
   '/src/styles/visual-schedule-guide.css',
   '/src/styles/workspace-liquid-lens.css',
-  '/src/styles/pwa-manager.css'
+  '/src/styles/pwa-manager.css',
+  '/src/styles/ids-bridge.css'
 ];
 
 // Ativos secundários (parallax webp) cacheados em melhor esforço sem bloquear a instalação

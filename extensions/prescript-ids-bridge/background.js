@@ -1,0 +1,169 @@
+/* ============================================================================
+   PRESCRIPT ↔ IDS SAÚDE — BACKGROUND SERVICE WORKER (MV3 · RAM-ONLY LGPD)
+   Usa exclusivamente chrome.storage.session (memória volátil apagada ao fechar
+   o navegador) com expiração automática de 15 minutos. Zero servidores externos.
+   ============================================================================ */
+'use strict';
+
+const KEY_EXPORT = 'prescript_export_for_ids';
+const KEY_INBOUND = 'ids_inbound_for_prescript';
+const MAX_AGE_MS = 15 * 60 * 1000;
+const PRESCRIPT_URL = 'https://prescript-yfza.vercel.app/';
+const DEFAULT_IDS_URL = 'https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll';
+
+const sessionStore = chrome.storage.session || chrome.storage.local;
+
+async function readFresh(key, tsField) {
+  try {
+    const obj = await sessionStore.get(key);
+    const val = obj && obj[key];
+    if (!val || typeof val !== 'object') return null;
+    const ts = Number(val[tsField] || 0);
+    if (!ts || Date.now() - ts > MAX_AGE_MS) {
+      await sessionStore.remove(key);
+      return null;
+    }
+    return val;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function notifyIdsTabs(payload) {
+  try {
+    const tabs = await chrome.tabs.query({ url: 'https://feira.voipy.com.br/*' });
+    for (const tab of tabs) {
+      if (tab.id) {
+        chrome.tabs.sendMessage(tab.id, { type: 'PRESCRIPT_EXPORT_UPDATED', payload }).catch(() => {});
+      }
+    }
+  } catch (_) {}
+}
+
+async function focusOrOpenTab(urlPatterns, fallbackUrl) {
+  try {
+    const tabs = await chrome.tabs.query({ url: urlPatterns });
+    if (tabs && tabs.length > 0) {
+      const target = tabs[0];
+      await chrome.tabs.update(target.id, { active: true });
+      if (target.windowId) {
+        await chrome.windows.update(target.windowId, { focused: true }).catch(() => {});
+      }
+      return { tab: target, created: false };
+    }
+  } catch (_) {}
+  const created = await chrome.tabs.create({ url: fallbackUrl, active: true });
+  return { tab: created, created: true };
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || typeof msg !== 'object') return;
+
+  (async () => {
+    switch (msg.type) {
+      case 'SET_PRESCRIPT_EXPORT': {
+        const p = msg.payload || {};
+        const clean = {
+          patientName: String(p.patientName || '').trim().slice(0, 120),
+          pepText: String(p.pepText || '').trim().slice(0, 12000),
+          medsCount: Math.max(0, parseInt(p.medsCount, 10) || 0),
+          hasLme: Boolean(p.hasLme),
+          cidCode: String(p.cidCode || '').trim().slice(0, 12),
+          issuedAt: Date.now()
+        };
+        if (clean.pepText) {
+          await sessionStore.set({ [KEY_EXPORT]: clean });
+          await notifyIdsTabs(clean);
+        }
+        sendResponse({ ok: true });
+        break;
+      }
+
+      case 'GET_PRESCRIPT_EXPORT': {
+        const data = await readFresh(KEY_EXPORT, 'issuedAt');
+        sendResponse({ ok: true, payload: data });
+        break;
+      }
+
+      case 'SEND_IDS_TO_PRESCRIPT': {
+        const p = msg.payload || {};
+        const inbound = {
+          requestId: 'ids_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+          patientName: String(p.patientName || '').trim().slice(0, 120),
+          cns: String(p.cns || '').replace(/\D/g, '').slice(0, 15),
+          cidCode: String(p.cidCode || '').trim().slice(0, 12),
+          medsText: String(p.medsText || '').trim().slice(0, 8000),
+          evolutionText: String(p.evolutionText || '').trim().slice(0, 12000),
+          capturedAt: Date.now()
+        };
+        await sessionStore.set({ [KEY_INBOUND]: inbound });
+        const { tab, created } = await focusOrOpenTab(
+          ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*'],
+          PRESCRIPT_URL
+        );
+        if (!created && tab && tab.id) {
+          chrome.tabs.sendMessage(tab.id, { type: 'DELIVER_IDS_INBOUND', payload: inbound }).catch(() => {});
+        }
+        sendResponse({ ok: true, requestId: inbound.requestId });
+        break;
+      }
+
+      case 'CONSUME_IDS_INBOUND': {
+        const data = await readFresh(KEY_INBOUND, 'capturedAt');
+        if (data) await sessionStore.remove(KEY_INBOUND);
+        sendResponse({ ok: true, payload: data });
+        break;
+      }
+
+      case 'ACK_IDS_INBOUND': {
+        const cur = await readFresh(KEY_INBOUND, 'capturedAt');
+        if (cur && (!msg.requestId || cur.requestId === msg.requestId)) {
+          await sessionStore.remove(KEY_INBOUND);
+        }
+        sendResponse({ ok: true });
+        break;
+      }
+
+      case 'FOCUS_IDS_TAB': {
+        const targetUrl = (msg.url && /^https?:\/\//i.test(msg.url)) ? msg.url : DEFAULT_IDS_URL;
+        await focusOrOpenTab(['https://feira.voipy.com.br/*'], targetUrl);
+        sendResponse({ ok: true });
+        break;
+      }
+
+      case 'FOCUS_PRESCRIPT_TAB': {
+        await focusOrOpenTab(
+          ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*'],
+          PRESCRIPT_URL
+        );
+        sendResponse({ ok: true });
+        break;
+      }
+
+      case 'CLEAR_BRIDGE_MEMORY': {
+        await sessionStore.remove([KEY_EXPORT, KEY_INBOUND]);
+        await notifyIdsTabs(null);
+        sendResponse({ ok: true });
+        break;
+      }
+
+      case 'GET_BRIDGE_STATUS': {
+        const exp = await readFresh(KEY_EXPORT, 'issuedAt');
+        const inb = await readFresh(KEY_INBOUND, 'capturedAt');
+        sendResponse({
+          ok: true,
+          version: chrome.runtime.getManifest().version,
+          hasExport: Boolean(exp),
+          exportMeta: exp ? { patientName: exp.patientName, medsCount: exp.medsCount, hasLme: exp.hasLme, issuedAt: exp.issuedAt } : null,
+          hasInbound: Boolean(inb)
+        });
+        break;
+      }
+
+      default:
+        sendResponse({ ok: false });
+    }
+  })().catch(() => sendResponse({ ok: false }));
+
+  return true;
+});

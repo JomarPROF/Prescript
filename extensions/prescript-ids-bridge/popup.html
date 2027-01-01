@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Prescript ↔ IDS Saúde</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="pop-card">
+    <header class="pop-head">
+      <img src="icons/icon-48.png" alt="" width="34" height="34" class="pop-icon">
+      <div>
+        <h1>Prescript ↔ IDS</h1>
+        <p class="pop-sub">Ponte clínica local · LGPD</p>
+      </div>
+    </header>
+
+    <section class="pop-status" id="pop-status">
+      <span class="pop-dot" id="pop-dot"></span>
+      <span id="pop-status-text">Nenhuma prescrição em memória</span>
+    </section>
+
+    <div class="pop-actions">
+      <button type="button" class="pop-btn pop-btn-primary" id="btn-open-prescript">Abrir Prescript</button>
+      <button type="button" class="pop-btn" id="btn-open-ids">Abrir IDS Saúde</button>
+      <button type="button" class="pop-btn pop-btn-danger" id="btn-clear-mem">Limpar memória (LGPD)</button>
+    </div>
+
+    <footer class="pop-foot">
+      Dados ficam apenas na RAM da sessão (expiram em 15 min e apagam ao fechar o navegador).
+    </footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -954,6 +954,8 @@
         const copyFormat = localStorage.getItem('cerebrum_copy_format') || 'plain';
         const postPrint = localStorage.getItem('cerebrum_post_print') || (cfg.autoClearAfterPrint === false ? 'keep' : 'clear');
         const printMotion = localStorage.getItem('prescript_print_motion') || 'full';
+        const idsAutoCopy = window.PrescriptIdsBridge ? window.PrescriptIdsBridge.isAutoCopyEnabled() : (localStorage.getItem('prescript_ids_autocopy_print_v1') !== 'false');
+        const idsSaudeUrl = window.PrescriptIdsBridge ? window.PrescriptIdsBridge.getIdsUrl() : (localStorage.getItem('prescript_ids_saude_url_v1') || 'https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll');
 
         const loteIntellisense = localStorage.getItem('cerebrum_lote_intellisense') !== 'false';
         const loteSanitize = localStorage.getItem('cerebrum_lote_autoclean') !== 'false';
@@ -1916,6 +1918,55 @@
                                         </div>
                                     </div>
                                 </div>
+
+                                <div class="sp-section" id="sp-section-ids-bridge">
+                                    <div class="sp-section-head">
+                                        <span class="sp-section-label">Integração IDS Saúde & Extensão Chrome/Edge</span>
+                                        <span class="sp-ids-status-pill" id="sp-ids-ext-status">
+                                            <span class="sp-ids-status-dot" aria-hidden="true"></span>
+                                            <span id="sp-ids-ext-status-text">Verificando extensão...</span>
+                                        </span>
+                                    </div>
+                                    <div class="sp-card">
+                                        <div class="sp-row">
+                                            <div class="sp-row-info">
+                                                <div class="sp-row-label">Copiar automaticamente para o IDS Saúde ao imprimir</div>
+                                                <div class="sp-row-desc">Ao confirmar a impressão (ou salvar LME), a prescrição já fica pronta na área de transferência para colar (Ctrl+V) no IDS Saúde.</div>
+                                            </div>
+                                            <div class="sp-row-control">
+                                                ${renderSwitch('sp-cfg-ids-autocopy', idsAutoCopy, 'Copiar automaticamente ao imprimir')}
+                                            </div>
+                                        </div>
+
+                                        <div class="sp-row">
+                                            <div class="sp-row-info">
+                                                <div class="sp-row-label">Endereço do IDS Saúde (Atalho Alt + I)</div>
+                                                <div class="sp-row-desc">Pressione <strong>Alt + I</strong> em qualquer tela para abrir/focar o IDS Saúde com a evolução já copiada.</div>
+                                            </div>
+                                            <div class="sp-row-control">
+                                                <input type="url" class="sp-input" id="sp-cfg-ids-url" value="${escapeHtml(idsSaudeUrl)}" placeholder="https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll" aria-label="Endereço do IDS Saúde">
+                                            </div>
+                                        </div>
+
+                                        <div class="sp-row">
+                                            <div class="sp-row-info">
+                                                <div class="sp-row-label">Extensão Ponte Prescript ↔ IDS Saúde (100% local / LGPD)</div>
+                                                <div class="sp-row-desc">Botões no IDS Saúde para <strong>enviar paciente</strong> e <strong>colar evolução em 1 clique</strong>. Extraia o .zip em <code>chrome://extensions</code>.</div>
+                                            </div>
+                                            <div class="sp-row-control">
+                                                <div class="sp-ids-actions-wrap">
+                                                    <button type="button" class="sp-btn sp-btn-secondary is-sm" id="sp-btn-download-ids-ext">
+                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                                        <span>Baixar extensão (.zip)</span>
+                                                    </button>
+                                                    <button type="button" class="sp-btn sp-btn-tertiary is-sm" id="sp-btn-open-ids-now">
+                                                        <span>Abrir IDS (Alt+I)</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
 
                             <!-- ══ 9. FAVORITOS CLÍNICOS ══ -->
@@ -2551,6 +2602,53 @@
             syncSettingsPwaRow();
         };
         window.addEventListener('prescript:pwa-state', onPwaStateUpdate);
+
+        // ── 1c. INTEGRAÇÃO IDS SAÚDE & EXTENSÃO CHROME/EDGE ──
+        const syncIdsExtStatus = () => {
+            const pill = overlay.querySelector('#sp-ids-ext-status');
+            const txt = overlay.querySelector('#sp-ids-ext-status-text');
+            if (!pill || !txt) return;
+            const connected = !!window.PrescriptIdsBridge?.isExtensionConnected?.();
+            const ver = window.PrescriptIdsBridge?.getExtensionVersion?.() || '';
+            pill.classList.toggle('is-connected', connected);
+            txt.textContent = connected
+                ? `Extensão conectada${ver ? ` v${ver}` : ''}`
+                : 'Extensão não instalada';
+        };
+        syncIdsExtStatus();
+        window.PrescriptIdsBridge?.pingExtension?.();
+        const onIdsStatus = () => {
+            if (!document.body.contains(overlay)) {
+                window.removeEventListener('prescript:ids-bridge-status', onIdsStatus);
+                return;
+            }
+            syncIdsExtStatus();
+        };
+        window.addEventListener('prescript:ids-bridge-status', onIdsStatus);
+
+        overlay.querySelector('#sp-cfg-ids-autocopy')?.addEventListener('change', (e) => {
+            if (window.PrescriptIdsBridge) window.PrescriptIdsBridge.setAutoCopyEnabled(e.target.checked === true);
+            else localStorage.setItem('prescript_ids_autocopy_print_v1', e.target.checked ? 'true' : 'false');
+            playProSound('toggle');
+            markDirty();
+        });
+        overlay.querySelector('#sp-cfg-ids-url')?.addEventListener('input', markDirty);
+        overlay.querySelector('#sp-btn-download-ids-ext')?.addEventListener('click', () => {
+            playProSound('click');
+            const a = document.createElement('a');
+            a.href = 'assets/downloads/prescript-ids-bridge.zip';
+            a.download = 'prescript-ids-bridge.zip';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showProToast('Extensão baixada! Extraia o .zip e carregue em chrome://extensions ou edge://extensions (Modo desenvolvedor).', 'info');
+        });
+        overlay.querySelector('#sp-btn-open-ids-now')?.addEventListener('click', () => {
+            playProSound('click');
+            const urlInput = overlay.querySelector('#sp-cfg-ids-url');
+            if (urlInput && window.PrescriptIdsBridge) window.PrescriptIdsBridge.setIdsUrl(urlInput.value);
+            window.PrescriptIdsBridge?.openIdsSaude?.();
+        });
 
         overlay.querySelector('#sp-cfg-hold-delete')?.addEventListener('change', (e) => {
             if (window.RxSwipeItem && typeof window.RxSwipeItem.setMode === 'function') {
@@ -3753,6 +3851,16 @@
         app.config.autoClearAfterPrint = postPrint === 'clear';
         const printMotion = document.getElementById('sp-cfg-print-motion');
         if (printMotion) localStorage.setItem('prescript_print_motion', printMotion.value);
+        const idsAutoCopyEl = document.getElementById('sp-cfg-ids-autocopy');
+        if (idsAutoCopyEl) {
+            if (window.PrescriptIdsBridge) window.PrescriptIdsBridge.setAutoCopyEnabled(idsAutoCopyEl.checked === true);
+            else localStorage.setItem('prescript_ids_autocopy_print_v1', idsAutoCopyEl.checked === true ? 'true' : 'false');
+        }
+        const idsUrlEl = document.getElementById('sp-cfg-ids-url');
+        if (idsUrlEl) {
+            if (window.PrescriptIdsBridge) window.PrescriptIdsBridge.setIdsUrl(idsUrlEl.value);
+            else if (/^https?:\/\//i.test((idsUrlEl.value || '').trim())) localStorage.setItem('prescript_ids_saude_url_v1', idsUrlEl.value.trim());
+        }
 
         // 7. Modo Lote
         const loteIntellisense = document.getElementById('sp-cfg-lote-intellisense')?.checked !== false;

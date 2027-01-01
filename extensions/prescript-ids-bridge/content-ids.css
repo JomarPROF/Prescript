@@ -1,0 +1,160 @@
+/* ============================================================================
+   IDS SAÚDE FLOATING BRIDGE DOCK — DARK LIQUID GLASS MINIMALISTA
+   ============================================================================ */
+
+#prescript-ids-dock.prescript-ids-dock {
+  position: fixed !important;
+  right: 16px !important;
+  bottom: 16px !important;
+  z-index: 2147483500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 5px !important;
+  border-radius: 999px !important;
+  background: rgba(11, 20, 42, 0.88) !important;
+  backdrop-filter: blur(22px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
+  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 14px 36px -8px rgba(0, 5, 20, 0.72) !important;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif !important;
+  line-height: 1 !important;
+}
+
+#prescript-ids-dock.is-collapsed .pids-actions {
+  display: none !important;
+}
+
+#prescript-ids-dock .pids-brand-pill {
+  height: 30px !important;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: rgba(56, 189, 248, 0.16) !important;
+  color: #e0f2fe !important;
+  font: 700 12px/1 Inter, "Segoe UI", system-ui, sans-serif !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  cursor: pointer !important;
+}
+
+#prescript-ids-dock .pids-brand-pill:hover {
+  background: rgba(56, 189, 248, 0.26) !important;
+}
+
+#prescript-ids-dock .pids-dot {
+  width: 7px !important;
+  height: 7px !important;
+  border-radius: 999px !important;
+  background: rgba(148, 163, 184, 0.7) !important;
+}
+
+#prescript-ids-dock .pids-dot.is-ready {
+  background: #34d399 !important;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.8) !important;
+}
+
+#prescript-ids-dock .pids-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+}
+
+#prescript-ids-dock .pids-btn {
+  height: 30px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #f1f5f9 !important;
+  font: 500 12px/1 Inter, "Segoe UI", system-ui, sans-serif !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease !important;
+}
+
+#prescript-ids-dock .pids-btn:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.28) !important;
+  border-color: rgba(124, 200, 255, 0.45) !important;
+  color: #ffffff !important;
+}
+
+#prescript-ids-dock .pids-btn-paste.has-data {
+  background: linear-gradient(180deg, #ffffff 0%, #e6eef8 100%) !important;
+  border-color: transparent !important;
+  color: #091124 !important;
+  font-weight: 600 !important;
+}
+
+#prescript-ids-dock .pids-btn-paste.has-data:hover {
+  filter: brightness(1.04) !important;
+  color: #091124 !important;
+}
+
+#prescript-ids-dock .pids-btn:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+}
+
+#prescript-ids-dock .pids-btn-icon {
+  width: 26px !important;
+  height: 26px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: rgba(203, 213, 225, 0.72) !important;
+  font-size: 15px !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+}
+
+#prescript-ids-dock .pids-btn-icon:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+}
+
+.prescript-ids-flash-ok {
+  outline: 2px solid #38bdf8 !important;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.24) !important;
+  transition: box-shadow 200ms ease !important;
+}
+
+#prescript-ids-mini-toast.prescript-ids-toast {
+  position: fixed !important;
+  right: 16px !important;
+  bottom: 64px !important;
+  z-index: 2147483501 !important;
+  max-width: 340px !important;
+  padding: 10px 14px !important;
+  border-radius: 14px !important;
+  background: rgba(11, 20, 42, 0.94) !important;
+  border: 1px solid rgba(124, 200, 255, 0.30) !important;
+  color: #f8fafc !important;
+  font: 500 12.5px/1.35 Inter, "Segoe UI", system-ui, sans-serif !important;
+  box-shadow: 0 14px 36px -8px rgba(0, 4, 18, 0.75) !important;
+  transition: opacity 200ms ease, transform 200ms ease !important;
+}
+
+#prescript-ids-mini-toast.is-success {
+  border-color: rgba(52, 211, 153, 0.48) !important;
+}
+
+#prescript-ids-mini-toast.is-warning {
+  border-color: rgba(251, 191, 36, 0.48) !important;
+}
+
+#prescript-ids-mini-toast.is-out {
+  opacity: 0 !important;
+  transform: translateY(6px) !important;
+}
+
+@media print {
+  #prescript-ids-dock,
+  #prescript-ids-mini-toast {
+    display: none !important;
+  }
+}

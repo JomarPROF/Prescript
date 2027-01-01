@@ -1,0 +1,89 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  width: 284px;
+  background: #070d1c;
+  color: #f1f5f9;
+  font: 400 13px/1.4 Inter, "Segoe UI", system-ui, sans-serif;
+}
+.pop-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: linear-gradient(165deg, rgba(20, 35, 68, 0.72), rgba(7, 13, 28, 0.96));
+}
+.pop-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pop-icon {
+  border-radius: 9px;
+}
+h1 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.pop-sub {
+  margin: 1px 0 0;
+  font-size: 11px;
+  color: rgba(186, 206, 236, 0.68);
+}
+.pop-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 12px;
+  color: rgba(226, 232, 240, 0.88);
+}
+.pop-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #64748b;
+  flex-shrink: 0;
+}
+.pop-dot.is-ready {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+}
+.pop-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.pop-btn {
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f1f5f9;
+  font: 500 12.5px/1 Inter, "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+.pop-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.pop-btn-primary {
+  border: 0;
+  background: linear-gradient(180deg, #ffffff 0%, #e6eef8 100%);
+  color: #091124;
+  font-weight: 600;
+}
+.pop-btn-danger {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.24);
+  background: rgba(239, 68, 68, 0.08);
+}
+.pop-foot {
+  font-size: 10.5px;
+  line-height: 1.38;
+  color: rgba(168, 190, 224, 0.58);
+}

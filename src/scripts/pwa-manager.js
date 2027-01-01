@@ -215,6 +215,7 @@
 
   async function registerServiceWorker() {
     if (!IS_SECURE_CONTEXT || !('serviceWorker' in navigator)) return;
+    const hadControllerAtBoot = Boolean(navigator.serviceWorker.controller);
     try {
       const reg = await navigator.serviceWorker.register('/sw.js', {
         scope: '/',
@@ -237,6 +238,13 @@
       });
 
       navigator.serviceWorker.addEventListener('controllerchange', () => {
+        // Na 1ª instalação em um PC novo (sem controller anterior), clients.claim() dispara controllerchange:
+        // não recarrega a página para não interromper o login/splash; apenas marca modo offline pronto.
+        if (!hadControllerAtBoot) {
+          offlineReady = true;
+          notifyStateChange();
+          return;
+        }
         if (refreshingOnControllerChange) return;
         refreshingOnControllerChange = true;
         location.reload();

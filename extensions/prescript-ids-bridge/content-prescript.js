@@ -1,0 +1,83 @@
+/* ============================================================================
+   PRESCRIPT CONTENT BRIDGE — PONTE SEGURA PAGE <-> EXTENSÃO (MV3)
+   Injetado exclusivamente em prescript-yfza.vercel.app e localhost.
+   ============================================================================ */
+(() => {
+  'use strict';
+
+  const CHANNEL = 'prescript-ids-bridge-v1';
+  const VERSION = chrome.runtime.getManifest?.().version || '1.0.0';
+
+  function sendToPage(type, payload) {
+    try {
+      window.postMessage({
+        channel: CHANNEL,
+        direction: 'ext-to-page',
+        type,
+        payload: payload || null,
+        ts: Date.now()
+      }, window.location.origin);
+    } catch (_) {}
+  }
+
+  // Ouve mensagens vindas do Prescript (src/scripts/ids-bridge.js)
+  window.addEventListener('message', (event) => {
+    if (event.source !== window || event.origin !== window.location.origin) return;
+    const msg = event.data;
+    if (!msg || typeof msg !== 'object' || msg.channel !== CHANNEL || msg.direction !== 'page-to-ext') return;
+
+    if (msg.type === 'IDS_BRIDGE_PING') {
+      sendToPage('IDS_BRIDGE_PONG', { version: VERSION });
+      checkPendingInbound();
+      return;
+    }
+
+    if (msg.type === 'PRESCRIPT_EXPORT_READY' && msg.payload) {
+      chrome.runtime.sendMessage({ type: 'SET_PRESCRIPT_EXPORT', payload: msg.payload }).catch(() => {});
+      return;
+    }
+
+    if (msg.type === 'PRESCRIPT_FOCUS_IDS_TAB') {
+      chrome.runtime.sendMessage({ type: 'FOCUS_IDS_TAB', url: msg.payload?.url || '' }).catch(() => {});
+      return;
+    }
+
+    if (msg.type === 'PRESCRIPT_HANDOFF_ACK') {
+      chrome.runtime.sendMessage({ type: 'ACK_IDS_INBOUND', requestId: msg.payload?.requestId || '' }).catch(() => {});
+      return;
+    }
+
+    if (msg.type === 'PRESCRIPT_LOGOUT_CLEAR') {
+      chrome.runtime.sendMessage({ type: 'CLEAR_BRIDGE_MEMORY' }).catch(() => {});
+    }
+  });
+
+  // Ouve entregas em tempo real enviadas pelo background quando o médico clica "Enviar p/ Prescript" no IDS
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'DELIVER_IDS_INBOUND' && msg.payload) {
+      sendToPage('IDS_TO_PRESCRIPT_LOAD_PATIENT', msg.payload);
+    }
+  });
+
+  function checkPendingInbound() {
+    chrome.runtime.sendMessage({ type: 'CONSUME_IDS_INBOUND' })
+      .then((res) => {
+        if (res && res.ok && res.payload) {
+          sendToPage('IDS_TO_PRESCRIPT_LOAD_PATIENT', res.payload);
+        }
+      })
+      .catch(() => {});
+  }
+
+  // Anuncia presença para o Prescript e consome eventual handoff pendente
+  sendToPage('IDS_BRIDGE_READY', { version: VERSION });
+  setTimeout(() => {
+    sendToPage('IDS_BRIDGE_READY', { version: VERSION });
+    checkPendingInbound();
+  }, 600);
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkPendingInbound();
+  });
+})();

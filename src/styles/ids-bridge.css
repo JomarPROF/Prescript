@@ -1,0 +1,197 @@
+/* ============================================================================
+   PRESCRIPT — MODO TELA DIVIDIDA (680px–1160px) & ESTILOS IDS SAÚDE BRIDGE
+   Otimiza o Prescript para rodar lado a lado com o IDS Saúde (Win + ← / →)
+   ============================================================================ */
+
+/* Botão flutuante de alternância Editor <-> Folha A4 ativo apenas em tela dividida estreita (680–920px) */
+.ids-split-preview-pill {
+  display: none;
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 950;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(124, 200, 255, 0.34);
+  background: rgba(13, 24, 50, 0.90);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 12px 30px -6px rgba(0, 6, 22, 0.72);
+  color: #e0f2fe;
+  font: 600 12.5px/1 Inter, "Segoe UI", system-ui, sans-serif;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background 150ms ease, border-color 150ms ease;
+}
+
+.ids-split-preview-pill:hover {
+  background: rgba(37, 99, 235, 0.38);
+  border-color: rgba(124, 200, 255, 0.58);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+/* ── Modo Tela Dividida Confortável (901px–1160px, ex.: metade de 1920x1080 = 960px) ── */
+@media screen and (min-width: 901px) and (max-width: 1160px) {
+  html.is-split-screen[data-ui-scale="compact"],
+  html.is-split-screen[data-ui-scale="standard"] {
+    --pro-panel-w: clamp(350px, 42vw, 416px);
+    --pane-left-exp: calc(var(--app-gap) * 3 + var(--rail-exp-w) + var(--pro-panel-w));
+    --pane-left-col: calc(var(--app-gap) * 3 + var(--rail-col-w) + var(--pro-panel-w));
+  }
+
+  html.is-split-screen body #app-interface #prescription-pro-sidebar,
+  html.is-split-screen body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar {
+    width: var(--pro-panel-w, clamp(350px, 42vw, 416px)) !important;
+    max-width: var(--pro-panel-w, clamp(350px, 42vw, 416px)) !important;
+  }
+
+  html.is-split-screen[data-sidebar="collapsed"] body #app-interface .preview-pane,
+  html.is-split-screen body.sidebar-collapsed #app-interface .preview-pane {
+    margin-left: var(--pane-left-col, 486px) !important;
+  }
+
+  /* Evita corte da barra de ferramentas do Modo Lote no painel de ~394px */
+  html.is-split-screen #fast-ui .lote-apple-toolbar,
+  html.is-split-screen #fast-ui .lote-apple-toolbar-group {
+    gap: 3px !important;
+  }
+
+  html.is-split-screen #fast-ui .lote-apple-btn {
+    padding: 0 4px !important;
+    gap: 3px !important;
+    font-size: 10.5px !important;
+  }
+
+  html.is-split-screen #fast-ui .lote-apple-icon {
+    width: 12px !important;
+    height: 12px !important;
+  }
+}
+
+/* ── Modo Tela Dividida Estreita (680px–900px, ex.: metade de 1366x768 = 683px ou 1600x900 = 800px) ── */
+@media screen and (min-width: 680px) and (max-width: 900px) {
+  html.is-split-tight body:not(.login-active) .ids-split-preview-pill {
+    display: inline-flex;
+    top: 15px;
+    right: 16px;
+    bottom: auto;
+    height: 36px;
+    z-index: 950;
+  }
+
+  html.is-split-tight body #app-interface #prescript-nav-sidebar.is-collapsed,
+  html.is-split-tight[data-theme] body #app-interface #prescript-nav-sidebar.is-collapsed {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    bottom: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    flex-shrink: 0 !important;
+  }
+
+  html.is-split-tight body #app-interface #prescription-pro-sidebar,
+  html.is-split-tight body #app-interface #prescription-pro-sidebar.sidebar.pro-sidebar,
+  html.is-split-tight[data-theme] body #app-interface #prescription-pro-sidebar,
+  html.is-split-tight[data-sidebar="collapsed"] body #app-interface #prescription-pro-sidebar,
+  html.is-split-tight body.sidebar-collapsed #app-interface #prescription-pro-sidebar {
+    position: relative !important;
+    left: 0 !important;
+    top: 0 !important;
+    bottom: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    flex: 1 1 auto !important;
+  }
+
+  html.is-split-tight:not(.is-split-preview-open) body #app-interface .preview-pane,
+  html.is-split-tight:not(.is-split-preview-open)[data-theme] body #app-interface .preview-pane {
+    display: none !important;
+  }
+
+  html.is-split-tight.is-split-preview-open body #app-interface #prescription-pro-sidebar,
+  html.is-split-tight.is-split-preview-open[data-theme] body #app-interface #prescription-pro-sidebar {
+    display: none !important;
+  }
+
+  html.is-split-tight.is-split-preview-open body #app-interface .preview-pane,
+  html.is-split-tight.is-split-preview-open[data-theme] body #app-interface .preview-pane {
+    display: flex !important;
+    margin-left: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: calc(100dvh - 86px) !important;
+  }
+}
+
+/* Selo de status da Extensão IDS Saúde nas Configurações */
+.sp-ids-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font: 600 11.5px/1 Inter, "Segoe UI", system-ui, sans-serif;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.10);
+  color: rgba(226, 232, 240, 0.85);
+}
+
+.sp-ids-status-pill.is-connected {
+  border-color: rgba(52, 211, 153, 0.36);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+}
+
+.sp-ids-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.sp-ids-actions-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Tema Claro */
+html[data-theme="classic-light"] .ids-split-preview-pill,
+body.theme-light .ids-split-preview-pill {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(37, 99, 235, 0.24);
+  color: #1d4ed8;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+}
+
+html[data-theme="classic-light"] .sp-ids-status-pill,
+body.theme-light .sp-ids-status-pill {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #334155;
+}
+
+html[data-theme="classic-light"] .sp-ids-status-pill.is-connected,
+body.theme-light .sp-ids-status-pill.is-connected {
+  background: rgba(16, 185, 129, 0.10);
+  border-color: rgba(16, 185, 129, 0.34);
+  color: #047857;
+}
+
+@media print {
+  .ids-split-preview-pill {
+    display: none !important;
+  }
+}
