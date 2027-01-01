@@ -118,3 +118,49 @@ test('Vercel e index.html: cabeçalhos no-store em /sw.js e links PWA presentes'
   assert.ok(html.includes('src/scripts/pwa-manager.js'));
   assert.ok(html.includes('src/styles/pwa-manager.css'));
 });
+
+test('Setup de 1ª sessão (App Offline + Extensão IDS): detecta Edge/Chrome e expõe fluxo unificado', () => {
+  const code = fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'pwa-manager.js'), 'utf8');
+  const runWithUA = (ua) => {
+    const store = new Map();
+    const sandbox = {
+      location: { protocol: 'https:', hostname: 'prescript-yfza.vercel.app' },
+      navigator: { userAgent: ua, onLine: true, serviceWorker: { register: async () => ({ active: true }), addEventListener() {} } },
+      localStorage: {
+        getItem: (k) => (store.has(k) ? store.get(k) : null),
+        setItem: (k, v) => store.set(k, String(v))
+      },
+      document: {
+        readyState: 'complete',
+        documentElement: { setAttribute() {}, getAttribute: () => null },
+        body: { appendChild() {} },
+        querySelector: () => null,
+        getElementById: () => null,
+        createElement: () => ({ setAttribute() {}, addEventListener() {}, click() {}, remove() {}, classList: { add() {}, remove() {}, contains: () => false }, querySelector: () => null }),
+        addEventListener() {},
+        removeEventListener() {}
+      },
+      matchMedia: () => ({ matches: false }),
+      CustomEvent: class CustomEvent { constructor(t, i) { this.type = t; this.detail = i?.detail; } },
+      Event: class Event { constructor(t) { this.type = t; } },
+      setTimeout: () => 1,
+      clearTimeout() {},
+      window: null
+    };
+    sandbox.window = sandbox;
+    sandbox.addEventListener = () => {};
+    sandbox.dispatchEvent = () => true;
+    vm.createContext(sandbox);
+    vm.runInContext(code, sandbox);
+    return sandbox.PrescriptPWA;
+  };
+
+  const pwaChrome = runWithUA('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36');
+  assert.equal(pwaChrome.detectBrowserInfo().extensionsUrl, 'chrome://extensions');
+  assert.equal(typeof pwaChrome.downloadExtension, 'function');
+  assert.equal(typeof pwaChrome.openSetupWizard, 'function');
+
+  const pwaEdge = runWithUA('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0');
+  assert.equal(pwaEdge.detectBrowserInfo().extensionsUrl, 'edge://extensions');
+  assert.equal(pwaEdge.detectBrowserInfo().name, 'Edge');
+});

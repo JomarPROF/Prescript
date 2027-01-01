@@ -2635,6 +2635,11 @@
         overlay.querySelector('#sp-cfg-ids-url')?.addEventListener('input', markDirty);
         overlay.querySelector('#sp-btn-download-ids-ext')?.addEventListener('click', () => {
             playProSound('click');
+            if (window.PrescriptPWA && typeof window.PrescriptPWA.downloadExtension === 'function') {
+                window.PrescriptPWA.downloadExtension();
+                showProToast('Extensão baixada! Use o guia rápido no canto inferior direito para ativar no navegador.', 'success');
+                return;
+            }
             const a = document.createElement('a');
             a.href = 'assets/downloads/prescript-ids-bridge.zip';
             a.download = 'prescript-ids-bridge.zip';
