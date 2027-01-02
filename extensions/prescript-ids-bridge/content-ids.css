@@ -30,6 +30,10 @@
   transition: box-shadow 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
+#prescript-ids-dock.prescript-ids-dock.is-outside-history {
+  display: none !important;
+}
+
 #prescript-ids-dock.prescript-ids-dock.lg-ready {
   background: transparent !important;
   --lg-glow-color: rgb(155 224 255 / 26%);

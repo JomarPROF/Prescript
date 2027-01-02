@@ -20,7 +20,7 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.0.1';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.0.2';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
@@ -1815,11 +1815,60 @@
     });
   }
 
+  let dockGlassApplied = false;
+
+  function applyDockGlassOnce(dock) {
+    if (!dock || dockGlassApplied) return;
+    if (dock.classList.contains('is-outside-history')) return;
+    const glass = window.LiquidGlass;
+    if (!glass || !window.CSSScopeRule) return;
+    dockGlassApplied = true;
+    Object.assign(dock.dataset, {
+      glass: 'clear',
+      glassMode: 'backdrop',
+      glassAppearance: 'dark',
+      glassBezel: '12',
+      glassRefraction: '22',
+      glassDispersion: '0.30',
+      glassMagnify: '1.09',
+      glassInteractive: ''
+    });
+    try {
+      glass.apply(dock);
+      const preferences = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
+      preferences.addEventListener('change', () => glass.refresh(dock));
+    } catch {
+      dock.classList.remove('lg-ready');
+      dock.querySelector('.lg-layers')?.remove();
+    }
+  }
+
+  function setExtensionUiVisibleForHistory(isHistoryOpen) {
+    const dock = document.getElementById('prescript-ids-dock');
+    if (dock) {
+      const wasHidden = dock.classList.contains('is-outside-history');
+      dock.classList.toggle('is-outside-history', !isHistoryOpen);
+      if (isHistoryOpen) {
+        if (!dockGlassApplied) {
+          requestAnimationFrame(() => applyDockGlassOnce(dock));
+        } else if (wasHidden) {
+          refreshDockGlass();
+        }
+      }
+    }
+    if (!isHistoryOpen) {
+      if (document.getElementById('prescript-ids-rx-card')) closeFoundRxCard();
+      const toast = document.getElementById('prescript-ids-mini-toast');
+      if (toast) toast.remove();
+    }
+  }
+
   function mountFloatingDock() {
     if (document.getElementById('prescript-ids-dock')) return;
     const dock = document.createElement('aside');
     dock.id = 'prescript-ids-dock';
-    dock.className = 'prescript-ids-dock';
+    // Inicia oculto fora do Histórico de Atendimentos de Consultas
+    dock.className = 'prescript-ids-dock is-outside-history';
     dock.setAttribute('aria-label', 'Ponte Prescript para IDS Saúde (arraste para mover)');
 
     const collapsedSaved = (() => {
@@ -1951,27 +2000,10 @@
     });
 
     updatePasteButtonUI();
-    // Lente óptica Liquid Glass (clear) com refração real + aberração cromática prismática (RGB)
-    const glass = window.LiquidGlass;
-    if (!glass || !window.CSSScopeRule) return;
-    Object.assign(dock.dataset, {
-      glass: 'clear',
-      glassMode: 'backdrop',
-      glassAppearance: 'dark',
-      glassBezel: '12',
-      glassRefraction: '22',
-      glassDispersion: '0.30',
-      glassMagnify: '1.09',
-      glassInteractive: ''
-    });
-    try {
-      glass.apply(dock);
-      const preferences = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
-      preferences.addEventListener('change', () => glass.refresh(dock));
-    } catch {
-      dock.classList.remove('lg-ready');
-      dock.querySelector('.lg-layers')?.remove();
-    }
+    // Só exibe e aplica refração Liquid Glass quando o modal do Histórico estiver aberto
+    const docs = collectAccessibleDocs(window.top);
+    const { modalEl, fallbackTimelineEl } = findTopmostHistoryModal(docs);
+    setExtensionUiVisibleForHistory(Boolean(modalEl || fallbackTimelineEl));
   }
 
   /* ──────────────────────────────────────────────────────────────────────────
@@ -2464,45 +2496,69 @@
 
   function startHistoryAutoWatcher() {
     if (typeof MutationObserver === 'undefined' || !document.body) return;
-    let debounceTimer = null;
+    let visibilityTimer = null;
+    let scanTimer = null;
 
-    const checkHistoryModal = () => {
+    const syncHistoryVisibilityAndScan = () => {
       const docs = collectAccessibleDocs(window.top);
       const { modalEl, fallbackTimelineEl } = findTopmostHistoryModal(docs);
+      const isOpen = Boolean(modalEl || fallbackTimelineEl);
 
-      if (!modalEl && !fallbackTimelineEl) {
+      setExtensionUiVisibleForHistory(isOpen);
+
+      if (!isOpen) {
+        clearTimeout(scanTimer);
+        scanTimer = null;
         if (lastAutoScannedKey) lastAutoScannedKey = '';
-        if (document.getElementById('prescript-ids-rx-card')) closeFoundRxCard();
         return;
       }
 
       if (!autoFindRxEnabled) return;
 
-      const meta = modalEl
-        ? extractPatientFromScope(modalEl, { allowHiddenFallback: true, preferUncoveredOnly: false, allowSpatial: false, skipSecondarySpatial: true })
-        : { patientName: '' };
-      const txtLen = String((modalEl || fallbackTimelineEl).textContent || '').length;
-      const profCount = countAttendanceProfOccurrences(String((modalEl || fallbackTimelineEl).textContent || ''));
-      if (profCount === 0 || txtLen < 120) return; // histórico ainda carregando
+      clearTimeout(scanTimer);
+      scanTimer = setTimeout(() => {
+        const freshDocs = collectAccessibleDocs(window.top);
+        const fresh = findTopmostHistoryModal(freshDocs);
+        if (!fresh.modalEl && !fresh.fallbackTimelineEl) {
+          setExtensionUiVisibleForHistory(false);
+          return;
+        }
+        const scope = fresh.modalEl || fresh.fallbackTimelineEl;
+        const meta = fresh.modalEl
+          ? extractPatientFromScope(fresh.modalEl, { allowHiddenFallback: true, preferUncoveredOnly: false, allowSpatial: false, skipSecondarySpatial: true })
+          : { patientName: '' };
+        const txt = String(scope.textContent || '');
+        const profCount = countAttendanceProfOccurrences(txt);
+        if (profCount === 0 || txt.length < 120) return;
 
-      const scanKey = `${meta.patientName || 'anon'}|${profCount}`;
-      if (scanKey === lastAutoScannedKey) return;
-      lastAutoScannedKey = scanKey;
+        const scanKey = `${meta.patientName || 'anon'}|${profCount}`;
+        if (scanKey === lastAutoScannedKey) return;
+        lastAutoScannedKey = scanKey;
 
-      runCapsRxFinder({ manual: false });
+        runCapsRxFinder({ manual: false });
+      }, 320);
     };
 
     const obs = new MutationObserver((mutations) => {
-      // Ignora mutações causadas pelo nosso próprio dock/card/toast
+      let hasExternalMutation = false;
       for (let i = 0; i < mutations.length; i++) {
         const t = mutations[i].target;
-        if (t && t.nodeType === 1 && isInsideOwnWidget(t)) return;
+        if (t && t.nodeType === 1 && isInsideOwnWidget(t)) continue;
+        hasExternalMutation = true;
+        break;
       }
-      clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(checkHistoryModal, 550);
+      if (!hasExternalMutation) return;
+      clearTimeout(visibilityTimer);
+      visibilityTimer = setTimeout(syncHistoryVisibilityAndScan, 200);
     });
 
-    obs.observe(document.body, { childList: true, subtree: true });
+    obs.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'class']
+    });
+    syncHistoryVisibilityAndScan();
   }
 
   if (typeof chrome !== 'undefined' && chrome.runtime) {
