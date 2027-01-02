@@ -9,6 +9,7 @@ const KEY_EXPORT = 'prescript_export_for_ids';
 const KEY_INBOUND = 'ids_inbound_for_prescript';
 const KEY_SHORTCUT = 'prescript_ids_shortcut_key';
 const KEY_IDS_URL = 'prescript_ids_custom_url';
+const KEY_AUTOFIND_RX = 'prescript_ids_autofind_rx';
 const DEFAULT_SHORTCUT = 'S';
 const MAX_AGE_MS = 15 * 60 * 1000;
 const PRESCRIPT_URL = 'https://prescript-yfza.vercel.app/';
@@ -529,6 +530,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'GET_IDS_SHORTCUT': {
         const key = await readIdsShortcutKey();
         sendResponse({ ok: true, key });
+        break;
+      }
+
+      case 'SET_IDS_AUTOFIND_RX': {
+        const enabled = msg.enabled !== false;
+        await chrome.storage.local.set({ [KEY_AUTOFIND_RX]: enabled }).catch(() => {});
+        try {
+          const tabs = await chrome.tabs.query({ url: 'https://feira.voipy.com.br/*' });
+          for (const tab of tabs) {
+            if (tab.id) chrome.tabs.sendMessage(tab.id, { type: 'IDS_AUTOFIND_RX_UPDATED', enabled }).catch(() => {});
+          }
+        } catch (_) {}
+        sendResponse({ ok: true, enabled });
         break;
       }
 

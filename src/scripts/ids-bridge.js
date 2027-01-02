@@ -13,6 +13,7 @@
   const DEFAULT_IDS_URL = 'https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll';
   const LS_IDS_URL = 'prescript_ids_saude_url_v1';
   const LS_AUTO_COPY = 'prescript_ids_autocopy_print_v1';
+  const LS_AUTO_FIND_RX = 'prescript_ids_autofind_rx_v1';
   const LS_IDS_SHORTCUT = 'prescript_ids_shortcut_key_v1';
   const DEFAULT_IDS_SHORTCUT = 'S';
 
@@ -130,6 +131,23 @@
 
   function setAutoCopyEnabled(enabled) {
     try { localStorage.setItem(LS_AUTO_COPY, enabled ? 'true' : 'false'); } catch (_) {}
+  }
+
+  function isAutoFindRxEnabled() {
+    try {
+      const raw = localStorage.getItem(LS_AUTO_FIND_RX);
+      if (raw === null) return true;
+      return raw !== 'false' && raw !== '0';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function setAutoFindRxEnabled(enabled) {
+    const val = enabled !== false;
+    try { localStorage.setItem(LS_AUTO_FIND_RX, val ? 'true' : 'false'); } catch (_) {}
+    broadcastToExtension('PRESCRIPT_IDS_AUTOFIND_SYNC', { enabled: val });
+    return val;
   }
 
   /* ──────────────────────────────────────────────────────────────────────────
@@ -973,11 +991,12 @@
       window.dispatchEvent(new CustomEvent('prescript:ids-bridge-status', {
         detail: { connected: true, version: extensionVersion }
       }));
-      // Reenvia o último snapshot e o atalho configurado se existirem
+      // Reenvia o último snapshot e preferências sincronizadas com a extensão
       if (lastExportPayload) {
         broadcastToExtension('PRESCRIPT_EXPORT_READY', lastExportPayload);
       }
       broadcastToExtension('PRESCRIPT_IDS_SHORTCUT_SYNC', { key: getIdsShortcutKey() });
+      broadcastToExtension('PRESCRIPT_IDS_AUTOFIND_SYNC', { enabled: isAutoFindRxEnabled() });
       return;
     }
 
@@ -1228,6 +1247,8 @@
     syncIdsShortcutUI,
     isAutoCopyEnabled,
     setAutoCopyEnabled,
+    isAutoFindRxEnabled,
+    setAutoFindRxEnabled,
     parseIdsEvolution,
     applyImportedContextToPrescript,
     importFromClipboard,

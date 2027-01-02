@@ -662,3 +662,102 @@ test('Extensão background.js (v1.9.3): comando nativo Alt+S (toggle-prescript-i
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(activatedTabs[1], 10);
 });
+
+test('Buscador Última Receita CAPS (v2.0.0): identifica os 5 médicos do CAPS, ignora outros profissionais e extrai medicações reais da Anamnese', () => {
+  const code = fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'content-ids.js'), 'utf8');
+  const sandbox = {
+    RegExp, String, Array, Object, Set, Map, Math, Number, Boolean, Date, JSON,
+    document: { addEventListener() {}, querySelectorAll: () => [], body: { innerText: '' } },
+    window: null
+  };
+  sandbox.window = sandbox;
+  sandbox.window.top = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+
+  const ext = sandbox.window.__PrescriptIdsDomExtractor;
+  assert.equal(ext.CAPS_DOCTORS.length, 5);
+
+  // Critério 1: todos os 5 médicos do CAPS dão match (com ou sem acento)
+  assert.ok(ext.matchCapsDoctor('GILBERTO JULIEN CERQUEIRA DE FREITAS'));
+  assert.ok(ext.matchCapsDoctor('SARA QUEZIA LOPES DOS SANTOS'));
+  assert.ok(ext.matchCapsDoctor('GUSTAVO NOVAIS DE JESUS OLIVEIRA SILVA'));
+  assert.ok(ext.matchCapsDoctor('PAULO BARRETO GUIMARÃES'));
+  assert.ok(ext.matchCapsDoctor('PAULO BARRETO GUIMARAES'));
+  assert.ok(ext.matchCapsDoctor('MARCELO ROCHA DE ABREU'));
+
+  // Outros profissionais do vídeo e homônimos parciais NÃO dão match
+  assert.equal(ext.matchCapsDoctor('GEISE DAIANY SANTOS SIMOES'), null);
+  assert.equal(ext.matchCapsDoctor('EMANUELLE NICOLAU SILVA KARAM'), null);
+  assert.equal(ext.matchCapsDoctor('SARA MARIA DOS SANTOS'), null);
+
+  // Critério 2: formatos reais da Anamnese (com e sem concentração)
+  assert.equal(ext.isCapsPrescriptionMedLine('- ESCITALOPRAM 10 MG 01-00-00'), true);
+  assert.equal(ext.isCapsPrescriptionMedLine('- AMYTRIL 25 MG 00-00-01'), true);
+  assert.equal(ext.isCapsPrescriptionMedLine('- PREGABALINA 75 MG 00-00-01'), true);
+  assert.equal(ext.isCapsPrescriptionMedLine('CLONAZEPAM 00-00-01'), true);
+  assert.equal(ext.isCapsPrescriptionMedLine('RIVOTRIL 2MG 00-00-11/2'), true);
+
+  // Narrativa clínica, vitais e CID nunca contam como medicação
+  assert.equal(ext.isCapsPrescriptionMedLine('EMITIDO RELATORIO MULTIDISCIPLINAR, SOLICITADO PELA PACIENTE.'), false);
+  assert.equal(ext.isCapsPrescriptionMedLine('CID: F41.2 + M79.7'), false);
+  assert.equal(ext.isCapsPrescriptionMedLine('CD: MANTIDA'), false);
+  assert.equal(ext.isCapsPrescriptionMedLine('Altura: 171 cm'), false);
+  assert.equal(ext.isCapsPrescriptionMedLine('PA: 120x80'), false);
+
+  // Cenário completo do vídeo (4 atendimentos em ordem):
+  const blocks = [
+    // 1. Assistente social (ignorar)
+    [
+      'Profissional: GEISE DAIANY SANTOS SIMOES',
+      'Especialidade: ASSISTENTE SOCIAL',
+      'Anamnese',
+      'EMITIDO RELATORIO MULTIDISCIPLINAR, SOLICITADO PELA PACIENTE.'
+    ].join('\n'),
+    // 2. Psicóloga (ignorar)
+    [
+      'Profissional: EMANUELLE NICOLAU SILVA KARAM',
+      'Especialidade: PSICOLOGO',
+      'Anamnese',
+      'RELATORIO DE GRUPO TERAPEUTICO. AVALIACAO COLETIVA.'
+    ].join('\n'),
+    // 3. Médico do CAPS SEM prescrição na evolução (ignorar e continuar buscando!)
+    [
+      'Profissional: PAULO BARRETO GUIMARAES',
+      'Especialidade: MÉDICO PSIQUIATRA',
+      'Anamnese',
+      'PACIENTE COMPARECE PARA RELATORIO MEDICO PARA INSS. SEM INTERCORRENCIAS.'
+    ].join('\n'),
+    // 4. Médico do CAPS COM prescrição na Anamnese (Print 01/02 real -> VENCEDOR!)
+    [
+      'Profissional: GILBERTO JULIEN CERQUEIRA DE FREITAS',
+      'Especialidade: MÉDICO PSIQUIATRA',
+      'Unidade de Saúde de Atendimento: CAPS III DR JOAO CARLOS LOPES CAVALCANTE',
+      'Setor: ATENDIMENTO CLINICO',
+      'Queixas Principais',
+      'Sem Queixas Informadas',
+      'Anamnese',
+      'PACIENTE VEM A CONSULTA, REALIZA ACOMPANHAMENTO COM NEUROLOGISTA E REUMATOLOGISTA.',
+      'CID: F41.2 + M79.7',
+      'CD: MANTIDA',
+      '- ESCITALOPRAM 10 MG 01-00-00',
+      '- AMYTRIL 25 MG 00-00-01',
+      '- PREGABALINA 75 MG 00-00-01',
+      'Exame Físico'
+    ].join('\n')
+  ];
+
+  const found = blocks
+    .map((b, i) => ext.analyzeAttendanceBlockText(b, i === 3 ? '19/06/2026' : ''))
+    .filter(Boolean);
+
+  assert.equal(found.length, 1, 'Deve ignorar assistente social, psicóloga e evolução médica sem receita');
+  assert.equal(found[0].doctor.short, 'Dr. Gilberto Freitas');
+  assert.equal(found[0].dateLabel, '19/06/2026');
+  assert.equal(found[0].cidCode, 'F41.2');
+  assert.deepEqual(Array.from(found[0].medLines), [
+    'ESCITALOPRAM 10 MG 01-00-00',
+    'AMYTRIL 25 MG 00-00-01',
+    'PREGABALINA 75 MG 00-00-01'
+  ]);
+});

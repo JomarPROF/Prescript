@@ -20,13 +20,32 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '1.9.3';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.0.0';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
+
+  // Equipe médica do CAPS (Critério 1 da busca automática da última receita no Histórico)
+  const CAPS_DOCTORS = [
+    { full: 'GILBERTO JULIEN CERQUEIRA DE FREITAS', short: 'Dr. Gilberto Freitas' },
+    { full: 'SARA QUEZIA LOPES DOS SANTOS', short: 'Dra. Sara Santos' },
+    { full: 'GUSTAVO NOVAIS DE JESUS OLIVEIRA SILVA', short: 'Dr. Gustavo Silva' },
+    { full: 'PAULO BARRETO GUIMARÃES', short: 'Dr. Paulo Guimarães' },
+    { full: 'MARCELO ROCHA DE ABREU', short: 'Dr. Marcelo Abreu' }
+  ];
+
+  const CAPS_POSOLOGY_SCHEDULE_RE = /\b(?:0?\d|1\/2|1\/4|3\/4)\s*[-xX]\s*(?:0?\d|1\/2|1\/4|3\/4)\s*[-xX]\s*(?:\d{1,2}(?:1\/2|1\/4|3\/4|[.,]\d+)?|1\/2|1\/4|3\/4)\b/;
+  const CAPS_CONCENTRATION_RE = /\b\d+(?:[.,]\d+)?(?:\s*\/\s*\d+(?:[.,]\d+)?)?\s*(?:MG\/ML|MCG\/ML|MG\/5\s*ML|MG\/2\s*ML|G\/2\s*ML|MG|MCG|µG|UG|UI|%)\b/i;
+  const CAPS_FREQ_FORM_RE = /\b(?:tomar|usar|aplicar|comp(?:rimido)?s?|c[aá]ps(?:ula)?s?|cp\b|gotas?|gts\b|amp(?:ola)?s?|frasco|manh[ãa]|tarde|noite|ao\s+deitar|ao\s+dormir|12\/12|8\/8|6\/6|24\/24|30\/30|15\/15|21\/21|im\b|intramuscular|via\s+oral|uso\s+cont[ií]nuo|s\.?o\.?s\.?|se\s+necess[aá]rio)\b/i;
+  const CAPS_VITALS_OR_HEADER_RE = /^(?:cid(?:-?10)?|cd|conduta|pa|p\.?a\.?|fc|fr|temp|peso|altura|imc|sat|spo2|hgt|glicemia|cns|cpf|profissional|especialidade|unidade|setor|queixas?|exame|triagem|ciap|anamnese|sem\s+|n[aã]o\s+informad|retorno|agendad|encaminh|relat[oó]rio|atestado|laudo|lme\b|observa[cç][oõ]es?|plano\b|alta\b)\b/i;
+  const CAPS_PURE_NARRATIVE_RE = /\b(?:comparece|acompanhamento\s+com|acompanham?ento|neurologista|reumatologista|relata|refere|nega\s+(?:idea|alucina|del[ií]rio|queixa|uso\s+de)|consciente|orientad[oa]|discurso\s+organizad|quadro\s+est[aá]vel|genitores|idosos|melhora\s+(?:das|ansiedade)|solicita\s+renova|renova[cç][aã]o\s+(?:de\s+)?receita|relat[oó]rio\s+multidisciplinar|solicitado\s+pela|oficina|grupo\s+terap[eê]utico|emiti(?:do|da)|forne[cç]o\b|mant[eé]m\s+estabilidade|sem\s+intercorr[eê]ncias)\b/i;
+  const CAPS_KNOWN_DRUG_RE = /\b(?:CLONAZEPAM|RIVOTRIL|ESCITALOPRAM|LEXAPRO|RECONTER|AMYTRIL|AMITRIL|AMITRIPTILINA|TRYPTANOL|PREGABALINA|GABAPENTINA|FLUOXETINA|PROZAC|SERTRALINA|ZOLOFT|CITALOPRAM|PAROXETINA|PONDERA|VENLAFAXINA|EFEXOR|DESVENLAFAXINA|DULOXETINA|MIRTAZAPINA|TRAZODONA|DONAREN|BUPROPIONA|WELLBUTRIN|NORTRIPTILINA|PAMELOR|IMIPRAMINA|TOFRANIL|CLOMIPRAMINA|ANAFRANIL|OLANZAPINA|ZYPREXA|QUETIAPINA|SEROQUEL|RISPERIDONA|RISPERDAL|HALOPERIDOL|HALDOL|DECANOATO|CLORPROMAZINA|AMPLICTIL|LEVOMEPROMAZINA|NEOZINE|CLOZAPINA|ARIPIPRAZOL|ZIPRASIDONA|PALIPERIDONA|ZUCLOPENTIXOL|FLUFENAZINA|LITIO|L[IÍ]TIO|CARBOLITIUM|CARBONATO\s+DE\s+L[IÍ]TIO|VALPROATO|DIVALPROATO|ACIDO\s+VALPROICO|[AÁ]CIDO\s+VALPR[OÓ]ICO|DEPAKENE|DEPAKOTE|CARBAMAZEPINA|TEGRETOL|OXCARBAZEPINA|LAMOTRIGINA|TOPIRAMATO|FENOBARBITAL|GARDENAL|FENITOINA|FENITO[IÍ]NA|PROMETAZINA|FENERGAN|BIPERIDENO|AKINETON|DIAZEPAM|LORAZEPAM|ALPRAZOLAM|BROMAZEPAM|NITRAZEPAM|MIDAZOLAM|ZOLPIDEM|METILFENIDATO|RITALINA|LISDEXANFETAMINA|VENVANSE|DONEPEZILA|RIVASTIGMINA|MEMANTINA|PROPRANOLOL|ATENOLOL|LOSARTANA|METFORMINA|OMEPRAZOL|SINVASTATINA|LEVOTIROXINA|ANLODIPINO|HIDROCLOROTIAZIDA|DIPIRONA|PARACETAMOL)\b/i;
 
   let lastFocusedEditable = null;
   let currentExport = null;
   let isExtracting = false;
+  let autoFindRxEnabled = true;
+  let lastAutoScannedKey = '';
+  let activeRxSearchState = null;
   const seenFrameReqs = new Set();
 
   // Assinatura inequívoca do paciente no IDS Saúde:
@@ -61,7 +80,7 @@
 
   function isInsideOwnWidget(el) {
     if (!el || !el.closest) return false;
-    return Boolean(el.closest('#prescript-ids-dock, #prescript-ids-mini-toast'));
+    return Boolean(el.closest('#prescript-ids-dock, #prescript-ids-mini-toast, #prescript-ids-rx-card'));
   }
 
   function isVisible(el, minW = 8, minH = 8) {
@@ -1028,6 +1047,364 @@
     };
   }
 
+  /* ──────────────────────────────────────────────────────────────────────────
+     5B. BUSCADOR AUTOMÁTICO DA ÚLTIMA PRESCRIÇÃO MÉDICA DO CAPS NO HISTÓRICO
+         - Critério 1: "Profissional:" pertence à lista dos médicos do CAPS
+         - Critério 2: "Anamnese" (ou Prescrições/Conduta) contém medicação
+           prescrita (ex.: CLONAZEPAM 00-00-01, ESCITALOPRAM 10 MG 01-00-00)
+         - Percorre a timeline em O(N) via TreeWalker (0 reflow em loop!),
+           rola suavemente até a evolução encontrada e oferece 1 clique para
+           levar a prescrição ao Prescript.
+     ────────────────────────────────────────────────────────────────────────── */
+
+  const MONTH_PT_MAP = {
+    jan: '01', fev: '02', mar: '03', abr: '04', mai: '05', jun: '06',
+    jul: '07', ago: '08', set: '09', out: '10', nov: '11', dez: '12'
+  };
+
+  function stripAccentsUpper(str) {
+    return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  }
+
+  function normalizeDoctorName(raw) {
+    return stripAccentsUpper(raw)
+      .replace(/^\d+\s*[-–—]\s*/, '')
+      .replace(/^(?:DR\.?\(A\)?|DRA\.?|DR\.?)\s+/, '')
+      .replace(/[^A-Z\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function getSignificantNameWords(norm) {
+    return String(norm || '')
+      .split(/\s+/)
+      .filter((w) => w.length >= 2 && !/^(?:DE|DA|DO|DOS|DAS|E)$/.test(w));
+  }
+
+  function matchCapsDoctor(rawDoctorName) {
+    const norm = normalizeDoctorName(rawDoctorName);
+    if (!norm || norm.length < 6) return null;
+    const nWords = getSignificantNameWords(norm);
+    if (nWords.length < 2) return null;
+
+    for (const doc of CAPS_DOCTORS) {
+      const targetNorm = normalizeDoctorName(doc.full);
+      if (norm === targetNorm || norm.includes(targetNorm)) {
+        return { ...doc, matchedRaw: String(rawDoctorName || '').trim() };
+      }
+      const tWords = getSignificantNameWords(targetNorm);
+      if (tWords.length < 2) continue;
+      const firstMatch = nWords[0] === tWords[0];
+      const lastMatch = nWords.includes(tWords[tWords.length - 1]);
+      if (!firstMatch || !lastMatch) continue;
+      if (tWords.length <= 3) {
+        // Ex.: PAULO BARRETO GUIMARAES / MARCELO ROCHA ABREU (aceita completo ou 1º + 2º/último)
+        const midMatch = tWords.length === 2 || nWords.includes(tWords[1]) || nWords.length === 2;
+        if (midMatch) return { ...doc, matchedRaw: String(rawDoctorName || '').trim() };
+      } else {
+        // Nomes longos (4+ palavras): exige 1º nome + último sobrenome + pelo menos 1 nome do meio
+        const middleWords = tWords.slice(1, -1);
+        const midHits = middleWords.filter((mw) => nWords.includes(mw)).length;
+        if (midHits >= 1) return { ...doc, matchedRaw: String(rawDoctorName || '').trim() };
+      }
+    }
+    return null;
+  }
+
+  function extractDoctorNameFromProfLine(text) {
+    const clean = String(text || '').replace(/\r\n/g, '\n');
+    // Ignora "Profissional da Triagem:" — aceita apenas "Profissional:" do atendimento
+    const m = clean.match(/(?:^|\n)\s*Profissional\s*:\s*([^\n]{4,120})/i);
+    if (!m || !m[1]) return '';
+    return m[1]
+      .replace(/\s*(?:Especialidade|Unidade\s+de\s+Sa[uú]de|Setor|Queixas|Anamnese)\s*:.*$/i, '')
+      .trim();
+  }
+
+  function isCapsPrescriptionMedLine(rawLine) {
+    let line = String(rawLine || '').trim();
+    if (!line || line.length < 5 || line.length > 190) return false;
+    line = line.replace(/^(?:item\s*\d+[\s:.\-]*|\d{1,2}[\s:.\-\)]+|[•*\-–—]+\s*)/i, '').trim();
+    if (!line || line.length < 5) return false;
+    if (CAPS_VITALS_OR_HEADER_RE.test(line)) return false;
+
+    const hasSchedule = CAPS_POSOLOGY_SCHEDULE_RE.test(line);
+    const hasConc = CAPS_CONCENTRATION_RE.test(line);
+    const hasFreqForm = CAPS_FREQ_FORM_RE.test(line);
+    const hasKnownDrug = CAPS_KNOWN_DRUG_RE.test(line);
+    const startsWithWord = /^[A-ZÀ-Ýa-zà-ý]{3,}/.test(line);
+    const wordCount = line.split(/\s+/).length;
+
+    // Narrativa clínica longa é rejeitada, salvo se começa por fármaco conhecido + (posologia ou concentração)
+    if (CAPS_PURE_NARRATIVE_RE.test(line)) {
+      const firstWord = line.split(/\s+/)[0] || '';
+      if (!(CAPS_KNOWN_DRUG_RE.test(firstWord) && (hasSchedule || hasConc))) return false;
+    }
+
+    // 1. Padrão mais comum no CAPS: "CLONAZEPAM 00-00-01" ou "ESCITALOPRAM 10 MG 01-00-00" ou "RIVOTRIL 2MG 00-00-11/2"
+    if (startsWithWord && hasSchedule && wordCount <= 14) return true;
+    // 2. Fármaco conhecido do CAPS com concentração ou forma/frequência (ex.: "CLONAZEPAM 2,5 MG/ML 10 GOTAS A NOITE")
+    if (hasKnownDrug && (hasConc || hasFreqForm) && wordCount <= 16) return true;
+    // 3. Linha curta com concentração farmacológica + forma/posologia (ex.: "MEDICAMENTO 50 MG 1 CP A NOITE")
+    if (startsWithWord && hasConc && hasFreqForm && wordCount <= 12 && !/[?]/.test(line)) return true;
+    // 4. Linha enxuta "NOME 50 MG" (<= 6 palavras, sem verbo narrativo)
+    if (startsWithWord && hasConc && wordCount <= 6 && !/[?!]/.test(line)) return true;
+
+    return false;
+  }
+
+  function extractCapsPrescriptionLines(clinicalText) {
+    const text = String(clinicalText || '').replace(/\r\n/g, '\n');
+    if (!text.trim()) return [];
+    const out = [];
+    const seen = new Set();
+    const rawLines = text.split('\n');
+    for (const rawLine of rawLines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) continue;
+      // Suporta prefixo inline como "CD: CLONAZEPAM 2MG 00-00-01; FLUOXETINA 20MG 01-00-00"
+      const strippedInline = trimmed.replace(/^(?:cd|conduta|prescri[cç][aã]o|medica[cç][oõ]es?(?:\s+em\s+uso)?|uso\s+atual|em\s+uso\s+de|receita|r\/|rp\/|forne[cç]o|mantenho|prescrevo|renovo)\s*[:\-–—]?\s*/i, '').trim();
+      const parts = strippedInline.includes(';')
+        ? strippedInline.split(';').map((p) => p.trim()).filter(Boolean)
+        : [trimmed];
+      for (const part of parts) {
+        if (!isCapsPrescriptionMedLine(part)) continue;
+        const cleanMed = part.replace(/^(?:[•*\-–—]+\s*)/, '').replace(/\s+/g, ' ').trim();
+        const dedupeKey = stripAccentsUpper(cleanMed);
+        if (cleanMed && !seen.has(dedupeKey)) {
+          seen.add(dedupeKey);
+          out.push(cleanMed);
+        }
+      }
+    }
+    return out;
+  }
+
+  function extractDateLabelFromCardOrSibling(cardEl) {
+    const parseDateFromText = (txt) => {
+      const s = String(txt || '');
+      const dmy = s.match(/\b(\d{2}\/\d{2}\/\d{4})\b/);
+      if (dmy) return dmy[1];
+      const badge = s.match(/\b(\d{1,2})\s*(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zç]*\.?\s*(20\d{2})\b/i);
+      if (badge) {
+        const dd = badge[1].padStart(2, '0');
+        const mm = MONTH_PT_MAP[badge[2].toLowerCase().slice(0, 3)] || badge[2];
+        return `${dd}/${mm}/${badge[3]}`;
+      }
+      return '';
+    };
+    if (!cardEl) return '';
+    const direct = parseDateFromText(cardEl.textContent);
+    if (direct) return direct;
+    let prev = cardEl.previousElementSibling;
+    for (let i = 0; i < 3 && prev; i++) {
+      const d = parseDateFromText(prev.textContent);
+      if (d) return d;
+      prev = prev.previousElementSibling;
+    }
+    if (cardEl.parentElement) {
+      const pTxt = String(cardEl.parentElement.textContent || '');
+      // Só lê do pai imediato se o pai pertence exclusivamente a este atendimento
+      const profHits = pTxt.match(/profissional\s*:/gi) || [];
+      if (profHits.length <= 2) {
+        const d = parseDateFromText(pTxt.slice(0, 120));
+        if (d) return d;
+      }
+    }
+    return '';
+  }
+
+  function countAttendanceProfOccurrences(text) {
+    const clean = String(text || '').replace(/profissional\s+da\s+triagem\s*:/gi, '');
+    const m = clean.match(/profissional\s*:/gi);
+    return m ? m.length : 0;
+  }
+
+  function findLoadMore25Button(modalEl) {
+    if (!modalEl || !modalEl.querySelectorAll) return null;
+    const candidates = modalEl.querySelectorAll('a, button, span, div[role="button"]');
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (isInsideOwnWidget(el)) continue;
+      const t = String(el.textContent || '').trim();
+      if (/^carregar\s+mais\s+25$/i.test(t) && isVisible(el, 40, 14)) {
+        return el.closest('a, button, .x-btn') || el;
+      }
+    }
+    return null;
+  }
+
+  function analyzeAttendanceBlockText(rawBlockText, dateLabel = '') {
+    const rawDoctor = extractDoctorNameFromProfLine(rawBlockText);
+    const doctor = matchCapsDoctor(rawDoctor);
+    if (!doctor) return null;
+
+    const sec = extractClinicalSectionsFromAttendance(rawBlockText);
+    const medLines = extractCapsPrescriptionLines(sec.clinicalText);
+    if (medLines.length === 0) return null;
+
+    return {
+      doctor,
+      rawDoctorName: rawDoctor,
+      dateLabel: dateLabel || '',
+      cidCode: sec.cidCode || '',
+      medLines,
+      clinicalText: sec.clinicalText,
+      evolutionText: medLines.join('\n')
+    };
+  }
+
+  function scanTimelineRootForCapsPrescriptions(rootEl) {
+    const matches = [];
+    if (!rootEl || !rootEl.ownerDocument?.createTreeWalker) return { matches, totalAttendances: 0 };
+
+    const seenCards = new Set();
+    let totalAttendances = 0;
+
+    try {
+      const walker = rootEl.ownerDocument.createTreeWalker(rootEl, 4 /* SHOW_TEXT */);
+      let node;
+      while ((node = walker.nextNode())) {
+        const val = node.nodeValue;
+        if (!val || val.length < 12) continue;
+        // Pré-filtro O(1) antes de qualquer regex
+        const lower = val.toLowerCase();
+        if (lower.indexOf('profissional') === -1 || lower.indexOf(':') === -1) continue;
+        if (lower.indexOf('triagem') !== -1) continue;
+        if (!/profissional\s*:/i.test(val)) continue;
+
+        const baseEl = node.parentElement;
+        if (!baseEl || isInsideOwnWidget(baseEl)) continue;
+        const tag = baseEl.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') continue;
+
+        totalAttendances++;
+
+        // Lê a linha do Profissional (pode estar no mesmo elemento ou no pai imediato quando "Profissional:" está em <b>)
+        let profLineText = '';
+        let probe = baseEl;
+        for (let step = 0; step < 3 && probe && probe !== rootEl; step++) {
+          const txt = String(probe.textContent || '').trim();
+          const candidate = extractDoctorNameFromProfLine(txt);
+          if (candidate) {
+            profLineText = candidate;
+            break;
+          }
+          probe = probe.parentElement;
+        }
+        if (!profLineText) continue;
+
+        // CRITÉRIO 1: é um dos 5 médicos do CAPS? (Se não for, pula em O(1) sem ler innerText nem layout!)
+        const doctor = matchCapsDoctor(profLineText);
+        if (!doctor) continue;
+
+        // Sobe até o card individual completo deste atendimento (exatamente 1 "Profissional:")
+        let cardEl = probe || baseEl;
+        let cur = cardEl.parentElement;
+        for (let d = 0; d < 12 && cur && cur !== rootEl && cur !== rootEl.ownerDocument.body; d++) {
+          const cTxt = String(cur.textContent || '');
+          const profCount = countAttendanceProfOccurrences(cTxt);
+          if (profCount === 1) {
+            cardEl = cur;
+            cur = cur.parentElement;
+          } else {
+            break;
+          }
+        }
+
+        if (!cardEl || seenCards.has(cardEl)) continue;
+        seenCards.add(cardEl);
+
+        // CRITÉRIO 2: lê o bloco 1 única vez e procura medicações prescritas na Anamnese/Conduta/Prescrições
+        const rawBlock = String(cardEl.innerText || cardEl.textContent || '');
+        const sec = extractClinicalSectionsFromAttendance(rawBlock);
+        const medLines = extractCapsPrescriptionLines(sec.clinicalText);
+        if (medLines.length === 0) continue;
+
+        const dateLabel = extractDateLabelFromCardOrSibling(cardEl);
+        matches.push({
+          cardEl,
+          anchorEl: probe || baseEl,
+          doctor,
+          rawDoctorName: profLineText,
+          dateLabel,
+          cidCode: sec.cidCode || '',
+          medLines,
+          clinicalText: sec.clinicalText,
+          evolutionText: medLines.join('\n')
+        });
+      }
+    } catch (_) {}
+
+    return { matches, totalAttendances };
+  }
+
+  function scanHistoryModalForCapsPrescriptions(rootWin = window.top) {
+    const docs = collectAccessibleDocs(rootWin);
+    const { modalEl, fallbackTimelineEl } = findTopmostHistoryModal(docs);
+    if (!modalEl && !fallbackTimelineEl) {
+      return { modalOpen: false, patientName: '', cns: '', matches: [], totalAttendances: 0, loadMoreBtn: null };
+    }
+
+    const meta = modalEl
+      ? extractPatientFromScope(modalEl, { allowHiddenFallback: true, preferUncoveredOnly: false, allowSpatial: true, skipSecondarySpatial: true })
+      : { patientName: '', cns: '', cidCode: '' };
+
+    const timelineRoots = [];
+    if (modalEl) {
+      try {
+        const iframes = modalEl.querySelectorAll('iframe, frame');
+        for (let i = 0; i < iframes.length; i++) {
+          const fr = iframes[i];
+          if (!isVisible(fr, 140, 100)) continue;
+          try {
+            if (fr.contentDocument?.body) timelineRoots.push(fr.contentDocument.body);
+          } catch (_) {}
+        }
+      } catch (_) {}
+      timelineRoots.push(modalEl);
+    } else if (fallbackTimelineEl) {
+      timelineRoots.push(fallbackTimelineEl);
+    }
+
+    let bestMatches = [];
+    let bestTotal = 0;
+    for (const root of timelineRoots) {
+      const res = scanTimelineRootForCapsPrescriptions(root);
+      if (res.totalAttendances > bestTotal) bestTotal = res.totalAttendances;
+      if (res.matches.length > bestMatches.length) {
+        bestMatches = res.matches;
+        break;
+      }
+    }
+
+    // Fallback textual caso a timeline não tenha nós individuais distinguíveis no TreeWalker
+    if (bestMatches.length === 0 && modalEl) {
+      const rawAll = String(modalEl.innerText || modalEl.textContent || '');
+      const chunks = rawAll
+        .split(/(?=(?:^|\n)\s*Profissional\s*:)/i)
+        .map((c) => c.trim())
+        .filter((c) => /^profissional\s*:/i.test(c));
+      if (chunks.length > bestTotal) bestTotal = chunks.length;
+      for (const chunk of chunks) {
+        const analyzed = analyzeAttendanceBlockText(chunk, '');
+        if (analyzed) {
+          bestMatches.push({ cardEl: null, anchorEl: null, ...analyzed });
+        }
+      }
+    }
+
+    return {
+      modalOpen: true,
+      modalEl,
+      patientName: meta.patientName || '',
+      cns: meta.cns || '',
+      matches: bestMatches,
+      totalAttendances: bestTotal,
+      loadMoreBtn: modalEl ? findLoadMore25Button(modalEl) : null
+    };
+  }
+
   // Coleta também em iframes isolados/aninhados (se base não completou ambos paciente+meds)
   async function extractAcrossAllFrames() {
     const base = extractFromIdsDom(window.top);
@@ -1170,6 +1547,7 @@
 
   window.__PrescriptIdsDomExtractor = {
     VERSION,
+    CAPS_DOCTORS,
     extractFromIdsDom,
     extractAcrossAllFrames,
     extractBannerName,
@@ -1177,7 +1555,12 @@
     pickActiveAttendanceFromTimelineText,
     readControlCandidates,
     normalizeCidCode,
-    cleanName
+    cleanName,
+    matchCapsDoctor,
+    isCapsPrescriptionMedLine,
+    extractCapsPrescriptionLines,
+    analyzeAttendanceBlockText,
+    scanHistoryModalForCapsPrescriptions
   };
 
   // Atalho global configurável Alt + <tecla> (padrão Alt+S) dentro do IDS Saúde
@@ -1193,15 +1576,21 @@
   }
   if (typeof chrome !== 'undefined' && chrome.storage?.local?.get) {
     try {
-      const p = chrome.storage.local.get('prescript_ids_shortcut_key');
+      const p = chrome.storage.local.get(['prescript_ids_shortcut_key', 'prescript_ids_autofind_rx']);
       if (p && typeof p.then === 'function') {
-        p.then((obj) => { if (obj && obj.prescript_ids_shortcut_key) applyIdsShortcutKey(obj.prescript_ids_shortcut_key); }).catch(() => {});
+        p.then((obj) => {
+          if (obj && obj.prescript_ids_shortcut_key) applyIdsShortcutKey(obj.prescript_ids_shortcut_key);
+          if (obj && typeof obj.prescript_ids_autofind_rx === 'boolean') autoFindRxEnabled = obj.prescript_ids_autofind_rx;
+        }).catch(() => {});
       }
     } catch (_) {}
     try {
       chrome.storage.onChanged?.addListener((changes, area) => {
         if (area === 'local' && changes && changes.prescript_ids_shortcut_key?.newValue) {
           applyIdsShortcutKey(changes.prescript_ids_shortcut_key.newValue);
+        }
+        if (area === 'local' && changes && typeof changes.prescript_ids_autofind_rx?.newValue === 'boolean') {
+          autoFindRxEnabled = changes.prescript_ids_autofind_rx.newValue;
         }
       });
     } catch (_) {}
@@ -1442,11 +1831,15 @@
       <span class="pids-grip" aria-hidden="true" title="Clique, segure e arraste para mover">
         <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor"><circle cx="2" cy="3" r="1.15"/><circle cx="6" cy="3" r="1.15"/><circle cx="2" cy="7" r="1.15"/><circle cx="6" cy="7" r="1.15"/><circle cx="2" cy="11" r="1.15"/><circle cx="6" cy="11" r="1.15"/></svg>
       </span>
-      <button type="button" class="pids-brand-pill" id="pids-btn-toggle" title="Prescript ↔ IDS Saúde v${VERSION} · Alt+S volta ao Prescript · arraste para mover">
+      <button type="button" class="pids-brand-pill" id="pids-btn-toggle" title="Prescript ↔ IDS Saúde v${VERSION} · Alt+${idsShortcutKey.toUpperCase()} volta ao Prescript · arraste para mover">
         <span class="pids-dot" id="pids-live-dot" aria-hidden="true"></span>
         <span class="pids-brand-txt">Px</span>
       </button>
       <div class="pids-actions">
+        <button type="button" class="pids-btn pids-btn-find" id="pids-btn-find-rx" title="Procurar e rolar até a última receita de um médico do CAPS no Histórico">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>Última Rx</span>
+        </button>
         <button type="button" class="pids-btn pids-btn-send" id="pids-btn-send" title="Enviar paciente e medicações da tela para o Prescript em 1 clique">
           <span>Enviar</span>
         </button>
@@ -1477,6 +1870,10 @@
           }
         });
       }
+    });
+
+    dock.querySelector('#pids-btn-find-rx')?.addEventListener('click', () => {
+      runCapsRxFinder({ manual: true });
     });
 
     dock.querySelector('#pids-btn-send')?.addEventListener('click', async () => {
@@ -1577,12 +1974,340 @@
     }
   }
 
+  /* ──────────────────────────────────────────────────────────────────────────
+     6. INTERFACE DO BUSCADOR DE ÚLTIMA RECEITA MÉDICA DO CAPS + AUTO-DETECÇÃO
+     ────────────────────────────────────────────────────────────────────────── */
+
+  let highlightedCardEl = null;
+
+  function clearHighlightedCard() {
+    if (!highlightedCardEl) return;
+    try {
+      highlightedCardEl.classList.remove('prescript-ids-found-card');
+      highlightedCardEl.style.removeProperty('outline');
+      highlightedCardEl.style.removeProperty('outline-offset');
+      highlightedCardEl.style.removeProperty('box-shadow');
+      highlightedCardEl.style.removeProperty('border-radius');
+    } catch (_) {}
+    highlightedCardEl = null;
+  }
+
+  function closeFoundRxCard() {
+    const old = document.getElementById('prescript-ids-rx-card');
+    if (old) old.remove();
+    clearHighlightedCard();
+    activeRxSearchState = null;
+  }
+
+  function scrollAndHighlightMatch(match) {
+    clearHighlightedCard();
+    if (!match) return;
+    const target = match.cardEl || match.anchorEl;
+    if (!target || !target.isConnected) return;
+
+    highlightedCardEl = target;
+    try {
+      target.classList.add('prescript-ids-found-card');
+      target.style.outline = '2px solid rgba(56, 189, 248, 0.85)';
+      target.style.outlineOffset = '2px';
+      target.style.boxShadow = '0 0 0 5px rgba(56, 189, 248, 0.18)';
+      target.style.borderRadius = '8px';
+      const scrollEl = match.anchorEl && match.anchorEl.isConnected ? match.anchorEl : target;
+      scrollEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (_) {}
+  }
+
+  function positionRxCardNearDock(card) {
+    const dock = document.getElementById('prescript-ids-dock');
+    const margin = 12;
+    const vw = window.innerWidth || 1366;
+    const vh = window.innerHeight || 768;
+    const cr = card.getBoundingClientRect();
+    if (!dock) {
+      card.style.right = '16px';
+      card.style.bottom = '58px';
+      return;
+    }
+    const dr = dock.getBoundingClientRect();
+    const left = Math.max(margin, Math.min(vw - cr.width - margin, dr.right - cr.width));
+    const preferTop = dr.top - cr.height - 10;
+    const top = preferTop >= margin
+      ? preferTop
+      : Math.min(vh - cr.height - margin, dr.bottom + 10);
+    card.style.left = `${Math.round(left)}px`;
+    card.style.top = `${Math.round(top)}px`;
+    card.style.right = 'auto';
+    card.style.bottom = 'auto';
+  }
+
+  async function sendFoundCapsMatchToPrescript(searchState, match) {
+    if (typeof chrome === 'undefined' || !chrome.runtime?.id) {
+      showWidgetToast('Extensão atualizada! Aperte F5 nesta aba do IDS Saúde para reconectar.', 'warning');
+      return;
+    }
+    const payload = {
+      patientName: searchState.patientName || '',
+      patientFromModal: true,
+      cns: searchState.cns || '',
+      cidCode: match.cidCode || '',
+      medsText: '',
+      evolutionText: match.evolutionText || match.medLines.join('\n'),
+      sourceScreen: 'ids_caps_rx_finder',
+      medHintCount: match.medLines.length,
+      autoFillPrescription: true
+    };
+    const res = await chrome.runtime.sendMessage({ type: 'SEND_IDS_TO_PRESCRIPT', payload }).catch(() => null);
+    if (res && res.ok) {
+      closeFoundRxCard();
+      const medsWord = match.medLines.length === 1 ? 'medicação' : 'medicações';
+      const msg = searchState.patientName
+        ? `Levado para o Prescript: ${searchState.patientName} · ${match.medLines.length} ${medsWord}.`
+        : `Prescrição levada para o Prescript (${match.medLines.length} ${medsWord}).`;
+      showWidgetToast(msg, 'success');
+    } else {
+      showWidgetToast('Extensão desconectada — aperte F5 no IDS Saúde e no Prescript.', 'warning');
+    }
+  }
+
+  function renderFoundRxCard(searchState) {
+    const old = document.getElementById('prescript-ids-rx-card');
+    if (old) old.remove();
+
+    const card = document.createElement('section');
+    card.id = 'prescript-ids-rx-card';
+    card.className = 'prescript-ids-rx-card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-label', 'Última prescrição médica do CAPS encontrada');
+
+    const head = document.createElement('div');
+    head.className = 'pids-rx-head';
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'pids-rx-title-wrap';
+
+    const dot = document.createElement('span');
+    dot.className = 'pids-rx-dot';
+    dot.setAttribute('aria-hidden', 'true');
+
+    const titleEl = document.createElement('strong');
+    titleEl.className = 'pids-rx-title';
+
+    titleWrap.appendChild(dot);
+    titleWrap.appendChild(titleEl);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'pids-rx-close';
+    closeBtn.setAttribute('aria-label', 'Fechar aviso');
+    closeBtn.title = 'Fechar';
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', closeFoundRxCard);
+
+    head.appendChild(titleWrap);
+    head.appendChild(closeBtn);
+    card.appendChild(head);
+
+    if (searchState.matches.length === 0) {
+      titleEl.textContent = 'Sem receita do CAPS neste lote';
+      dot.classList.add('is-warn');
+
+      const desc = document.createElement('p');
+      desc.className = 'pids-rx-empty';
+      desc.textContent = searchState.loadMoreBtn
+        ? `Nenhuma evolução médica do CAPS com prescrição foi encontrada nas ${searchState.totalAttendances || 25} FATs exibidas.`
+        : 'Nenhuma evolução de médico do CAPS com medicação prescrita foi encontrada neste histórico.';
+      card.appendChild(desc);
+
+      const foot = document.createElement('div');
+      foot.className = 'pids-rx-actions';
+      if (searchState.loadMoreBtn && searchState.loadMoreBtn.isConnected) {
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'pids-rx-btn is-primary';
+        moreBtn.textContent = 'Carregar mais 25 e buscar';
+        moreBtn.addEventListener('click', () => {
+          moreBtn.disabled = true;
+          moreBtn.textContent = 'Carregando...';
+          try { searchState.loadMoreBtn.click(); } catch (_) {}
+          const prevCount = searchState.totalAttendances;
+          let tries = 0;
+          const poll = setInterval(() => {
+            tries++;
+            const next = scanHistoryModalForCapsPrescriptions(window.top);
+            if ((next.totalAttendances > prevCount && tries >= 2) || tries >= 14) {
+              clearInterval(poll);
+              runCapsRxFinder({ manual: true });
+            }
+          }, 450);
+        });
+        foot.appendChild(moreBtn);
+      }
+      card.appendChild(foot);
+      document.body.appendChild(card);
+      positionRxCardNearDock(card);
+      return;
+    }
+
+    const idx = Math.max(0, Math.min(searchState.matches.length - 1, searchState.currentIndex || 0));
+    searchState.currentIndex = idx;
+    const match = searchState.matches[idx];
+    const total = searchState.matches.length;
+    const medsCount = match.medLines.length;
+
+    titleEl.textContent = idx === 0
+      ? 'Última receita do CAPS'
+      : `Receita anterior (${idx + 1}/${total})`;
+
+    const metaRow = document.createElement('div');
+    metaRow.className = 'pids-rx-meta';
+    const docSpan = document.createElement('span');
+    docSpan.className = 'pids-rx-doc';
+    docSpan.textContent = match.doctor.short;
+    metaRow.appendChild(docSpan);
+
+    if (match.dateLabel) {
+      const dateChip = document.createElement('span');
+      dateChip.className = 'pids-rx-chip';
+      dateChip.textContent = match.dateLabel;
+      metaRow.appendChild(dateChip);
+    }
+    if (match.cidCode) {
+      const cidChip = document.createElement('span');
+      cidChip.className = 'pids-rx-chip is-cid';
+      cidChip.textContent = `CID ${match.cidCode}`;
+      metaRow.appendChild(cidChip);
+    }
+    const countChip = document.createElement('span');
+    countChip.className = 'pids-rx-chip is-count';
+    countChip.textContent = `${medsCount} ${medsCount === 1 ? 'med' : 'meds'}`;
+    metaRow.appendChild(countChip);
+    card.appendChild(metaRow);
+
+    const list = document.createElement('ul');
+    list.className = 'pids-rx-meds';
+    const previewLines = match.medLines.slice(0, 4);
+    for (const line of previewLines) {
+      const li = document.createElement('li');
+      li.textContent = line;
+      list.appendChild(li);
+    }
+    if (match.medLines.length > 4) {
+      const moreLi = document.createElement('li');
+      moreLi.className = 'is-more';
+      moreLi.textContent = `+ ${match.medLines.length - 4} medicação(ões)...`;
+      list.appendChild(moreLi);
+    }
+    card.appendChild(list);
+
+    const foot = document.createElement('div');
+    foot.className = 'pids-rx-actions';
+
+    const sendBtn = document.createElement('button');
+    sendBtn.type = 'button';
+    sendBtn.className = 'pids-rx-btn is-primary';
+    sendBtn.textContent = 'Levar p/ Prescript';
+    sendBtn.addEventListener('click', () => {
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'Enviando...';
+      sendFoundCapsMatchToPrescript(searchState, match);
+    });
+    foot.appendChild(sendBtn);
+
+    if (total > 1) {
+      const navBtn = document.createElement('button');
+      navBtn.type = 'button';
+      navBtn.className = 'pids-rx-btn is-secondary';
+      const hasNextOlder = idx < total - 1;
+      navBtn.textContent = hasNextOlder ? `Anterior (${idx + 2}/${total})` : 'Mais recente';
+      navBtn.addEventListener('click', () => {
+        searchState.currentIndex = hasNextOlder ? idx + 1 : 0;
+        scrollAndHighlightMatch(searchState.matches[searchState.currentIndex]);
+        renderFoundRxCard(searchState);
+      });
+      foot.appendChild(navBtn);
+    }
+
+    card.appendChild(foot);
+    document.body.appendChild(card);
+    positionRxCardNearDock(card);
+  }
+
+  function runCapsRxFinder(opts = {}) {
+    const manual = Boolean(opts.manual);
+    const res = scanHistoryModalForCapsPrescriptions(window.top);
+
+    if (!res.modalOpen) {
+      if (manual) {
+        showWidgetToast('Abra o Histórico de Atendimentos de um paciente para buscar a última receita do CAPS.', 'info');
+      }
+      return res;
+    }
+
+    if (res.matches.length === 0) {
+      if (manual || res.loadMoreBtn) {
+        activeRxSearchState = { ...res, currentIndex: 0 };
+        renderFoundRxCard(activeRxSearchState);
+      }
+      return res;
+    }
+
+    activeRxSearchState = { ...res, currentIndex: 0 };
+    scrollAndHighlightMatch(res.matches[0]);
+    renderFoundRxCard(activeRxSearchState);
+    return res;
+  }
+
+  function startHistoryAutoWatcher() {
+    if (typeof MutationObserver === 'undefined' || !document.body) return;
+    let debounceTimer = null;
+
+    const checkHistoryModal = () => {
+      const docs = collectAccessibleDocs(window.top);
+      const { modalEl, fallbackTimelineEl } = findTopmostHistoryModal(docs);
+
+      if (!modalEl && !fallbackTimelineEl) {
+        if (lastAutoScannedKey) lastAutoScannedKey = '';
+        if (document.getElementById('prescript-ids-rx-card')) closeFoundRxCard();
+        return;
+      }
+
+      if (!autoFindRxEnabled) return;
+
+      const meta = modalEl
+        ? extractPatientFromScope(modalEl, { allowHiddenFallback: true, preferUncoveredOnly: false, allowSpatial: false, skipSecondarySpatial: true })
+        : { patientName: '' };
+      const txtLen = String((modalEl || fallbackTimelineEl).textContent || '').length;
+      const profCount = countAttendanceProfOccurrences(String((modalEl || fallbackTimelineEl).textContent || ''));
+      if (profCount === 0 || txtLen < 120) return; // histórico ainda carregando
+
+      const scanKey = `${meta.patientName || 'anon'}|${profCount}`;
+      if (scanKey === lastAutoScannedKey) return;
+      lastAutoScannedKey = scanKey;
+
+      runCapsRxFinder({ manual: false });
+    };
+
+    const obs = new MutationObserver((mutations) => {
+      // Ignora mutações causadas pelo nosso próprio dock/card/toast
+      for (let i = 0; i < mutations.length; i++) {
+        const t = mutations[i].target;
+        if (t && t.nodeType === 1 && isInsideOwnWidget(t)) return;
+      }
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(checkHistoryModal, 550);
+    });
+
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+
   if (typeof chrome !== 'undefined' && chrome.runtime) {
     chrome.runtime.onMessage?.addListener((msg) => {
       if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'PRESCRIPT_EXPORT_UPDATED') {
         currentExport = msg.payload || null;
         updatePasteButtonUI();
+      } else if (msg.type === 'IDS_AUTOFIND_RX_UPDATED' && typeof msg.enabled === 'boolean') {
+        autoFindRxEnabled = msg.enabled;
       }
     });
 
@@ -1597,6 +2322,7 @@
 
     mountFloatingDock();
     refreshExportState();
+    startHistoryAutoWatcher();
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) refreshExportState();
     });

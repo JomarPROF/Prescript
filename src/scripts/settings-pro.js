@@ -956,6 +956,9 @@
         const postPrint = localStorage.getItem('cerebrum_post_print') || (cfg.autoClearAfterPrint === false ? 'keep' : 'clear');
         const printMotion = localStorage.getItem('prescript_print_motion') || 'full';
         const idsAutoCopy = window.PrescriptIdsBridge ? window.PrescriptIdsBridge.isAutoCopyEnabled() : (localStorage.getItem('prescript_ids_autocopy_print_v1') !== 'false');
+        const idsAutoFindRx = window.PrescriptIdsBridge && typeof window.PrescriptIdsBridge.isAutoFindRxEnabled === 'function'
+            ? window.PrescriptIdsBridge.isAutoFindRxEnabled()
+            : (localStorage.getItem('prescript_ids_autofind_rx_v1') !== 'false');
         const idsSaudeUrl = window.PrescriptIdsBridge ? window.PrescriptIdsBridge.getIdsUrl() : (localStorage.getItem('prescript_ids_saude_url_v1') || 'https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll');
 
         const loteIntellisense = localStorage.getItem('cerebrum_lote_intellisense') !== 'false';
@@ -1947,6 +1950,16 @@
 
                                         <div class="sp-row">
                                             <div class="sp-row-info">
+                                                <div class="sp-row-label">Buscar última receita do CAPS ao abrir o Histórico no IDS</div>
+                                                <div class="sp-row-desc">Rola automaticamente o Histórico até a evolução mais recente de um médico do CAPS com medicação prescrita e exibe o botão <strong>Levar p/ Prescript</strong>.</div>
+                                            </div>
+                                            <div class="sp-row-control">
+                                                ${renderSwitch('sp-cfg-ids-autofind-rx', idsAutoFindRx, 'Buscar última receita do CAPS automaticamente')}
+                                            </div>
+                                        </div>
+
+                                        <div class="sp-row">
+                                            <div class="sp-row-info">
                                                 <div class="sp-row-label">Endereço do IDS Saúde (Atalho Alt + ${escapeHtml(scIds)})</div>
                                                 <div class="sp-row-desc">Pressione <strong>Alt + ${escapeHtml(scIds)}</strong> para alternar rapidamente entre o Prescript e o IDS Saúde (configurável na aba Atalhos).</div>
                                             </div>
@@ -2636,6 +2649,15 @@
         overlay.querySelector('#sp-cfg-ids-autocopy')?.addEventListener('change', (e) => {
             if (window.PrescriptIdsBridge) window.PrescriptIdsBridge.setAutoCopyEnabled(e.target.checked === true);
             else localStorage.setItem('prescript_ids_autocopy_print_v1', e.target.checked ? 'true' : 'false');
+            playProSound('toggle');
+            markDirty();
+        });
+        overlay.querySelector('#sp-cfg-ids-autofind-rx')?.addEventListener('change', (e) => {
+            if (window.PrescriptIdsBridge && typeof window.PrescriptIdsBridge.setAutoFindRxEnabled === 'function') {
+                window.PrescriptIdsBridge.setAutoFindRxEnabled(e.target.checked === true);
+            } else {
+                localStorage.setItem('prescript_ids_autofind_rx_v1', e.target.checked ? 'true' : 'false');
+            }
             playProSound('toggle');
             markDirty();
         });
@@ -3880,6 +3902,14 @@
         if (idsAutoCopyEl) {
             if (window.PrescriptIdsBridge) window.PrescriptIdsBridge.setAutoCopyEnabled(idsAutoCopyEl.checked === true);
             else localStorage.setItem('prescript_ids_autocopy_print_v1', idsAutoCopyEl.checked === true ? 'true' : 'false');
+        }
+        const idsAutoFindEl = document.getElementById('sp-cfg-ids-autofind-rx');
+        if (idsAutoFindEl) {
+            if (window.PrescriptIdsBridge && typeof window.PrescriptIdsBridge.setAutoFindRxEnabled === 'function') {
+                window.PrescriptIdsBridge.setAutoFindRxEnabled(idsAutoFindEl.checked === true);
+            } else {
+                localStorage.setItem('prescript_ids_autofind_rx_v1', idsAutoFindEl.checked === true ? 'true' : 'false');
+            }
         }
         const idsUrlEl = document.getElementById('sp-cfg-ids-url');
         if (idsUrlEl) {

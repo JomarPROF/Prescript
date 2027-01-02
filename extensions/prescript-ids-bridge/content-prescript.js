@@ -68,6 +68,11 @@
       return;
     }
 
+    if (msg.type === 'PRESCRIPT_IDS_AUTOFIND_SYNC') {
+      chrome.runtime.sendMessage({ type: 'SET_IDS_AUTOFIND_RX', enabled: msg.payload?.enabled !== false }).catch(() => {});
+      return;
+    }
+
     if (msg.type === 'PRESCRIPT_LOGOUT_CLEAR') {
       chrome.runtime.sendMessage({ type: 'CLEAR_BRIDGE_MEMORY' }).catch(() => {});
     }
