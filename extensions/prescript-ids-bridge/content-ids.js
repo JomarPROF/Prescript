@@ -20,7 +20,7 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.1.0';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.1.1';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
@@ -2268,10 +2268,14 @@
     handleEl.addEventListener('pointercancel', endDrag);
   }
 
-  async function sendFoundCapsMatchToPrescript(searchState, match) {
+  async function sendFoundCapsMatchToPrescript(searchState, match, triggerBtn) {
     if (typeof chrome === 'undefined' || !chrome.runtime?.id) {
       showWidgetToast('Extensão atualizada! Aperte F5 nesta aba do IDS Saúde para reconectar.', 'warning');
-      return;
+      if (triggerBtn && triggerBtn.isConnected) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = 'Levar p/ Prescript';
+      }
+      return false;
     }
     const cidList = Array.isArray(match.cidCodes) && match.cidCodes.length > 0
       ? match.cidCodes
@@ -2290,14 +2294,31 @@
     };
     const res = await chrome.runtime.sendMessage({ type: 'SEND_IDS_TO_PRESCRIPT', payload }).catch(() => null);
     if (res && res.ok) {
-      closeFoundRxCard();
+      // Mantém o card aberto no Histórico após enviar, com feedback visual limpo no botão
+      if (triggerBtn && triggerBtn.isConnected) {
+        triggerBtn.classList.add('is-sent');
+        triggerBtn.textContent = '✓ Levado ao Prescript';
+        triggerBtn.disabled = false;
+        setTimeout(() => {
+          if (triggerBtn && triggerBtn.isConnected) {
+            triggerBtn.classList.remove('is-sent');
+            triggerBtn.textContent = 'Levar p/ Prescript';
+          }
+        }, 1800);
+      }
       const medsWord = match.medLines.length === 1 ? 'medicação' : 'medicações';
       const msg = searchState.patientName
         ? `Levado para o Prescript: ${searchState.patientName} · ${match.medLines.length} ${medsWord}.`
         : `Prescrição levada para o Prescript (${match.medLines.length} ${medsWord}).`;
       showWidgetToast(msg, 'success');
+      return true;
     } else {
+      if (triggerBtn && triggerBtn.isConnected) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = 'Levar p/ Prescript';
+      }
       showWidgetToast('Extensão desconectada — aperte F5 no IDS Saúde e no Prescript.', 'warning');
+      return false;
     }
   }
 
@@ -2509,8 +2530,9 @@
       sendBtn.textContent = 'Levar p/ Prescript';
       sendBtn.addEventListener('click', () => {
         sendBtn.disabled = true;
+        sendBtn.classList.remove('is-sent');
         sendBtn.textContent = 'Enviando...';
-        sendFoundCapsMatchToPrescript(searchState, match);
+        sendFoundCapsMatchToPrescript(searchState, match, sendBtn);
       });
       foot.appendChild(sendBtn);
 
