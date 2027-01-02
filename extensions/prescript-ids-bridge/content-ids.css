@@ -423,6 +423,13 @@
   text-overflow: ellipsis !important;
 }
 
+#prescript-ids-rx-card .pids-rx-head-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  flex-shrink: 0 !important;
+}
+
 #prescript-ids-rx-card .pids-rx-close {
   width: 26px !important;
   height: 26px !important;

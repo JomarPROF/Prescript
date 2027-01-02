@@ -20,7 +20,7 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.0.3';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.0.4';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
@@ -1895,18 +1895,9 @@
   }
 
   function setExtensionUiVisibleForHistory(isHistoryOpen) {
-    const dock = document.getElementById('prescript-ids-dock');
-    if (dock) {
-      const wasHidden = dock.classList.contains('is-outside-history');
-      dock.classList.toggle('is-outside-history', !isHistoryOpen);
-      if (isHistoryOpen) {
-        if (!dockGlassApplied) {
-          requestAnimationFrame(() => applyDockGlassOnce(dock));
-        } else if (wasHidden) {
-          refreshDockGlass();
-        }
-      }
-    }
+    // Barra flutuante removida: exibe exclusivamente o card azul centralizado na faixa direita do Histórico
+    const oldDock = document.getElementById('prescript-ids-dock');
+    if (oldDock) oldDock.remove();
     if (!isHistoryOpen) {
       if (document.getElementById('prescript-ids-rx-card')) closeFoundRxCard();
       const toast = document.getElementById('prescript-ids-mini-toast');
@@ -2314,6 +2305,18 @@
     brandWrap.appendChild(logoBadge);
     brandWrap.appendChild(headText);
 
+    // Botão discreto de re-escanear ao lado do fechar (substitui a barra removida sem poluir)
+    const headActions = document.createElement('div');
+    headActions.className = 'pids-rx-head-actions';
+
+    const refreshBtn = document.createElement('button');
+    refreshBtn.type = 'button';
+    refreshBtn.className = 'pids-rx-close';
+    refreshBtn.setAttribute('aria-label', 'Buscar novamente no histórico');
+    refreshBtn.title = 'Buscar novamente no histórico';
+    refreshBtn.textContent = '↻';
+    refreshBtn.addEventListener('click', () => runCapsRxFinder({ manual: true }));
+
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'pids-rx-close';
@@ -2322,8 +2325,10 @@
     closeBtn.textContent = '×';
     closeBtn.addEventListener('click', closeFoundRxCard);
 
+    headActions.appendChild(refreshBtn);
+    headActions.appendChild(closeBtn);
     head.appendChild(brandWrap);
-    head.appendChild(closeBtn);
+    head.appendChild(headActions);
     card.appendChild(head);
 
     if (searchState.patientName) {
@@ -2639,7 +2644,9 @@
         .catch(() => {});
     };
 
-    mountFloatingDock();
+    // Remove qualquer dock legado e inicia apenas o observador do Histórico (card azul único)
+    const oldDock = document.getElementById('prescript-ids-dock');
+    if (oldDock) oldDock.remove();
     refreshExportState();
     startHistoryAutoWatcher();
     document.addEventListener('visibilitychange', () => {
