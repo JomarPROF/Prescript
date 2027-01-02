@@ -181,6 +181,42 @@ async function openPrescriptAndIdsAsSiblingTabs(idsUrl) {
   return { ok: true, mode: 'sibling-tab', sameWindow: true };
 }
 
+async function openOrFocusPrescriptSiblingTab(senderTab) {
+  const pPatterns = ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*'];
+  const pTabs = await chrome.tabs.query({ url: pPatterns }).catch(() => []);
+  if (pTabs && pTabs.length > 0) {
+    // Prioriza uma aba do Prescript na mesma janela do IDS Saúde (se houver)
+    const sameWinTab = senderTab?.windowId
+      ? pTabs.find((t) => t.windowId === senderTab.windowId)
+      : null;
+    const target = sameWinTab || pTabs[0];
+    await chrome.tabs.update(target.id, { active: true }).catch(() => {});
+    if (target.windowId) {
+      await chrome.windows.update(target.windowId, { focused: true }).catch(() => {});
+    }
+    return { ok: true, mode: sameWinTab ? 'sibling-tab' : 'existing-tab', created: false };
+  }
+
+  // Se o Prescript não estiver aberto ainda, abre na mesma janela normal logo ao lado do IDS Saúde
+  if (senderTab && senderTab.windowId) {
+    const senderWin = await chrome.windows.get(senderTab.windowId).catch(() => null);
+    if (senderWin && senderWin.type === 'normal') {
+      const insertIdx = typeof senderTab.index === 'number' ? Math.max(0, senderTab.index) : undefined;
+      await chrome.tabs.create({
+        url: PRESCRIPT_URL,
+        windowId: senderWin.id,
+        index: insertIdx,
+        active: true
+      }).catch(() => null);
+      await chrome.windows.update(senderWin.id, { focused: true }).catch(() => {});
+      return { ok: true, mode: 'sibling-tab', created: true };
+    }
+  }
+
+  await chrome.tabs.create({ url: PRESCRIPT_URL, active: true }).catch(() => null);
+  return { ok: true, mode: 'new-tab', created: true };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return;
 
@@ -383,11 +419,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'FOCUS_PRESCRIPT_TAB': {
-        await focusOrOpenTab(
-          ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*'],
-          PRESCRIPT_URL
-        );
-        sendResponse({ ok: true });
+        const res = await openOrFocusPrescriptSiblingTab(sender?.tab || null);
+        sendResponse(res);
         break;
       }
 

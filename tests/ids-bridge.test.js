@@ -478,3 +478,81 @@ test('IDS Bridge (v1.9.0): openIdsSaude abre/foca IDS Saúde como aba irmã no t
   assert.equal(resExt.mode, 'extension');
   assert.ok(posted.some((m) => m.type === 'PRESCRIPT_FOCUS_IDS_TAB'));
 });
+
+test('Atalho Alt+S bidirecional: Prescript -> IDS Saúde e IDS Saúde (inclusive subframe) -> Prescript', () => {
+  // 1. No Prescript: Alt+S dispara abertura/alternância para aba irmã do IDS Saúde
+  const opened = [];
+  const listeners = {};
+  const sandbox = {
+    URL, Date, Set, Map, Array, Object, String, Number, Boolean, RegExp, JSON, Math, Promise,
+    CustomEvent: class CustomEvent { constructor(t, i) { this.type = t; this.detail = i?.detail; } },
+    Event: class Event { constructor(t) { this.type = t; } },
+    setTimeout: () => 1, clearTimeout() {}, requestAnimationFrame: (fn) => { fn(); return 1; },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: { clipboard: { writeText: async () => {}, readText: async () => '' } },
+    App: { isLoggedIn: true, showNotification() {} },
+    screen: { availLeft: 0, availTop: 0, availWidth: 1920, availHeight: 1040 },
+    innerWidth: 1920,
+    open: (u, name) => { opened.push({ u, name }); return { focus() {} }; },
+    document: {
+      readyState: 'complete',
+      documentElement: { setAttribute() {}, classList: { toggle() {}, contains: () => false, remove() {} } },
+      body: { classList: { add() {}, remove() {} }, appendChild() {} },
+      createElement: () => ({ setAttribute() {}, addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} }, innerHTML: '' }),
+      getElementById: () => null,
+      addEventListener: () => {}
+    },
+    window: null
+  };
+  sandbox.window = sandbox;
+  sandbox.location = { origin: 'https://prescript-yfza.vercel.app' };
+  sandbox.addEventListener = (t, fn) => { listeners[t] = fn; };
+  sandbox.dispatchEvent = () => true;
+  sandbox.postMessage = () => {};
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'ids-bridge.js'), 'utf8'), sandbox);
+
+  let prevented = false;
+  listeners.keydown({
+    altKey: true, ctrlKey: false, metaKey: false, shiftKey: false,
+    key: 's', code: 'KeyS',
+    preventDefault() { prevented = true; },
+    stopPropagation() {}
+  });
+  assert.equal(prevented, true);
+  assert.equal(opened.length, 1);
+  assert.equal(opened[0].name, 'prescript_ids_saude_tab');
+
+  // 2. Dentro do IDS Saúde (inclusive em subframe): Alt+S envia FOCUS_PRESCRIPT_TAB para voltar ao Prescript
+  const sentToBg = [];
+  const idsKeyListeners = [];
+  const idsSandbox = {
+    RegExp, String, Array, Object, Set, Map, Math, Number, Boolean, Date, JSON, Promise,
+    chrome: {
+      runtime: {
+        id: 'test-ext',
+        getManifest: () => ({ version: '1.9.1' }),
+        sendMessage: (m) => { sentToBg.push(m); return Promise.resolve({ ok: true }); },
+        onMessage: { addListener() {} }
+      }
+    },
+    document: { addEventListener() {}, querySelectorAll: () => [], body: { innerText: '' } },
+    window: null
+  };
+  idsSandbox.window = idsSandbox;
+  idsSandbox.window.top = {}; // simula subframe (IS_TOP === false)
+  idsSandbox.addEventListener = (t, fn) => { if (t === 'keydown') idsKeyListeners.push(fn); };
+  vm.createContext(idsSandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'content-ids.js'), 'utf8'), idsSandbox);
+
+  assert.ok(idsKeyListeners.length >= 1, 'content-ids.js deve registrar listener de Alt+S mesmo em subframes');
+  let idsPrevented = false;
+  idsKeyListeners[0]({
+    altKey: true, ctrlKey: false, metaKey: false, shiftKey: false,
+    key: 's', code: 'KeyS',
+    preventDefault() { idsPrevented = true; },
+    stopPropagation() {}
+  });
+  assert.equal(idsPrevented, true);
+  assert.ok(sentToBg.some((m) => m.type === 'FOCUS_PRESCRIPT_TAB'), 'Alt+S no IDS Saúde deve chamar FOCUS_PRESCRIPT_TAB');
+});

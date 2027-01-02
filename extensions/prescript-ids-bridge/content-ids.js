@@ -20,7 +20,7 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '1.8.1';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '1.9.1';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
@@ -1180,6 +1180,27 @@
     cleanName
   };
 
+  // Atalho global Alt + S dentro do IDS Saúde (funciona no frame principal e em todos os iframes):
+  // retorna imediatamente para a aba irmã do Prescript!
+  let lastAltSAt = 0;
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('keydown', (e) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const key = String(e.key || '').toLowerCase();
+      if (key !== 's' && e.code !== 'KeyS') return;
+      if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
+      const now = Date.now();
+      if (now - lastAltSAt < 220) return;
+      lastAltSAt = now;
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        const maybePromise = chrome.runtime.sendMessage({ type: 'FOCUS_PRESCRIPT_TAB' });
+        if (maybePromise && typeof maybePromise.catch === 'function') maybePromise.catch(() => {});
+      } catch (_) {}
+    }, true);
+  }
+
   if (!IS_TOP) return;
 
   function showWidgetToast(msg, tone = 'info') {
@@ -1377,7 +1398,7 @@
       <span class="pids-grip" aria-hidden="true" title="Clique, segure e arraste para mover">
         <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor"><circle cx="2" cy="3" r="1.15"/><circle cx="6" cy="3" r="1.15"/><circle cx="2" cy="7" r="1.15"/><circle cx="6" cy="7" r="1.15"/><circle cx="2" cy="11" r="1.15"/><circle cx="6" cy="11" r="1.15"/></svg>
       </span>
-      <button type="button" class="pids-brand-pill" id="pids-btn-toggle" title="Prescript ↔ IDS Saúde v${VERSION} (clique para expandir/recolher · arraste para mover)">
+      <button type="button" class="pids-brand-pill" id="pids-btn-toggle" title="Prescript ↔ IDS Saúde v${VERSION} · Alt+S volta ao Prescript · arraste para mover">
         <span class="pids-dot" id="pids-live-dot" aria-hidden="true"></span>
         <span class="pids-brand-txt">Px</span>
       </button>

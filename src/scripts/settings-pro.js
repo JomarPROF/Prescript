@@ -1960,7 +1960,7 @@
                                                         <span>Baixar extensão (.zip)</span>
                                                     </button>
                                                     <button type="button" class="sp-btn sp-btn-tertiary is-sm" id="sp-btn-open-ids-now">
-                                                        <span>Abrir IDS (Alt+I)</span>
+                                                        <span>Abrir IDS (Alt+S)</span>
                                                     </button>
                                                 </div>
                                             </div>

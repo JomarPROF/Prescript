@@ -1,7 +1,7 @@
 /* ============================================================================
    PRESCRIPT — PONTE INTELIGENTE IDS SAÚDE + FLUXO REVERSO + TELA DIVIDIDA
    - Parser de evolução completa do IDS Saúde -> Nome/CNS/CID + medicações limpas
-   - Atalho Alt+I para abrir/focar IDS Saúde com evolução pronta na área de transferência
+   - Atalho Alt+S para alternar rapidamente entre Prescript e IDS Saúde na aba ao lado
    - Cópia automática pós-impressão / LME (opcional, ativada por padrão)
    - Protocolo seguro window.postMessage <-> Extensão Chrome/Edge (Manifest V3)
    - Ergonomia automática de Tela Dividida (680px–1160px) para uso lado a lado
@@ -769,7 +769,7 @@
         }
       }, 450);
       if (!opts.silent) {
-        App?.showNotification?.('Dividindo tela com IDS Saúde (Alt+I para restaurar).', 'success', { duration: 3200 });
+        App?.showNotification?.('Dividindo tela com IDS Saúde (Alt+S para alternar).', 'success', { duration: 3200 });
       }
       return { ok: true, action: 'split', mode: 'extension' };
     }
@@ -823,7 +823,7 @@
         openIdsSiblingTabSynchronously(url);
       }, 450);
       if (!opts.silent) {
-        App?.showNotification?.('Abrindo IDS Saúde na aba ao lado (Alt+I).', 'success', { duration: 2800 });
+        App?.showNotification?.('Abrindo IDS Saúde na aba ao lado (Alt+S para ir e voltar).', 'success', { duration: 2800 });
       }
       return { ok: true, action: 'tab', mode: 'extension' };
     }
@@ -834,7 +834,7 @@
       if (!opened) {
         App?.showNotification?.('Pop-up bloqueado pelo navegador. Permita abrir abas para prescript-yfza.vercel.app e clique novamente.', 'warning', { duration: 5200 });
       } else {
-        App?.showNotification?.('IDS Saúde aberto na aba ao lado no topo (Alt+I).', 'info', { duration: 3000 });
+        App?.showNotification?.('IDS Saúde aberto na aba ao lado no topo (Alt+S).', 'info', { duration: 3000 });
       }
     }
     return { ok: true, action: 'tab', mode: 'browser-tab' };
@@ -1001,7 +1001,7 @@
     if (idsNavBtn) {
       idsNavBtn.classList.toggle('is-ids-split-active', splitVisualActive);
       idsNavBtn.setAttribute('aria-pressed', splitVisualActive ? 'true' : 'false');
-      idsNavBtn.title = 'Abrir IDS Saúde na aba ao lado no topo (Alt+I)';
+      idsNavBtn.title = 'Abrir IDS Saúde na aba ao lado no topo (Alt+S)';
     }
 
     ensureSplitPreviewToggle();
@@ -1118,15 +1118,16 @@
   function bindGlobalEvents() {
     window.addEventListener('message', handleExtensionMessage);
 
-    // Atalho Alt + I: abre/alterna para a aba irmã do IDS Saúde no topo da janela
+    // Atalho Alt + S: abre/alterna rapidamente para a aba irmã do IDS Saúde no topo (vai e volta com Alt+S)
     window.addEventListener('keydown', (e) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if (String(e.key || '').toLowerCase() !== 'i') return;
+      const key = String(e.key || '').toLowerCase();
+      if (key !== 's' && e.code !== 'KeyS') return;
       if (!window.App?.isLoggedIn) return;
       e.preventDefault();
       e.stopPropagation();
       openIdsSaude();
-    });
+    }, true);
 
     // Marca se usuário expandiu a barra de navegação manualmente durante modo dividido
     document.addEventListener('click', (e) => {
