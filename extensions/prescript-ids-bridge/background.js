@@ -8,10 +8,12 @@
 const KEY_EXPORT = 'prescript_export_for_ids';
 const KEY_INBOUND = 'ids_inbound_for_prescript';
 const KEY_SHORTCUT = 'prescript_ids_shortcut_key';
+const KEY_IDS_URL = 'prescript_ids_custom_url';
 const DEFAULT_SHORTCUT = 'S';
 const MAX_AGE_MS = 15 * 60 * 1000;
 const PRESCRIPT_URL = 'https://prescript-yfza.vercel.app/';
 const DEFAULT_IDS_URL = 'https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll';
+let lastSwitchAt = 0;
 
 const sessionStore = chrome.storage.session || chrome.storage.local;
 
@@ -245,6 +247,47 @@ async function openOrFocusPrescriptSiblingTab(senderTab) {
   return { ok: true, mode: 'new-tab', created: true };
 }
 
+async function readSavedIdsUrl() {
+  try {
+    const obj = await chrome.storage.local.get(KEY_IDS_URL);
+    const u = String((obj && obj[KEY_IDS_URL]) || '').trim();
+    if (u && /^https?:\/\//i.test(u)) return u;
+  } catch (_) {}
+  return DEFAULT_IDS_URL;
+}
+
+async function togglePrescriptIdsInstant() {
+  const now = Date.now();
+  if (now - lastSwitchAt < 250) return { ok: true, throttled: true };
+  lastSwitchAt = now;
+
+  const activeTabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+  const active = activeTabs && activeTabs.length > 0 ? activeTabs[0] : null;
+  const activeUrl = String(active?.url || '').toLowerCase();
+
+  // Se estiver no IDS Saúde -> volta instantaneamente para o Prescript
+  if (activeUrl.includes('feira.voipy.com.br')) {
+    return openOrFocusPrescriptSiblingTab(active);
+  }
+
+  // Se estiver no Prescript -> vai instantaneamente para a aba irmã do IDS Saúde
+  if (activeUrl.includes('prescript-yfza.vercel.app') || activeUrl.includes('localhost') || activeUrl.includes('127.0.0.1')) {
+    const savedUrl = await readSavedIdsUrl();
+    return openOrFocusIdsSiblingTab(active, savedUrl);
+  }
+
+  // Caso esteja em qualquer outra aba -> verifica se o IDS está ativo em outra janela ou traz o Prescript
+  return openOrFocusPrescriptSiblingTab(active);
+}
+
+if (chrome.commands && chrome.commands.onCommand) {
+  chrome.commands.onCommand.addListener((command) => {
+    if (command === 'toggle-prescript-ids') {
+      togglePrescriptIdsInstant().catch(() => {});
+    }
+  });
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return;
 
@@ -322,7 +365,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'FOCUS_IDS_TAB': {
-        const res = await openOrFocusIdsSiblingTab(sender?.tab || null, msg.url || DEFAULT_IDS_URL);
+        const now = Date.now();
+        if (now - lastSwitchAt < 250) {
+          sendResponse({ ok: true, throttled: true });
+          break;
+        }
+        lastSwitchAt = now;
+        const customUrl = (msg.url && /^https?:\/\//i.test(msg.url)) ? msg.url : await readSavedIdsUrl();
+        if (msg.url && /^https?:\/\//i.test(msg.url)) {
+          chrome.storage.local.set({ [KEY_IDS_URL]: msg.url }).catch(() => {});
+        }
+        const res = await openOrFocusIdsSiblingTab(sender?.tab || null, customUrl);
         sendResponse(res);
         break;
       }
@@ -447,6 +500,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'FOCUS_PRESCRIPT_TAB': {
+        const now = Date.now();
+        if (now - lastSwitchAt < 250) {
+          sendResponse({ ok: true, throttled: true });
+          break;
+        }
+        lastSwitchAt = now;
         const res = await openOrFocusPrescriptSiblingTab(sender?.tab || null);
         sendResponse(res);
         break;

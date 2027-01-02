@@ -148,6 +148,7 @@ test('Extensão Chrome/Edge MV3: manifest válido, escopo mínimo LGPD, todos os
   assert.ok(!manifest.permissions.includes('tabs'), 'Não deve pedir permissão ampla tabs');
   assert.ok(!JSON.stringify(manifest).includes('<all_urls>'), 'Não deve pedir <all_urls>');
   assert.ok(manifest.host_permissions.every((h) => h.includes('feira.voipy.com.br') || h.includes('prescript-yfza.vercel.app')));
+  assert.equal(manifest.commands?.['toggle-prescript-ids']?.suggested_key?.default, 'Alt+S', 'Manifest deve registrar comando nativo Alt+S para alternância mútua instantânea');
 
   const requiredFiles = [
     'background.js',
@@ -594,4 +595,70 @@ test('Atalho Alt+S bidirecional e configurável: Prescript (body.logged-in sem A
   });
   assert.equal(idsPrevented, true);
   assert.ok(sentToBg.some((m) => m.type === 'FOCUS_PRESCRIPT_TAB'), 'Alt+K sincronizado no IDS Saúde deve chamar FOCUS_PRESCRIPT_TAB');
+});
+
+test('Extensão background.js (v1.9.3): comando nativo Alt+S (toggle-prescript-ids) alterna mutuamente Prescript <-> IDS Saúde', async () => {
+  let commandCb = null;
+  const activatedTabs = [];
+  const tabsState = [
+    { id: 10, windowId: 1, index: 0, url: 'https://prescript-yfza.vercel.app/', active: true },
+    { id: 20, windowId: 1, index: 1, url: 'https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll', active: false }
+  ];
+  let nowTick = 1000000;
+  const bgSandbox = {
+    Date: { now: () => nowTick },
+    Math, String, Number, Boolean, Array, Object, Set, Map, JSON, RegExp, Promise,
+    setTimeout, clearTimeout,
+    chrome: {
+      storage: {
+        session: { get: async () => ({}), set: async () => {}, remove: async () => {} },
+        local: { get: async () => ({}), set: async () => {}, remove: async () => {} }
+      },
+      runtime: {
+        getManifest: () => ({ version: '1.9.3' }),
+        onMessage: { addListener() {} }
+      },
+      commands: {
+        onCommand: { addListener: (cb) => { commandCb = cb; } }
+      },
+      windows: {
+        get: async (id) => ({ id, type: 'normal', state: 'maximized' }),
+        getAll: async () => [{ id: 1, type: 'normal', focused: true }],
+        update: async () => ({})
+      },
+      tabs: {
+        query: async (q) => {
+          if (q.active) return tabsState.filter((t) => t.active);
+          if (Array.isArray(q.url)) {
+            return tabsState.filter((t) => q.url.some((p) => t.url.includes(p.replace('/*', '').replace(':*', ''))));
+          }
+          return tabsState;
+        },
+        update: async (id, upd) => {
+          if (upd.active) {
+            tabsState.forEach((t) => { t.active = t.id === id; });
+            activatedTabs.push(id);
+          }
+          return tabsState.find((t) => t.id === id);
+        },
+        move: async (id) => tabsState.find((t) => t.id === id),
+        create: async (opts) => ({ id: 30, ...opts })
+      }
+    }
+  };
+  vm.createContext(bgSandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'background.js'), 'utf8'), bgSandbox);
+
+  assert.equal(typeof commandCb, 'function', 'background.js deve registrar chrome.commands.onCommand');
+
+  // 1. Estando no Prescript (id 10) -> Alt+S vai para IDS Saúde (id 20)
+  commandCb('toggle-prescript-ids');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(activatedTabs[0], 20);
+
+  // 2. Estando no IDS Saúde (id 20) -> Alt+S volta imediatamente para o Prescript (id 10)
+  nowTick += 500;
+  commandCb('toggle-prescript-ids');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(activatedTabs[1], 10);
 });

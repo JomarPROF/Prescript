@@ -20,7 +20,7 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '1.9.2';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '1.9.3';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
@@ -1186,10 +1186,25 @@
   function applyIdsShortcutKey(raw) {
     const clean = String(raw || '').trim().toLowerCase().replace(/[^a-z]/g, '').slice(0, 1);
     idsShortcutKey = (clean && clean !== 'l') ? clean : 's';
-    const toggleBtn = document.getElementById('pids-btn-toggle');
+    const toggleBtn = typeof document.getElementById === 'function' ? document.getElementById('pids-btn-toggle') : null;
     if (toggleBtn) {
       toggleBtn.title = `Prescript ↔ IDS Saúde v${VERSION} · Alt+${idsShortcutKey.toUpperCase()} volta ao Prescript · arraste para mover`;
     }
+  }
+  if (typeof chrome !== 'undefined' && chrome.storage?.local?.get) {
+    try {
+      const p = chrome.storage.local.get('prescript_ids_shortcut_key');
+      if (p && typeof p.then === 'function') {
+        p.then((obj) => { if (obj && obj.prescript_ids_shortcut_key) applyIdsShortcutKey(obj.prescript_ids_shortcut_key); }).catch(() => {});
+      }
+    } catch (_) {}
+    try {
+      chrome.storage.onChanged?.addListener((changes, area) => {
+        if (area === 'local' && changes && changes.prescript_ids_shortcut_key?.newValue) {
+          applyIdsShortcutKey(changes.prescript_ids_shortcut_key.newValue);
+        }
+      });
+    } catch (_) {}
   }
   if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
     try {
@@ -1208,22 +1223,26 @@
   }
 
   let lastAltSAt = 0;
+  function handleIdsReturnShortcut(e) {
+    if (!e || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const key = String(e.key || '').toLowerCase();
+    if (key !== idsShortcutKey && e.code !== `Key${idsShortcutKey.toUpperCase()}`) return;
+    if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
+    const now = Date.now();
+    if (now - lastAltSAt < 220) return;
+    lastAltSAt = now;
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      const maybePromise = chrome.runtime.sendMessage({ type: 'FOCUS_PRESCRIPT_TAB' });
+      if (maybePromise && typeof maybePromise.catch === 'function') maybePromise.catch(() => {});
+    } catch (_) {}
+  }
   if (typeof window.addEventListener === 'function') {
-    window.addEventListener('keydown', (e) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      const key = String(e.key || '').toLowerCase();
-      if (key !== idsShortcutKey && e.code !== `Key${idsShortcutKey.toUpperCase()}`) return;
-      if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
-      const now = Date.now();
-      if (now - lastAltSAt < 220) return;
-      lastAltSAt = now;
-      e.preventDefault();
-      e.stopPropagation();
-      try {
-        const maybePromise = chrome.runtime.sendMessage({ type: 'FOCUS_PRESCRIPT_TAB' });
-        if (maybePromise && typeof maybePromise.catch === 'function') maybePromise.catch(() => {});
-      } catch (_) {}
-    }, true);
+    window.addEventListener('keydown', handleIdsReturnShortcut, true);
+  }
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('keydown', handleIdsReturnShortcut, true);
   }
 
   if (!IS_TOP) return;

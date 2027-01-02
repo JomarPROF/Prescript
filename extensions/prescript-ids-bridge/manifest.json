@@ -2,13 +2,22 @@
   "manifest_version": 3,
   "name": "Prescript ↔ IDS Saúde (Ponte Clínica Local)",
   "short_name": "Prescript IDS",
-  "version": "1.9.2",
+  "version": "1.9.3",
   "description": "Ponte local LGPD-safe entre o IDS Saúde e o Prescript: envia paciente/medicações em 1 clique e cola a evolução pronta no prontuário.",
   "permissions": ["storage"],
   "host_permissions": [
     "https://feira.voipy.com.br/*",
     "https://prescript-yfza.vercel.app/*"
   ],
+  "commands": {
+    "toggle-prescript-ids": {
+      "suggested_key": {
+        "default": "Alt+S",
+        "mac": "Alt+S"
+      },
+      "description": "Alternar instantaneamente entre Prescript e IDS Saúde"
+    }
+  },
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
