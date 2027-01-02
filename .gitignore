@@ -11,6 +11,8 @@ backup_sistema_estavel/
 # Ambientes, caches e arquivos temporarios
 freefall/
 node_modules/
+desktop/node_modules/
+desktop/dist/
 chrome_temp_profile/
 scratch/
 check_*.js
