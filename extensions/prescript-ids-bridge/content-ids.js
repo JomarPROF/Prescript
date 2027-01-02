@@ -20,7 +20,7 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.1.1';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.2.0';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
@@ -692,7 +692,11 @@
       for (const m of explicitDotMatches) pushCid(m);
     }
 
-    return found;
+    // Evita exibir categoria pai redundante (ex.: F41) quando subcódigo específico (F41.2) já está presente
+    return found.filter((code) => {
+      if (code.includes('.')) return true;
+      return !found.some((other) => other !== code && other.startsWith(`${code}.`));
+    });
   }
 
   function extractClinicalSectionsFromAttendance(rawBlock) {
@@ -2066,15 +2070,71 @@
     highlightedCardEl = null;
   }
 
-  function closeFoundRxCard() {
+  let rxCardHeightTimer = null;
+  let rxCardCloseTimer = null;
+  let rxCardResizeCleanup = null;
+
+  function prefersReducedMotion() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function finishActiveRxCardResize(card, { refreshGlass = false } = {}) {
+    if (rxCardHeightTimer) {
+      clearTimeout(rxCardHeightTimer);
+      rxCardHeightTimer = null;
+    }
+    if (rxCardResizeCleanup) {
+      const fn = rxCardResizeCleanup;
+      rxCardResizeCleanup = null;
+      fn();
+    }
+    const target = card || document.getElementById('prescript-ids-rx-card');
+    if (!target) return;
+    const slot = target.querySelector('.pids-rx-body-slot');
+    if (slot) slot.style.height = '';
+    target.classList.remove('is-resizing');
+    if (refreshGlass && target.isConnected && window.LiquidGlass && target.classList.contains('lg-ready')) {
+      try { window.LiquidGlass.refresh(target); } catch (_) {}
+    }
+  }
+
+  function closeFoundRxCard(opts = {}) {
+    const immediate = Boolean(opts && opts.immediate) || prefersReducedMotion();
     const old = document.getElementById('prescript-ids-rx-card');
-    if (old) old.remove();
+    if (rxCardCloseTimer) {
+      clearTimeout(rxCardCloseTimer);
+      rxCardCloseTimer = null;
+    }
+    finishActiveRxCardResize(old, { refreshGlass: false });
     if (rxCardResizeHandler) {
       window.removeEventListener('resize', rxCardResizeHandler);
       rxCardResizeHandler = null;
     }
     clearHighlightedCard();
     activeRxSearchState = null;
+
+    if (!old) return;
+
+    const removeNow = () => {
+      rxCardCloseTimer = null;
+      if (window.LiquidGlass && old.classList.contains('lg-ready')) {
+        try { window.LiquidGlass.destroy(old); } catch (_) {}
+      }
+      if (old.isConnected) old.remove();
+    };
+
+    if (immediate) {
+      removeNow();
+      return;
+    }
+
+    old.classList.remove('is-entering', 'is-entered');
+    old.classList.add('is-leaving');
+    rxCardCloseTimer = setTimeout(removeNow, 230);
   }
 
   function scrollAndHighlightMatch(match) {
@@ -2187,13 +2247,11 @@
     return { left, top, right: left + r.width, bottom: top + r.height, width: r.width, height: r.height };
   }
 
-  function positionRxCardInRightGutter(card, modalEl) {
-    if (!card) return;
+  function computeRxCardGutterPlacement(card, modalEl, targetHeightOverride) {
     const margin = 16;
     const vw = window.innerWidth || 1366;
     const vh = window.innerHeight || 768;
 
-    let placedInGutter = false;
     if (modalEl && modalEl.isConnected && typeof modalEl.getBoundingClientRect === 'function') {
       const mr = getRectInTopViewport(modalEl);
       if (mr.width >= 360 && mr.height >= 240) {
@@ -2201,29 +2259,51 @@
         const gutterWidth = vw - gutterLeft - 14;
         if (gutterWidth >= 250) {
           const idealW = Math.round(Math.min(344, Math.max(250, gutterWidth - 24)));
-          card.style.width = `${idealW}px`;
-          const cr = card.getBoundingClientRect();
+          const measuredH = typeof targetHeightOverride === 'number' && targetHeightOverride > 0
+            ? targetHeightOverride
+            : (card.offsetHeight || card.getBoundingClientRect().height || 360);
           const left = Math.round(gutterLeft + (gutterWidth - idealW) / 2);
-          const rawTop = mr.top + (mr.height - cr.height) / 2;
-          const top = Math.round(Math.max(margin, Math.min(vh - cr.height - margin, rawTop)));
-          card.style.left = `${left}px`;
-          card.style.top = `${top}px`;
-          card.style.right = 'auto';
-          card.style.bottom = 'auto';
-          card.classList.add('is-gutter-docked');
-          placedInGutter = true;
+          const rawTop = mr.top + (mr.height - measuredH) / 2;
+          const top = Math.round(Math.max(margin, Math.min(vh - measuredH - margin, rawTop)));
+          return { placedInGutter: true, width: idealW, left, top };
         }
       }
     }
 
-    if (!placedInGutter) {
-      card.style.width = '324px';
+    return { placedInGutter: false, width: 324, right: 16, bottom: 58 };
+  }
+
+  function applyRxCardGutterPlacement(card, placement) {
+    if (!card || !placement) return;
+    if (placement.placedInGutter) {
+      card.style.width = `${placement.width}px`;
+      card.style.left = `${placement.left}px`;
+      card.style.top = `${placement.top}px`;
+      card.style.right = 'auto';
+      card.style.bottom = 'auto';
+      card.classList.add('is-gutter-docked');
+    } else {
+      card.style.width = `${placement.width}px`;
       card.style.left = 'auto';
       card.style.top = 'auto';
-      card.style.right = '16px';
-      card.style.bottom = '58px';
+      card.style.right = `${placement.right}px`;
+      card.style.bottom = `${placement.bottom}px`;
       card.classList.remove('is-gutter-docked');
     }
+  }
+
+  function positionRxCardInRightGutter(card, modalEl, targetHeightOverride) {
+    if (!card) return null;
+    // Primeiro ajusta largura se couber no gutter para que offsetHeight reflita quebras de linha reais
+    const preliminary = computeRxCardGutterPlacement(card, modalEl, targetHeightOverride);
+    if (preliminary.placedInGutter) {
+      card.style.width = `${preliminary.width}px`;
+    } else {
+      card.style.width = `${preliminary.width}px`;
+    }
+    const placement = computeRxCardGutterPlacement(card, modalEl, targetHeightOverride);
+    applyRxCardGutterPlacement(card, placement);
+    return placement;
   }
 
   function enableRxCardHeaderDrag(card, handleEl) {
@@ -2231,6 +2311,7 @@
     let drag = null;
     handleEl.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || e.target.closest('button')) return;
+      finishActiveRxCardResize(card, { refreshGlass: false });
       const r = card.getBoundingClientRect();
       drag = {
         id: e.pointerId,
@@ -2322,12 +2403,279 @@
     }
   }
 
+  function buildRxCardBody(searchState, animateSwap) {
+    const body = document.createElement('div');
+    body.className = animateSwap ? 'pids-rx-body is-swapping' : 'pids-rx-body';
+
+    if (searchState.patientName) {
+      const patientBanner = document.createElement('div');
+      patientBanner.className = 'pids-rx-patient';
+      const pLbl = document.createElement('span');
+      pLbl.className = 'pids-rx-patient-label';
+      pLbl.textContent = 'Paciente';
+      const pVal = document.createElement('span');
+      pVal.className = 'pids-rx-patient-name';
+      pVal.textContent = formatPatientTitleCase(searchState.patientName);
+      pVal.title = searchState.patientName;
+      patientBanner.appendChild(pLbl);
+      patientBanner.appendChild(pVal);
+      body.appendChild(patientBanner);
+    }
+
+    if (searchState.matches.length === 0) {
+      const desc = document.createElement('p');
+      desc.className = 'pids-rx-empty';
+      desc.textContent = searchState.loadMoreBtn
+        ? `Nenhuma evolução de médico do CAPS com prescrição foi encontrada nas ${searchState.totalAttendances || 25} FATs exibidas.`
+        : 'Nenhuma evolução de médico do CAPS com medicação prescrita foi encontrada neste histórico.';
+      body.appendChild(desc);
+
+      const foot = document.createElement('div');
+      foot.className = 'pids-rx-actions';
+      if (searchState.loadMoreBtn && searchState.loadMoreBtn.isConnected) {
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'pids-rx-btn is-primary';
+        moreBtn.textContent = 'Carregar mais 25 e buscar';
+        moreBtn.addEventListener('click', () => {
+          moreBtn.disabled = true;
+          moreBtn.textContent = 'Carregando...';
+          try { searchState.loadMoreBtn.click(); } catch (_) {}
+          const prevCount = searchState.totalAttendances;
+          let tries = 0;
+          const poll = setInterval(() => {
+            tries++;
+            const next = scanHistoryModalForCapsPrescriptions(window.top);
+            if ((next.totalAttendances > prevCount && tries >= 2) || tries >= 14) {
+              clearInterval(poll);
+              runCapsRxFinder({ manual: true });
+            }
+          }, 450);
+        });
+        foot.appendChild(moreBtn);
+      }
+      body.appendChild(foot);
+      return {
+        body,
+        titleText: 'Sem receita neste lote',
+        isWarn: true
+      };
+    }
+
+    const idx = Math.max(0, Math.min(searchState.matches.length - 1, searchState.currentIndex || 0));
+    searchState.currentIndex = idx;
+    const match = searchState.matches[idx];
+    const total = searchState.matches.length;
+    const medsCount = match.medLines.length;
+
+    const titleText = idx === 0
+      ? 'Última receita'
+      : `Receita anterior (${idx + 1}/${total})`;
+
+    // Bloco de metadados do atendimento encontrado
+    const metaRow = document.createElement('div');
+    metaRow.className = 'pids-rx-meta';
+
+    const docSpan = document.createElement('span');
+    docSpan.className = 'pids-rx-doc';
+    docSpan.textContent = match.doctor.short;
+    docSpan.title = match.rawDoctorName || match.doctor.full;
+    metaRow.appendChild(docSpan);
+
+    const chipsWrap = document.createElement('div');
+    chipsWrap.className = 'pids-rx-chips';
+
+    if (match.dateLabel) {
+      const dateChip = document.createElement('span');
+      dateChip.className = 'pids-rx-chip';
+      dateChip.textContent = match.dateLabel;
+      chipsWrap.appendChild(dateChip);
+    }
+    const cidList = Array.isArray(match.cidCodes) && match.cidCodes.length > 0
+      ? match.cidCodes
+      : (match.cidCode ? [match.cidCode] : []);
+    for (const cid of cidList) {
+      const cidChip = document.createElement('span');
+      cidChip.className = 'pids-rx-chip is-cid';
+      cidChip.textContent = `CID ${cid}`;
+      chipsWrap.appendChild(cidChip);
+    }
+    const countChip = document.createElement('span');
+    countChip.className = 'pids-rx-chip is-count';
+    countChip.textContent = `${medsCount} ${medsCount === 1 ? 'medicação' : 'medicações'}`;
+    chipsWrap.appendChild(countChip);
+
+    metaRow.appendChild(chipsWrap);
+    body.appendChild(metaRow);
+
+    // Lista formatada de medicações (nome + chip de posologia separado à direita)
+    const list = document.createElement('ul');
+    list.className = 'pids-rx-meds';
+    for (let i = 0; i < match.medLines.length; i++) {
+      const line = match.medLines[i];
+      const li = document.createElement('li');
+      li.className = 'pids-rx-med-item';
+      li.style.setProperty('--item-delay', `${Math.min(i, 6) * 32}ms`);
+      const parts = splitMedLineForDisplay(line);
+      const nameEl = document.createElement('span');
+      nameEl.className = 'pids-rx-med-name';
+      nameEl.textContent = parts.name;
+      li.appendChild(nameEl);
+      if (parts.schedule) {
+        const schedEl = document.createElement('span');
+        schedEl.className = 'pids-rx-med-sched';
+        schedEl.textContent = parts.schedule;
+        li.appendChild(schedEl);
+      }
+      list.appendChild(li);
+    }
+    body.appendChild(list);
+
+    // Botão principal + navegação entre receitas
+    const foot = document.createElement('div');
+    foot.className = 'pids-rx-actions';
+
+    const sendBtn = document.createElement('button');
+    sendBtn.type = 'button';
+    sendBtn.className = 'pids-rx-btn is-primary';
+    sendBtn.textContent = 'Levar p/ Prescript';
+    sendBtn.addEventListener('click', () => {
+      sendBtn.disabled = true;
+      sendBtn.classList.remove('is-sent');
+      sendBtn.textContent = 'Enviando...';
+      sendFoundCapsMatchToPrescript(searchState, match, sendBtn);
+    });
+    foot.appendChild(sendBtn);
+
+    if (total > 1) {
+      const navRow = document.createElement('div');
+      navRow.className = 'pids-rx-nav';
+
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'pids-rx-nav-btn';
+      prevBtn.textContent = '‹ Mais recente';
+      prevBtn.disabled = idx === 0;
+      prevBtn.addEventListener('click', () => {
+        if (idx <= 0) return;
+        searchState.currentIndex = idx - 1;
+        scrollAndHighlightMatch(searchState.matches[searchState.currentIndex]);
+        renderFoundRxCard(searchState);
+      });
+
+      const counter = document.createElement('span');
+      counter.className = 'pids-rx-nav-count';
+      counter.textContent = `${idx + 1} / ${total}`;
+
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'pids-rx-nav-btn';
+      nextBtn.textContent = 'Anterior ›';
+      nextBtn.disabled = idx >= total - 1;
+      nextBtn.addEventListener('click', () => {
+        if (idx >= total - 1) return;
+        searchState.currentIndex = idx + 1;
+        scrollAndHighlightMatch(searchState.matches[searchState.currentIndex]);
+        renderFoundRxCard(searchState);
+      });
+
+      navRow.appendChild(prevBtn);
+      navRow.appendChild(counter);
+      navRow.appendChild(nextBtn);
+      foot.appendChild(navRow);
+    }
+
+    body.appendChild(foot);
+    return { body, titleText, isWarn: false };
+  }
+
   function renderFoundRxCard(searchState) {
-    const old = document.getElementById('prescript-ids-rx-card');
-    const prevManualPos = (old && old.dataset.userDragged === '1')
-      ? { left: old.style.left, top: old.style.top, width: old.style.width }
-      : null;
-    if (old) old.remove();
+    const reduced = prefersReducedMotion();
+    const existing = document.getElementById('prescript-ids-rx-card');
+
+    // Se o card já existe no DOM, atualiza in-place com morph suave (ease) de altura e recentralização
+    if (existing && existing.isConnected) {
+      if (rxCardCloseTimer) {
+        clearTimeout(rxCardCloseTimer);
+        rxCardCloseTimer = null;
+        existing.classList.remove('is-leaving');
+        existing.classList.add('is-entered');
+      }
+
+      const bodySlot = existing.querySelector('.pids-rx-body-slot');
+      const titleEl = existing.querySelector('.pids-rx-title');
+      const dot = existing.querySelector('.pids-rx-dot');
+      const kbdEl = existing.querySelector('.pids-rx-kbd');
+
+      if (bodySlot && titleEl && dot) {
+        // Captura a altura visual atual do slot (inclusive se interrompido no meio de um morph anterior)
+        const prevSlotHeight = Math.round(bodySlot.getBoundingClientRect().height || bodySlot.offsetHeight);
+        finishActiveRxCardResize(existing, { refreshGlass: false });
+
+        const built = buildRxCardBody(searchState, !reduced);
+        titleEl.textContent = built.titleText;
+        dot.classList.toggle('is-warn', built.isWarn);
+        if (kbdEl) kbdEl.textContent = `Alt + ${idsShortcutKey.toUpperCase()}`;
+
+        bodySlot.style.height = '';
+        bodySlot.replaceChildren(built.body);
+
+        const nextSlotHeight = Math.round(bodySlot.offsetHeight || bodySlot.scrollHeight);
+        const nextCardHeight = Math.round(existing.offsetHeight);
+        const manualDragged = existing.dataset.userDragged === '1';
+
+        if (reduced) {
+          if (!manualDragged) {
+            positionRxCardInRightGutter(existing, searchState.modalEl, nextCardHeight);
+          }
+          if (window.LiquidGlass && existing.classList.contains('lg-ready')) {
+            try { window.LiquidGlass.refresh(existing); } catch (_) {}
+          }
+          return;
+        }
+
+        const nextPlacement = !manualDragged
+          ? computeRxCardGutterPlacement(existing, searchState.modalEl, nextCardHeight)
+          : null;
+        const heightDelta = Math.abs(nextSlotHeight - prevSlotHeight);
+
+        if (heightDelta >= 2) {
+          // Trava altura anterior do slot, força reflow e anima suavemente até a nova altura
+          bodySlot.style.height = `${prevSlotHeight}px`;
+          void bodySlot.offsetHeight;
+          existing.classList.add('is-resizing');
+
+          const onEnd = (ev) => {
+            if (ev.target !== bodySlot || ev.propertyName !== 'height') return;
+            finishActiveRxCardResize(existing, { refreshGlass: true });
+          };
+          bodySlot.addEventListener('transitionend', onEnd);
+          rxCardResizeCleanup = () => bodySlot.removeEventListener('transitionend', onEnd);
+
+          bodySlot.style.height = `${nextSlotHeight}px`;
+          if (nextPlacement) {
+            applyRxCardGutterPlacement(existing, nextPlacement);
+          }
+
+          rxCardHeightTimer = setTimeout(() => {
+            finishActiveRxCardResize(existing, { refreshGlass: true });
+          }, 410);
+        } else {
+          if (nextPlacement) {
+            existing.classList.add('is-resizing');
+            applyRxCardGutterPlacement(existing, nextPlacement);
+            rxCardHeightTimer = setTimeout(() => {
+              finishActiveRxCardResize(existing, { refreshGlass: true });
+            }, 380);
+          }
+        }
+        return;
+      }
+
+      // Fallback defensivo caso estrutura interna inesperada
+      closeFoundRxCard({ immediate: true });
+    }
+
     if (rxCardResizeHandler) {
       window.removeEventListener('resize', rxCardResizeHandler);
       rxCardResizeHandler = null;
@@ -2335,7 +2683,9 @@
 
     const card = document.createElement('section');
     card.id = 'prescript-ids-rx-card';
-    card.className = 'prescript-ids-rx-card';
+    card.className = reduced
+      ? 'prescript-ids-rx-card is-entered'
+      : 'prescript-ids-rx-card is-entering';
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-label', 'Painel Prescript — Última prescrição médica do CAPS');
 
@@ -2394,7 +2744,7 @@
     closeBtn.setAttribute('aria-label', 'Fechar painel');
     closeBtn.title = 'Fechar painel';
     closeBtn.textContent = '×';
-    closeBtn.addEventListener('click', closeFoundRxCard);
+    closeBtn.addEventListener('click', () => closeFoundRxCard());
 
     headActions.appendChild(refreshBtn);
     headActions.appendChild(closeBtn);
@@ -2402,180 +2752,13 @@
     head.appendChild(headActions);
     card.appendChild(head);
 
-    if (searchState.patientName) {
-      const patientBanner = document.createElement('div');
-      patientBanner.className = 'pids-rx-patient';
-      const pLbl = document.createElement('span');
-      pLbl.className = 'pids-rx-patient-label';
-      pLbl.textContent = 'Paciente';
-      const pVal = document.createElement('span');
-      pVal.className = 'pids-rx-patient-name';
-      pVal.textContent = formatPatientTitleCase(searchState.patientName);
-      pVal.title = searchState.patientName;
-      patientBanner.appendChild(pLbl);
-      patientBanner.appendChild(pVal);
-      card.appendChild(patientBanner);
-    }
-
-    if (searchState.matches.length === 0) {
-      titleEl.textContent = 'Sem receita neste lote';
-      dot.classList.add('is-warn');
-
-      const desc = document.createElement('p');
-      desc.className = 'pids-rx-empty';
-      desc.textContent = searchState.loadMoreBtn
-        ? `Nenhuma evolução de médico do CAPS com prescrição foi encontrada nas ${searchState.totalAttendances || 25} FATs exibidas.`
-        : 'Nenhuma evolução de médico do CAPS com medicação prescrita foi encontrada neste histórico.';
-      card.appendChild(desc);
-
-      const foot = document.createElement('div');
-      foot.className = 'pids-rx-actions';
-      if (searchState.loadMoreBtn && searchState.loadMoreBtn.isConnected) {
-        const moreBtn = document.createElement('button');
-        moreBtn.type = 'button';
-        moreBtn.className = 'pids-rx-btn is-primary';
-        moreBtn.textContent = 'Carregar mais 25 e buscar';
-        moreBtn.addEventListener('click', () => {
-          moreBtn.disabled = true;
-          moreBtn.textContent = 'Carregando...';
-          try { searchState.loadMoreBtn.click(); } catch (_) {}
-          const prevCount = searchState.totalAttendances;
-          let tries = 0;
-          const poll = setInterval(() => {
-            tries++;
-            const next = scanHistoryModalForCapsPrescriptions(window.top);
-            if ((next.totalAttendances > prevCount && tries >= 2) || tries >= 14) {
-              clearInterval(poll);
-              runCapsRxFinder({ manual: true });
-            }
-          }, 450);
-        });
-        foot.appendChild(moreBtn);
-      }
-      card.appendChild(foot);
-    } else {
-      const idx = Math.max(0, Math.min(searchState.matches.length - 1, searchState.currentIndex || 0));
-      searchState.currentIndex = idx;
-      const match = searchState.matches[idx];
-      const total = searchState.matches.length;
-      const medsCount = match.medLines.length;
-
-      titleEl.textContent = idx === 0
-        ? 'Última receita'
-        : `Receita anterior (${idx + 1}/${total})`;
-
-      // Bloco de metadados do atendimento encontrado
-      const metaRow = document.createElement('div');
-      metaRow.className = 'pids-rx-meta';
-
-      const docSpan = document.createElement('span');
-      docSpan.className = 'pids-rx-doc';
-      docSpan.textContent = match.doctor.short;
-      docSpan.title = match.rawDoctorName || match.doctor.full;
-      metaRow.appendChild(docSpan);
-
-      const chipsWrap = document.createElement('div');
-      chipsWrap.className = 'pids-rx-chips';
-
-      if (match.dateLabel) {
-        const dateChip = document.createElement('span');
-        dateChip.className = 'pids-rx-chip';
-        dateChip.textContent = match.dateLabel;
-        chipsWrap.appendChild(dateChip);
-      }
-      const cidList = Array.isArray(match.cidCodes) && match.cidCodes.length > 0
-        ? match.cidCodes
-        : (match.cidCode ? [match.cidCode] : []);
-      for (const cid of cidList) {
-        const cidChip = document.createElement('span');
-        cidChip.className = 'pids-rx-chip is-cid';
-        cidChip.textContent = `CID ${cid}`;
-        chipsWrap.appendChild(cidChip);
-      }
-      const countChip = document.createElement('span');
-      countChip.className = 'pids-rx-chip is-count';
-      countChip.textContent = `${medsCount} ${medsCount === 1 ? 'medicação' : 'medicações'}`;
-      chipsWrap.appendChild(countChip);
-
-      metaRow.appendChild(chipsWrap);
-      card.appendChild(metaRow);
-
-      // Lista formatada de medicações (nome + chip de posologia separado à direita)
-      const list = document.createElement('ul');
-      list.className = 'pids-rx-meds';
-      for (const line of match.medLines) {
-        const li = document.createElement('li');
-        const parts = splitMedLineForDisplay(line);
-        const nameEl = document.createElement('span');
-        nameEl.className = 'pids-rx-med-name';
-        nameEl.textContent = parts.name;
-        li.appendChild(nameEl);
-        if (parts.schedule) {
-          const schedEl = document.createElement('span');
-          schedEl.className = 'pids-rx-med-sched';
-          schedEl.textContent = parts.schedule;
-          li.appendChild(schedEl);
-        }
-        list.appendChild(li);
-      }
-      card.appendChild(list);
-
-      // Botão principal + navegação entre receitas
-      const foot = document.createElement('div');
-      foot.className = 'pids-rx-actions';
-
-      const sendBtn = document.createElement('button');
-      sendBtn.type = 'button';
-      sendBtn.className = 'pids-rx-btn is-primary';
-      sendBtn.textContent = 'Levar p/ Prescript';
-      sendBtn.addEventListener('click', () => {
-        sendBtn.disabled = true;
-        sendBtn.classList.remove('is-sent');
-        sendBtn.textContent = 'Enviando...';
-        sendFoundCapsMatchToPrescript(searchState, match, sendBtn);
-      });
-      foot.appendChild(sendBtn);
-
-      if (total > 1) {
-        const navRow = document.createElement('div');
-        navRow.className = 'pids-rx-nav';
-
-        const prevBtn = document.createElement('button');
-        prevBtn.type = 'button';
-        prevBtn.className = 'pids-rx-nav-btn';
-        prevBtn.textContent = '‹ Mais recente';
-        prevBtn.disabled = idx === 0;
-        prevBtn.addEventListener('click', () => {
-          if (idx <= 0) return;
-          searchState.currentIndex = idx - 1;
-          scrollAndHighlightMatch(searchState.matches[searchState.currentIndex]);
-          renderFoundRxCard(searchState);
-        });
-
-        const counter = document.createElement('span');
-        counter.className = 'pids-rx-nav-count';
-        counter.textContent = `${idx + 1} / ${total}`;
-
-        const nextBtn = document.createElement('button');
-        nextBtn.type = 'button';
-        nextBtn.className = 'pids-rx-nav-btn';
-        nextBtn.textContent = 'Anterior ›';
-        nextBtn.disabled = idx >= total - 1;
-        nextBtn.addEventListener('click', () => {
-          if (idx >= total - 1) return;
-          searchState.currentIndex = idx + 1;
-          scrollAndHighlightMatch(searchState.matches[searchState.currentIndex]);
-          renderFoundRxCard(searchState);
-        });
-
-        navRow.appendChild(prevBtn);
-        navRow.appendChild(counter);
-        navRow.appendChild(nextBtn);
-        foot.appendChild(navRow);
-      }
-
-      card.appendChild(foot);
-    }
+    const bodySlot = document.createElement('div');
+    bodySlot.className = 'pids-rx-body-slot';
+    const built = buildRxCardBody(searchState, false);
+    titleEl.textContent = built.titleText;
+    dot.classList.toggle('is-warn', built.isWarn);
+    bodySlot.appendChild(built.body);
+    card.appendChild(bodySlot);
 
     const hintFoot = document.createElement('div');
     hintFoot.className = 'pids-rx-footnote';
@@ -2590,25 +2773,31 @@
 
     document.body.appendChild(card);
     enableRxCardHeaderDrag(card, head);
+    positionRxCardInRightGutter(card, searchState.modalEl);
 
-    if (prevManualPos) {
-      card.dataset.userDragged = '1';
-      card.style.left = prevManualPos.left;
-      card.style.top = prevManualPos.top;
-      if (prevManualPos.width) card.style.width = prevManualPos.width;
-      card.style.right = 'auto';
-      card.style.bottom = 'auto';
-    } else {
-      positionRxCardInRightGutter(card, searchState.modalEl);
+    // Aplica lente cristalina Liquid Glass (usa offsetWidth/offsetHeight — exato mesmo em scale inicial)
+    applyRxCardLiquidGlass(card);
+
+    if (!reduced) {
+      // Dois rAFs garantem que o estado inicial (.is-entering) seja pintado antes da transição suave;
+      // fallback de 80ms evita travar em .is-entering caso a aba esteja em segundo plano (rAF suspenso).
+      void card.offsetWidth;
+      let entered = false;
+      const promoteEnter = () => {
+        if (entered || !card.isConnected || card.classList.contains('is-leaving')) return;
+        entered = true;
+        card.classList.remove('is-entering');
+        card.classList.add('is-entered');
+      };
+      requestAnimationFrame(() => requestAnimationFrame(promoteEnter));
+      setTimeout(promoteEnter, 80);
     }
-
-    // Aplica lente cristalina Liquid Glass com refração óptica + aberração cromática RGB + dispersão
-    requestAnimationFrame(() => applyRxCardLiquidGlass(card));
 
     rxCardResizeHandler = () => {
       if (!card.isConnected) return;
+      const modalRef = (activeRxSearchState && activeRxSearchState.modalEl) || searchState.modalEl;
       if (card.dataset.userDragged !== '1') {
-        positionRxCardInRightGutter(card, searchState.modalEl);
+        positionRxCardInRightGutter(card, modalRef);
       }
       if (window.LiquidGlass && card.classList.contains('lg-ready')) {
         try { window.LiquidGlass.refresh(card); } catch (_) {}

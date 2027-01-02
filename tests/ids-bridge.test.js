@@ -756,6 +756,7 @@ test('Buscador Última Receita CAPS (v2.0.0): identifica os 5 médicos do CAPS, 
   assert.equal(found[0].dateLabel, '19/06/2026');
   assert.equal(found[0].cidCode, 'F41.2');
   assert.deepEqual(Array.from(found[0].cidCodes), ['F41.2', 'M79.7'], 'Deve extrair TODOS os CIDs da linha CID: F41.2 + M79.7');
+  assert.deepEqual(Array.from(ext.extractCidCodesFromText('CID: F41.2\nPrincipal: F41')), ['F41.2'], 'Não deve duplicar CID pai F41 quando F41.2 já está presente');
   assert.deepEqual(Array.from(ext.extractCidCodesFromText('CID-10: F314, M797 / G47.0\nVITAMINA B12 1000 MCG')), ['F31.4', 'M79.7', 'G47.0']);
   assert.deepEqual(Array.from(found[0].medLines), [
     'ESCITALOPRAM 10 MG 01-00-00',

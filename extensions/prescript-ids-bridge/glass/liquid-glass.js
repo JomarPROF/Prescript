@@ -567,7 +567,7 @@
 
     var self = this;
     this.queued = false;
-    this.ro = new ResizeObserver(function () { self.schedule(); });
+    this.ro = new ResizeObserver(function () { if (!self.el.classList.contains('is-resizing')) self.schedule(); });
     this.ro.observe(node);
     if (this.opts.interactive) this.bindInteractive();
     this.render();

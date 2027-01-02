@@ -347,7 +347,87 @@
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, "Segoe UI", system-ui, sans-serif !important;
   line-height: 1.45 !important;
   -webkit-font-smoothing: antialiased !important;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease !important;
+  will-change: transform !important;
+  transition: transform 380ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms ease !important;
+}
+
+/* Entrada suave sem opacity no elemento .glass (preserva 100% da lente Liquid Glass no Chromium!) */
+#prescript-ids-rx-card.prescript-ids-rx-card.is-entering {
+  transform: translate3d(28px, 6px, 0) scale(0.945) !important;
+  pointer-events: none !important;
+}
+
+#prescript-ids-rx-card.prescript-ids-rx-card.is-entering > :not(.lg-layers) {
+  opacity: 0 !important;
+  transform: translate3d(0, 8px, 0) !important;
+}
+
+#prescript-ids-rx-card.prescript-ids-rx-card.is-entered {
+  transform: translate3d(0, 0, 0) scale(1) !important;
+}
+
+#prescript-ids-rx-card.prescript-ids-rx-card > :not(.lg-layers) {
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1), transform 320ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+#prescript-ids-rx-card.prescript-ids-rx-card.is-leaving {
+  transform: translate3d(22px, 0, 0) scale(0.955) !important;
+  pointer-events: none !important;
+  transition: transform 220ms cubic-bezier(0.7, 0, 0.84, 0) !important;
+}
+
+#prescript-ids-rx-card.prescript-ids-rx-card.is-leaving > :not(.lg-layers) {
+  opacity: 0 !important;
+  transition: opacity 160ms ease-in !important;
+}
+
+/* Morph suave (ease) de altura no body-slot e recentralização vertical do card (sem cortar sombra externa do Liquid Glass) */
+#prescript-ids-rx-card.prescript-ids-rx-card.is-resizing {
+  transition:
+    top 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    left 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 380ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms ease !important;
+}
+
+#prescript-ids-rx-card .pids-rx-body-slot {
+  display: block !important;
+  box-sizing: border-box !important;
+}
+
+#prescript-ids-rx-card.prescript-ids-rx-card.is-resizing .pids-rx-body-slot {
+  overflow: hidden !important;
+  transition: height 340ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+#prescript-ids-rx-card .pids-rx-body.is-swapping {
+  animation: pidsRxBodySwap 260ms cubic-bezier(0.16, 1, 0.3, 1) both !important;
+}
+
+#prescript-ids-rx-card .pids-rx-body.is-swapping .pids-rx-med-item {
+  animation: pidsRxItemEnter 260ms cubic-bezier(0.16, 1, 0.3, 1) var(--item-delay, 0ms) both !important;
+}
+
+@keyframes pidsRxBodySwap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pidsRxItemEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 /* Lente cristalina ativa (Liquid Glass v2.0.0 — refração SVG + aberração cromática RGB + dispersão) */
@@ -757,9 +837,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   #prescript-ids-rx-card.prescript-ids-rx-card,
+  #prescript-ids-rx-card.prescript-ids-rx-card > :not(.lg-layers),
+  #prescript-ids-rx-card .pids-rx-body-slot,
   #prescript-ids-rx-card button {
     transition: none !important;
+    animation: none !important;
     transform: none !important;
+  }
+  #prescript-ids-rx-card .pids-rx-body.is-swapping,
+  #prescript-ids-rx-card .pids-rx-body.is-swapping .pids-rx-med-item {
+    animation: none !important;
   }
   #prescript-ids-rx-card .lg-glow {
     display: none !important;
