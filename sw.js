@@ -6,7 +6,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'prescript-pwa-';
-const CACHE_VERSION = 'v20270101-13';
+const CACHE_VERSION = 'v20270101-14';
 const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`;
 const FONT_CACHE = `${CACHE_PREFIX}fonts-${CACHE_VERSION}`;
 
@@ -243,6 +243,8 @@ self.addEventListener('install', (event) => {
     await precacheList(cache, CORE_PRECACHE_URLS);
     // Pré-cacheia ativos secundários em segundo plano sem atrasar nem falhar a instalação
     precacheList(cache, OPTIONAL_PRECACHE_URLS).catch(() => {});
+    // Ativa silenciosamente sem travar em waiting nem exigir banner de "Nova versão pronta"
+    await self.skipWaiting();
   })());
 });
 

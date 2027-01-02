@@ -18,10 +18,8 @@
   let deferredInstallPrompt = null;
   let swRegistration = null;
   let offlineReady = false;
-  let refreshingOnControllerChange = false;
   let firstRunPromptEl = null;
   let firstRunScheduleTimer = null;
-  let updateBannerEl = null;
   let escHandlerRef = null;
 
   function isStandaloneInstalled() {
@@ -468,43 +466,11 @@
     return true;
   }
 
-  function showUpdateBanner(waitingWorker) {
-    if (!waitingWorker || updateBannerEl) return;
-    const banner = document.createElement('div');
-    banner.id = 'pwa-update-banner';
-    banner.className = 'pwa-update-banner';
-    banner.setAttribute('role', 'status');
-    banner.setAttribute('aria-live', 'polite');
-    banner.innerHTML = `
-      <div class="pwa-update-copy">
-        <span class="pwa-update-dot" aria-hidden="true"></span>
-        <span>Nova versão do Prescript pronta</span>
-      </div>
-      <div class="pwa-update-actions">
-        <button type="button" class="pwa-update-btn" id="pwa-btn-apply-update">Atualizar</button>
-        <button type="button" class="pwa-update-close" id="pwa-btn-dismiss-update" aria-label="Depois" title="Depois">×</button>
-      </div>
-    `;
-    document.body.appendChild(banner);
-    updateBannerEl = banner;
-
-    banner.querySelector('#pwa-btn-apply-update')?.addEventListener('click', () => {
-      const btn = banner.querySelector('#pwa-btn-apply-update');
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Atualizando...';
-      }
-      try {
-        waitingWorker.postMessage({ type: 'SKIP_WAITING' });
-      } catch (_) {
-        location.reload();
-      }
-    });
-
-    banner.querySelector('#pwa-btn-dismiss-update')?.addEventListener('click', () => {
-      banner.remove();
-      updateBannerEl = null;
-    });
+  function activateWaitingSilently(waitingWorker) {
+    if (!waitingWorker) return;
+    try {
+      waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+    } catch (_) {}
   }
 
   function watchInstallingWorker(worker) {
@@ -512,7 +478,9 @@
     worker.addEventListener('statechange', () => {
       if (worker.state === 'installed') {
         if (navigator.serviceWorker.controller) {
-          showUpdateBanner(worker);
+          // Atualização silenciosa em segundo plano (index.html já é Network-First):
+          // ativa o novo cache offline sem exibir banner nem recarregar a página no meio do uso.
+          activateWaitingSilently(worker);
         } else {
           offlineReady = true;
           notifyStateChange();
@@ -523,20 +491,22 @@
 
   async function registerServiceWorker() {
     if (!IS_SECURE_CONTEXT || !('serviceWorker' in navigator)) return;
-    const hadControllerAtBoot = Boolean(navigator.serviceWorker.controller);
     try {
+      // Remove eventual banner antigo de cache anterior se presente no DOM
+      document.getElementById('pwa-update-banner')?.remove();
+
       const reg = await navigator.serviceWorker.register('/sw.js', {
         scope: '/',
         updateViaCache: 'none'
       });
       swRegistration = reg;
 
-      if (reg.active && !reg.waiting) {
+      if (reg.active) {
         offlineReady = true;
         notifyStateChange();
       }
       if (reg.waiting) {
-        showUpdateBanner(reg.waiting);
+        activateWaitingSilently(reg.waiting);
       }
       if (reg.installing) {
         watchInstallingWorker(reg.installing);
@@ -546,16 +516,9 @@
       });
 
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        // Na 1ª instalação em um PC novo (sem controller anterior), clients.claim() dispara controllerchange:
-        // não recarrega a página para não interromper o login/splash; apenas marca modo offline pronto.
-        if (!hadControllerAtBoot) {
-          offlineReady = true;
-          notifyStateChange();
-          return;
-        }
-        if (refreshingOnControllerChange) return;
-        refreshingOnControllerChange = true;
-        location.reload();
+        // Atualização silenciosa concluída: não força reload para não interromper login/prescrição
+        offlineReady = true;
+        notifyStateChange();
       });
 
       document.addEventListener('visibilitychange', () => {
