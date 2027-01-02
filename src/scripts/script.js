@@ -1027,26 +1027,29 @@ const App = {
                     <div class="usl-error" id="usl-error" role="alert" aria-live="assertive"></div>
                     <div class="usl-submit-slot">
                         <button type="submit" class="usl-submit-btn" id="usl-submit-btn" data-morph-state="idle" aria-busy="false">
-                            <span class="usl-morph-layer usl-morph-idle" aria-hidden="false">
-                                <span class="usl-submit-label">Entrar</span>
-                                <svg class="usl-submit-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
-                            </span>
-                            <span class="usl-morph-layer usl-morph-loading" aria-hidden="true">
-                                <svg class="usl-morph-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                    <circle cx="12" cy="12" r="9" stroke="rgba(255,255,255,0.24)" stroke-width="2.4"/>
-                                    <path d="M21 12a9 9 0 0 0-9-9" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
-                                </svg>
-                            </span>
-                            <span class="usl-morph-layer usl-morph-success" aria-hidden="true">
-                                <svg class="usl-morph-check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <polyline class="usl-check-path" points="5.5 12.5 10.2 17.2 18.8 7.6"/>
-                                </svg>
-                            </span>
-                            <span class="usl-morph-layer usl-morph-error" aria-hidden="true">
-                                <svg class="usl-morph-x" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <line x1="17" y1="7" x2="7" y2="17"/>
-                                    <line x1="7" y1="7" x2="17" y2="17"/>
-                                </svg>
+                            <span class="usl-morph-clip" aria-hidden="true">
+                                <span class="usl-morph-sheen"></span>
+                                <span class="usl-morph-layer usl-morph-idle" aria-hidden="false">
+                                    <span class="usl-submit-label">Entrar</span>
+                                    <svg class="usl-submit-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                                </span>
+                                <span class="usl-morph-layer usl-morph-loading" aria-hidden="true">
+                                    <svg class="usl-morph-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                        <circle cx="12" cy="12" r="9" stroke="rgba(255,255,255,0.24)" stroke-width="2.4"/>
+                                        <path d="M21 12a9 9 0 0 0-9-9" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+                                    </svg>
+                                </span>
+                                <span class="usl-morph-layer usl-morph-success" aria-hidden="true">
+                                    <svg class="usl-morph-check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <polyline class="usl-check-path" points="5.5 12.5 10.2 17.2 18.8 7.6"/>
+                                    </svg>
+                                </span>
+                                <span class="usl-morph-layer usl-morph-error" aria-hidden="true">
+                                    <svg class="usl-morph-x" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <line x1="17" y1="7" x2="7" y2="17"/>
+                                        <line x1="7" y1="7" x2="17" y2="17"/>
+                                    </svg>
+                                </span>
                             </span>
                         </button>
                     </div>
@@ -1187,11 +1190,6 @@ const App = {
         const showError = (msg) => {
             if (errEl) errEl.textContent = msg;
             setMorphState('error', '');
-            if (cardEl) {
-                cardEl.classList.remove('is-shaking');
-                void cardEl.offsetWidth;
-                cardEl.classList.add('is-shaking');
-            }
             requestAnimationFrame(refreshGlass);
         };
 

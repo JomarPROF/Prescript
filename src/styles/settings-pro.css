@@ -3862,7 +3862,8 @@ html[data-low-spec="true"] .usl-mirror-sweep {
 .usl-form {
     display: flex !important;
     flex-direction: column !important;
-    gap: 11px !important;
+    gap: 10px !important;
+    overflow: visible !important;
 }
 
 .usl-form.hidden {
@@ -3973,19 +3974,31 @@ html[data-low-spec="true"] .usl-mirror-sweep {
 }
 
 .usl-error {
+    min-height: 16px !important;
+    margin: -3px 0 -2px !important;
     font-size: 12px !important;
-    line-height: 1.35 !important;
+    line-height: 16px !important;
     text-align: center !important;
     color: #fca5a5 !important;
+    opacity: 1 !important;
+    transform: translateY(0) !important;
+    transition: opacity 150ms ease, transform 150ms ease !important;
 }
 
 .usl-error:empty {
-    display: none !important;
+    opacity: 0 !important;
+    transform: translateY(-2px) !important;
+    pointer-events: none !important;
 }
 
 /* ── Button Morph (idle 100% -> loading orb 46px -> success check -> error rebound) ── */
 @keyframes uslMorphSpin {
     to { transform: rotate(360deg); }
+}
+
+@keyframes uslLoadingHalo {
+    0%, 100% { transform: scale(1); opacity: 0.42; }
+    50% { transform: scale(1.22); opacity: 0.12; }
 }
 
 @keyframes uslCheckDraw {
@@ -3994,20 +4007,25 @@ html[data-low-spec="true"] .usl-mirror-sweep {
 }
 
 @keyframes uslSuccessPop {
-    0% { transform: scale(0.88); }
-    52% { transform: scale(1.09); }
+    0% { transform: scale(0.90); }
+    52% { transform: scale(1.07); }
     100% { transform: scale(1); }
 }
 
 @keyframes uslSuccessRipple {
-    0% { transform: scale(0.92); opacity: 0.65; }
-    100% { transform: scale(1.72); opacity: 0; }
+    0% { transform: scale(0.96); opacity: 0.65; }
+    100% { transform: scale(1.62); opacity: 0; }
+}
+
+@keyframes uslErrorRipple {
+    0% { transform: scale(0.96); opacity: 0.56; }
+    100% { transform: scale(1.54); opacity: 0; }
 }
 
 @keyframes uslBtnErrorShake {
     0%, 100% { transform: translateX(0); }
-    20%, 60% { transform: translateX(-5px); }
-    40%, 80% { transform: translateX(5px); }
+    18%, 56% { transform: translateX(-4.5px); }
+    38%, 76% { transform: translateX(4.5px); }
 }
 
 .usl-submit-slot {
@@ -4018,6 +4036,7 @@ html[data-low-spec="true"] .usl-mirror-sweep {
     height: 46px !important;
     min-height: 46px !important;
     position: relative !important;
+    overflow: visible !important;
 }
 
 .usl-submit-btn {
@@ -4040,20 +4059,30 @@ html[data-low-spec="true"] .usl-mirror-sweep {
     cursor: pointer !important;
     overflow: visible !important;
     isolation: isolate !important;
-    box-shadow: 0 12px 26px -8px rgba(37, 99, 235, 0.64), inset 0 1px 0 rgba(255, 255, 255, 0.34) !important;
+    box-shadow: 0 10px 24px -8px rgba(37, 99, 235, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.34) !important;
+    /* border-radius usa curva SEM overshoot + valor exato 23px (nunca 999px) para jamais achatar/cortar os cantos */
     transition:
-        width 320ms cubic-bezier(0.34, 1.28, 0.64, 1),
-        border-radius 320ms cubic-bezier(0.34, 1.28, 0.64, 1),
-        background 220ms ease,
+        width 340ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1),
+        background 240ms ease,
         border-color 220ms ease,
-        box-shadow 240ms ease,
+        box-shadow 260ms ease,
         filter 150ms ease,
-        transform 140ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+        transform 160ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-/* Reflexo especular suave ao passar o cursor no estado idle (contido no raio do botão) */
-.usl-submit-btn::before {
-    content: "" !important;
+/* Recorte interno estritamente alinhado ao border-radius dinâmico (contém brilho e texto sem cortar o halo externo) */
+.usl-morph-clip {
+    position: absolute !important;
+    inset: 0 !important;
+    border-radius: inherit !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
+    display: block !important;
+}
+
+/* Reflexo especular suave ao passar o cursor no estado idle (100% contido dentro de .usl-morph-clip) */
+.usl-morph-sheen {
     position: absolute !important;
     inset: 0 !important;
     border-radius: inherit !important;
@@ -4061,18 +4090,18 @@ html[data-low-spec="true"] .usl-mirror-sweep {
     background-size: 220% 100% !important;
     background-position: 115% 0 !important;
     opacity: 0 !important;
-    transition: opacity 180ms ease, background-position 440ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+    transition: opacity 150ms ease, background-position 460ms cubic-bezier(0.22, 1, 0.36, 1) !important;
     pointer-events: none !important;
 }
 
-.usl-submit-btn[data-morph-state="idle"]:hover:not(:disabled)::before {
+.usl-submit-btn[data-morph-state="idle"]:hover:not(:disabled) .usl-morph-sheen {
     opacity: 1 !important;
     background-position: -25% 0 !important;
 }
 
 .usl-submit-btn[data-morph-state="idle"]:hover:not(:disabled) {
-    filter: brightness(1.07) !important;
-    box-shadow: 0 14px 30px -8px rgba(37, 99, 235, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
+    filter: brightness(1.06) !important;
+    box-shadow: 0 12px 26px -8px rgba(37, 99, 235, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
 }
 
 .usl-submit-btn[data-morph-state="idle"]:active:not(:disabled) {
@@ -4087,7 +4116,7 @@ html[data-low-spec="true"] .usl-mirror-sweep {
     transform: translateX(2.5px) !important;
 }
 
-/* Camadas sobrepostas internas do morph (cross-fade + micro-escala sem layout shift) */
+/* Camadas sobrepostas internas do morph (saída rápida 85ms; entrada atrasada para nunca vazar fora do orbe) */
 .usl-morph-layer {
     position: absolute !important;
     inset: 0 !important;
@@ -4098,31 +4127,42 @@ html[data-low-spec="true"] .usl-mirror-sweep {
     white-space: nowrap !important;
     pointer-events: none !important;
     opacity: 0 !important;
-    transform: scale(0.72) !important;
-    transition: opacity 150ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+    transform: scale(0.80) !important;
+    transition: opacity 85ms ease-out, transform 140ms ease-out !important;
 }
 
 .usl-submit-btn[data-morph-state="idle"] .usl-morph-idle,
 .usl-submit-btn:not([data-morph-state]) .usl-morph-idle {
     opacity: 1 !important;
     transform: scale(1) !important;
+    transition: opacity 180ms ease 125ms, transform 240ms cubic-bezier(0.16, 1, 0.3, 1) 125ms !important;
 }
 
-/* Estado Loading -> contrai suavemente para orbe circular 46x46 */
+/* Estado Loading -> contrai suavemente para orbe circular 46x46 (raio exato 23px) */
 .usl-submit-btn[data-morph-state="loading"] {
     width: 46px !important;
-    border-radius: 999px !important;
-    border-color: rgba(125, 211, 252, 0.46) !important;
+    border-radius: 23px !important;
+    border-color: rgba(125, 211, 252, 0.52) !important;
     background: linear-gradient(180deg, #38bdf8 0%, #2563eb 100%) !important;
-    box-shadow: 0 10px 28px -4px rgba(56, 189, 248, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
+    box-shadow: 0 8px 24px -4px rgba(56, 189, 248, 0.54), inset 0 1px 0 rgba(255, 255, 255, 0.40) !important;
     cursor: wait !important;
     opacity: 1 !important;
+}
+
+.usl-submit-btn[data-morph-state="loading"]::after {
+    content: "" !important;
+    position: absolute !important;
+    inset: -3px !important;
+    border-radius: 999px !important;
+    border: 1.5px solid rgba(125, 211, 252, 0.58) !important;
+    pointer-events: none !important;
+    animation: uslLoadingHalo 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite !important;
 }
 
 .usl-submit-btn[data-morph-state="loading"] .usl-morph-loading {
     opacity: 1 !important;
     transform: scale(1) !important;
-    transition-delay: 90ms !important;
+    transition: opacity 160ms ease 105ms, transform 200ms cubic-bezier(0.16, 1, 0.3, 1) 105ms !important;
 }
 
 .usl-morph-spinner {
@@ -4132,10 +4172,10 @@ html[data-low-spec="true"] .usl-mirror-sweep {
 /* Estado Success -> orbe esmeralda + pulso + check desenhado por traço */
 .usl-submit-btn[data-morph-state="success"] {
     width: 46px !important;
-    border-radius: 999px !important;
-    border-color: rgba(167, 243, 208, 0.58) !important;
+    border-radius: 23px !important;
+    border-color: rgba(167, 243, 208, 0.60) !important;
     background: linear-gradient(180deg, #34d399 0%, #059669 100%) !important;
-    box-shadow: 0 12px 30px -4px rgba(16, 185, 129, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.44) !important;
+    box-shadow: 0 10px 26px -4px rgba(16, 185, 129, 0.64), inset 0 1px 0 rgba(255, 255, 255, 0.44) !important;
     cursor: default !important;
     opacity: 1 !important;
     animation: uslSuccessPop 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
@@ -4154,6 +4194,7 @@ html[data-low-spec="true"] .usl-mirror-sweep {
 .usl-submit-btn[data-morph-state="success"] .usl-morph-success {
     opacity: 1 !important;
     transform: scale(1) !important;
+    transition: opacity 140ms ease 50ms, transform 200ms cubic-bezier(0.16, 1, 0.3, 1) 50ms !important;
 }
 
 .usl-check-path {
@@ -4162,23 +4203,34 @@ html[data-low-spec="true"] .usl-mirror-sweep {
 }
 
 .usl-submit-btn[data-morph-state="success"] .usl-check-path {
-    animation: uslCheckDraw 230ms cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
+    animation: uslCheckDraw 230ms cubic-bezier(0.22, 1, 0.36, 1) 45ms forwards;
 }
 
-/* Estado Error -> orbe coral com X e shake antes de reabrir */
+/* Estado Error -> orbe coral com X, pulso de impacto e shake limpo antes de reabrir */
 .usl-submit-btn[data-morph-state="error"] {
     width: 46px !important;
-    border-radius: 999px !important;
-    border-color: rgba(254, 202, 202, 0.48) !important;
+    border-radius: 23px !important;
+    border-color: rgba(254, 202, 202, 0.52) !important;
     background: linear-gradient(180deg, #f87171 0%, #dc2626 100%) !important;
-    box-shadow: 0 12px 28px -4px rgba(220, 38, 38, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.34) !important;
+    box-shadow: 0 10px 24px -4px rgba(220, 38, 38, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.36) !important;
     opacity: 1 !important;
     animation: uslBtnErrorShake 340ms cubic-bezier(0.36, 0.07, 0.19, 0.97) !important;
+}
+
+.usl-submit-btn[data-morph-state="error"]::after {
+    content: "" !important;
+    position: absolute !important;
+    inset: -2px !important;
+    border-radius: 999px !important;
+    border: 2px solid rgba(248, 113, 113, 0.68) !important;
+    pointer-events: none !important;
+    animation: uslErrorRipple 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
 }
 
 .usl-submit-btn[data-morph-state="error"] .usl-morph-error {
     opacity: 1 !important;
     transform: scale(1) !important;
+    transition: opacity 140ms ease 55ms, transform 190ms cubic-bezier(0.16, 1, 0.3, 1) 55ms !important;
 }
 
 .usl-status-caption {
@@ -4225,7 +4277,9 @@ html[data-theme="classic-light"] .usl-status-caption[data-tone="success"] {
         width: 100% !important;
         border-radius: 14px !important;
     }
-    .usl-submit-btn[data-morph-state="success"]::after {
+    .usl-submit-btn[data-morph-state="loading"]::after,
+    .usl-submit-btn[data-morph-state="success"]::after,
+    .usl-submit-btn[data-morph-state="error"]::after {
         display: none !important;
     }
     .usl-check-path {
