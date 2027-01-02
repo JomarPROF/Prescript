@@ -608,7 +608,7 @@ test('Extensão background.js (v1.9.3): comando nativo Alt+S (toggle-prescript-i
   let nowTick = 1000000;
   const bgSandbox = {
     Date: { now: () => nowTick },
-    Math, String, Number, Boolean, Array, Object, Set, Map, JSON, RegExp, Promise,
+    Math, String, Number, Boolean, Array, Object, Set, Map, JSON, RegExp, Promise, URL,
     setTimeout, clearTimeout,
     chrome: {
       storage: {
@@ -942,4 +942,129 @@ test('Autocorretor clínico de medicamentos (v2.5.0): corrige Escitalo´ram e ty
   ], 'Deve corrigir Escitalo´ram e Pregabalna e eliminar a duplicata pós-correção');
   assert.equal(analyzed.corrections['ESCITALOPRAM 10 MG 01-00-00']?.fromName, 'ESCITALO´RAM');
   assert.equal(analyzed.corrections['PREGABALINA 75 MG 00-00-01']?.fromName, 'PREGABALNA');
+});
+
+test('Segurança & LGPD da extensão (v2.6.0): origem estrita, zero localhost em produção, anti-open-redirect, RAM-only e zero wildcard postMessage', async () => {
+  const extDir = path.join(ROOT, 'extensions', 'prescript-ids-bridge');
+  const manifestRaw = fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8');
+  const contentIdsRaw = fs.readFileSync(path.join(extDir, 'content-ids.js'), 'utf8');
+  const contentCssRaw = fs.readFileSync(path.join(extDir, 'content-ids.css'), 'utf8');
+  const bgRaw = fs.readFileSync(path.join(extDir, 'background.js'), 'utf8');
+
+  // 1. Sem localhost/127.0.0.1 no manifesto de produção
+  assert.ok(!/localhost|127\.0\.0\.1/i.test(manifestRaw), 'manifest.json de produção não deve confiar em localhost/127.0.0.1');
+  // 2. Sem postMessage wildcard '*', sem innerHTML e sem escrita de texto clínico na área de transferência do SO
+  assert.ok(!/postMessage\([^)]*['"]\*['"]/.test(contentIdsRaw), 'content-ids.js não deve usar postMessage(..., "*")');
+  assert.ok(!/\.innerHTML\s*=/.test(contentIdsRaw), 'content-ids.js não deve usar innerHTML');
+  assert.ok(!/clipboard\.writeText/.test(contentIdsRaw), 'content-ids.js não deve escrever dados clínicos na área de transferência global');
+  // 3. Bug #1: largura do card sem !important para permitir encaixe em 1366x768
+  assert.ok(!/#prescript-ids-rx-card\.prescript-ids-rx-card\s*\{[^}]*width:\s*344px\s*!important/s.test(contentCssRaw));
+
+  // 4. Testa background.js em VM: controle de acesso por origem, anti-open-redirect, RAM-only sem storage.local e privacidade do popup
+  let onMsgCb = null;
+  const localWrites = {};
+  const createdTabs = [];
+  const updatedTabs = [];
+  const sentTabMessages = [];
+  const tabsState = [
+    { id: 10, windowId: 1, index: 0, url: 'https://prescript-yfza.vercel.app/', active: false },
+    { id: 11, windowId: 2, index: 0, url: 'https://prescript-yfza.vercel.app/', active: false },
+    { id: 20, windowId: 2, index: 1, url: 'https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll', active: true }
+  ];
+
+  const bgSandbox = {
+    Date, Math, String, Number, Boolean, Array, Object, Set, Map, JSON, RegExp, Promise, URL,
+    setTimeout, clearTimeout,
+    chrome: {
+      storage: {
+        // Simula ausência de storage.session para provar que dados clínicos NUNCA caem em storage.local!
+        session: null,
+        local: {
+          get: async (k) => (typeof k === 'string' ? { [k]: localWrites[k] } : {}),
+          set: async (obj) => { Object.assign(localWrites, obj); },
+          remove: async (k) => { delete localWrites[k]; }
+        }
+      },
+      runtime: {
+        id: 'ext-prod-id',
+        getManifest: () => ({ version: '2.6.0' }),
+        onMessage: { addListener: (cb) => { onMsgCb = cb; } }
+      },
+      commands: { onCommand: { addListener() {} } },
+      windows: {
+        get: async (id) => ({ id, type: 'normal', state: 'maximized' }),
+        getAll: async () => [{ id: 1, type: 'normal', focused: true }],
+        update: async () => ({})
+      },
+      tabs: {
+        onRemoved: { addListener() {} },
+        query: async (q) => {
+          if (q && q.url) {
+            const pats = Array.isArray(q.url) ? q.url : [q.url];
+            return tabsState.filter((t) => pats.some((p) => t.url.startsWith(p.replace('*', ''))));
+          }
+          return tabsState;
+        },
+        update: async (id, patch) => { updatedTabs.push({ id, patch }); return tabsState.find((t) => t.id === id); },
+        create: async (opts) => { createdTabs.push(opts); return { id: 99, ...opts }; },
+        move: async (id) => tabsState.find((t) => t.id === id),
+        sendMessage: async (tabId, payload) => { sentTabMessages.push({ tabId, payload }); return { ok: true }; }
+      }
+    }
+  };
+  vm.createContext(bgSandbox);
+  vm.runInContext(bgRaw, bgSandbox);
+  assert.equal(typeof onMsgCb, 'function');
+
+  const callBg = (msg, sender) => new Promise((resolve) => onMsgCb(msg, sender, resolve));
+
+  // 4a. Origem não autorizada (ex.: localhost ou site externo) é bloqueada
+  const badLocalhost = await callBg(
+    { type: 'CONSUME_IDS_INBOUND' },
+    { id: 'ext-prod-id', url: 'http://localhost:3000/' }
+  );
+  assert.equal(badLocalhost.ok, false);
+  assert.equal(badLocalhost.error, 'forbidden_origin');
+
+  // 4b. IDS não pode chamar ações exclusivas do Prescript (ex.: CONSUME_IDS_INBOUND / SET_MED_CATALOG)
+  const idsEscalation = await callBg(
+    { type: 'CONSUME_IDS_INBOUND' },
+    { id: 'ext-prod-id', url: 'https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll' }
+  );
+  assert.equal(idsEscalation.ok, false);
+  assert.equal(idsEscalation.error, 'forbidden_origin');
+
+  // 4c. Anti-open-redirect: URL externa ou http:// em FOCUS_IDS_TAB é ignorada (nunca salva em storage.local)
+  await callBg(
+    { type: 'FOCUS_IDS_TAB', url: 'https://phishing.example.com/fake-ids' },
+    { id: 'ext-prod-id', url: 'https://prescript-yfza.vercel.app/', tab: tabsState[0] }
+  );
+  assert.equal(localWrites.prescript_ids_custom_url, undefined, 'URL maliciosa não deve ser persistida em KEY_IDS_URL');
+  assert.ok(!createdTabs.some((t) => String(t.url || '').includes('phishing.example.com')));
+
+  // 4d. RAM-only LGPD + Privacidade no popup: SET_PRESCRIPT_EXPORT nunca grava em storage.local e GET_BRIDGE_STATUS não expõe patientName
+  const setExp = await callBg(
+    { type: 'SET_PRESCRIPT_EXPORT', payload: { patientName: 'PACIENTE SIGILOSO', pepText: 'ESCITALOPRAM 10 MG 01-00-00', medsCount: 1 } },
+    { id: 'ext-prod-id', url: 'https://prescript-yfza.vercel.app/' }
+  );
+  assert.equal(setExp.ok, true);
+  assert.equal(localWrites.prescript_export_for_ids, undefined, 'Dados clínicos NUNCA podem cair em chrome.storage.local');
+
+  const popStatus = await callBg(
+    { type: 'GET_BRIDGE_STATUS' },
+    { id: 'ext-prod-id', url: 'chrome-extension://ext-prod-id/popup.html' }
+  );
+  assert.equal(popStatus.ok, true);
+  assert.equal(popStatus.hasExport, true);
+  assert.equal(popStatus.exportMeta.medsCount, 1);
+  assert.equal(popStatus.exportMeta.patientName, undefined, 'Popup não deve receber patientName (LGPD)');
+
+  // 4e. Bug #5: SEND_IDS_TO_PRESCRIPT na janela 2 (tab 20) prioriza aba irmã do Prescript da MESMA janela 2 (tab 11, não tab 10)
+  const sendRes = await callBg(
+    { type: 'SEND_IDS_TO_PRESCRIPT', payload: { patientName: 'PACIENTE TESTE', evolutionText: 'ESCITALOPRAM 10 MG 01-00-00' } },
+    { id: 'ext-prod-id', url: 'https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll', tab: tabsState[2] }
+  );
+  assert.equal(sendRes.ok, true);
+  assert.equal(sendRes.deliveredToTab, true);
+  assert.equal(sentTabMessages[sentTabMessages.length - 1].tabId, 11, 'Deve entregar na aba irmã do Prescript da mesma janela');
 });

@@ -8,13 +8,21 @@ async function syncStatus() {
 
   if (res && res.hasExport && res.exportMeta) {
     dot.classList.add('is-ready');
-    const name = res.exportMeta.patientName || 'Paciente';
     const count = res.exportMeta.medsCount || 0;
-    txt.textContent = `Pronta p/ colar: ${name} (${count} ${count === 1 ? 'item' : 'itens'})`;
+    txt.textContent = `Receita pronta p/ colar · ${count} ${count === 1 ? 'item' : 'itens'}`;
   } else {
     dot.classList.remove('is-ready');
     txt.textContent = 'Ponte ativa · nenhuma receita em memória';
   }
+}
+
+async function syncShortcutLabels() {
+  const res = await chrome.runtime.sendMessage({ type: 'GET_IDS_SHORTCUT' }).catch(() => null);
+  const key = String(res?.key || 'S').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 1) || 'S';
+  const btnP = document.getElementById('btn-open-prescript');
+  const btnI = document.getElementById('btn-open-ids');
+  if (btnP) btnP.textContent = `Abrir Prescript (Alt+${key})`;
+  if (btnI) btnI.textContent = `Abrir IDS Saúde (Alt+${key})`;
 }
 
 document.getElementById('btn-open-both-tabs')?.addEventListener('click', async () => {
@@ -53,3 +61,4 @@ document.getElementById('btn-clear-mem')?.addEventListener('click', async () => 
 });
 
 syncStatus();
+syncShortcutLabels();

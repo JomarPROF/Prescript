@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Prescript ↔ IDS Saúde (Ponte Clínica Local)",
   "short_name": "Prescript IDS",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Ponte local LGPD-safe entre o IDS Saúde e o Prescript: envia paciente/medicações em 1 clique e cola a evolução pronta no prontuário.",
   "permissions": ["storage"],
   "host_permissions": [
@@ -51,9 +51,7 @@
     },
     {
       "matches": [
-        "https://prescript-yfza.vercel.app/*",
-        "http://localhost:*/*",
-        "http://127.0.0.1:*/*"
+        "https://prescript-yfza.vercel.app/*"
       ],
       "js": ["content-prescript.js"],
       "run_at": "document_idle"

@@ -1,12 +1,15 @@
 /* ============================================================================
    PRESCRIPT CONTENT BRIDGE — PONTE SEGURA PAGE <-> EXTENSÃO (MV3)
-   Injetado exclusivamente em prescript-yfza.vercel.app e localhost.
+   Injetado exclusivamente em https://prescript-yfza.vercel.app/*.
    ============================================================================ */
 (() => {
   'use strict';
 
+  const ALLOWED_ORIGIN = 'https://prescript-yfza.vercel.app';
+  if (window.location.origin !== ALLOWED_ORIGIN) return;
+
   const CHANNEL = 'prescript-ids-bridge-v1';
-  const VERSION = chrome.runtime.getManifest?.().version || '1.0.0';
+  const VERSION = chrome.runtime.getManifest?.().version || '2.6.0';
 
   function sendToPage(type, payload) {
     try {
@@ -16,13 +19,13 @@
         type,
         payload: payload || null,
         ts: Date.now()
-      }, window.location.origin);
+      }, ALLOWED_ORIGIN);
     } catch (_) {}
   }
 
   // Ouve mensagens vindas do Prescript (src/scripts/ids-bridge.js)
   window.addEventListener('message', (event) => {
-    if (event.source !== window || event.origin !== window.location.origin) return;
+    if (event.source !== window || event.origin !== ALLOWED_ORIGIN) return;
     const msg = event.data;
     if (!msg || typeof msg !== 'object' || msg.channel !== CHANNEL || msg.direction !== 'page-to-ext') return;
 
@@ -32,13 +35,13 @@
       return;
     }
 
-    if (msg.type === 'PRESCRIPT_EXPORT_READY' && msg.payload) {
+    if (msg.type === 'PRESCRIPT_EXPORT_READY' && msg.payload && typeof msg.payload === 'object') {
       chrome.runtime.sendMessage({ type: 'SET_PRESCRIPT_EXPORT', payload: msg.payload }).catch(() => {});
       return;
     }
 
     if (msg.type === 'PRESCRIPT_FOCUS_IDS_TAB') {
-      chrome.runtime.sendMessage({ type: 'FOCUS_IDS_TAB', url: msg.payload?.url || '' })
+      chrome.runtime.sendMessage({ type: 'FOCUS_IDS_TAB', url: typeof msg.payload?.url === 'string' ? msg.payload.url : '' })
         .then((res) => {
           if (res && res.ok) sendToPage('IDS_TAB_ACK', res);
         })
@@ -49,9 +52,9 @@
     if (msg.type === 'PRESCRIPT_SPLIT_IDS_WINDOWS') {
       chrome.runtime.sendMessage({
         type: 'SPLIT_IDS_WINDOWS',
-        action: msg.payload?.action || 'split',
-        url: msg.payload?.url || '',
-        screen: msg.payload?.screen || null
+        action: msg.payload?.action === 'restore' ? 'restore' : 'split',
+        url: typeof msg.payload?.url === 'string' ? msg.payload.url : '',
+        screen: (msg.payload?.screen && typeof msg.payload.screen === 'object') ? msg.payload.screen : null
       }).then((res) => {
         if (res && res.ok) sendToPage('IDS_SPLIT_ACK', res);
       }).catch(() => {});
@@ -59,12 +62,12 @@
     }
 
     if (msg.type === 'PRESCRIPT_HANDOFF_ACK') {
-      chrome.runtime.sendMessage({ type: 'ACK_IDS_INBOUND', requestId: msg.payload?.requestId || '' }).catch(() => {});
+      chrome.runtime.sendMessage({ type: 'ACK_IDS_INBOUND', requestId: String(msg.payload?.requestId || '').slice(0, 64) }).catch(() => {});
       return;
     }
 
     if (msg.type === 'PRESCRIPT_IDS_SHORTCUT_SYNC') {
-      chrome.runtime.sendMessage({ type: 'SET_IDS_SHORTCUT', key: msg.payload?.key || 'S' }).catch(() => {});
+      chrome.runtime.sendMessage({ type: 'SET_IDS_SHORTCUT', key: String(msg.payload?.key || 'S').slice(0, 4) }).catch(() => {});
       return;
     }
 
@@ -74,7 +77,7 @@
     }
 
     if (msg.type === 'PRESCRIPT_MED_CATALOG_SYNC' && Array.isArray(msg.payload?.bases)) {
-      chrome.runtime.sendMessage({ type: 'SET_MED_CATALOG', bases: msg.payload.bases }).catch(() => {});
+      chrome.runtime.sendMessage({ type: 'SET_MED_CATALOG', bases: msg.payload.bases.slice(0, 1200) }).catch(() => {});
       return;
     }
 
@@ -83,7 +86,7 @@
     }
   });
 
-  // Ouve entregas em tempo real enviadas pelo background quando o médico clica "Enviar p/ Prescript" no IDS
+  // Ouve entregas em tempo real enviadas pelo background quando o médico clica "Levar p/ Prescript" no IDS
   chrome.runtime.onMessage.addListener((msg) => {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'DELIVER_IDS_INBOUND' && msg.payload) {

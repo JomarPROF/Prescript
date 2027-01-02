@@ -20,9 +20,9 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.5.0';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.6.0';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
-  const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
+  const ALLOWED_IDS_ORIGIN = 'https://feira.voipy.com.br';
 
   // Equipe médica do CAPS (Critério 1 da busca automática da última receita no Histórico)
   const CAPS_DOCTORS = [
@@ -42,8 +42,6 @@
   const CAPS_KNOWN_DRUG_RE = /\b(?:CLONAZEPAM|RIVOTRIL|ESCITALOPRAM|LEXAPRO|RECONTER|AMYTRIL|AMITRIL|AMITRIPTILINA|TRYPTANOL|PREGABALINA|GABAPENTINA|FLUOXETINA|PROZAC|SERTRALINA|ZOLOFT|CITALOPRAM|PAROXETINA|PONDERA|VENLAFAXINA|EFEXOR|DESVENLAFAXINA|DULOXETINA|MIRTAZAPINA|TRAZODONA|DONAREN|BUPROPIONA|WELLBUTRIN|NORTRIPTILINA|PAMELOR|IMIPRAMINA|TOFRANIL|CLOMIPRAMINA|ANAFRANIL|OLANZAPINA|ZYPREXA|QUETIAPINA|SEROQUEL|RISPERIDONA|RISPERDAL|HALOPERIDOL|HALDOL|DECANOATO|CLORPROMAZINA|AMPLICTIL|LEVOMEPROMAZINA|NEOZINE|CLOZAPINA|ARIPIPRAZOL|ZIPRASIDONA|PALIPERIDONA|ZUCLOPENTIXOL|FLUFENAZINA|LITIO|L[IÍ]TIO|CARBOLITIUM|CARBONATO\s+DE\s+L[IÍ]TIO|VALPROATO|DIVALPROATO|ACIDO\s+VALPROICO|[AÁ]CIDO\s+VALPR[OÓ]ICO|DEPAKENE|DEPAKOTE|CARBAMAZEPINA|TEGRETOL|OXCARBAZEPINA|LAMOTRIGINA|TOPIRAMATO|FENOBARBITAL|GARDENAL|FENITOINA|FENITO[IÍ]NA|PROMETAZINA|FENERGAN|BIPERIDENO|AKINETON|DIAZEPAM|LORAZEPAM|ALPRAZOLAM|BROMAZEPAM|NITRAZEPAM|MIDAZOLAM|ZOLPIDEM|METILFENIDATO|RITALINA|LISDEXANFETAMINA|VENVANSE|DONEPEZILA|RIVASTIGMINA|MEMANTINA|PROPRANOLOL|ATENOLOL|LOSARTANA|METFORMINA|OMEPRAZOL|SINVASTATINA|LEVOTIROXINA|ANLODIPINO|HIDROCLOROTIAZIDA|DIPIRONA|PARACETAMOL|VITAMINA|VITMINA|COLECALCIFEROL|CIANOCOBALAMINA|COMPLEXO\s+B|ACIDO\s+FOLICO|[AÁ]CIDO\s+F[OÓ]LICO|SULFATO\s+FERROSO|MELATONINA)\b/i;
 
   let lastFocusedEditable = null;
-  let currentExport = null;
-  let isExtracting = false;
   let autoFindRxEnabled = true;
   let lastAutoScannedKey = '';
   let activeRxSearchState = null;
@@ -1589,24 +1587,36 @@
     };
   }
 
-  // Coleta também em iframes isolados/aninhados (se base não completou ambos paciente+meds)
+  function getTrustedFrameOrigin() {
+    try {
+      const orig = String(window.location?.origin || '');
+      if (orig === ALLOWED_IDS_ORIGIN) return orig;
+    } catch (_) {}
+    return '';
+  }
+
+  // Coleta também em iframes isolados/aninhados da mesma origem do IDS Saúde (estritamente sem wildcard '*')
   async function extractAcrossAllFrames() {
     const base = extractFromIdsDom(window.top);
     if (base.patientFromModal && base.patientName && base.medHintCount > 0) return base;
+
+    const targetOrigin = getTrustedFrameOrigin();
+    if (!targetOrigin) return base;
 
     const frameCount = (() => {
       try { return window.top.frames.length; } catch (_) { return 0; }
     })();
     if (frameCount === 0) return base;
 
-    const reqId = 'f_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const reqId = 'f_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
     const replies = [];
 
     return new Promise((resolve) => {
       const onMsg = (ev) => {
+        if (!ev || ev.origin !== targetOrigin) return;
         const d = ev.data;
         if (!d || d.channel !== FRAME_MSG_CH || d.type !== 'RES' || d.reqId !== reqId) return;
-        if (d.payload) replies.push(d.payload);
+        if (d.payload && typeof d.payload === 'object') replies.push(d.payload);
       };
       window.addEventListener('message', onMsg);
 
@@ -1614,7 +1624,7 @@
         for (let i = 0; i < window.top.frames.length; i++) {
           try {
             if (window.top.frames[i] === window.top) continue;
-            window.top.frames[i].postMessage({ channel: FRAME_MSG_CH, type: 'REQ', reqId }, '*');
+            window.top.frames[i].postMessage({ channel: FRAME_MSG_CH, type: 'REQ', reqId }, targetOrigin);
           } catch (_) {}
         }
       } catch (_) {}
@@ -1653,6 +1663,9 @@
 
   if (!IS_TOP) {
     window.addEventListener('message', (ev) => {
+      const targetOrigin = getTrustedFrameOrigin();
+      if (!targetOrigin || !ev || ev.origin !== targetOrigin) return;
+      if (ev.source !== window.top && ev.source !== window.parent) return;
       const d = ev.data;
       if (!d || d.channel !== FRAME_MSG_CH || d.type !== 'REQ' || !d.reqId) return;
       if (seenFrameReqs.has(d.reqId)) return;
@@ -1660,13 +1673,13 @@
       if (seenFrameReqs.size > 40) seenFrameReqs.clear();
       try {
         const local = extractFromIdsDom(window);
-        window.top.postMessage({ channel: FRAME_MSG_CH, type: 'RES', reqId: d.reqId, payload: local }, '*');
+        window.top.postMessage({ channel: FRAME_MSG_CH, type: 'RES', reqId: d.reqId, payload: local }, targetOrigin);
       } catch (_) {}
       try {
         for (let i = 0; i < window.frames.length; i++) {
           try {
             if (window.frames[i] === window) continue;
-            window.frames[i].postMessage(d, '*');
+            window.frames[i].postMessage(d, targetOrigin);
           } catch (_) {}
         }
       } catch (_) {}
@@ -1756,18 +1769,23 @@
   function applyIdsShortcutKey(raw) {
     const clean = String(raw || '').trim().toLowerCase().replace(/[^a-z]/g, '').slice(0, 1);
     idsShortcutKey = (clean && clean !== 'l') ? clean : 's';
-    const toggleBtn = typeof document.getElementById === 'function' ? document.getElementById('pids-btn-toggle') : null;
-    if (toggleBtn) {
-      toggleBtn.title = `Prescript ↔ IDS Saúde v${VERSION} · Alt+${idsShortcutKey.toUpperCase()} volta ao Prescript · arraste para mover`;
+    const cardKbd = typeof document.querySelector === 'function'
+      ? document.querySelector('#prescript-ids-rx-card .pids-rx-kbd')
+      : null;
+    if (cardKbd) {
+      cardKbd.textContent = `Alt + ${idsShortcutKey.toUpperCase()}`;
     }
   }
   if (typeof chrome !== 'undefined' && chrome.storage?.local?.get) {
     try {
-      const p = chrome.storage.local.get(['prescript_ids_shortcut_key', 'prescript_ids_autofind_rx']);
+      const p = chrome.storage.local.get(['prescript_ids_shortcut_key', 'prescript_ids_autofind_rx', 'prescript_ids_med_catalog']);
       if (p && typeof p.then === 'function') {
         p.then((obj) => {
           if (obj && obj.prescript_ids_shortcut_key) applyIdsShortcutKey(obj.prescript_ids_shortcut_key);
           if (obj && typeof obj.prescript_ids_autofind_rx === 'boolean') autoFindRxEnabled = obj.prescript_ids_autofind_rx;
+          if (obj && Array.isArray(obj.prescript_ids_med_catalog)) {
+            window.PrescriptMedAutocorrect?.mergeCatalogBases?.(obj.prescript_ids_med_catalog);
+          }
         }).catch(() => {});
       }
     } catch (_) {}
@@ -1778,6 +1796,9 @@
         }
         if (area === 'local' && changes && typeof changes.prescript_ids_autofind_rx?.newValue === 'boolean') {
           autoFindRxEnabled = changes.prescript_ids_autofind_rx.newValue;
+        }
+        if (area === 'local' && changes && Array.isArray(changes.prescript_ids_med_catalog?.newValue)) {
+          window.PrescriptMedAutocorrect?.mergeCatalogBases?.(changes.prescript_ids_med_catalog.newValue);
         }
       });
     } catch (_) {}
@@ -1855,187 +1876,16 @@
     }, 4200);
   }
 
-  function refreshDockGlass() {
-    const dock = document.getElementById('prescript-ids-dock');
-    if (!dock || !window.LiquidGlass) return;
-    requestAnimationFrame(() => {
-      try { window.LiquidGlass.refresh(dock); } catch (_) {}
-    });
-  }
-
-  function updatePasteButtonUI() {
-    const pasteBtn = document.getElementById('pids-btn-paste');
-    const pasteLabel = document.getElementById('pids-paste-label');
-    const dot = document.getElementById('pids-live-dot');
-    const clearBtn = document.getElementById('pids-btn-clear');
-    if (!pasteBtn || !pasteLabel) return;
-
-    if (currentExport && currentExport.pepText) {
-      const shortName = currentExport.patientName
-        ? currentExport.patientName.split(/\s+/).slice(0, 1).join(' ')
-        : 'Pronta';
-      const badge = currentExport.medsCount > 0 ? ` (${currentExport.medsCount})` : '';
-      pasteLabel.textContent = `Colar · ${shortName}${badge}`;
-      pasteBtn.title = `Colar evolução de ${currentExport.patientName || 'paciente'} no campo de evolução do IDS Saúde`;
-      pasteBtn.disabled = false;
-      pasteBtn.classList.add('has-data');
-      if (dot) dot.classList.add('is-ready');
-      if (clearBtn) clearBtn.hidden = false;
-    } else {
-      pasteLabel.textContent = 'Colar';
-      pasteBtn.title = 'Colar evolução (nenhuma receita recente na memória do Prescript)';
-      pasteBtn.disabled = true;
-      pasteBtn.classList.remove('has-data');
-      if (dot) dot.classList.remove('is-ready');
-      if (clearBtn) clearBtn.hidden = true;
-    }
-    refreshDockGlass();
-  }
-
-  function enableDockDrag(dock) {
-    const MARGIN = 8;
-    let suppressNextClick = false;
-    let dragState = null;
-
-    const clampPos = (x, y) => {
-      const r = dock.getBoundingClientRect();
-      const vw = window.innerWidth || 1366;
-      const vh = window.innerHeight || 768;
-      const maxX = Math.max(MARGIN, vw - r.width - MARGIN);
-      const maxY = Math.max(MARGIN, vh - r.height - MARGIN);
-      return {
-        x: Math.round(Math.max(MARGIN, Math.min(maxX, x))),
-        y: Math.round(Math.max(MARGIN, Math.min(maxY, y)))
-      };
-    };
-
-    const applyPos = (x, y) => {
-      const p = clampPos(x, y);
-      dock.style.left = `${p.x}px`;
-      dock.style.top = `${p.y}px`;
-      dock.style.right = 'auto';
-      dock.style.bottom = 'auto';
-      return p;
-    };
-
-    // Restaura posição salva na última sessão (se existir)
-    try {
-      const raw = localStorage.getItem(DOCK_POS_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw);
-        if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
-          requestAnimationFrame(() => applyPos(saved.x, saved.y));
-        }
-      }
-    } catch (_) {}
-
-    // Impede clique acidental no botão logo após terminar um arraste
-    dock.addEventListener('click', (e) => {
-      if (!suppressNextClick) return;
-      suppressNextClick = false;
-      e.preventDefault();
-      e.stopPropagation();
-    }, true);
-
-    dock.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      const rect = dock.getBoundingClientRect();
-      dragState = {
-        pointerId: e.pointerId,
-        startX: e.clientX,
-        startY: e.clientY,
-        origLeft: rect.left,
-        origTop: rect.top,
-        moved: false,
-        rafId: 0,
-        nextX: rect.left,
-        nextY: rect.top
-      };
-    });
-
-    window.addEventListener('pointermove', (e) => {
-      if (!dragState || e.pointerId !== dragState.pointerId) return;
-      const dx = e.clientX - dragState.startX;
-      const dy = e.clientY - dragState.startY;
-      if (!dragState.moved) {
-        if (Math.hypot(dx, dy) < 5) return;
-        dragState.moved = true;
-        dock.classList.add('is-dragging');
-        try { dock.setPointerCapture(e.pointerId); } catch (_) {}
-      }
-      e.preventDefault();
-      dragState.nextX = dragState.origLeft + dx;
-      dragState.nextY = dragState.origTop + dy;
-      if (!dragState.rafId) {
-        dragState.rafId = requestAnimationFrame(() => {
-          if (!dragState) return;
-          dragState.rafId = 0;
-          applyPos(dragState.nextX, dragState.nextY);
-        });
-      }
-    }, { passive: false });
-
-    const finishDrag = (e) => {
-      if (!dragState || (e && e.pointerId !== undefined && e.pointerId !== dragState.pointerId)) return;
-      const st = dragState;
-      dragState = null;
-      if (st.rafId) cancelAnimationFrame(st.rafId);
-      if (st.moved) {
-        const finalPos = applyPos(st.nextX, st.nextY);
-        dock.classList.remove('is-dragging');
-        try { dock.releasePointerCapture(st.pointerId); } catch (_) {}
-        suppressNextClick = true;
-        setTimeout(() => { suppressNextClick = false; }, 120);
-        try { localStorage.setItem(DOCK_POS_KEY, JSON.stringify(finalPos)); } catch (_) {}
-      }
-    };
-
-    window.addEventListener('pointerup', finishDrag);
-    window.addEventListener('pointercancel', finishDrag);
-
-    // Mantém a barra dentro da tela ao redimensionar a janela
-    window.addEventListener('resize', () => {
-      if (dock.style.left && dock.style.left !== 'auto') {
-        const r = dock.getBoundingClientRect();
-        applyPos(r.left, r.top);
-      }
-    });
-  }
-
-  let dockGlassApplied = false;
-
-  function applyDockGlassOnce(dock) {
-    if (!dock || dockGlassApplied) return;
-    if (dock.classList.contains('is-outside-history')) return;
-    const glass = window.LiquidGlass;
-    if (!glass || !window.CSSScopeRule) return;
-    dockGlassApplied = true;
-    Object.assign(dock.dataset, {
-      glass: 'clear',
-      glassMode: 'backdrop',
-      glassAppearance: 'dark',
-      glassBezel: '12',
-      glassRefraction: '22',
-      glassDispersion: '0.30',
-      glassMagnify: '1.09',
-      glassInteractive: ''
-    });
-    try {
-      glass.apply(dock);
-      const preferences = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
-      preferences.addEventListener('change', () => glass.refresh(dock));
-    } catch {
-      dock.classList.remove('lg-ready');
-      dock.querySelector('.lg-layers')?.remove();
-    }
-  }
-
   function setExtensionUiVisibleForHistory(isHistoryOpen) {
-    // Barra flutuante removida: exibe exclusivamente o card azul centralizado na faixa direita do Histórico
+    // Remove qualquer dock legado e exibe exclusivamente o card / barra lateral no Histórico
     const oldDock = document.getElementById('prescript-ids-dock');
     if (oldDock) oldDock.remove();
     if (!isHistoryOpen) {
       dismissedRxSearchState = null;
+      if (rxReopenLaunchTimer) {
+        clearTimeout(rxReopenLaunchTimer);
+        rxReopenLaunchTimer = null;
+      }
       removeRxReopenTab({ immediate: true });
       if (document.getElementById('prescript-ids-rx-card')) {
         closeFoundRxCard({ showReopenTab: false });
@@ -2043,149 +1893,6 @@
       const toast = document.getElementById('prescript-ids-mini-toast');
       if (toast) toast.remove();
     }
-  }
-
-  function mountFloatingDock() {
-    if (document.getElementById('prescript-ids-dock')) return;
-    const dock = document.createElement('aside');
-    dock.id = 'prescript-ids-dock';
-    // Inicia oculto fora do Histórico de Atendimentos de Consultas
-    dock.className = 'prescript-ids-dock is-outside-history';
-    dock.setAttribute('aria-label', 'Ponte Prescript para IDS Saúde (arraste para mover)');
-
-    const collapsedSaved = (() => {
-      try { return sessionStorage.getItem('prescript_ids_dock_min') === '1'; } catch (_) { return false; }
-    })();
-    if (collapsedSaved) dock.classList.add('is-collapsed');
-
-    dock.innerHTML = `
-      <span class="pids-grip" aria-hidden="true" title="Clique, segure e arraste para mover">
-        <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor"><circle cx="2" cy="3" r="1.15"/><circle cx="6" cy="3" r="1.15"/><circle cx="2" cy="7" r="1.15"/><circle cx="6" cy="7" r="1.15"/><circle cx="2" cy="11" r="1.15"/><circle cx="6" cy="11" r="1.15"/></svg>
-      </span>
-      <button type="button" class="pids-brand-pill" id="pids-btn-toggle" title="Prescript ↔ IDS Saúde v${VERSION} · Alt+${idsShortcutKey.toUpperCase()} volta ao Prescript · arraste para mover">
-        <span class="pids-dot" id="pids-live-dot" aria-hidden="true"></span>
-        <span class="pids-brand-txt">Px</span>
-      </button>
-      <div class="pids-actions">
-        <button type="button" class="pids-btn pids-btn-find" id="pids-btn-find-rx" title="Procurar e rolar até a última receita de um médico do CAPS no Histórico">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <span>Última Rx</span>
-        </button>
-        <button type="button" class="pids-btn pids-btn-send" id="pids-btn-send" title="Enviar paciente e medicações da tela para o Prescript em 1 clique">
-          <span>Enviar</span>
-        </button>
-        <button type="button" class="pids-btn pids-btn-paste" id="pids-btn-paste" disabled>
-          <span id="pids-paste-label">Colar</span>
-        </button>
-        <button type="button" class="pids-btn-icon" id="pids-btn-clear" title="Limpar memória da ponte (LGPD)" aria-label="Limpar memória" hidden>×</button>
-      </div>
-    `;
-    document.body.appendChild(dock);
-    enableDockDrag(dock);
-
-    const toggle = dock.querySelector('#pids-btn-toggle');
-    toggle.setAttribute('aria-expanded', String(!collapsedSaved));
-    toggle.setAttribute('aria-label', 'Ações do Prescript');
-    toggle.addEventListener('click', () => {
-      const next = dock.classList.toggle('is-collapsed');
-      toggle.setAttribute('aria-expanded', String(!next));
-      try { sessionStorage.setItem('prescript_ids_dock_min', next ? '1' : '0'); } catch (_) {}
-      refreshDockGlass();
-      // Garante que ao expandir perto da borda direita não saia da tela
-      if (dock.style.left && dock.style.left !== 'auto') {
-        requestAnimationFrame(() => {
-          const r = dock.getBoundingClientRect();
-          const vw = window.innerWidth || 1366;
-          if (r.right > vw - 8) {
-            dock.style.left = `${Math.max(8, Math.round(vw - r.width - 8))}px`;
-          }
-        });
-      }
-    });
-
-    dock.querySelector('#pids-btn-find-rx')?.addEventListener('click', () => {
-      runCapsRxFinder({ manual: true });
-    });
-
-    dock.querySelector('#pids-btn-send')?.addEventListener('click', async () => {
-      if (isExtracting) return;
-      if (typeof chrome === 'undefined' || !chrome.runtime?.id) {
-        showWidgetToast('Extensão atualizada! Aperte F5 nesta aba do IDS Saúde para reconectar.', 'warning');
-        return;
-      }
-      isExtracting = true;
-      const sendBtn = dock.querySelector('#pids-btn-send');
-      if (sendBtn) sendBtn.disabled = true;
-      try {
-        const extracted = await extractAcrossAllFrames();
-        if (!extracted.patientName && !extracted.evolutionText) {
-          showWidgetToast('Abra um paciente ou o Histórico de Atendimentos antes de enviar.', 'warning');
-          return;
-        }
-        const res = await chrome.runtime.sendMessage({ type: 'SEND_IDS_TO_PRESCRIPT', payload: extracted }).catch(() => null);
-        if (res && res.ok) {
-          const medsPart = extracted.medHintCount > 0
-            ? ` · ${extracted.medHintCount} ${extracted.medHintCount === 1 ? 'medicação' : 'medicações'}`
-            : '';
-          if (!res.deliveredToTab && !res.openedNewTab) {
-            showWidgetToast('Enviado! Aperte F5 na aba do Prescript uma vez para reconectar a extensão.', 'info');
-          } else {
-            const info = extracted.patientName
-              ? `Enviado "${extracted.patientName}"${medsPart} para o Prescript.`
-              : `Histórico enviado${medsPart} (nome não detectado — confira no Prescript).`;
-            showWidgetToast(info, extracted.patientName ? 'success' : 'warning');
-          }
-        } else {
-          showWidgetToast('Extensão desconectada — aperte F5 no IDS Saúde e no Prescript.', 'warning');
-        }
-      } catch (_) {
-        showWidgetToast('Erro ao ler a tela do IDS Saúde. Aperte F5 e tente novamente.', 'warning');
-      } finally {
-        isExtracting = false;
-        if (sendBtn) sendBtn.disabled = false;
-      }
-    });
-
-    dock.querySelector('#pids-btn-paste')?.addEventListener('click', async () => {
-      if (typeof chrome === 'undefined' || !chrome.runtime?.id) {
-        showWidgetToast('Extensão atualizada! Aperte F5 nesta aba do IDS Saúde para reconectar.', 'warning');
-        return;
-      }
-      const fresh = await chrome.runtime.sendMessage({ type: 'GET_PRESCRIPT_EXPORT' }).catch(() => null);
-      const data = fresh?.payload || currentExport;
-      if (!data || !data.pepText) {
-        currentExport = null;
-        updatePasteButtonUI();
-        showWidgetToast('Nenhuma prescrição pronta na memória do Prescript.', 'warning');
-        return;
-      }
-
-      const target = findBestTargetEditable();
-      if (target && insertTextIntoField(target, data.pepText)) {
-        showWidgetToast(`Evolução inserida (${data.medsCount || 1} item/ns).`, 'success');
-        return;
-      }
-
-      try {
-        await navigator.clipboard.writeText(data.pepText);
-        showWidgetToast('Copiado! Clique no campo de evolução do IDS e pressione Ctrl+V.', 'info');
-      } catch (_) {
-        showWidgetToast('Abra o campo de evolução do IDS Saúde antes de colar.', 'warning');
-      }
-    });
-
-    dock.querySelector('#pids-btn-clear')?.addEventListener('click', async () => {
-      await chrome.runtime.sendMessage({ type: 'CLEAR_BRIDGE_MEMORY' }).catch(() => {});
-      currentExport = null;
-      updatePasteButtonUI();
-      showWidgetToast('Memória da ponte limpa (LGPD).', 'info');
-    });
-
-    updatePasteButtonUI();
-    // Só exibe e aplica refração Liquid Glass quando o modal do Histórico estiver aberto
-    const docs = collectAccessibleDocs(window.top);
-    const { modalEl, fallbackTimelineEl } = findTopmostHistoryModal(docs);
-    setExtensionUiVisibleForHistory(Boolean(modalEl || fallbackTimelineEl));
   }
 
   /* ──────────────────────────────────────────────────────────────────────────
@@ -2210,8 +1917,31 @@
   let rxCardCloseTimer = null;
   let rxCardResizeCleanup = null;
   let rxReopenShowTimer = null;
+  let rxReopenLaunchTimer = null;
   let rxReopenResizeHandler = null;
+  let glassPrefsListenerBound = false;
   const activeSwishAnims = new WeakMap();
+
+  // Único listener global de acessibilidade para Liquid Glass (evita memory leak ao abrir/fechar dezenas de vezes)
+  function ensureGlassPrefsListener() {
+    if (glassPrefsListenerBound || typeof window.matchMedia !== 'function') return;
+    glassPrefsListenerBound = true;
+    try {
+      const prefs = window.matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
+      prefs.addEventListener('change', () => {
+        const glass = window.LiquidGlass;
+        if (!glass) return;
+        const c = document.getElementById('prescript-ids-rx-card');
+        if (c && c.isConnected && c.classList.contains('lg-ready')) {
+          try { glass.refresh(c); } catch (_) {}
+        }
+        const r = document.getElementById('prescript-ids-rx-reopen');
+        if (r && r.isConnected && r.classList.contains('lg-ready')) {
+          try { glass.refresh(r); } catch (_) {}
+        }
+      });
+    } catch (_) {}
+  }
 
   function prefersReducedMotion() {
     try {
@@ -2392,10 +2122,7 @@
     });
     try {
       glass.apply(rail);
-      const prefs = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
-      prefs.addEventListener('change', () => {
-        if (rail.isConnected) glass.refresh(rail);
-      });
+      ensureGlassPrefsListener();
     } catch (_) {
       rail.classList.remove('lg-ready');
       rail.querySelector('.lg-layers')?.remove();
@@ -2431,6 +2158,10 @@
       clearTimeout(rxReopenShowTimer);
       rxReopenShowTimer = null;
     }
+    if (opts.immediate && rxReopenLaunchTimer) {
+      clearTimeout(rxReopenLaunchTimer);
+      rxReopenLaunchTimer = null;
+    }
     if (rxReopenResizeHandler) {
       window.removeEventListener('resize', rxReopenResizeHandler);
       rxReopenResizeHandler = null;
@@ -2456,10 +2187,20 @@
   }
 
   function reopenFoundRxCard() {
+    if (rxReopenLaunchTimer) {
+      clearTimeout(rxReopenLaunchTimer);
+      rxReopenLaunchTimer = null;
+    }
     const saved = dismissedRxSearchState;
     dismissedRxSearchState = null;
 
     const launchCard = () => {
+      rxReopenLaunchTimer = null;
+      // Garante que o modal de Histórico ainda está aberto antes de reabrir (Bug #3)
+      const docs = collectAccessibleDocs(window.top);
+      const currentHist = findTopmostHistoryModal(docs);
+      if (!currentHist.modalEl && !currentHist.fallbackTimelineEl) return;
+
       if (saved && saved.modalEl && saved.modalEl.isConnected) {
         const validMatches = Array.isArray(saved.matches)
           ? saved.matches.filter((m) => !m.cardEl || m.cardEl.isConnected)
@@ -2479,7 +2220,8 @@
     if (existingRail && !prefersReducedMotion()) {
       // Barra lateral desliza para fora em swish pan enquanto o card já inicia sua entrada sobreposta
       removeRxReopenTab({ immediate: false });
-      setTimeout(() => {
+      rxReopenLaunchTimer = setTimeout(() => {
+        rxReopenLaunchTimer = null;
         if (!document.getElementById('prescript-ids-rx-card')) launchCard();
       }, 75);
       return;
@@ -2751,6 +2493,7 @@
     if (!card || !card.isConnected) return;
     const glass = window.LiquidGlass;
     if (!glass || !window.CSSScopeRule) return;
+    // Sem glassInteractive no painel (Bug #2): evita rubber-band no drag e cursor pointer sobre texto
     Object.assign(card.dataset, {
       glass: 'clear',
       glassMode: 'backdrop',
@@ -2758,15 +2501,11 @@
       glassBezel: '22',
       glassRefraction: '28',
       glassDispersion: '0.34',
-      glassMagnify: '1.03',
-      glassInteractive: ''
+      glassMagnify: '1.03'
     });
     try {
       glass.apply(card);
-      const prefs = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
-      prefs.addEventListener('change', () => {
-        if (card.isConnected) glass.refresh(card);
-      });
+      ensureGlassPrefsListener();
     } catch (_) {
       card.classList.remove('lg-ready');
       card.querySelector('.lg-layers')?.remove();
@@ -3211,9 +2950,22 @@
         const nextCardHeight = Math.round(existing.offsetHeight);
         const manualDragged = existing.dataset.userDragged === '1';
 
+        // Mesmo quando arrastado manualmente, evita que o botão "Levar p/ Prescript" vaze abaixo da tela (Bug #4)
+        const computeClampedManualTop = () => {
+          const vh = window.innerHeight || 768;
+          const curTop = parseFloat(existing.style.top);
+          if (!Number.isFinite(curTop)) return null;
+          const maxTop = Math.max(12, Math.round(vh - nextCardHeight - 12));
+          if (curTop > maxTop) return maxTop;
+          return null;
+        };
+
         if (reduced) {
           if (!manualDragged) {
             positionRxCardInRightGutter(existing, searchState.modalEl, nextCardHeight);
+          } else {
+            const clampedTop = computeClampedManualTop();
+            if (clampedTop !== null) existing.style.top = `${clampedTop}px`;
           }
           if (window.LiquidGlass && existing.classList.contains('lg-ready')) {
             try { window.LiquidGlass.refresh(existing); } catch (_) {}
@@ -3224,6 +2976,7 @@
         const nextPlacement = !manualDragged
           ? computeRxCardGutterPlacement(existing, searchState.modalEl, nextCardHeight)
           : null;
+        const clampedManualTop = manualDragged ? computeClampedManualTop() : null;
         const heightDelta = Math.abs(nextSlotHeight - prevSlotHeight);
 
         if (heightDelta >= 2) {
@@ -3242,15 +2995,18 @@
           bodySlot.style.height = `${nextSlotHeight}px`;
           if (nextPlacement) {
             applyRxCardGutterPlacement(existing, nextPlacement);
+          } else if (clampedManualTop !== null) {
+            existing.style.top = `${clampedManualTop}px`;
           }
 
           rxCardHeightTimer = setTimeout(() => {
             finishActiveRxCardResize(existing, { refreshGlass: true });
           }, 410);
         } else {
-          if (nextPlacement) {
+          if (nextPlacement || clampedManualTop !== null) {
             existing.classList.add('is-resizing');
-            applyRxCardGutterPlacement(existing, nextPlacement);
+            if (nextPlacement) applyRxCardGutterPlacement(existing, nextPlacement);
+            else existing.style.top = `${clampedManualTop}px`;
             rxCardHeightTimer = setTimeout(() => {
               finishActiveRxCardResize(existing, { refreshGlass: true });
             }, 380);
@@ -3496,10 +3252,7 @@
   if (typeof chrome !== 'undefined' && chrome.runtime) {
     chrome.runtime.onMessage?.addListener((msg) => {
       if (!msg || typeof msg !== 'object') return;
-      if (msg.type === 'PRESCRIPT_EXPORT_UPDATED') {
-        currentExport = msg.payload || null;
-        updatePasteButtonUI();
-      } else if (msg.type === 'IDS_AUTOFIND_RX_UPDATED' && typeof msg.enabled === 'boolean') {
+      if (msg.type === 'IDS_AUTOFIND_RX_UPDATED' && typeof msg.enabled === 'boolean') {
         autoFindRxEnabled = msg.enabled;
       } else if (msg.type === 'IDS_MED_CATALOG_UPDATED' && Array.isArray(msg.bases)) {
         window.PrescriptMedAutocorrect?.mergeCatalogBases?.(msg.bases);
@@ -3516,23 +3269,13 @@
         .catch(() => {});
     };
 
-    const refreshExportState = () => {
-      chrome.runtime.sendMessage({ type: 'GET_PRESCRIPT_EXPORT' })
-        .then((res) => {
-          currentExport = res?.payload || null;
-          updatePasteButtonUI();
-        })
-        .catch(() => {});
-    };
-
     // Remove qualquer dock legado e inicia apenas o observador do Histórico (card azul único)
     const oldDock = document.getElementById('prescript-ids-dock');
     if (oldDock) oldDock.remove();
     syncMedCatalogFromBackground();
-    refreshExportState();
     startHistoryAutoWatcher();
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) refreshExportState();
+      if (!document.hidden) syncMedCatalogFromBackground();
     });
   }
 })();

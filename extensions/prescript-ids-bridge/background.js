@@ -13,11 +13,95 @@ const KEY_AUTOFIND_RX = 'prescript_ids_autofind_rx';
 const KEY_MED_CATALOG = 'prescript_ids_med_catalog';
 const DEFAULT_SHORTCUT = 'S';
 const MAX_AGE_MS = 15 * 60 * 1000;
+const PRESCRIPT_ORIGIN = 'https://prescript-yfza.vercel.app';
 const PRESCRIPT_URL = 'https://prescript-yfza.vercel.app/';
+const PRESCRIPT_PATTERNS = ['https://prescript-yfza.vercel.app/*'];
+const IDS_HOST = 'feira.voipy.com.br';
+const IDS_PATTERNS = ['https://feira.voipy.com.br/*'];
 const DEFAULT_IDS_URL = 'https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll';
 let lastSwitchAt = 0;
 
-const sessionStore = chrome.storage.session || chrome.storage.local;
+// RAM-ONLY estrito LGPD: NUNCA faz fallback para chrome.storage.local (disco) para dados clínicos!
+const ramFallbackMap = new Map();
+const ramFallbackStore = {
+  async get(keys) {
+    const list = Array.isArray(keys) ? keys : [keys];
+    const out = {};
+    for (const k of list) {
+      if (ramFallbackMap.has(k)) out[k] = ramFallbackMap.get(k);
+    }
+    return out;
+  },
+  async set(obj) {
+    if (!obj || typeof obj !== 'object') return;
+    for (const [k, v] of Object.entries(obj)) ramFallbackMap.set(k, v);
+  },
+  async remove(keys) {
+    const list = Array.isArray(keys) ? keys : [keys];
+    for (const k of list) ramFallbackMap.delete(k);
+  }
+};
+
+const sessionStore = chrome.storage?.session || ramFallbackStore;
+try {
+  if (chrome.storage?.session?.setAccessLevel) {
+    chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
+  }
+} catch (_) {}
+
+function parseUrlSafe(raw) {
+  try {
+    return new URL(String(raw || '').trim());
+  } catch (_) {
+    return null;
+  }
+}
+
+// Allowlist estrita: bloqueia open redirect e downgrade para http://
+function sanitizeIdsUrl(raw) {
+  const parsed = parseUrlSafe(raw);
+  if (parsed && parsed.protocol === 'https:' && parsed.hostname.toLowerCase() === IDS_HOST) {
+    return parsed.href;
+  }
+  return DEFAULT_IDS_URL;
+}
+
+function isAllowedIdsUrl(raw) {
+  const parsed = parseUrlSafe(raw);
+  return Boolean(parsed && parsed.protocol === 'https:' && parsed.hostname.toLowerCase() === IDS_HOST);
+}
+
+function isAllowedPrescriptUrl(raw) {
+  const parsed = parseUrlSafe(raw);
+  return Boolean(parsed && parsed.origin === PRESCRIPT_ORIGIN);
+}
+
+// Matriz de autorização por origem do remetente (Zero Trust entre contextos)
+function isFromOwnExtension(sender) {
+  if (!sender || typeof sender !== 'object') return false;
+  const ownId = chrome.runtime?.id;
+  if (ownId && sender.id && sender.id !== ownId) return false;
+  return true;
+}
+
+function getSenderOriginUrl(sender) {
+  return String(sender?.url || sender?.tab?.url || '');
+}
+
+function isFromPrescript(sender) {
+  return isFromOwnExtension(sender) && isAllowedPrescriptUrl(getSenderOriginUrl(sender));
+}
+
+function isFromIds(sender) {
+  return isFromOwnExtension(sender) && isAllowedIdsUrl(getSenderOriginUrl(sender));
+}
+
+function isFromPopup(sender) {
+  if (!isFromOwnExtension(sender)) return false;
+  const url = String(sender?.url || '');
+  if (url.startsWith('chrome-extension://') || url.startsWith('extension://')) return true;
+  return !sender.tab && !url;
+}
 
 async function readFresh(key, tsField) {
   try {
@@ -89,14 +173,12 @@ async function focusOrOpenTab(urlPatterns, fallbackUrl) {
 }
 
 async function openOrFocusIdsSiblingTab(senderTab, fallbackUrl) {
-  const targetUrl = (fallbackUrl && /^https?:\/\//i.test(fallbackUrl)) ? fallbackUrl : DEFAULT_IDS_URL;
+  const targetUrl = sanitizeIdsUrl(fallbackUrl);
 
   // Descobre a aba e a janela do Prescript
   let prescriptTab = senderTab && senderTab.id ? senderTab : null;
   if (!prescriptTab) {
-    const pTabs = await chrome.tabs.query({
-      url: ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*']
-    }).catch(() => []);
+    const pTabs = await chrome.tabs.query({ url: PRESCRIPT_PATTERNS }).catch(() => []);
     if (pTabs && pTabs.length > 0) prescriptTab = pTabs[0];
   }
 
@@ -105,7 +187,7 @@ async function openOrFocusIdsSiblingTab(senderTab, fallbackUrl) {
     prescriptWin = await chrome.windows.get(prescriptTab.windowId).catch(() => null);
   }
 
-  const idsTabs = await chrome.tabs.query({ url: ['https://feira.voipy.com.br/*'] }).catch(() => []);
+  const idsTabs = await chrome.tabs.query({ url: IDS_PATTERNS }).catch(() => []);
   const existingIds = idsTabs && idsTabs.length > 0 ? idsTabs[0] : null;
 
   // 1. Janela normal do Chrome/Edge: coloca ou cria o IDS Saúde como aba irmã logo ao lado do Prescript no topo
@@ -156,11 +238,9 @@ async function openOrFocusIdsSiblingTab(senderTab, fallbackUrl) {
 }
 
 async function openPrescriptAndIdsAsSiblingTabs(idsUrl) {
-  const targetIdsUrl = (idsUrl && /^https?:\/\//i.test(idsUrl)) ? idsUrl : DEFAULT_IDS_URL;
-  const pTabs = await chrome.tabs.query({
-    url: ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*']
-  }).catch(() => []);
-  const idsTabs = await chrome.tabs.query({ url: ['https://feira.voipy.com.br/*'] }).catch(() => []);
+  const targetIdsUrl = sanitizeIdsUrl(idsUrl);
+  const pTabs = await chrome.tabs.query({ url: PRESCRIPT_PATTERNS }).catch(() => []);
+  const idsTabs = await chrome.tabs.query({ url: IDS_PATTERNS }).catch(() => []);
 
   // Escolhe ou cria uma janela normal do navegador para hospedar ambas as abas lado a lado no topo
   const normalWins = await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => []);
@@ -214,8 +294,7 @@ async function openPrescriptAndIdsAsSiblingTabs(idsUrl) {
 }
 
 async function openOrFocusPrescriptSiblingTab(senderTab) {
-  const pPatterns = ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*'];
-  const pTabs = await chrome.tabs.query({ url: pPatterns }).catch(() => []);
+  const pTabs = await chrome.tabs.query({ url: PRESCRIPT_PATTERNS }).catch(() => []);
   if (pTabs && pTabs.length > 0) {
     // Prioriza uma aba do Prescript na mesma janela do IDS Saúde (se houver)
     const sameWinTab = senderTab?.windowId
@@ -226,7 +305,7 @@ async function openOrFocusPrescriptSiblingTab(senderTab) {
     if (target.windowId) {
       await chrome.windows.update(target.windowId, { focused: true }).catch(() => {});
     }
-    return { ok: true, mode: sameWinTab ? 'sibling-tab' : 'existing-tab', created: false };
+    return { ok: true, mode: sameWinTab ? 'sibling-tab' : 'existing-tab', created: false, tab: target };
   }
 
   // Se o Prescript não estiver aberto ainda, abre na mesma janela normal logo ao lado do IDS Saúde
@@ -234,26 +313,25 @@ async function openOrFocusPrescriptSiblingTab(senderTab) {
     const senderWin = await chrome.windows.get(senderTab.windowId).catch(() => null);
     if (senderWin && senderWin.type === 'normal') {
       const insertIdx = typeof senderTab.index === 'number' ? Math.max(0, senderTab.index) : undefined;
-      await chrome.tabs.create({
+      const created = await chrome.tabs.create({
         url: PRESCRIPT_URL,
         windowId: senderWin.id,
         index: insertIdx,
         active: true
       }).catch(() => null);
       await chrome.windows.update(senderWin.id, { focused: true }).catch(() => {});
-      return { ok: true, mode: 'sibling-tab', created: true };
+      return { ok: true, mode: 'sibling-tab', created: true, tab: created };
     }
   }
 
-  await chrome.tabs.create({ url: PRESCRIPT_URL, active: true }).catch(() => null);
-  return { ok: true, mode: 'new-tab', created: true };
+  const created = await chrome.tabs.create({ url: PRESCRIPT_URL, active: true }).catch(() => null);
+  return { ok: true, mode: 'new-tab', created: true, tab: created };
 }
 
 async function readSavedIdsUrl() {
   try {
     const obj = await chrome.storage.local.get(KEY_IDS_URL);
-    const u = String((obj && obj[KEY_IDS_URL]) || '').trim();
-    if (u && /^https?:\/\//i.test(u)) return u;
+    return sanitizeIdsUrl(obj && obj[KEY_IDS_URL]);
   } catch (_) {}
   return DEFAULT_IDS_URL;
 }
@@ -265,21 +343,35 @@ async function togglePrescriptIdsInstant() {
 
   const activeTabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
   const active = activeTabs && activeTabs.length > 0 ? activeTabs[0] : null;
-  const activeUrl = String(active?.url || '').toLowerCase();
+  const activeUrl = String(active?.url || '');
 
   // Se estiver no IDS Saúde -> volta instantaneamente para o Prescript
-  if (activeUrl.includes('feira.voipy.com.br')) {
+  if (isAllowedIdsUrl(activeUrl)) {
     return openOrFocusPrescriptSiblingTab(active);
   }
 
   // Se estiver no Prescript -> vai instantaneamente para a aba irmã do IDS Saúde
-  if (activeUrl.includes('prescript-yfza.vercel.app') || activeUrl.includes('localhost') || activeUrl.includes('127.0.0.1')) {
+  if (isAllowedPrescriptUrl(activeUrl)) {
     const savedUrl = await readSavedIdsUrl();
     return openOrFocusIdsSiblingTab(active, savedUrl);
   }
 
-  // Caso esteja em qualquer outra aba -> verifica se o IDS está ativo em outra janela ou traz o Prescript
+  // Caso esteja em qualquer outra aba -> traz o Prescript
   return openOrFocusPrescriptSiblingTab(active);
+}
+
+// Limpeza automática LGPD: quando não restar nenhuma aba aberta do Prescript nem do IDS Saúde, zera a RAM da ponte
+if (chrome.tabs && chrome.tabs.onRemoved) {
+  chrome.tabs.onRemoved.addListener(() => {
+    Promise.all([
+      chrome.tabs.query({ url: PRESCRIPT_PATTERNS }).catch(() => []),
+      chrome.tabs.query({ url: IDS_PATTERNS }).catch(() => [])
+    ]).then(([pTabs, iTabs]) => {
+      if ((!pTabs || pTabs.length === 0) && (!iTabs || iTabs.length === 0)) {
+        sessionStore.remove([KEY_EXPORT, KEY_INBOUND]).catch(() => {});
+      }
+    }).catch(() => {});
+  });
 }
 
 if (chrome.commands && chrome.commands.onCommand) {
@@ -292,10 +384,15 @@ if (chrome.commands && chrome.commands.onCommand) {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return;
+  if (!isFromOwnExtension(sender)) {
+    sendResponse({ ok: false, error: 'unauthorized_sender' });
+    return;
+  }
 
   (async () => {
     switch (msg.type) {
       case 'SET_PRESCRIPT_EXPORT': {
+        if (!isFromPrescript(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
         const p = msg.payload || {};
         const clean = {
           patientName: String(p.patientName || '').trim().slice(0, 120),
@@ -314,12 +411,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'GET_PRESCRIPT_EXPORT': {
+        if (!isFromIds(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
         const data = await readFresh(KEY_EXPORT, 'issuedAt');
         sendResponse({ ok: true, payload: data });
         break;
       }
 
       case 'SEND_IDS_TO_PRESCRIPT': {
+        if (!isFromIds(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
         const p = msg.payload || {};
         const rawCidList = Array.isArray(p.cidCodes) ? p.cidCodes : (p.cidCode ? [p.cidCode] : []);
         const cleanCidCodes = Array.from(new Set(
@@ -340,10 +439,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           capturedAt: Date.now()
         };
         await sessionStore.set({ [KEY_INBOUND]: inbound });
-        const { tab, created } = await focusOrOpenTab(
-          ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*'],
-          PRESCRIPT_URL
-        );
+        // Prioriza a aba irmã do Prescript na mesma janela do IDS Saúde (Bug #5)
+        const navRes = await openOrFocusPrescriptSiblingTab(sender?.tab || null);
+        const tab = navRes?.tab || null;
+        const created = Boolean(navRes?.created);
         let deliveredToTab = false;
         if (!created && tab && tab.id) {
           deliveredToTab = await chrome.tabs.sendMessage(tab.id, { type: 'DELIVER_IDS_INBOUND', payload: inbound })
@@ -358,6 +457,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'CONSUME_IDS_INBOUND': {
+        if (!isFromPrescript(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
         const data = await readFresh(KEY_INBOUND, 'capturedAt');
         if (data) await sessionStore.remove(KEY_INBOUND);
         sendResponse({ ok: true, payload: data });
@@ -365,6 +465,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'ACK_IDS_INBOUND': {
+        if (!isFromPrescript(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
         const cur = await readFresh(KEY_INBOUND, 'capturedAt');
         if (cur && (!msg.requestId || cur.requestId === msg.requestId)) {
           await sessionStore.remove(KEY_INBOUND);
@@ -374,15 +475,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'FOCUS_IDS_TAB': {
+        if (!isFromPrescript(sender) && !isFromPopup(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
         const now = Date.now();
         if (now - lastSwitchAt < 250) {
           sendResponse({ ok: true, throttled: true });
           break;
         }
         lastSwitchAt = now;
-        const customUrl = (msg.url && /^https?:\/\//i.test(msg.url)) ? msg.url : await readSavedIdsUrl();
-        if (msg.url && /^https?:\/\//i.test(msg.url)) {
-          chrome.storage.local.set({ [KEY_IDS_URL]: msg.url }).catch(() => {});
+        const customUrl = isAllowedIdsUrl(msg.url) ? sanitizeIdsUrl(msg.url) : await readSavedIdsUrl();
+        if (isAllowedIdsUrl(msg.url)) {
+          chrome.storage.local.set({ [KEY_IDS_URL]: customUrl }).catch(() => {});
         }
         const res = await openOrFocusIdsSiblingTab(sender?.tab || null, customUrl);
         sendResponse(res);
@@ -390,18 +492,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'OPEN_PRESCRIPT_AND_IDS_TABS': {
-        const res = await openPrescriptAndIdsAsSiblingTabs(msg.url || DEFAULT_IDS_URL);
+        if (!isFromPopup(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
+        const targetUrl = isAllowedIdsUrl(msg.url) ? sanitizeIdsUrl(msg.url) : await readSavedIdsUrl();
+        const res = await openPrescriptAndIdsAsSiblingTabs(targetUrl);
         sendResponse(res);
         break;
       }
 
       case 'SPLIT_IDS_WINDOWS': {
+        if (!isFromPrescript(sender) && !isFromPopup(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
         let prescriptWinId = sender?.tab?.windowId || null;
         const action = msg.action === 'restore' ? 'restore' : 'split';
         if (!prescriptWinId) {
-          const pTabs = await chrome.tabs.query({
-            url: ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*']
-          }).catch(() => []);
+          const pTabs = await chrome.tabs.query({ url: PRESCRIPT_PATTERNS }).catch(() => []);
           if (pTabs && pTabs.length > 0) {
             prescriptWinId = pTabs[0].windowId;
             await chrome.tabs.update(pTabs[0].id, { active: true }).catch(() => {});
@@ -423,7 +526,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const leftW = Math.max(680, Math.round(availWidth * 0.48));
         const rightW = Math.max(480, availWidth - leftW);
         const rightLeft = availLeft + leftW;
-        const targetUrl = (msg.url && /^https?:\/\//i.test(msg.url)) ? msg.url : DEFAULT_IDS_URL;
+        const targetUrl = isAllowedIdsUrl(msg.url) ? sanitizeIdsUrl(msg.url) : await readSavedIdsUrl();
 
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -509,6 +612,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'FOCUS_PRESCRIPT_TAB': {
+        if (!isFromIds(sender) && !isFromPopup(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
         const now = Date.now();
         if (now - lastSwitchAt < 250) {
           sendResponse({ ok: true, throttled: true });
@@ -516,11 +620,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
         lastSwitchAt = now;
         const res = await openOrFocusPrescriptSiblingTab(sender?.tab || null);
-        sendResponse(res);
+        sendResponse({ ok: res.ok, mode: res.mode, created: res.created });
         break;
       }
 
       case 'CLEAR_BRIDGE_MEMORY': {
+        if (!isFromPrescript(sender) && !isFromIds(sender) && !isFromPopup(sender)) {
+          sendResponse({ ok: false, error: 'forbidden_origin' });
+          break;
+        }
         await sessionStore.remove([KEY_EXPORT, KEY_INBOUND]);
         await notifyIdsTabs(null);
         sendResponse({ ok: true });
@@ -528,6 +636,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'SET_IDS_SHORTCUT': {
+        if (!isFromPrescript(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
         const key = normalizeShortcutKey(msg.key);
         await chrome.storage.local.set({ [KEY_SHORTCUT]: key }).catch(() => {});
         await broadcastShortcutToIdsTabs(key);
@@ -536,16 +645,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'GET_IDS_SHORTCUT': {
+        if (!isFromIds(sender) && !isFromPrescript(sender) && !isFromPopup(sender)) {
+          sendResponse({ ok: false, error: 'forbidden_origin' });
+          break;
+        }
         const key = await readIdsShortcutKey();
         sendResponse({ ok: true, key });
         break;
       }
 
       case 'SET_IDS_AUTOFIND_RX': {
+        if (!isFromPrescript(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
         const enabled = msg.enabled !== false;
         await chrome.storage.local.set({ [KEY_AUTOFIND_RX]: enabled }).catch(() => {});
         try {
-          const tabs = await chrome.tabs.query({ url: 'https://feira.voipy.com.br/*' });
+          const tabs = await chrome.tabs.query({ url: IDS_PATTERNS });
           for (const tab of tabs) {
             if (tab.id) chrome.tabs.sendMessage(tab.id, { type: 'IDS_AUTOFIND_RX_UPDATED', enabled }).catch(() => {});
           }
@@ -555,6 +669,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'SET_MED_CATALOG': {
+        if (!isFromPrescript(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
         const rawList = Array.isArray(msg.bases) ? msg.bases : [];
         const cleanList = [];
         const seen = new Set();
@@ -567,7 +682,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
         await chrome.storage.local.set({ [KEY_MED_CATALOG]: cleanList }).catch(() => {});
         try {
-          const tabs = await chrome.tabs.query({ url: 'https://feira.voipy.com.br/*' });
+          const tabs = await chrome.tabs.query({ url: IDS_PATTERNS });
           for (const tab of tabs) {
             if (tab.id) chrome.tabs.sendMessage(tab.id, { type: 'IDS_MED_CATALOG_UPDATED', bases: cleanList }).catch(() => {});
           }
@@ -577,6 +692,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'GET_MED_CATALOG': {
+        if (!isFromIds(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
         try {
           const obj = await chrome.storage.local.get(KEY_MED_CATALOG);
           const bases = Array.isArray(obj && obj[KEY_MED_CATALOG]) ? obj[KEY_MED_CATALOG] : [];
@@ -588,13 +704,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'GET_BRIDGE_STATUS': {
+        if (!isFromPopup(sender)) { sendResponse({ ok: false, error: 'forbidden_origin' }); break; }
         const exp = await readFresh(KEY_EXPORT, 'issuedAt');
         const inb = await readFresh(KEY_INBOUND, 'capturedAt');
+        // LGPD: não expõe patientName no popup (evita shoulder surfing em PCs compartilhados)
         sendResponse({
           ok: true,
           version: chrome.runtime.getManifest().version,
           hasExport: Boolean(exp),
-          exportMeta: exp ? { patientName: exp.patientName, medsCount: exp.medsCount, hasLme: exp.hasLme, issuedAt: exp.issuedAt } : null,
+          exportMeta: exp ? { medsCount: exp.medsCount, hasLme: exp.hasLme, issuedAt: exp.issuedAt } : null,
           hasInbound: Boolean(inb)
         });
         break;
