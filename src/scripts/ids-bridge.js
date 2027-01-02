@@ -275,16 +275,30 @@
     return name;
   }
 
+  function normalizeCidCode(raw) {
+    const clean = String(raw || '').trim().toUpperCase();
+    const m = clean.match(/^([A-TV-Z]\d{2})\.?(\d)?$/);
+    if (!m) return '';
+    return m[2] ? `${m[1]}.${m[2]}` : m[1];
+  }
+
   function parseIdsEvolution(rawText) {
     const text = String(rawText || '').replace(/\r\n/g, '\n');
     if (!text.trim()) {
-      return { patientName: '', cns: '', cidCode: '', medLines: [], cleanedText: '', isEvolutionBlock: false, skippedProseLines: 0 };
+      return { patientName: '', cns: '', cidCode: '', cidCodes: [], medLines: [], cleanedText: '', isEvolutionBlock: false, skippedProseLines: 0 };
     }
 
     const lines = text.split('\n');
     let patientName = '';
     let cns = '';
-    let cidCode = '';
+    const cidCodes = [];
+    const cidSeen = new Set();
+    const pushCid = (raw) => {
+      const norm = normalizeCidCode(raw);
+      if (!norm || cidSeen.has(norm)) return;
+      cidSeen.add(norm);
+      cidCodes.push(norm);
+    };
     const candidateMedLines = [];
     let skippedProseLines = 0;
     const knownPrefixes = buildKnownDrugPrefixes();
@@ -313,14 +327,18 @@
         }
       }
 
-      // 3. Extrai CID-10 (aceita com ou sem ponto, ex.: "Principal: F314" -> "F31.4")
-      if (!cidCode) {
-        const cidM = line.match(/\b(?:cid(?:-?10)?|principal)\s*[:\-]?\s*([A-Z]\d{2}(?:\.?\d)?)\b/i)
-          || line.match(/\b([FG]\d{2}\.\d)\b/);
-        if (cidM) {
-          const rawC = cidM[1].toUpperCase();
-          cidCode = /^[A-Z]\d{3}$/.test(rawC) ? `${rawC.slice(0, 3)}.${rawC.slice(3)}` : rawC;
+      // 3. Extrai todos os CIDs-10 (ex.: "CID: F41.2 + M79.7", "Principal: F314", "Secundário: M797")
+      const cidLabelM = line.match(/\b(?:cids?(?:-?10)?|principal|secund[aá]ri[oa]s?|hip[oó]tese\s+diagn[oó]stica|diagn[oó]stico)\b\s*[:\-–—]?\s*(.+)$/i);
+      if (cidLabelM && cidLabelM[1]) {
+        const tail = cidLabelM[1];
+        const foundCodes = tail.match(/\b[A-TV-Z]\d{2}(?:\.\d|\d)?\b/gi) || [];
+        for (const c of foundCodes) {
+          if (/^B12$/i.test(c) && /vitamina\s+b12/i.test(tail)) continue;
+          pushCid(c);
         }
+      } else {
+        const explicitDot = line.match(/\b[FG]\d{2}\.\d\b/g) || [];
+        for (const c of explicitDot) pushCid(c);
       }
 
       // 4. Verifica se a linha tem prefixo "Conduta: ..." / "Prescrição: ..." contendo medicações na mesma linha
@@ -372,6 +390,7 @@
     }
 
     const finalLines = cleanedText ? cleanedText.split('\n').map((s) => s.trim()).filter(Boolean) : [];
+    const cidCode = cidCodes[0] || '';
     const isEvolutionBlock = Boolean(
       (skippedProseLines >= 1 && finalLines.length >= 1) ||
       Boolean(patientName || cns || cidCode)
@@ -381,6 +400,7 @@
       patientName,
       cns,
       cidCode,
+      cidCodes,
       medLines: finalLines,
       cleanedText,
       isEvolutionBlock,
@@ -527,18 +547,22 @@
       }
     }
 
-    // 2. Guarda CNS/CID em RAM para aproveitamento automático no LME (nunca grava em URL)
-    if (parsed.cns || parsed.cidCode) {
+    // 2. Guarda CNS/CIDs em RAM para aproveitamento automático no LME (nunca grava em URL)
+    const parsedCids = Array.isArray(parsed.cidCodes) && parsed.cidCodes.length > 0
+      ? parsed.cidCodes
+      : (parsed.cidCode ? [parsed.cidCode] : []);
+    if (parsed.cns || parsedCids.length > 0) {
       window.__prescriptIdsPatientMeta = {
         patientName: incomingName || (document.getElementById('patient-name')?.value || '').trim(),
         cns: parsed.cns || '',
-        cidCode: parsed.cidCode || '',
+        cidCode: parsedCids[0] || '',
+        cidCodes: parsedCids,
         capturedAt: Date.now()
       };
       // Pré-hidrata rascunho em RAM do LME se o LME estiver vazio para este paciente
       if (window.LmeStudio && window.LmeStudio.state && !window.LmeStudio.isOpen) {
         if (parsed.cns && !window.LmeStudio.state.cns) window.LmeStudio.state.cns = parsed.cns;
-        if (parsed.cidCode && !window.LmeStudio.state.cidCode) window.LmeStudio.state.cidCode = parsed.cidCode;
+        if (parsedCids[0] && !window.LmeStudio.state.cidCode) window.LmeStudio.state.cidCode = parsedCids[0];
       }
     }
 
@@ -611,7 +635,7 @@
         } else if (linesToApply.length > 0) {
           parts.push(`${linesToApply.length} ${linesToApply.length === 1 ? 'medicação extraída' : 'medicações extraídas'}`);
         }
-        if (parsed.cidCode) parts.push(`CID ${parsed.cidCode}`);
+        if (parsedCids.length > 0) parts.push(`CID ${parsedCids.join(' + ')}`);
         if (parts.length > 0) {
           App.showNotification(`IDS Saúde importado: ${parts.join(' · ')}.`, 'success', { duration: 4800 });
         }
@@ -948,6 +972,7 @@
       patientName: '',
       cns: '',
       cidCode: '',
+      cidCodes: [],
       medLines: [],
       cleanedText: ''
     };
@@ -958,9 +983,23 @@
       const d = String(p.cns).replace(/\D/g, '');
       if (d.length === 15) parsed.cns = d;
     }
-    if (p.cidCode) {
-      parsed.cidCode = String(p.cidCode).trim().toUpperCase();
+    const mergedCids = [];
+    const seenMerged = new Set();
+    const incomingCidList = [
+      ...(Array.isArray(p.cidCodes) ? p.cidCodes : []),
+      ...(p.cidCode ? [p.cidCode] : []),
+      ...(Array.isArray(parsed.cidCodes) ? parsed.cidCodes : []),
+      ...(parsed.cidCode ? [parsed.cidCode] : [])
+    ];
+    for (const rawC of incomingCidList) {
+      const n = normalizeCidCode(rawC);
+      if (n && !seenMerged.has(n)) {
+        seenMerged.add(n);
+        mergedCids.push(n);
+      }
     }
+    parsed.cidCodes = mergedCids;
+    parsed.cidCode = mergedCids[0] || '';
     applyImportedContextToPrescript(parsed, {
       forcePatient: true,
       openLote: parsed.medLines.length > 0,

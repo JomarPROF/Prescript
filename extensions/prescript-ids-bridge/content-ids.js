@@ -20,7 +20,7 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.0.2';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.0.3';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
@@ -645,16 +645,63 @@
         OTIMIZADO COM textContent NOS FILTROS — ZERO REFLOW EM LOOP!)
      ────────────────────────────────────────────────────────────────────────── */
 
+  function extractCidCodesFromText(rawText) {
+    const text = String(rawText || '').replace(/\r\n/g, '\n');
+    if (!text.trim()) return [];
+    const found = [];
+    const seen = new Set();
+    const pushCid = (raw) => {
+      const norm = normalizeCidCode(raw);
+      if (!norm || seen.has(norm)) return;
+      seen.add(norm);
+      found.push(norm);
+    };
+
+    const lines = text.split('\n');
+    let insideCidSection = false;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+
+      if (/^(?:cids?(?:-?10)?|hip[oó]tese\s+diagn[oó]stica|diagn[oó]sticos?)\s*:?$/i.test(line)) {
+        insideCidSection = true;
+        continue;
+      }
+      if (insideCidSection && /^(?:ciap|exames?|prescri|anamnese|conduta|queixas?|triagem|observa|profissional|setor|sem\s+)/i.test(line)) {
+        insideCidSection = false;
+      }
+
+      const labelMatch = line.match(/\b(?:cids?(?:-?10)?|principal|secund[aá]ri[oa]s?|hip[oó]tese\s+diagn[oó]stica|diagn[oó]stico)\b\s*[:\-–—]?\s*(.+)$/i);
+      if (labelMatch && labelMatch[1]) {
+        const tail = labelMatch[1];
+        const matches = tail.match(/\b[A-TV-Z]\d{2}(?:\.\d|\d)?\b/gi) || [];
+        for (const m of matches) {
+          if (/^B12$/i.test(m) && /vitamina\s+b12/i.test(tail)) continue;
+          pushCid(m);
+        }
+        continue;
+      }
+
+      if (insideCidSection) {
+        const matches = line.match(/\b[A-TV-Z]\d{2}(?:\.\d|\d)?\b/gi) || [];
+        for (const m of matches) pushCid(m);
+        continue;
+      }
+
+      const explicitDotMatches = line.match(/\b[FG]\d{2}\.\d\b/g) || [];
+      for (const m of explicitDotMatches) pushCid(m);
+    }
+
+    return found;
+  }
+
   function extractClinicalSectionsFromAttendance(rawBlock) {
     const text = String(rawBlock || '').replace(/\r\n/g, '\n').trim();
-    if (!text) return { clinicalText: '', cidCode: '', medHintCount: 0 };
+    if (!text) return { clinicalText: '', cidCode: '', cidCodes: [], medHintCount: 0 };
 
-    // Suporta CID com ou sem ponto: "CID\nPrincipal: F314 - ..." -> "F31.4"
-    let cidCode = '';
-    const cidM = text.match(/\b(?:cid(?:-?10)?|principal)[ \t]*[:\-]?[ \t]*([A-Z]\d{2}(?:\.?\d)?)\b/i)
-      || text.match(/(?:hip[oó]tese\s+diagn[oó]stica|diagn[oó]stico)[\s\S]{0,120}?\b([FG]\d{2}(?:\.?\d)?)\b/i)
-      || text.match(/\b([FG]\d{2}\.\d)\b/);
-    if (cidM) cidCode = normalizeCidCode(cidM[1]);
+    // Suporta múltiplos CIDs com ou sem ponto: "CID: F41.2 + M79.7", "Principal: F314", etc.
+    const cidCodes = extractCidCodesFromText(text);
+    const cidCode = cidCodes[0] || '';
 
     const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
     const sections = {};
@@ -697,6 +744,7 @@
     return {
       clinicalText: finalLines.join('\n').trim(),
       cidCode,
+      cidCodes,
       medHintCount
     };
   }
@@ -1248,6 +1296,7 @@
       rawDoctorName: rawDoctor,
       dateLabel: dateLabel || '',
       cidCode: sec.cidCode || '',
+      cidCodes: Array.isArray(sec.cidCodes) ? sec.cidCodes : (sec.cidCode ? [sec.cidCode] : []),
       medLines,
       clinicalText: sec.clinicalText,
       evolutionText: medLines.join('\n')
@@ -1329,6 +1378,7 @@
           rawDoctorName: profLineText,
           dateLabel,
           cidCode: sec.cidCode || '',
+          cidCodes: Array.isArray(sec.cidCodes) ? sec.cidCodes : (sec.cidCode ? [sec.cidCode] : []),
           medLines,
           clinicalText: sec.clinicalText,
           evolutionText: medLines.join('\n')
@@ -1555,6 +1605,7 @@
     pickActiveAttendanceFromTimelineText,
     readControlCandidates,
     normalizeCidCode,
+    extractCidCodesFromText,
     cleanName,
     matchCapsDoctor,
     isCapsPrescriptionMedLine,
@@ -2183,11 +2234,15 @@
       showWidgetToast('Extensão atualizada! Aperte F5 nesta aba do IDS Saúde para reconectar.', 'warning');
       return;
     }
+    const cidList = Array.isArray(match.cidCodes) && match.cidCodes.length > 0
+      ? match.cidCodes
+      : (match.cidCode ? [match.cidCode] : []);
     const payload = {
       patientName: searchState.patientName || '',
       patientFromModal: true,
       cns: searchState.cns || '',
-      cidCode: match.cidCode || '',
+      cidCode: cidList[0] || '',
+      cidCodes: cidList,
       medsText: '',
       evolutionText: match.evolutionText || match.medLines.join('\n'),
       sourceScreen: 'ids_caps_rx_finder',
@@ -2352,10 +2407,13 @@
         dateChip.textContent = match.dateLabel;
         chipsWrap.appendChild(dateChip);
       }
-      if (match.cidCode) {
+      const cidList = Array.isArray(match.cidCodes) && match.cidCodes.length > 0
+        ? match.cidCodes
+        : (match.cidCode ? [match.cidCode] : []);
+      for (const cid of cidList) {
         const cidChip = document.createElement('span');
         cidChip.className = 'pids-rx-chip is-cid';
-        cidChip.textContent = `CID ${match.cidCode}`;
+        cidChip.textContent = `CID ${cid}`;
         chipsWrap.appendChild(cidChip);
       }
       const countChip = document.createElement('span');

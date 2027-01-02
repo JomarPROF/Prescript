@@ -755,9 +755,17 @@ test('Buscador Última Receita CAPS (v2.0.0): identifica os 5 médicos do CAPS, 
   assert.equal(found[0].doctor.short, 'Dr. Gilberto Freitas');
   assert.equal(found[0].dateLabel, '19/06/2026');
   assert.equal(found[0].cidCode, 'F41.2');
+  assert.deepEqual(Array.from(found[0].cidCodes), ['F41.2', 'M79.7'], 'Deve extrair TODOS os CIDs da linha CID: F41.2 + M79.7');
+  assert.deepEqual(Array.from(ext.extractCidCodesFromText('CID-10: F314, M797 / G47.0\nVITAMINA B12 1000 MCG')), ['F31.4', 'M79.7', 'G47.0']);
   assert.deepEqual(Array.from(found[0].medLines), [
     'ESCITALOPRAM 10 MG 01-00-00',
     'AMYTRIL 25 MG 00-00-01',
     'PREGABALINA 75 MG 00-00-01'
   ]);
+
+  // Verifica também no parser do Prescript (src/scripts/ids-bridge.js)
+  const { bridge } = loadIdsBridgeEnv();
+  const parsedMulti = bridge.parseIdsEvolution('CID: F41.2 + M79.7\n- ESCITALOPRAM 10 MG 01-01-00');
+  assert.equal(parsedMulti.cidCode, 'F41.2');
+  assert.deepEqual(Array.from(parsedMulti.cidCodes), ['F41.2', 'M79.7']);
 });

@@ -320,11 +320,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
       case 'SEND_IDS_TO_PRESCRIPT': {
         const p = msg.payload || {};
+        const rawCidList = Array.isArray(p.cidCodes) ? p.cidCodes : (p.cidCode ? [p.cidCode] : []);
+        const cleanCidCodes = Array.from(new Set(
+          rawCidList
+            .map((c) => String(c || '').trim().toUpperCase().slice(0, 12))
+            .filter((c) => /^[A-TV-Z]\d{2}(?:\.\d)?$/.test(c))
+        )).slice(0, 8);
         const inbound = {
           requestId: 'ids_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
           patientName: String(p.patientName || '').trim().slice(0, 120),
           cns: String(p.cns || '').replace(/\D/g, '').slice(0, 15),
-          cidCode: String(p.cidCode || '').trim().slice(0, 12),
+          cidCode: cleanCidCodes[0] || String(p.cidCode || '').trim().slice(0, 12),
+          cidCodes: cleanCidCodes,
           medsText: String(p.medsText || '').trim().slice(0, 8000),
           evolutionText: String(p.evolutionText || '').trim().slice(0, 12000),
           sourceScreen: String(p.sourceScreen || '').trim().slice(0, 40),
