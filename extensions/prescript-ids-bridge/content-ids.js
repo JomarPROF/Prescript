@@ -20,7 +20,7 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.0.4';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.1.0';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
@@ -2106,6 +2106,54 @@
       .join(' ');
   }
 
+  function formatMedNameForDisplay(rawName) {
+    const clean = String(rawName || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return '';
+    // Só suaviza caixa-alta integral para Sentence/Title Case clínico legível (nunca altera o payload enviado)
+    if (clean !== clean.toUpperCase()) return clean;
+    const keepUpper = new Set(['IM', 'IV', 'EV', 'VO', 'SL', 'SC', 'UI', 'XR', 'SR', 'CR', 'LA', 'OD', 'LP', 'DR', 'HCL']);
+    const lowerWords = new Set(['de', 'da', 'do', 'dos', 'das', 'em', 'com', 'para', 'por', 'a', 'e', 'ou', 'ao', 'à', 'mg', 'mcg', 'ml', 'mg/ml', 'mcg/ml', 'mg/5ml', 'mg/2ml', 'g/2ml', 'g', 'cp', 'comp', 'gotas', 'gts', 'amp', 'frasco', 'noite', 'manhã', 'tarde']);
+    return clean
+      .split(' ')
+      .map((tok, i) => {
+        const up = tok.toUpperCase();
+        if (keepUpper.has(up)) return up;
+        const low = tok.toLowerCase();
+        if (lowerWords.has(low)) return i === 0 ? (low.charAt(0).toUpperCase() + low.slice(1)) : low;
+        if (/^\d+(?:[.,]\d+)?(?:mg|mcg|ml|g|ui|%)$/i.test(low)) {
+          return low.replace(/(mg|mcg|ml|g|ui|%)$/i, (u) => (u === 'ui' ? 'UI' : u === 'ml' ? 'mL' : u));
+        }
+        return low.charAt(0).toUpperCase() + low.slice(1);
+      })
+      .join(' ');
+  }
+
+  function applyRxCardLiquidGlass(card) {
+    if (!card || !card.isConnected) return;
+    const glass = window.LiquidGlass;
+    if (!glass || !window.CSSScopeRule) return;
+    Object.assign(card.dataset, {
+      glass: 'clear',
+      glassMode: 'backdrop',
+      glassAppearance: 'dark',
+      glassBezel: '22',
+      glassRefraction: '28',
+      glassDispersion: '0.34',
+      glassMagnify: '1.03',
+      glassInteractive: ''
+    });
+    try {
+      glass.apply(card);
+      const prefs = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
+      prefs.addEventListener('change', () => {
+        if (card.isConnected) glass.refresh(card);
+      });
+    } catch (_) {
+      card.classList.remove('lg-ready');
+      card.querySelector('.lg-layers')?.remove();
+    }
+  }
+
   function splitMedLineForDisplay(rawLine) {
     const clean = String(rawLine || '').trim();
     const schedMatch = clean.match(/\s+((?:0?\d|1\/2|1\/4|3\/4)\s*[-xX]\s*(?:0?\d|1\/2|1\/4|3\/4)\s*[-xX]\s*(?:\d{1,2}(?:1\/2|1\/4|3\/4|[.,]\d+)?|1\/2|1\/4|3\/4))(.*)$/);
@@ -2114,11 +2162,11 @@
       const schedPart = schedMatch[1].replace(/\s+/g, '');
       const extraPart = (schedMatch[2] || '').trim();
       return {
-        name: extraPart ? `${namePart} ${extraPart}` : namePart,
+        name: formatMedNameForDisplay(extraPart ? `${namePart} ${extraPart}` : namePart),
         schedule: schedPart
       };
     }
-    return { name: clean, schedule: '' };
+    return { name: formatMedNameForDisplay(clean), schedule: '' };
   }
 
   let rxCardResizeHandler = null;
@@ -2290,6 +2338,8 @@
 
     const titleWrap = document.createElement('div');
     titleWrap.className = 'pids-rx-title-wrap';
+    titleWrap.setAttribute('role', 'status');
+    titleWrap.setAttribute('aria-atomic', 'true');
 
     const dot = document.createElement('span');
     dot.className = 'pids-rx-dot';
@@ -2390,8 +2440,8 @@
       const medsCount = match.medLines.length;
 
       titleEl.textContent = idx === 0
-        ? 'Última receita encontrada'
-        : `Receita anterior (${idx + 1} de ${total})`;
+        ? 'Última receita'
+        : `Receita anterior (${idx + 1}/${total})`;
 
       // Bloco de metadados do atendimento encontrado
       const metaRow = document.createElement('div');
@@ -2507,7 +2557,13 @@
 
     const hintFoot = document.createElement('div');
     hintFoot.className = 'pids-rx-footnote';
-    hintFoot.textContent = `Alt+${idsShortcutKey.toUpperCase()} alterna rapidamente para o Prescript`;
+    const kbdEl = document.createElement('kbd');
+    kbdEl.className = 'pids-rx-kbd';
+    kbdEl.textContent = `Alt + ${idsShortcutKey.toUpperCase()}`;
+    const hintTxt = document.createElement('span');
+    hintTxt.textContent = ' alterna rapidamente com o Prescript';
+    hintFoot.appendChild(kbdEl);
+    hintFoot.appendChild(hintTxt);
     card.appendChild(hintFoot);
 
     document.body.appendChild(card);
@@ -2524,9 +2580,16 @@
       positionRxCardInRightGutter(card, searchState.modalEl);
     }
 
+    // Aplica lente cristalina Liquid Glass com refração óptica + aberração cromática RGB + dispersão
+    requestAnimationFrame(() => applyRxCardLiquidGlass(card));
+
     rxCardResizeHandler = () => {
-      if (card.isConnected && card.dataset.userDragged !== '1') {
+      if (!card.isConnected) return;
+      if (card.dataset.userDragged !== '1') {
         positionRxCardInRightGutter(card, searchState.modalEl);
+      }
+      if (window.LiquidGlass && card.classList.contains('lg-ready')) {
+        try { window.LiquidGlass.refresh(card); } catch (_) {}
       }
     };
     window.addEventListener('resize', rxCardResizeHandler);

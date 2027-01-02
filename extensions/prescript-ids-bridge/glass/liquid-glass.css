@@ -1,5 +1,5 @@
 /* IDS: only the material layer of the original stylesheet. */
-@scope (#prescript-ids-dock) {
+@scope (#prescript-ids-rx-card, #prescript-ids-dock) {
 /*!
  * Liquid Glass for the web — v2.0.0 — MIT — Asimov Academy
  * https://github.com/asimov-academy/liquid-glass-skill
