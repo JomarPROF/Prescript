@@ -20,7 +20,7 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.2.1';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.3.0';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
@@ -35,10 +35,11 @@
 
   const CAPS_POSOLOGY_SCHEDULE_RE = /\b(?:0?\d|1\/2|1\/4|3\/4)\s*[-xX]\s*(?:0?\d|1\/2|1\/4|3\/4)\s*[-xX]\s*(?:\d{1,2}(?:1\/2|1\/4|3\/4|[.,]\d+)?|1\/2|1\/4|3\/4)\b/;
   const CAPS_CONCENTRATION_RE = /\b\d+(?:[.,]\d+)?(?:\s*\/\s*\d+(?:[.,]\d+)?)?\s*(?:MG\/ML|MCG\/ML|MG\/5\s*ML|MG\/2\s*ML|G\/2\s*ML|MG|MCG|µG|UG|UI|%)\b/i;
-  const CAPS_FREQ_FORM_RE = /\b(?:tomar|usar|aplicar|comp(?:rimido)?s?|c[aá]ps(?:ula)?s?|cp\b|gotas?|gts\b|amp(?:ola)?s?|frasco|manh[ãa]|tarde|noite|ao\s+deitar|ao\s+dormir|12\/12|8\/8|6\/6|24\/24|30\/30|15\/15|21\/21|im\b|intramuscular|via\s+oral|uso\s+cont[ií]nuo|s\.?o\.?s\.?|se\s+necess[aá]rio)\b/i;
-  const CAPS_VITALS_OR_HEADER_RE = /^(?:cid(?:-?10)?|cd|conduta|pa|p\.?a\.?|fc|fr|temp|peso|altura|imc|sat|spo2|hgt|glicemia|cns|cpf|profissional|especialidade|unidade|setor|queixas?|exame|triagem|ciap|anamnese|sem\s+|n[aã]o\s+informad|retorno|agendad|encaminh|relat[oó]rio|atestado|laudo|lme\b|observa[cç][oõ]es?|plano\b|alta\b)\b/i;
-  const CAPS_PURE_NARRATIVE_RE = /\b(?:comparece|acompanhamento\s+com|acompanham?ento|neurologista|reumatologista|relata|refere|nega\s+(?:idea|alucina|del[ií]rio|queixa|uso\s+de)|consciente|orientad[oa]|discurso\s+organizad|quadro\s+est[aá]vel|genitores|idosos|melhora\s+(?:das|ansiedade)|solicita\s+renova|renova[cç][aã]o\s+(?:de\s+)?receita|relat[oó]rio\s+multidisciplinar|solicitado\s+pela|oficina|grupo\s+terap[eê]utico|emiti(?:do|da)|forne[cç]o\b|mant[eé]m\s+estabilidade|sem\s+intercorr[eê]ncias)\b/i;
-  const CAPS_KNOWN_DRUG_RE = /\b(?:CLONAZEPAM|RIVOTRIL|ESCITALOPRAM|LEXAPRO|RECONTER|AMYTRIL|AMITRIL|AMITRIPTILINA|TRYPTANOL|PREGABALINA|GABAPENTINA|FLUOXETINA|PROZAC|SERTRALINA|ZOLOFT|CITALOPRAM|PAROXETINA|PONDERA|VENLAFAXINA|EFEXOR|DESVENLAFAXINA|DULOXETINA|MIRTAZAPINA|TRAZODONA|DONAREN|BUPROPIONA|WELLBUTRIN|NORTRIPTILINA|PAMELOR|IMIPRAMINA|TOFRANIL|CLOMIPRAMINA|ANAFRANIL|OLANZAPINA|ZYPREXA|QUETIAPINA|SEROQUEL|RISPERIDONA|RISPERDAL|HALOPERIDOL|HALDOL|DECANOATO|CLORPROMAZINA|AMPLICTIL|LEVOMEPROMAZINA|NEOZINE|CLOZAPINA|ARIPIPRAZOL|ZIPRASIDONA|PALIPERIDONA|ZUCLOPENTIXOL|FLUFENAZINA|LITIO|L[IÍ]TIO|CARBOLITIUM|CARBONATO\s+DE\s+L[IÍ]TIO|VALPROATO|DIVALPROATO|ACIDO\s+VALPROICO|[AÁ]CIDO\s+VALPR[OÓ]ICO|DEPAKENE|DEPAKOTE|CARBAMAZEPINA|TEGRETOL|OXCARBAZEPINA|LAMOTRIGINA|TOPIRAMATO|FENOBARBITAL|GARDENAL|FENITOINA|FENITO[IÍ]NA|PROMETAZINA|FENERGAN|BIPERIDENO|AKINETON|DIAZEPAM|LORAZEPAM|ALPRAZOLAM|BROMAZEPAM|NITRAZEPAM|MIDAZOLAM|ZOLPIDEM|METILFENIDATO|RITALINA|LISDEXANFETAMINA|VENVANSE|DONEPEZILA|RIVASTIGMINA|MEMANTINA|PROPRANOLOL|ATENOLOL|LOSARTANA|METFORMINA|OMEPRAZOL|SINVASTATINA|LEVOTIROXINA|ANLODIPINO|HIDROCLOROTIAZIDA|DIPIRONA|PARACETAMOL)\b/i;
+  const CAPS_FREQ_FORM_RE = /\b(?:tomar|usar|aplicar|comp(?:rimido)?s?|c[aá]ps(?:ula)?s?|cp\b|gotas?|gts\b|amp(?:ola)?s?|frasco|manh[ãa]|tarde|noite|ao\s+deitar|ao\s+dormir|12\/12|8\/8|6\/6|24\/24|30\/30|15\/15|21\/21|im\b|intramuscular|via\s+oral|uso\s+cont[ií]nuo|s\.?o\.?s\.?|se\s+necess[aá]rio|\d+\s*(?:x|ve(?:z|zes|az))\s*(?:ao|por)\s*(?:dia|semana|m[eê]s)|ao\s+dia|por\s+semana|semanal(?:mente)?|diariamente)\b/i;
+  const CAPS_VITALS_OR_HEADER_RE = /^(?:cid(?:-?10)?|sd|hd|cd|conduta|pa|p\.?a\.?|fc|fr|temp|peso|altura|imc|sat|spo2|hgt|glicemia|cns|cpf|profissional|especialidade|unidade|setor|queixas?|exame|triagem|ciap|anamnese|sem\s+|n[aã]o\s+informad|retorno|agendad|encaminh|relat[oó]rio|atestado|laudo|lme\b|observa[cç][oõ]es?|plano\b|alta\b|solicito\b|introduzo\b|mantenho\b|insisto\b|oriento\b|realizada\b|paciente\b)\b/i;
+  const CAPS_LAB_RESULT_RE = /(?:^|[\s(\/])(?:hb|ht|hgb|hct|leuco(?:citos)?|plaq(?:uetas)?|tgo|tgp|ast|alt|ggt|tsh|t3|t4|t4l|na|k|calcio|c[aá]lcio|ureia|ur[eé]ia|creat(?:inina)?|glic(?:emia)?|hba1c|colest|hdl|ldl|trig|pcr|vhs|vit\.?\s*(?:d|b12))\s*[:=]\s*\d/i;
+  const CAPS_PURE_NARRATIVE_RE = /\b(?:comparece|acompanhamento\s+com|acompanham?ento|neurologista|reumatologista|relata|refere|nega\s+(?:idea|alucina|del[ií]rio|queixa|uso\s+de)|consciente|orientad[oa]|discurso\s+organizad|quadro\s+est[aá]vel|genitores|idosos|melhora\s+(?:das|ansiedade|com\b)|solicita\s+renova|renova[cç][aã]o\s+(?:de\s+)?receita|relat[oó]rio\s+multidisciplinar|solicitado\s+pela|oficina|grupo\s+terap[eê]utico|emiti(?:do|da)|forne[cç]o\b|mant[eé]m\s+estabilidade|sem\s+intercorr[eê]ncias|vem\s+[aà]\s+consulta|resultado\s+de\s+exames|aderir\s+ao\s+tratamento|n[aã]o\s+iniciou\s+o\s+uso|reposi[cç][aã]o)\b/i;
+  const CAPS_KNOWN_DRUG_RE = /\b(?:CLONAZEPAM|RIVOTRIL|ESCITALOPRAM|LEXAPRO|RECONTER|AMYTRIL|AMITRIL|AMITRIPTILINA|TRYPTANOL|PREGABALINA|GABAPENTINA|FLUOXETINA|PROZAC|SERTRALINA|ZOLOFT|CITALOPRAM|PAROXETINA|PONDERA|VENLAFAXINA|EFEXOR|DESVENLAFAXINA|DULOXETINA|MIRTAZAPINA|TRAZODONA|DONAREN|BUPROPIONA|WELLBUTRIN|NORTRIPTILINA|PAMELOR|IMIPRAMINA|TOFRANIL|CLOMIPRAMINA|ANAFRANIL|OLANZAPINA|ZYPREXA|QUETIAPINA|SEROQUEL|RISPERIDONA|RISPERDAL|HALOPERIDOL|HALDOL|DECANOATO|CLORPROMAZINA|AMPLICTIL|LEVOMEPROMAZINA|NEOZINE|CLOZAPINA|ARIPIPRAZOL|ZIPRASIDONA|PALIPERIDONA|ZUCLOPENTIXOL|FLUFENAZINA|LITIO|L[IÍ]TIO|CARBOLITIUM|CARBONATO\s+DE\s+L[IÍ]TIO|VALPROATO|DIVALPROATO|ACIDO\s+VALPROICO|[AÁ]CIDO\s+VALPR[OÓ]ICO|DEPAKENE|DEPAKOTE|CARBAMAZEPINA|TEGRETOL|OXCARBAZEPINA|LAMOTRIGINA|TOPIRAMATO|FENOBARBITAL|GARDENAL|FENITOINA|FENITO[IÍ]NA|PROMETAZINA|FENERGAN|BIPERIDENO|AKINETON|DIAZEPAM|LORAZEPAM|ALPRAZOLAM|BROMAZEPAM|NITRAZEPAM|MIDAZOLAM|ZOLPIDEM|METILFENIDATO|RITALINA|LISDEXANFETAMINA|VENVANSE|DONEPEZILA|RIVASTIGMINA|MEMANTINA|PROPRANOLOL|ATENOLOL|LOSARTANA|METFORMINA|OMEPRAZOL|SINVASTATINA|LEVOTIROXINA|ANLODIPINO|HIDROCLOROTIAZIDA|DIPIRONA|PARACETAMOL|VITAMINA|VITMINA|COLECALCIFEROL|CIANOCOBALAMINA|COMPLEXO\s+B|ACIDO\s+FOLICO|[AÁ]CIDO\s+F[OÓ]LICO|SULFATO\s+FERROSO|MELATONINA)\b/i;
 
   let lastFocusedEditable = null;
   let currentExport = null;
@@ -672,12 +673,12 @@
         insideCidSection = false;
       }
 
-      const labelMatch = line.match(/\b(?:cids?(?:-?10)?|principal|secund[aá]ri[oa]s?|hip[oó]tese\s+diagn[oó]stica|diagn[oó]stico)\b\s*[:\-–—]?\s*(.+)$/i);
+      const labelMatch = line.match(/(?:\b(?:sd|h\.?d\.?)\s*[:\-–—]|\b(?:cids?(?:-?10)?|principal|secund[aá]ri[oa]s?|hip[oó]tese\s+diagn[oó]stica|diagn[oó]stico)\b\s*[:\-–—]?)\s*(.+)$/i);
       if (labelMatch && labelMatch[1]) {
         const tail = labelMatch[1];
         const matches = tail.match(/\b[A-TV-Z]\d{2}(?:\.\d|\d)?\b/gi) || [];
         for (const m of matches) {
-          if (/^B12$/i.test(m) && /vitamina\s+b12/i.test(tail)) continue;
+          if (/^B12$/i.test(m) && /\bvit(?:a?mina)?\.?\s*b12\b/i.test(tail)) continue;
           pushCid(m);
         }
         continue;
@@ -1180,6 +1181,8 @@
     line = line.replace(/^(?:item\s*\d+[\s:.\-]*|\d{1,2}[\s:.\-\)]+|[•*\-–—]+\s*)/i, '').trim();
     if (!line || line.length < 5) return false;
     if (CAPS_VITALS_OR_HEADER_RE.test(line)) return false;
+    if (CAPS_LAB_RESULT_RE.test(line)) return false;
+    if (parseLeadingEvolutionDate(line)) return false;
 
     const hasSchedule = CAPS_POSOLOGY_SCHEDULE_RE.test(line);
     const hasConc = CAPS_CONCENTRATION_RE.test(line);
@@ -1196,7 +1199,7 @@
 
     // 1. Padrão mais comum no CAPS: "CLONAZEPAM 00-00-01" ou "ESCITALOPRAM 10 MG 01-00-00" ou "RIVOTRIL 2MG 00-00-11/2"
     if (startsWithWord && hasSchedule && wordCount <= 14) return true;
-    // 2. Fármaco conhecido do CAPS com concentração ou forma/frequência (ex.: "CLONAZEPAM 2,5 MG/ML 10 GOTAS A NOITE")
+    // 2. Fármaco conhecido do CAPS com concentração ou forma/frequência (ex.: "CLONAZEPAM 2,5 MG/ML 10 GOTAS A NOITE", "VITAMINA D 1 VEZ POR SEMANA")
     if (hasKnownDrug && (hasConc || hasFreqForm) && wordCount <= 16) return true;
     // 3. Linha curta com concentração farmacológica + forma/posologia (ex.: "MEDICAMENTO 50 MG 1 CP A NOITE")
     if (startsWithWord && hasConc && hasFreqForm && wordCount <= 12 && !/[?]/.test(line)) return true;
@@ -1204,6 +1207,104 @@
     if (startsWithWord && hasConc && wordCount <= 6 && !/[?!]/.test(line)) return true;
 
     return false;
+  }
+
+  // Detecta sub-evoluções cumulativas marcadas por data no início da linha:
+  // Ex.: "20/8/2025 PACIENTE...", "24/9/25 PACIENTE...", "28/01/26: PACIENTE..."
+  const DATED_SUB_EVOLUTION_START_RE = /^(?:(?:data(?:\s+da\s+consulta)?\s*[:\-–—]\s*)|[\[\(•*\-–—]\s*)?(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{2}|\d{4})(?:[\]\)]|\s*(?:[:\-–—|•]+|$|\s+(?=[A-ZÀ-Ýa-zà-ý(])))/;
+
+  function parseLeadingEvolutionDate(rawLine) {
+    const line = String(rawLine || '').trim();
+    if (!line) return null;
+    if (/^\d{3,14}\s*[-–—]/.test(line)) return null; // banner de código de paciente
+    if (/^(?:nasc|nascimento|dn\b|data\s+de\s+nasc|validade)/i.test(line)) return null;
+    const m = line.match(DATED_SUB_EVOLUTION_START_RE);
+    if (!m) return null;
+    const day = parseInt(m[1], 10);
+    const month = parseInt(m[2], 10);
+    let year = parseInt(m[3], 10);
+    if (m[3].length === 2) year = year <= 79 ? 2000 + year : 1900 + year;
+    if (day < 1 || day > 31 || month < 1 || month > 12 || year < 2000 || year > 2099) return null;
+    const dt = new Date(year, month - 1, day);
+    if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) return null;
+    const dd = String(day).padStart(2, '0');
+    const mm = String(month).padStart(2, '0');
+    return {
+      dateLabel: `${dd}/${mm}/${year}`,
+      sortKey: year * 10000 + month * 100 + day
+    };
+  }
+
+  function splitDatedSubEvolutions(clinicalText) {
+    const text = String(clinicalText || '').replace(/\r\n/g, '\n');
+    if (!text.trim()) return { preamble: '', entries: [] };
+    const lines = text.split('\n');
+    const preambleLines = [];
+    const entries = [];
+    let current = null;
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const parsedDate = parseLeadingEvolutionDate(line);
+      if (parsedDate) {
+        current = {
+          dateLabel: parsedDate.dateLabel,
+          sortKey: parsedDate.sortKey,
+          orderIndex: entries.length,
+          lines: [line]
+        };
+        entries.push(current);
+      } else if (current) {
+        current.lines.push(line);
+      } else {
+        preambleLines.push(line);
+      }
+    }
+
+    return {
+      preamble: preambleLines.join('\n').trim(),
+      entries: entries.map((e) => ({
+        ...e,
+        text: e.lines.join('\n').trim()
+      }))
+    };
+  }
+
+  function extractLatestPrescriptionFromClinicalText(clinicalText, fallbackDateLabel = '', fallbackCidCodes = []) {
+    const fullText = String(clinicalText || '').replace(/\r\n/g, '\n').trim();
+    const baseCids = Array.isArray(fallbackCidCodes) ? fallbackCidCodes : [];
+    const { entries } = splitDatedSubEvolutions(fullText);
+
+    // Se o médico colou múltiplas evoluções datadas dentro do mesmo atendimento,
+    // seleciona a receita da sub-evolução de data MAIS RECENTE (ex.: 28/01/26 sobre 20/8/2025 e 24/9/25).
+    if (entries.length >= 2) {
+      const ordered = entries.slice().sort((a, b) => (b.sortKey - a.sortKey) || (b.orderIndex - a.orderIndex));
+      for (const entry of ordered) {
+        const meds = extractCapsPrescriptionLines(entry.text);
+        if (meds.length > 0) {
+          const entryCids = extractCidCodesFromText(entry.text);
+          const cidCodes = entryCids.length > 0 ? entryCids : baseCids;
+          return {
+            medLines: meds,
+            dateLabel: entry.dateLabel || fallbackDateLabel || '',
+            cidCode: cidCodes[0] || '',
+            cidCodes,
+            clinicalText: entry.text,
+            datedEntriesCount: entries.length
+          };
+        }
+      }
+    }
+
+    const medLines = extractCapsPrescriptionLines(fullText);
+    return {
+      medLines,
+      dateLabel: fallbackDateLabel || (entries.length === 1 ? entries[0].dateLabel : ''),
+      cidCode: baseCids[0] || '',
+      cidCodes: baseCids,
+      clinicalText: fullText,
+      datedEntriesCount: entries.length
+    };
   }
 
   function extractCapsPrescriptionLines(clinicalText) {
@@ -1293,18 +1394,20 @@
     if (!doctor) return null;
 
     const sec = extractClinicalSectionsFromAttendance(rawBlockText);
-    const medLines = extractCapsPrescriptionLines(sec.clinicalText);
-    if (medLines.length === 0) return null;
+    const baseCids = Array.isArray(sec.cidCodes) ? sec.cidCodes : (sec.cidCode ? [sec.cidCode] : []);
+    const latest = extractLatestPrescriptionFromClinicalText(sec.clinicalText, dateLabel, baseCids);
+    if (latest.medLines.length === 0) return null;
 
     return {
       doctor,
       rawDoctorName: rawDoctor,
-      dateLabel: dateLabel || '',
-      cidCode: sec.cidCode || '',
-      cidCodes: Array.isArray(sec.cidCodes) ? sec.cidCodes : (sec.cidCode ? [sec.cidCode] : []),
-      medLines,
-      clinicalText: sec.clinicalText,
-      evolutionText: medLines.join('\n')
+      dateLabel: latest.dateLabel || '',
+      cidCode: latest.cidCode || '',
+      cidCodes: latest.cidCodes,
+      medLines: latest.medLines,
+      clinicalText: latest.clinicalText,
+      evolutionText: latest.medLines.join('\n'),
+      datedEntriesCount: latest.datedEntriesCount
     };
   }
 
@@ -1370,23 +1473,26 @@
         seenCards.add(cardEl);
 
         // CRITÉRIO 2: lê o bloco 1 única vez e procura medicações prescritas na Anamnese/Conduta/Prescrições
+        // (resolvendo automaticamente evoluções cumulativas datadas pela data mais recente!)
         const rawBlock = String(cardEl.innerText || cardEl.textContent || '');
         const sec = extractClinicalSectionsFromAttendance(rawBlock);
-        const medLines = extractCapsPrescriptionLines(sec.clinicalText);
-        if (medLines.length === 0) continue;
+        const baseCids = Array.isArray(sec.cidCodes) ? sec.cidCodes : (sec.cidCode ? [sec.cidCode] : []);
+        const rawCardDate = extractDateLabelFromCardOrSibling(cardEl);
+        const latest = extractLatestPrescriptionFromClinicalText(sec.clinicalText, rawCardDate, baseCids);
+        if (latest.medLines.length === 0) continue;
 
-        const dateLabel = extractDateLabelFromCardOrSibling(cardEl);
         matches.push({
           cardEl,
           anchorEl: probe || baseEl,
           doctor,
           rawDoctorName: profLineText,
-          dateLabel,
-          cidCode: sec.cidCode || '',
-          cidCodes: Array.isArray(sec.cidCodes) ? sec.cidCodes : (sec.cidCode ? [sec.cidCode] : []),
-          medLines,
-          clinicalText: sec.clinicalText,
-          evolutionText: medLines.join('\n')
+          dateLabel: latest.dateLabel || rawCardDate,
+          cidCode: latest.cidCode || '',
+          cidCodes: latest.cidCodes,
+          medLines: latest.medLines,
+          clinicalText: latest.clinicalText,
+          evolutionText: latest.medLines.join('\n'),
+          datedEntriesCount: latest.datedEntriesCount
         });
       }
     } catch (_) {}
@@ -1615,6 +1721,8 @@
     matchCapsDoctor,
     isCapsPrescriptionMedLine,
     extractCapsPrescriptionLines,
+    splitDatedSubEvolutions,
+    extractLatestPrescriptionFromClinicalText,
     analyzeAttendanceBlockText,
     scanHistoryModalForCapsPrescriptions
   };
@@ -2340,8 +2448,8 @@
     if (!clean) return '';
     // Só suaviza caixa-alta integral para Sentence/Title Case clínico legível (nunca altera o payload enviado)
     if (clean !== clean.toUpperCase()) return clean;
-    const keepUpper = new Set(['IM', 'IV', 'EV', 'VO', 'SL', 'SC', 'UI', 'XR', 'SR', 'CR', 'LA', 'OD', 'LP', 'DR', 'HCL']);
-    const lowerWords = new Set(['de', 'da', 'do', 'dos', 'das', 'em', 'com', 'para', 'por', 'a', 'e', 'ou', 'ao', 'à', 'mg', 'mcg', 'ml', 'mg/ml', 'mcg/ml', 'mg/5ml', 'mg/2ml', 'g/2ml', 'g', 'cp', 'comp', 'gotas', 'gts', 'amp', 'frasco', 'noite', 'manhã', 'tarde']);
+    const keepUpper = new Set(['IM', 'IV', 'EV', 'VO', 'SL', 'SC', 'UI', 'XR', 'SR', 'CR', 'LA', 'OD', 'LP', 'DR', 'HCL', 'B1', 'B6', 'B12', 'C', 'D', 'E', 'K']);
+    const lowerWords = new Set(['de', 'da', 'do', 'dos', 'das', 'em', 'com', 'para', 'por', 'a', 'e', 'ou', 'ao', 'à', 'mg', 'mcg', 'ml', 'mg/ml', 'mcg/ml', 'mg/5ml', 'mg/2ml', 'g/2ml', 'g', 'cp', 'comp', 'gotas', 'gts', 'amp', 'frasco', 'noite', 'manhã', 'tarde', 'vez', 'vezes', 'veaz', 'semana', 'dia', 'mês', 'mes']);
     return clean
       .split(' ')
       .map((tok, i) => {

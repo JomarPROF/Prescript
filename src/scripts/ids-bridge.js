@@ -156,12 +156,14 @@
      ignorando narrativa de evolução, exame psíquico, datas e assinaturas.
      ────────────────────────────────────────────────────────────────────────── */
 
-  const PROSE_NOISE_RE = /^(?:(?:data|hora|atendimento|evolu[cç][aã]o|queixa|hma|hmp|exame\s+ps[ií]quico|exame\s+f[ií]sico|estado\s+mental|impress[aã]o|hip[oó]tese|diagn[oó]stico|conduta|plano|retorno|observa[cç][oõ]es?|encaminhamento|profissional|m[eé]dico|unidade|estabelecimento|cnes|prontu[aá]rio|cpf|rg|data\s+de\s+nasc|nascimento|idade|sexo|m[aã]e|endere[cç]o|telefone|fone|cid(?:-?10)?|assinatura|carimbo|crm)\b|\[?\d{2}\/\d{2}\/\d{2,4}(?:\s+[àa]s?\s+\d{2}:\d{2})?\]?$)/i;
+  const PROSE_NOISE_RE = /^(?:(?:data|hora|atendimento|evolu[cç][aã]o|queixa|hma|hmp|exame\s+ps[ií]quico|exame\s+f[ií]sico|estado\s+mental|impress[aã]o|hip[oó]tese|diagn[oó]stico|conduta|plano|retorno|observa[cç][oõ]es?|encaminhamento|profissional|m[eé]dico|unidade|estabelecimento|cnes|prontu[aá]rio|cpf|rg|data\s+de\s+nasc|nascimento|idade|sexo|m[aã]e|endere[cç]o|telefone|fone|cid(?:-?10)?|sd|hd|cd|solicito|introduzo|mantenho|insisto|oriento|realizada|paciente|nome(?:\s+completo)?|usu[aá]ri[oa]|assinatura|carimbo|crm)\b|\[?\d{1,2}\/\d{1,2}\/\d{2,4}(?:\s+[àa]s?\s+\d{2}:\d{2})?\]?$)/i;
 
-  const CLINICAL_NARRATIVE_RE = /\b(?:comparece|relata|refere|nega\s+(?:idea[cç][aã]o|alucina|del[ií]rio|queixa|intercorr|uso\s+de)|consciente|orientad[oa]|alopsiquic|autopsiquic|eut[ií]mic|normot[ií]mic|discurso\s+coerente|pensamento\s+l[oó]gico|cr[ií]tica\s+preservada|boa\s+ades[aã]o|sem\s+altera[cç][oõ]es|sem\s+intercorr[eê]ncias|solicita\s+renova[cç][aã]o|renova[cç][aã]o\s+(?:de\s+)?receita|forne[cç]o\b|mant[eé]m\s+estabilidade|est[aá]vel\s+clinicamente|retorno\s+em\s+\d+|agendad[oa]\s+para|fornecid[oa]\s+receita|emitid[oa]\s+lme|encaminhad[oa]\s+para|alta\s+ambulatorial|acompanhad[oa]\s+pela|presen[cç]a\s+de\s+familiar|sem\s+queixas\s+informadas)\b/i;
+  const LAB_RESULT_LINE_RE = /(?:^|[\s(\/])(?:hb|ht|hgb|hct|leuco(?:citos)?|plaq(?:uetas)?|tgo|tgp|ast|alt|ggt|tsh|t3|t4|t4l|na|k|calcio|c[aá]lcio|ureia|ur[eé]ia|creat(?:inina)?|glic(?:emia)?|hba1c|colest|hdl|ldl|trig|pcr|vhs|vit\.?\s*(?:d|b12))\s*[:=]\s*\d/i;
+
+  const CLINICAL_NARRATIVE_RE = /\b(?:comparece|relata|refere|nega\s+(?:idea[cç][aã]o|alucina|del[ií]rio|queixa|intercorr|uso\s+de)|consciente|orientad[oa]|alopsiquic|autopsiquic|eut[ií]mic|normot[ií]mic|discurso\s+coerente|pensamento\s+l[oó]gico|cr[ií]tica\s+preservada|boa\s+ades[aã]o|sem\s+altera[cç][oõ]es|sem\s+intercorr[eê]ncias|solicita\s+renova[cç][aã]o|renova[cç][aã]o\s+(?:de\s+)?receita|forne[cç]o\b|mant[eé]m\s+estabilidade|est[aá]vel\s+clinicamente|retorno\s+em\s+\d+|agendad[oa]\s+para|fornecid[oa]\s+receita|emitid[oa]\s+lme|encaminhad[oa]\s+para|alta\s+ambulatorial|acompanhad[oa]\s+pela|presen[cç]a\s+de\s+familiar|sem\s+queixas\s+informadas|vem\s+[aà]\s+consulta|resultado\s+de\s+exames|aderir\s+ao\s+tratamento|n[aã]o\s+iniciou\s+o\s+uso|reposi[cç][aã]o)\b/i;
 
   const CONCENTRATION_RE = /\b\d+(?:[.,]\d+)?(?:\s*\/\s*\d+(?:[.,]\d+)?)?\s*(?:MG\/ML|MCG\/ML|MG\/5\s*ML|MG\/2\s*ML|G\/2\s*ML|MG\/24H|MCG\/H|MG|MCG|µG|UG|G|UI|%|ML)\b/i;
-  const POSOLOGY_RE = /(?:\b\d{1,2}\s*[-/xX]\s*\d{1,2}\s*[-/xX]\s*(?:\d{1,2}(?:1\/2|1\/4|3\/4|[.,]\d+)?|1\/2|1\/4|3\/4)\b|\b(?:0?[1-9]|1\/2|1\/4|3\/4)\s+(?:0?[0-9]|1\/2|1\/4|3\/4)\s+(?:0?[0-9]|1\/2|1\/4|3\/4)\b|\b(?:tomar|usar|aplicar|administrar|comp(?:rimido)?s?|c[aá]ps(?:ula)?s?|cp\b|gotas?|gts\b|amp(?:ola)?s?|frasco|manh[ãa]|tarde|noite|ao\s+deitar|ao\s+dormir|12\/12|8\/8|6\/6|24\/24|a\s+cada\s+\d+|de\s+\d+\/\d+|dias?\s+im|intramuscular|via\s+oral|uso\s+cont[ií]nuo|s\.?o\.?s\.?|se\s+necess[aá]rio)\b)/i;
+  const POSOLOGY_RE = /(?:\b\d{1,2}\s*[-/xX]\s*\d{1,2}\s*[-/xX]\s*(?:\d{1,2}(?:1\/2|1\/4|3\/4|[.,]\d+)?|1\/2|1\/4|3\/4)\b|\b(?:0?[1-9]|1\/2|1\/4|3\/4)\s+(?:0?[0-9]|1\/2|1\/4|3\/4)\s+(?:0?[0-9]|1\/2|1\/4|3\/4)\b|\b(?:tomar|usar|aplicar|administrar|comp(?:rimido)?s?|c[aá]ps(?:ula)?s?|cp\b|gotas?|gts\b|amp(?:ola)?s?|frasco|manh[ãa]|tarde|noite|ao\s+deitar|ao\s+dormir|12\/12|8\/8|6\/6|24\/24|a\s+cada\s+\d+|de\s+\d+\/\d+|dias?\s+im|intramuscular|via\s+oral|uso\s+cont[ií]nuo|s\.?o\.?s\.?|se\s+necess[aá]rio|\d+\s*(?:x|ve(?:z|zes|az))\s*(?:ao|por)\s*(?:dia|semana|m[eê]s)|ao\s+dia|por\s+semana|semanal(?:mente)?|diariamente)\b)/i;
 
   function normalizeGluedFractions(str) {
     return String(str || '')
@@ -206,7 +208,8 @@
       'FENITOINA', 'DONEPEZILA', 'RIVASTIGMINA', 'GALANTAMINA', 'MEMANTINA', 'RIVOTRIL', 'DEPAKENE',
       'DEPAKOTE', 'HALDOL', 'NEOZINE', 'AMPLICTIL', 'FENERGAN', 'AKINETON', 'CARBOLITIUM', 'TEGRETOL',
       'GARDENAL', 'PONDERA', 'DONAREN', 'RECONTER', 'LEXAPRO', 'ZOLOFT', 'PROZAC', 'EFEXOR', 'WELLBUTRIN',
-      'AMYTRIL', 'AMITRIL', 'TRYPTANOL', 'TOFRANIL', 'ANAFRANIL', 'PAMELOR', 'RISPERDAL', 'ZYPREXA', 'SEROQUEL'
+      'AMYTRIL', 'AMITRIL', 'TRYPTANOL', 'TOFRANIL', 'ANAFRANIL', 'PAMELOR', 'RISPERDAL', 'ZYPREXA', 'SEROQUEL',
+      'VITAMINA', 'VITMINA', 'COLECALCIFEROL', 'CIANOCOBALAMINA', 'COMPLEXO', 'SULFATO', 'MELATONINA'
     ].forEach((w) => set.add(w));
     return set;
   }
@@ -231,8 +234,10 @@
     line = line.replace(/^(?:item\s*\d+[\s:.\-]*|\d{1,2}[\s:.\-\)]+|[•*\-–—]+\s*)/i, '').trim();
     if (!line) return false;
 
-    // Ignora cabeçalhos puros de prontuário e frases narrativas longas sem concentração
+    // Ignora cabeçalhos puros de prontuário, resultados de exames laboratoriais, aberturas datadas e frases narrativas longas sem concentração
     if (PROSE_NOISE_RE.test(line)) return false;
+    if (LAB_RESULT_LINE_RE.test(line)) return false;
+    if (parseLeadingEvolutionDate(line)) return false;
 
     const hasConc = CONCENTRATION_RE.test(line);
     const hasPoso = POSOLOGY_RE.test(line);
@@ -282,6 +287,66 @@
     return m[2] ? `${m[1]}.${m[2]}` : m[1];
   }
 
+  const DATED_SUB_EVOLUTION_START_RE = /^(?:(?:data(?:\s+da\s+consulta)?\s*[:\-–—]\s*)|[\[\(•*\-–—]\s*)?(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{2}|\d{4})(?:[\]\)]|\s*(?:[:\-–—|•]+|$|\s+(?=[A-ZÀ-Ýa-zà-ý(])))/;
+
+  function parseLeadingEvolutionDate(rawLine) {
+    const line = String(rawLine || '').trim();
+    if (!line) return null;
+    if (/^\d{3,14}\s*[-–—]/.test(line)) return null;
+    if (/^(?:nasc|nascimento|dn\b|data\s+de\s+nasc|validade)/i.test(line)) return null;
+    const m = line.match(DATED_SUB_EVOLUTION_START_RE);
+    if (!m) return null;
+    const day = parseInt(m[1], 10);
+    const month = parseInt(m[2], 10);
+    let year = parseInt(m[3], 10);
+    if (m[3].length === 2) year = year <= 79 ? 2000 + year : 1900 + year;
+    if (day < 1 || day > 31 || month < 1 || month > 12 || year < 2000 || year > 2099) return null;
+    const dt = new Date(year, month - 1, day);
+    if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) return null;
+    const dd = String(day).padStart(2, '0');
+    const mm = String(month).padStart(2, '0');
+    return { dateLabel: `${dd}/${mm}/${year}`, sortKey: year * 10000 + month * 100 + day };
+  }
+
+  function splitDatedSubEvolutions(lines) {
+    const entries = [];
+    let current = null;
+    for (let i = 0; i < lines.length; i++) {
+      const parsed = parseLeadingEvolutionDate(lines[i]);
+      if (parsed) {
+        current = {
+          dateLabel: parsed.dateLabel,
+          sortKey: parsed.sortKey,
+          orderIndex: entries.length,
+          lines: [lines[i]]
+        };
+        entries.push(current);
+      } else if (current) {
+        current.lines.push(lines[i]);
+      }
+    }
+    return entries;
+  }
+
+  function extractMedCandidatesFromLines(lines, knownPrefixes) {
+    const found = [];
+    let skipped = 0;
+    for (const rawLine of lines) {
+      const line = String(rawLine || '').trim();
+      if (!line) continue;
+      const subParts = extractInlinePrescriptions(line);
+      let matchedAnyInLine = false;
+      for (const part of subParts) {
+        if (looksLikeMedLine(part, knownPrefixes)) {
+          found.push(part);
+          matchedAnyInLine = true;
+        }
+      }
+      if (!matchedAnyInLine) skipped++;
+    }
+    return { found, skipped };
+  }
+
   function parseIdsEvolution(rawText) {
     const text = String(rawText || '').replace(/\r\n/g, '\n');
     if (!text.trim()) {
@@ -299,8 +364,6 @@
       cidSeen.add(norm);
       cidCodes.push(norm);
     };
-    const candidateMedLines = [];
-    let skippedProseLines = 0;
     const knownPrefixes = buildKnownDrugPrefixes();
 
     for (const rawLine of lines) {
@@ -327,32 +390,50 @@
         }
       }
 
-      // 3. Extrai todos os CIDs-10 (ex.: "CID: F41.2 + M79.7", "Principal: F314", "Secundário: M797")
-      const cidLabelM = line.match(/\b(?:cids?(?:-?10)?|principal|secund[aá]ri[oa]s?|hip[oó]tese\s+diagn[oó]stica|diagn[oó]stico)\b\s*[:\-–—]?\s*(.+)$/i);
+      // 3. Extrai todos os CIDs-10 (ex.: "CID: F41.2 + M79.7", "SD: F41.2", "Principal: F314", "Secundário: M797")
+      const cidLabelM = line.match(/(?:\b(?:sd|h\.?d\.?)\s*[:\-–—]|\b(?:cids?(?:-?10)?|principal|secund[aá]ri[oa]s?|hip[oó]tese\s+diagn[oó]stica|diagn[oó]stico)\b\s*[:\-–—]?)\s*(.+)$/i);
       if (cidLabelM && cidLabelM[1]) {
         const tail = cidLabelM[1];
         const foundCodes = tail.match(/\b[A-TV-Z]\d{2}(?:\.\d|\d)?\b/gi) || [];
         for (const c of foundCodes) {
-          if (/^B12$/i.test(c) && /vitamina\s+b12/i.test(tail)) continue;
+          if (/^B12$/i.test(c) && /\bvit(?:a?mina)?\.?\s*b12\b/i.test(tail)) continue;
           pushCid(c);
         }
       } else {
         const explicitDot = line.match(/\b[FG]\d{2}\.\d\b/g) || [];
         for (const c of explicitDot) pushCid(c);
       }
+    }
 
-      // 4. Verifica se a linha tem prefixo "Conduta: ..." / "Prescrição: ..." contendo medicações na mesma linha
-      const subParts = extractInlinePrescriptions(line);
-      let matchedAnyInLine = false;
-      for (const part of subParts) {
-        if (looksLikeMedLine(part, knownPrefixes)) {
-          candidateMedLines.push(part);
-          matchedAnyInLine = true;
+    // Deduplica categoria pai (ex.: F41) quando subcódigo específico (F41.2) já existe
+    const filteredCidCodes = cidCodes.filter((code) => (
+      code.includes('.') || !cidCodes.some((other) => other !== code && other.startsWith(`${code}.`))
+    ));
+
+    // 4. Se houver múltiplas evoluções cumulativas datadas (ex.: 20/8/2025, 24/9/25, 28/01/26),
+    // extrai medicações exclusivamente da sub-evolução de data MAIS RECENTE com prescrição.
+    const datedEntries = splitDatedSubEvolutions(lines);
+    let candidateMedLines = [];
+    let skippedProseLines = 0;
+    let selectedEvolutionDate = '';
+
+    if (datedEntries.length >= 2) {
+      const ordered = datedEntries.slice().sort((a, b) => (b.sortKey - a.sortKey) || (b.orderIndex - a.orderIndex));
+      for (const entry of ordered) {
+        const res = extractMedCandidatesFromLines(entry.lines, knownPrefixes);
+        if (res.found.length > 0) {
+          candidateMedLines = res.found;
+          skippedProseLines = res.skipped + Math.max(0, lines.length - entry.lines.length);
+          selectedEvolutionDate = entry.dateLabel;
+          break;
         }
       }
-      if (!matchedAnyInLine) {
-        skippedProseLines++;
-      }
+    }
+
+    if (candidateMedLines.length === 0) {
+      const res = extractMedCandidatesFromLines(lines, knownPrefixes);
+      candidateMedLines = res.found;
+      skippedProseLines = res.skipped;
     }
 
     // Remove duplicatas exatas preservando ordem
@@ -390,7 +471,7 @@
     }
 
     const finalLines = cleanedText ? cleanedText.split('\n').map((s) => s.trim()).filter(Boolean) : [];
-    const cidCode = cidCodes[0] || '';
+    const cidCode = filteredCidCodes[0] || '';
     const isEvolutionBlock = Boolean(
       (skippedProseLines >= 1 && finalLines.length >= 1) ||
       Boolean(patientName || cns || cidCode)
@@ -400,7 +481,8 @@
       patientName,
       cns,
       cidCode,
-      cidCodes,
+      cidCodes: filteredCidCodes,
+      selectedEvolutionDate,
       medLines: finalLines,
       cleanedText,
       isEvolutionBlock,

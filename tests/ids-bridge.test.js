@@ -778,3 +778,94 @@ test('Buscador Última Receita CAPS (v2.0.0): identifica os 5 médicos do CAPS, 
   assert.match(contentJsSrc, /removeRxReopenTab\(\{\s*immediate:\s*true\s*\}\)/, 'Sair do histórico ou reabrir deve remover a aba discreta');
   assert.match(contentCssSrc, /#prescript-ids-rx-reopen\.prescript-ids-rx-reopen/, 'CSS da aba discreta de reabertura deve existir');
 });
+
+test('Evoluções cumulativas datadas (20/8/2025 -> 24/9/25 -> 28/01/26): lê apenas a receita da data mais recente (extensão + Prescript)', () => {
+  const code = fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'content-ids.js'), 'utf8');
+  const sandbox = {
+    RegExp, String, Array, Object, Set, Map, Math, Number, Boolean, Date, JSON,
+    document: { addEventListener() {}, querySelectorAll: () => [], body: { innerText: '' } },
+    window: null
+  };
+  sandbox.window = sandbox;
+  sandbox.window.top = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+  const ext = sandbox.window.__PrescriptIdsDomExtractor;
+  const { bridge } = loadIdsBridgeEnv();
+
+  // 1. Ordem cronológica crescente (caso real: evoluções antigas coladas acima e a mais recente 28/01/26 abaixo)
+  const cumulativeAscending = [
+    'Profissional: GILBERTO JULIEN CERQUEIRA DE FREITAS',
+    'Especialidade: MÉDICO PSIQUIATRA',
+    'Anamnese',
+    'REALIZADA ESCUTA (INTERVENÇÃO PSICOLÓGICA) COM A USUÁRIA. CD: CASO MATRICULADO NO GRUPO TERAPÊUTICO.',
+    '',
+    '20/8/2025 PACIENTE VEM A CONSULTA SOZINHA, REFERINDO CRISE DE ANSIEDADE HÁ 5 ANOS.',
+    'SD: F41.2',
+    'CD: INTRODUZO ESCITALOPRAM',
+    '- ESCITALOPRAM 10 MG 01-00-00',
+    '- CLONAZEPAM 2 MG 00-00-01',
+    'SOLICITO LABORATÓRIOS',
+    '',
+    '24/9/25 PACIENTE VEM A CONSULTA REFERINDO QUE ATÉ O MOMENTO NÃO INICIOU O USO DO ESCITALOPRAM.',
+    'CD: MANTIDA. INSISTO PARA A PACIENTE ADERIR AO TRATAMENTO',
+    '',
+    '28/01/26: PACIENTE VEM A CONSULTA COM RESULTADO DE EXAMES ( HB:13,4 / HT:39,4 / LEUCO:6840 / PLAQ: 361000',
+    '/ TGP: 6 / CALCIO:9 / NA:141 / K:4 / T3:1,24 / T4:1,27 / TSH:1,18 / VIT D: 23,6 / VIT B12:208',
+    'VEM A CONSULTA REFERINDO MELHORA COM ESCITALOPRAM, SONO PRESERVADO.',
+    'SEM ALUCINAÇÕES VISUAIS NEM IDEAÇÕES SUICIDAS.',
+    'CD: INTRODUZO REPOSIÇÃO VITMINA D E VIT. B12',
+    '- ESCITALOPRAM 10 MG 01-00-00',
+    '- AMYTRIL 25 MG 00-00-01',
+    'VITAMINA D 1 VEZ POR SEMANA',
+    'VITMINA B12 1 VEAZ AO DIA'
+  ].join('\n');
+
+  const extRes = ext.analyzeAttendanceBlockText(cumulativeAscending, '24/09/2025');
+  assert.ok(extRes, 'Deve encontrar a receita cumulativa do médico do CAPS');
+  assert.equal(extRes.dateLabel, '28/01/2026', 'Deve exibir a data normalizada da evolução mais recente (28/01/26 -> 28/01/2026)');
+  assert.equal(extRes.datedEntriesCount, 3, 'Deve identificar as 3 sub-evoluções datadas');
+  assert.deepEqual(Array.from(extRes.cidCodes), ['F41.2'], 'Deve herdar SD: F41.2 sem criar CID falso B12 dos exames/vitamina');
+  assert.deepEqual(Array.from(extRes.medLines), [
+    'ESCITALOPRAM 10 MG 01-00-00',
+    'AMYTRIL 25 MG 00-00-01',
+    'VITAMINA D 1 VEZ POR SEMANA',
+    'VITMINA B12 1 VEAZ AO DIA'
+  ], 'Deve ignorar CLONAZEPAM antigo de 20/8/2025 e exames laboratoriais, retornando somente a receita de 28/01/26');
+
+  // Mesmo texto no parser do Prescript (ids-bridge.js)
+  const bridgeRes = bridge.parseIdsEvolution(cumulativeAscending);
+  assert.equal(bridgeRes.selectedEvolutionDate, '28/01/2026');
+  assert.deepEqual(Array.from(bridgeRes.cidCodes), ['F41.2']);
+  assert.equal(bridgeRes.medLines.length, 4);
+  assert.ok(!bridgeRes.medLines.some((l) => /CLONAZEPAM|HB:|TGP:/i.test(l)), 'Não deve incluir receita antiga nem exames');
+
+  // 2. Ordem cronológica decrescente (evolução mais recente colada no topo)
+  const cumulativeDescending = [
+    'Profissional: GILBERTO JULIEN CERQUEIRA DE FREITAS',
+    'Anamnese',
+    '28/01/26: RETORNO EM CONSULTA.',
+    '- AMYTRIL 25 MG 00-00-01',
+    '',
+    '20/8/2025 PRIMEIRA CONSULTA.',
+    '- FLUOXETINA 20 MG 01-00-00'
+  ].join('\n');
+  const descRes = ext.analyzeAttendanceBlockText(cumulativeDescending, '');
+  assert.equal(descRes.dateLabel, '28/01/2026');
+  assert.deepEqual(Array.from(descRes.medLines), ['AMYTRIL 25 MG 00-00-01']);
+
+  // 3. Quando a sub-evolução mais recente diz apenas "CD: MANTIDA" (sem lista), recua para a sub-evolução datada anterior com prescrição
+  const latestOnlyMantida = [
+    'Profissional: GILBERTO JULIEN CERQUEIRA DE FREITAS',
+    'Anamnese',
+    '20/8/2025 CONSULTA INICIAL.',
+    'SD: F41.2',
+    '- ESCITALOPRAM 10 MG 01-00-00',
+    '',
+    '24/9/25 PACIENTE VEM A CONSULTA, ESTÁVEL.',
+    'CD: MANTIDA. INSISTO PARA ADERIR AO TRATAMENTO'
+  ].join('\n');
+  const mantidaRes = ext.analyzeAttendanceBlockText(latestOnlyMantida, '');
+  assert.equal(mantidaRes.dateLabel, '20/08/2025');
+  assert.deepEqual(Array.from(mantidaRes.medLines), ['ESCITALOPRAM 10 MG 01-00-00']);
+});
