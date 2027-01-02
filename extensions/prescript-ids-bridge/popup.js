@@ -17,6 +17,21 @@ async function syncStatus() {
   }
 }
 
+document.getElementById('btn-split-both')?.addEventListener('click', async () => {
+  const scr = window.screen || {};
+  await chrome.runtime.sendMessage({
+    type: 'SPLIT_IDS_WINDOWS',
+    action: 'split',
+    screen: {
+      availLeft: Number.isFinite(scr.availLeft) ? scr.availLeft : 0,
+      availTop: Number.isFinite(scr.availTop) ? scr.availTop : 0,
+      availWidth: Number(scr.availWidth || 1366),
+      availHeight: Number(scr.availHeight || 768)
+    }
+  }).catch(() => {});
+  window.close();
+});
+
 document.getElementById('btn-open-prescript')?.addEventListener('click', async () => {
   await chrome.runtime.sendMessage({ type: 'FOCUS_PRESCRIPT_TAB' }).catch(() => {});
   window.close();

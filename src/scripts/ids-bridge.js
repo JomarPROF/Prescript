@@ -22,6 +22,7 @@
   let idsWindowRef = null;
   let splitViewPreviewOpen = false;
   let splitAutoCollapsed = false;
+  let manualSplitActive = false;
 
   function removeAccents(str) {
     return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -681,10 +682,11 @@
   async function toggleIdsSplitView(opts = {}) {
     const App = window.App;
     const area = getMonitorWorkArea();
-    const currentlySplit = document.documentElement.classList.contains('is-split-screen');
+    const currentlySplit = manualSplitActive || document.documentElement.classList.contains('is-split-screen');
     const action = opts.action || (currentlySplit ? 'restore' : 'split');
 
     if (action === 'restore') {
+      manualSplitActive = false;
       if (extensionConnected) {
         broadcastToExtension('PRESCRIPT_SPLIT_IDS_WINDOWS', { action: 'restore', screen: area });
       } else {
@@ -693,11 +695,14 @@
           window.resizeTo(area.availWidth, area.availHeight);
         } catch (_) {}
       }
+      syncSplitScreenLayout();
       if (!opts.silent) {
         App?.showNotification?.('Prescript restaurado para tela inteira.', 'info', { duration: 2600 });
       }
       return { ok: true, action: 'restore' };
     }
+
+    manualSplitActive = true;
 
     // Se há receita aberta na tela, já publica e copia antes de abrir o IDS Saúde ao lado
     if (App && Array.isArray(App.items) && App.items.length > 0) {
@@ -849,8 +854,13 @@
 
   function syncSplitScreenLayout() {
     const w = window.innerWidth || 1366;
+    const availW = Number(window.screen?.availWidth || 1366);
+    if (manualSplitActive && w >= availW - 80) {
+      manualSplitActive = false;
+    }
     const isSplit = w >= 680 && w <= 1160;
     const isTightSplit = w >= 680 && w <= 900;
+    const splitVisualActive = isSplit || manualSplitActive;
 
     document.documentElement.classList.toggle('is-split-screen', isSplit);
     document.documentElement.classList.toggle('is-split-tight', isTightSplit);
@@ -883,9 +893,9 @@
 
     const idsNavBtn = document.getElementById('nav-item-ids-split');
     if (idsNavBtn) {
-      idsNavBtn.classList.toggle('is-ids-split-active', isSplit);
-      idsNavBtn.setAttribute('aria-pressed', isSplit ? 'true' : 'false');
-      idsNavBtn.title = isSplit
+      idsNavBtn.classList.toggle('is-ids-split-active', splitVisualActive);
+      idsNavBtn.setAttribute('aria-pressed', splitVisualActive ? 'true' : 'false');
+      idsNavBtn.title = splitVisualActive
         ? 'Restaurar Prescript para tela inteira (Alt+I)'
         : 'Dividir tela com IDS Saúde lado a lado (Alt+I)';
     }

@@ -140,8 +140,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'SPLIT_IDS_WINDOWS': {
-        const prescriptWinId = sender?.tab?.windowId || null;
+        let prescriptWinId = sender?.tab?.windowId || null;
         const action = msg.action === 'restore' ? 'restore' : 'split';
+        if (!prescriptWinId) {
+          const pTabs = await chrome.tabs.query({
+            url: ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*']
+          }).catch(() => []);
+          if (pTabs && pTabs.length > 0) {
+            prescriptWinId = pTabs[0].windowId;
+            await chrome.tabs.update(pTabs[0].id, { active: true }).catch(() => {});
+          }
+        }
         if (action === 'restore') {
           if (prescriptWinId) {
             await chrome.windows.update(prescriptWinId, { state: 'maximized', focused: true }).catch(() => {});
@@ -160,7 +169,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const rightLeft = availLeft + leftW;
         const targetUrl = (msg.url && /^https?:\/\//i.test(msg.url)) ? msg.url : DEFAULT_IDS_URL;
 
-        // 1. Encaixa o Prescript PWA na metade esquerda do monitor (desmaximiza antes para aceitar medidas)
+        // 1. Abre ou encaixa o Prescript PWA na metade esquerda do monitor
         if (prescriptWinId) {
           await chrome.windows.update(prescriptWinId, { state: 'normal' }).catch(() => {});
           await chrome.windows.update(prescriptWinId, {
@@ -169,6 +178,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             width: leftW,
             height: availHeight
           }).catch(() => {});
+        } else {
+          const createdPrescript = await chrome.windows.create({
+            url: PRESCRIPT_URL,
+            type: 'normal',
+            left: availLeft,
+            top: availTop,
+            width: leftW,
+            height: availHeight
+          }).catch(() => null);
+          prescriptWinId = createdPrescript?.id || null;
         }
 
         // 2. Abre ou encaixa o IDS Saúde numa janela limpa estilo app na metade direita (sem perder sessão aberta!)
