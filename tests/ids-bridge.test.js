@@ -770,13 +770,17 @@ test('Buscador Última Receita CAPS (v2.0.0): identifica os 5 médicos do CAPS, 
   assert.equal(parsedMulti.cidCode, 'F41.2');
   assert.deepEqual(Array.from(parsedMulti.cidCodes), ['F41.2', 'M79.7']);
 
-  // Verifica que a extensão inclui a aba discreta de reabertura vinculada apenas ao Histórico
+  // Verifica que a extensão inclui a barra lateral Liquid Glass + Swish Pan com motion blur SVG vinculada apenas ao Histórico
   const contentJsSrc = fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'content-ids.js'), 'utf8');
   const contentCssSrc = fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'content-ids.css'), 'utf8');
-  assert.match(contentJsSrc, /#prescript-ids-rx-reopen/, 'isInsideOwnWidget deve ignorar a aba discreta de reabertura');
-  assert.match(contentJsSrc, /closeFoundRxCard\(\{\s*showReopenTab:\s*true\s*\}\)/, 'Botão × deve recolher exibindo a aba discreta de reabertura');
-  assert.match(contentJsSrc, /removeRxReopenTab\(\{\s*immediate:\s*true\s*\}\)/, 'Sair do histórico ou reabrir deve remover a aba discreta');
-  assert.match(contentCssSrc, /#prescript-ids-rx-reopen\.prescript-ids-rx-reopen/, 'CSS da aba discreta de reabertura deve existir');
+  const lgCssSrc = fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'glass', 'liquid-glass.css'), 'utf8');
+  assert.match(contentJsSrc, /#prescript-ids-rx-reopen/, 'isInsideOwnWidget deve ignorar a barra lateral de reabertura');
+  assert.match(contentJsSrc, /closeFoundRxCard\(\{\s*showReopenTab:\s*true\s*\}\)/, 'Botão × deve recolher exibindo a barra lateral Liquid Glass');
+  assert.match(contentJsSrc, /pids-swish-blur-card/, 'Swish pan deve usar filtro SVG direcional de desfoque de movimento');
+  assert.match(contentJsSrc, /applyRxRailLiquidGlass/, 'Barra lateral de reabertura deve usar Liquid Glass real');
+  assert.match(contentJsSrc, /removeRxReopenTab\(\{\s*immediate:\s*true\s*\}\)/, 'Sair do histórico deve remover a barra lateral');
+  assert.match(contentCssSrc, /#prescript-ids-rx-reopen\.prescript-ids-rx-reopen\.lg-ready/, 'CSS Liquid Glass da barra lateral deve existir');
+  assert.match(lgCssSrc, /#prescript-ids-rx-reopen/, 'Escopo @scope do liquid-glass.css deve incluir a barra lateral');
 });
 
 test('Evoluções cumulativas datadas (20/8/2025 -> 24/9/25 -> 28/01/26): lê apenas a receita da data mais recente (extensão + Prescript)', () => {

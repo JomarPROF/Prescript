@@ -20,7 +20,7 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.3.0';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.4.0';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
@@ -82,7 +82,7 @@
 
   function isInsideOwnWidget(el) {
     if (!el || !el.closest) return false;
-    return Boolean(el.closest('#prescript-ids-dock, #prescript-ids-mini-toast, #prescript-ids-rx-card, #prescript-ids-rx-reopen'));
+    return Boolean(el.closest('#prescript-ids-dock, #prescript-ids-mini-toast, #prescript-ids-rx-card, #prescript-ids-rx-reopen, #prescript-ids-swish-svg'));
   }
 
   function isVisible(el, minW = 8, minH = 8) {
@@ -2188,6 +2188,7 @@
   let rxCardResizeCleanup = null;
   let rxReopenShowTimer = null;
   let rxReopenResizeHandler = null;
+  const activeSwishAnims = new WeakMap();
 
   function prefersReducedMotion() {
     try {
@@ -2197,10 +2198,191 @@
     }
   }
 
+  // Filtros SVG dedicados de desfoque de movimento horizontal (stdDeviation="blurX 0") para Swish Pan real
+  function getSwishBlurNode(channel) {
+    const filterId = channel === 'rail' ? 'pids-swish-blur-rail' : 'pids-swish-blur-card';
+    const blurId = `${filterId}-fe`;
+    let svg = document.getElementById('prescript-ids-swish-svg');
+    if (!svg && document.body && typeof document.createElementNS === 'function') {
+      const NS = 'http://www.w3.org/2000/svg';
+      svg = document.createElementNS(NS, 'svg');
+      svg.id = 'prescript-ids-swish-svg';
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('width', '0');
+      svg.setAttribute('height', '0');
+      svg.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;left:-9999px;top:-9999px;';
+      const defs = document.createElementNS(NS, 'defs');
+      for (const id of ['pids-swish-blur-card', 'pids-swish-blur-rail']) {
+        const f = document.createElementNS(NS, 'filter');
+        f.setAttribute('id', id);
+        f.setAttribute('x', '-35%');
+        f.setAttribute('y', '-12%');
+        f.setAttribute('width', '170%');
+        f.setAttribute('height', '124%');
+        f.setAttribute('color-interpolation-filters', 'sRGB');
+        const fe = document.createElementNS(NS, 'feGaussianBlur');
+        fe.setAttribute('id', `${id}-fe`);
+        fe.setAttribute('in', 'SourceGraphic');
+        fe.setAttribute('stdDeviation', '0 0');
+        f.appendChild(fe);
+        defs.appendChild(f);
+      }
+      svg.appendChild(defs);
+      document.body.appendChild(svg);
+    }
+    const feNode = document.getElementById(blurId);
+    return { filterId, feNode };
+  }
+
+  function cancelSwishPan(el) {
+    if (!el) return;
+    const active = activeSwishAnims.get(el);
+    if (active) {
+      active.cancelled = true;
+      if (active.rafId) cancelAnimationFrame(active.rafId);
+      if (active.fallbackTimer) clearTimeout(active.fallbackTimer);
+      activeSwishAnims.delete(el);
+    }
+    el.classList.remove('is-swishing');
+    el.style.removeProperty('filter');
+    el.style.removeProperty('transform');
+  }
+
+  // Swish Pan lateral cinematográfico com curva ease-in-out (quártica) e motion blur horizontal proporcional à velocidade
+  function runSwishPan(el, opts = {}) {
+    if (!el || !el.isConnected) {
+      if (typeof opts.onComplete === 'function') opts.onComplete();
+      return;
+    }
+    cancelSwishPan(el);
+
+    const {
+      fromX = 0,
+      toX = 0,
+      duration = 440,
+      peakBlur = 18,
+      peakStretch = 0.055,
+      channel = 'card',
+      keepEndTransform = false,
+      onComplete = null
+    } = opts;
+
+    if (prefersReducedMotion() || duration <= 0) {
+      el.classList.remove('is-swishing');
+      el.style.removeProperty('filter');
+      if (keepEndTransform) {
+        el.style.setProperty('transform', `translate3d(${toX}px, 0, 0)`, 'important');
+      } else {
+        el.style.removeProperty('transform');
+      }
+      if (typeof onComplete === 'function') onComplete();
+      return;
+    }
+
+    const { filterId, feNode } = getSwishBlurNode(channel);
+    const state = { cancelled: false, done: false, rafId: 0, fallbackTimer: 0 };
+    activeSwishAnims.set(el, state);
+
+    el.classList.add('is-swishing');
+    el.style.setProperty('transform', `translate3d(${fromX}px, 0, 0)`, 'important');
+
+    let startTime = null;
+
+    const finish = () => {
+      if (state.done || state.cancelled) return;
+      state.done = true;
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+      if (state.fallbackTimer) clearTimeout(state.fallbackTimer);
+      activeSwishAnims.delete(el);
+      if (feNode) feNode.setAttribute('stdDeviation', '0 0');
+      el.style.removeProperty('filter');
+      if (keepEndTransform) {
+        el.style.setProperty('transform', `translate3d(${toX}px, 0, 0)`, 'important');
+        void el.offsetWidth;
+        el.classList.remove('is-swishing');
+      } else {
+        // Confirma posição final com transition: none antes de liberar .is-swishing (evita replay de CSS transition se rAF pausou)
+        el.style.removeProperty('transform');
+        void el.offsetWidth;
+        el.classList.remove('is-swishing');
+      }
+      if (typeof onComplete === 'function') onComplete();
+    };
+
+    const step = (now) => {
+      if (state.cancelled || state.done || !el.isConnected) {
+        finish();
+        return;
+      }
+      if (startTime === null) startTime = now;
+      const rawT = Math.max(0, Math.min(1, (now - startTime) / duration));
+      // Ease-in-out quártico suave (acelera organicamente, swish veloz no meio, freia macio no pouso)
+      const eased = rawT < 0.5
+        ? 8 * rawT * rawT * rawT * rawT
+        : 1 - Math.pow(-2 * rawT + 2, 4) / 2;
+      // Derivada normalizada [0..1] da curva ease-in-out: 0 nas pontas, pico 1.0 exatamente no meio (rawT = 0.5)
+      const velNorm = rawT < 0.5
+        ? 8 * rawT * rawT * rawT
+        : 8 * Math.pow(1 - rawT, 3);
+
+      const curX = fromX + (toX - fromX) * eased;
+      const sx = 1 + peakStretch * velNorm;
+      const sy = 1 - peakStretch * 0.34 * velNorm;
+      const blurX = peakBlur * velNorm;
+
+      el.style.setProperty('transform', `translate3d(${curX.toFixed(2)}px, 0, 0) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)`, 'important');
+
+      if (feNode && blurX > 0.35) {
+        feNode.setAttribute('stdDeviation', `${blurX.toFixed(2)} 0`);
+        const ref = `url(#${filterId})`;
+        if (el.style.filter !== ref) el.style.setProperty('filter', ref, 'important');
+      } else {
+        if (feNode) feNode.setAttribute('stdDeviation', '0 0');
+        if (el.style.filter) el.style.removeProperty('filter');
+      }
+
+      if (rawT >= 1) {
+        finish();
+      } else {
+        state.rafId = requestAnimationFrame(step);
+      }
+    };
+
+    state.rafId = requestAnimationFrame(step);
+    // Fallback de segurança caso a aba esteja em segundo plano com rAF suspenso
+    state.fallbackTimer = setTimeout(finish, duration + 95);
+  }
+
+  function applyRxRailLiquidGlass(rail) {
+    if (!rail || !rail.isConnected) return;
+    const glass = window.LiquidGlass;
+    if (!glass || !window.CSSScopeRule) return;
+    Object.assign(rail.dataset, {
+      glass: 'clear',
+      glassMode: 'backdrop',
+      glassAppearance: 'dark',
+      glassBezel: '14',
+      glassRefraction: '20',
+      glassDispersion: '0.32',
+      glassMagnify: '1.06',
+      glassInteractive: ''
+    });
+    try {
+      glass.apply(rail);
+      const prefs = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
+      prefs.addEventListener('change', () => {
+        if (rail.isConnected) glass.refresh(rail);
+      });
+    } catch (_) {
+      rail.classList.remove('lg-ready');
+      rail.querySelector('.lg-layers')?.remove();
+    }
+  }
+
   function positionRxReopenTab(tab, modalEl) {
     if (!tab) return;
     const vh = window.innerHeight || 768;
-    const tabH = tab.offsetHeight || 44;
+    const tabH = tab.offsetHeight || 152;
     let top = Math.round((vh - tabH) / 2);
     if (modalEl && modalEl.isConnected && typeof modalEl.getBoundingClientRect === 'function') {
       const mr = getRectInTopViewport(modalEl);
@@ -2210,6 +2392,15 @@
     }
     const clampedTop = Math.max(24, Math.min(vh - tabH - 24, top));
     tab.style.top = `${clampedTop}px`;
+  }
+
+  function destroyReopenTabNode(tab) {
+    if (!tab) return;
+    cancelSwishPan(tab);
+    if (window.LiquidGlass && tab.classList.contains('lg-ready')) {
+      try { window.LiquidGlass.destroy(tab); } catch (_) {}
+    }
+    if (tab.isConnected) tab.remove();
   }
 
   function removeRxReopenTab(opts = {}) {
@@ -2224,31 +2415,54 @@
     const tab = document.getElementById('prescript-ids-rx-reopen');
     if (!tab) return;
     if (opts.immediate || prefersReducedMotion()) {
-      tab.remove();
+      destroyReopenTabNode(tab);
       return;
     }
+    tab.classList.remove('is-entering');
     tab.classList.add('is-leaving');
-    setTimeout(() => { if (tab.isConnected) tab.remove(); }, 220);
+    runSwishPan(tab, {
+      fromX: 0,
+      toX: 76,
+      duration: 240,
+      peakBlur: 11,
+      peakStretch: 0.08,
+      channel: 'rail',
+      keepEndTransform: true,
+      onComplete: () => destroyReopenTabNode(tab)
+    });
   }
 
   function reopenFoundRxCard() {
-    removeRxReopenTab({ immediate: true });
     const saved = dismissedRxSearchState;
     dismissedRxSearchState = null;
 
-    if (saved && saved.modalEl && saved.modalEl.isConnected) {
-      const validMatches = Array.isArray(saved.matches)
-        ? saved.matches.filter((m) => !m.cardEl || m.cardEl.isConnected)
-        : [];
-      if (validMatches.length > 0) {
-        const safeIdx = Math.max(0, Math.min(validMatches.length - 1, saved.currentIndex || 0));
-        activeRxSearchState = { ...saved, matches: validMatches, currentIndex: safeIdx };
-        scrollAndHighlightMatch(activeRxSearchState.matches[safeIdx]);
-        renderFoundRxCard(activeRxSearchState);
-        return;
+    const launchCard = () => {
+      if (saved && saved.modalEl && saved.modalEl.isConnected) {
+        const validMatches = Array.isArray(saved.matches)
+          ? saved.matches.filter((m) => !m.cardEl || m.cardEl.isConnected)
+          : [];
+        if (validMatches.length > 0) {
+          const safeIdx = Math.max(0, Math.min(validMatches.length - 1, saved.currentIndex || 0));
+          activeRxSearchState = { ...saved, matches: validMatches, currentIndex: safeIdx };
+          scrollAndHighlightMatch(activeRxSearchState.matches[safeIdx]);
+          renderFoundRxCard(activeRxSearchState);
+          return;
+        }
       }
+      runCapsRxFinder({ manual: true });
+    };
+
+    const existingRail = document.getElementById('prescript-ids-rx-reopen');
+    if (existingRail && !prefersReducedMotion()) {
+      // Barra lateral desliza para fora em swish pan enquanto o card já inicia sua entrada sobreposta
+      removeRxReopenTab({ immediate: false });
+      setTimeout(() => {
+        if (!document.getElementById('prescript-ids-rx-card')) launchCard();
+      }, 75);
+      return;
     }
-    runCapsRxFinder({ manual: true });
+    removeRxReopenTab({ immediate: true });
+    launchCard();
   }
 
   function mountRxReopenTab(savedState) {
@@ -2279,48 +2493,81 @@
     tab.setAttribute('aria-label', titleDesc);
     tab.title = titleDesc;
 
-    const chev = document.createElement('span');
-    chev.className = 'pids-reopen-chevron';
-    chev.setAttribute('aria-hidden', 'true');
-    chev.textContent = '‹';
-
     const logo = document.createElement('span');
     logo.className = 'pids-reopen-logo';
     logo.setAttribute('aria-hidden', 'true');
     logo.textContent = 'Px';
 
+    const center = document.createElement('span');
+    center.className = 'pids-reopen-center';
+    center.setAttribute('aria-hidden', 'true');
+
+    const chev = document.createElement('span');
+    chev.className = 'pids-reopen-chevron';
+    const chevSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    chevSvg.setAttribute('width', '12');
+    chevSvg.setAttribute('height', '12');
+    chevSvg.setAttribute('viewBox', '0 0 12 12');
+    chevSvg.setAttribute('fill', 'none');
+    const chevPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    chevPath.setAttribute('d', 'M7.5 2.5L4 6L7.5 9.5');
+    chevPath.setAttribute('stroke', 'currentColor');
+    chevPath.setAttribute('stroke-width', '1.8');
+    chevPath.setAttribute('stroke-linecap', 'round');
+    chevPath.setAttribute('stroke-linejoin', 'round');
+    chevSvg.appendChild(chevPath);
+    chev.appendChild(chevSvg);
+
+    const handle = document.createElement('span');
+    handle.className = 'pids-reopen-handle';
+
+    center.appendChild(chev);
+    center.appendChild(handle);
+
     const dot = document.createElement('span');
     dot.className = matchesCount > 0 ? 'pids-reopen-dot' : 'pids-reopen-dot is-warn';
     dot.setAttribute('aria-hidden', 'true');
 
-    const lbl = document.createElement('span');
-    lbl.className = 'pids-reopen-label';
-    lbl.textContent = 'Receita';
+    const tooltip = document.createElement('span');
+    tooltip.className = 'pids-reopen-tooltip';
+    tooltip.setAttribute('aria-hidden', 'true');
+    tooltip.textContent = medsCount > 0
+      ? `Reabrir · ${medsCount} ${medsCount === 1 ? 'medicação' : 'medicações'}`
+      : 'Reabrir receita';
 
-    tab.appendChild(chev);
     tab.appendChild(logo);
+    tab.appendChild(center);
     tab.appendChild(dot);
-    tab.appendChild(lbl);
+    tab.appendChild(tooltip);
     tab.addEventListener('click', reopenFoundRxCard);
 
     document.body.appendChild(tab);
     positionRxReopenTab(tab, modalRef);
+    applyRxRailLiquidGlass(tab);
 
     if (!prefersReducedMotion()) {
-      void tab.offsetWidth;
-      let shown = false;
-      const showNow = () => {
-        if (shown || !tab.isConnected || tab.classList.contains('is-leaving')) return;
-        shown = true;
-        tab.classList.remove('is-entering');
-      };
-      requestAnimationFrame(() => requestAnimationFrame(showNow));
-      setTimeout(showNow, 80);
+      tab.classList.remove('is-entering');
+      runSwishPan(tab, {
+        fromX: 76,
+        toX: 0,
+        duration: 340,
+        peakBlur: 11,
+        peakStretch: 0.08,
+        channel: 'rail',
+        onComplete: () => {
+          if (tab.isConnected && window.LiquidGlass && tab.classList.contains('lg-ready')) {
+            try { window.LiquidGlass.refresh(tab); } catch (_) {}
+          }
+        }
+      });
     }
 
     rxReopenResizeHandler = () => {
       if (!tab.isConnected) return;
       positionRxReopenTab(tab, modalRef);
+      if (window.LiquidGlass && tab.classList.contains('lg-ready')) {
+        try { window.LiquidGlass.refresh(tab); } catch (_) {}
+      }
     };
     window.addEventListener('resize', rxReopenResizeHandler);
   }
@@ -2385,7 +2632,7 @@
           if (!currentCard || currentCard.classList.contains('is-leaving')) {
             mountRxReopenTab(prevState);
           }
-        }, 150);
+        }, 170);
       }
     };
 
@@ -2396,6 +2643,7 @@
 
     const removeNow = () => {
       rxCardCloseTimer = null;
+      cancelSwishPan(old);
       if (window.LiquidGlass && old.classList.contains('lg-ready')) {
         try { window.LiquidGlass.destroy(old); } catch (_) {}
       }
@@ -2408,10 +2656,21 @@
       return;
     }
 
+    const rect = old.getBoundingClientRect();
+    const offscreenX = Math.max(380, Math.round((window.innerWidth || 1920) - rect.left + 44));
     old.classList.remove('is-entering', 'is-entered');
     old.classList.add('is-leaving');
-    rxCardCloseTimer = setTimeout(removeNow, 230);
     scheduleReopen();
+    runSwishPan(old, {
+      fromX: 0,
+      toX: offscreenX,
+      duration: 360,
+      peakBlur: 18,
+      peakStretch: 0.06,
+      channel: 'card',
+      keepEndTransform: true,
+      onComplete: removeNow
+    });
   }
 
   function scrollAndHighlightMatch(match) {
@@ -2868,15 +3127,21 @@
 
   function renderFoundRxCard(searchState) {
     dismissedRxSearchState = null;
-    removeRxReopenTab({ immediate: true });
+    const staleRail = document.getElementById('prescript-ids-rx-reopen');
+    if (staleRail && !staleRail.classList.contains('is-leaving')) {
+      removeRxReopenTab({ immediate: true });
+    }
     const reduced = prefersReducedMotion();
     const existing = document.getElementById('prescript-ids-rx-card');
 
     // Se o card já existe no DOM, atualiza in-place com morph suave (ease) de altura e recentralização
     if (existing && existing.isConnected) {
-      if (rxCardCloseTimer) {
-        clearTimeout(rxCardCloseTimer);
-        rxCardCloseTimer = null;
+      if (existing.classList.contains('is-leaving') || rxCardCloseTimer) {
+        cancelSwishPan(existing);
+        if (rxCardCloseTimer) {
+          clearTimeout(rxCardCloseTimer);
+          rxCardCloseTimer = null;
+        }
         existing.classList.remove('is-leaving');
         existing.classList.add('is-entered');
       }
@@ -3021,7 +3286,7 @@
     closeBtn.type = 'button';
     closeBtn.className = 'pids-rx-close';
     closeBtn.setAttribute('aria-label', 'Fechar painel');
-    closeBtn.title = 'Minimizar para a borda direita';
+    closeBtn.title = 'Recolher para a barra lateral';
     closeBtn.textContent = '×';
     closeBtn.addEventListener('click', () => closeFoundRxCard({ showReopenTab: true }));
 
@@ -3058,18 +3323,26 @@
     applyRxCardLiquidGlass(card);
 
     if (!reduced) {
-      // Dois rAFs garantem que o estado inicial (.is-entering) seja pintado antes da transição suave;
-      // fallback de 80ms evita travar em .is-entering caso a aba esteja em segundo plano (rAF suspenso).
-      void card.offsetWidth;
-      let entered = false;
-      const promoteEnter = () => {
-        if (entered || !card.isConnected || card.classList.contains('is-leaving')) return;
-        entered = true;
-        card.classList.remove('is-entering');
-        card.classList.add('is-entered');
-      };
-      requestAnimationFrame(() => requestAnimationFrame(promoteEnter));
-      setTimeout(promoteEnter, 80);
+      // Swish pan lateral suave (ease-in-out) com desfoque de movimento horizontal SVG (stdDeviation="blurX 0")
+      const finalLeft = parseFloat(card.style.left);
+      const offscreenX = Number.isFinite(finalLeft)
+        ? Math.max(380, Math.round((window.innerWidth || 1920) - finalLeft + 44))
+        : 400;
+      card.classList.remove('is-entering');
+      card.classList.add('is-entered');
+      runSwishPan(card, {
+        fromX: offscreenX,
+        toX: 0,
+        duration: 460,
+        peakBlur: 18,
+        peakStretch: 0.06,
+        channel: 'card',
+        onComplete: () => {
+          if (card.isConnected && window.LiquidGlass && card.classList.contains('lg-ready')) {
+            try { window.LiquidGlass.refresh(card); } catch (_) {}
+          }
+        }
+      });
     }
 
     rxCardResizeHandler = () => {
