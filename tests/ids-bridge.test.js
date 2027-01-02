@@ -769,4 +769,12 @@ test('Buscador Última Receita CAPS (v2.0.0): identifica os 5 médicos do CAPS, 
   const parsedMulti = bridge.parseIdsEvolution('CID: F41.2 + M79.7\n- ESCITALOPRAM 10 MG 01-01-00');
   assert.equal(parsedMulti.cidCode, 'F41.2');
   assert.deepEqual(Array.from(parsedMulti.cidCodes), ['F41.2', 'M79.7']);
+
+  // Verifica que a extensão inclui a aba discreta de reabertura vinculada apenas ao Histórico
+  const contentJsSrc = fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'content-ids.js'), 'utf8');
+  const contentCssSrc = fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'content-ids.css'), 'utf8');
+  assert.match(contentJsSrc, /#prescript-ids-rx-reopen/, 'isInsideOwnWidget deve ignorar a aba discreta de reabertura');
+  assert.match(contentJsSrc, /closeFoundRxCard\(\{\s*showReopenTab:\s*true\s*\}\)/, 'Botão × deve recolher exibindo a aba discreta de reabertura');
+  assert.match(contentJsSrc, /removeRxReopenTab\(\{\s*immediate:\s*true\s*\}\)/, 'Sair do histórico ou reabrir deve remover a aba discreta');
+  assert.match(contentCssSrc, /#prescript-ids-rx-reopen\.prescript-ids-rx-reopen/, 'CSS da aba discreta de reabertura deve existir');
 });

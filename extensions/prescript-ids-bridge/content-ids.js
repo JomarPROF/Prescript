@@ -20,7 +20,7 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.2.0';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.2.1';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
@@ -46,6 +46,7 @@
   let autoFindRxEnabled = true;
   let lastAutoScannedKey = '';
   let activeRxSearchState = null;
+  let dismissedRxSearchState = null;
   const seenFrameReqs = new Set();
 
   // Assinatura inequívoca do paciente no IDS Saúde:
@@ -80,7 +81,7 @@
 
   function isInsideOwnWidget(el) {
     if (!el || !el.closest) return false;
-    return Boolean(el.closest('#prescript-ids-dock, #prescript-ids-mini-toast, #prescript-ids-rx-card'));
+    return Boolean(el.closest('#prescript-ids-dock, #prescript-ids-mini-toast, #prescript-ids-rx-card, #prescript-ids-rx-reopen'));
   }
 
   function isVisible(el, minW = 8, minH = 8) {
@@ -1903,7 +1904,11 @@
     const oldDock = document.getElementById('prescript-ids-dock');
     if (oldDock) oldDock.remove();
     if (!isHistoryOpen) {
-      if (document.getElementById('prescript-ids-rx-card')) closeFoundRxCard();
+      dismissedRxSearchState = null;
+      removeRxReopenTab({ immediate: true });
+      if (document.getElementById('prescript-ids-rx-card')) {
+        closeFoundRxCard({ showReopenTab: false });
+      }
       const toast = document.getElementById('prescript-ids-mini-toast');
       if (toast) toast.remove();
     }
@@ -2073,6 +2078,8 @@
   let rxCardHeightTimer = null;
   let rxCardCloseTimer = null;
   let rxCardResizeCleanup = null;
+  let rxReopenShowTimer = null;
+  let rxReopenResizeHandler = null;
 
   function prefersReducedMotion() {
     try {
@@ -2080,6 +2087,134 @@
     } catch (_) {
       return false;
     }
+  }
+
+  function positionRxReopenTab(tab, modalEl) {
+    if (!tab) return;
+    const vh = window.innerHeight || 768;
+    const tabH = tab.offsetHeight || 44;
+    let top = Math.round((vh - tabH) / 2);
+    if (modalEl && modalEl.isConnected && typeof modalEl.getBoundingClientRect === 'function') {
+      const mr = getRectInTopViewport(modalEl);
+      if (mr.width >= 360 && mr.height >= 240) {
+        top = Math.round(mr.top + (mr.height - tabH) / 2);
+      }
+    }
+    const clampedTop = Math.max(24, Math.min(vh - tabH - 24, top));
+    tab.style.top = `${clampedTop}px`;
+  }
+
+  function removeRxReopenTab(opts = {}) {
+    if (rxReopenShowTimer) {
+      clearTimeout(rxReopenShowTimer);
+      rxReopenShowTimer = null;
+    }
+    if (rxReopenResizeHandler) {
+      window.removeEventListener('resize', rxReopenResizeHandler);
+      rxReopenResizeHandler = null;
+    }
+    const tab = document.getElementById('prescript-ids-rx-reopen');
+    if (!tab) return;
+    if (opts.immediate || prefersReducedMotion()) {
+      tab.remove();
+      return;
+    }
+    tab.classList.add('is-leaving');
+    setTimeout(() => { if (tab.isConnected) tab.remove(); }, 220);
+  }
+
+  function reopenFoundRxCard() {
+    removeRxReopenTab({ immediate: true });
+    const saved = dismissedRxSearchState;
+    dismissedRxSearchState = null;
+
+    if (saved && saved.modalEl && saved.modalEl.isConnected) {
+      const validMatches = Array.isArray(saved.matches)
+        ? saved.matches.filter((m) => !m.cardEl || m.cardEl.isConnected)
+        : [];
+      if (validMatches.length > 0) {
+        const safeIdx = Math.max(0, Math.min(validMatches.length - 1, saved.currentIndex || 0));
+        activeRxSearchState = { ...saved, matches: validMatches, currentIndex: safeIdx };
+        scrollAndHighlightMatch(activeRxSearchState.matches[safeIdx]);
+        renderFoundRxCard(activeRxSearchState);
+        return;
+      }
+    }
+    runCapsRxFinder({ manual: true });
+  }
+
+  function mountRxReopenTab(savedState) {
+    removeRxReopenTab({ immediate: true });
+    if (!document.body) return;
+    const docs = collectAccessibleDocs(window.top);
+    const currentHist = findTopmostHistoryModal(docs);
+    if (!currentHist.modalEl && !currentHist.fallbackTimelineEl) return;
+
+    const modalRef = (savedState && savedState.modalEl && savedState.modalEl.isConnected)
+      ? savedState.modalEl
+      : (currentHist.modalEl || currentHist.fallbackTimelineEl);
+    const matchesCount = Array.isArray(savedState?.matches) ? savedState.matches.length : 0;
+    const activeMatch = matchesCount > 0
+      ? savedState.matches[Math.max(0, Math.min(matchesCount - 1, savedState.currentIndex || 0))]
+      : null;
+    const medsCount = activeMatch?.medLines?.length || 0;
+
+    const tab = document.createElement('button');
+    tab.id = 'prescript-ids-rx-reopen';
+    tab.type = 'button';
+    tab.className = prefersReducedMotion()
+      ? 'prescript-ids-rx-reopen'
+      : 'prescript-ids-rx-reopen is-entering';
+    const titleDesc = medsCount > 0
+      ? `Reabrir painel Prescript — Última receita (${medsCount} ${medsCount === 1 ? 'medicação' : 'medicações'})`
+      : 'Reabrir painel Prescript — Última receita do CAPS';
+    tab.setAttribute('aria-label', titleDesc);
+    tab.title = titleDesc;
+
+    const chev = document.createElement('span');
+    chev.className = 'pids-reopen-chevron';
+    chev.setAttribute('aria-hidden', 'true');
+    chev.textContent = '‹';
+
+    const logo = document.createElement('span');
+    logo.className = 'pids-reopen-logo';
+    logo.setAttribute('aria-hidden', 'true');
+    logo.textContent = 'Px';
+
+    const dot = document.createElement('span');
+    dot.className = matchesCount > 0 ? 'pids-reopen-dot' : 'pids-reopen-dot is-warn';
+    dot.setAttribute('aria-hidden', 'true');
+
+    const lbl = document.createElement('span');
+    lbl.className = 'pids-reopen-label';
+    lbl.textContent = 'Receita';
+
+    tab.appendChild(chev);
+    tab.appendChild(logo);
+    tab.appendChild(dot);
+    tab.appendChild(lbl);
+    tab.addEventListener('click', reopenFoundRxCard);
+
+    document.body.appendChild(tab);
+    positionRxReopenTab(tab, modalRef);
+
+    if (!prefersReducedMotion()) {
+      void tab.offsetWidth;
+      let shown = false;
+      const showNow = () => {
+        if (shown || !tab.isConnected || tab.classList.contains('is-leaving')) return;
+        shown = true;
+        tab.classList.remove('is-entering');
+      };
+      requestAnimationFrame(() => requestAnimationFrame(showNow));
+      setTimeout(showNow, 80);
+    }
+
+    rxReopenResizeHandler = () => {
+      if (!tab.isConnected) return;
+      positionRxReopenTab(tab, modalRef);
+    };
+    window.addEventListener('resize', rxReopenResizeHandler);
   }
 
   function finishActiveRxCardResize(card, { refreshGlass = false } = {}) {
@@ -2104,10 +2239,17 @@
 
   function closeFoundRxCard(opts = {}) {
     const immediate = Boolean(opts && opts.immediate) || prefersReducedMotion();
+    const showReopenTab = Boolean(opts && opts.showReopenTab);
     const old = document.getElementById('prescript-ids-rx-card');
+    const prevState = activeRxSearchState;
+
     if (rxCardCloseTimer) {
       clearTimeout(rxCardCloseTimer);
       rxCardCloseTimer = null;
+    }
+    if (rxReopenShowTimer) {
+      clearTimeout(rxReopenShowTimer);
+      rxReopenShowTimer = null;
     }
     finishActiveRxCardResize(old, { refreshGlass: false });
     if (rxCardResizeHandler) {
@@ -2117,7 +2259,32 @@
     clearHighlightedCard();
     activeRxSearchState = null;
 
-    if (!old) return;
+    if (showReopenTab) {
+      dismissedRxSearchState = prevState;
+    } else {
+      dismissedRxSearchState = null;
+      removeRxReopenTab({ immediate: true });
+    }
+
+    const scheduleReopen = () => {
+      if (!showReopenTab) return;
+      if (immediate) {
+        mountRxReopenTab(prevState);
+      } else {
+        rxReopenShowTimer = setTimeout(() => {
+          rxReopenShowTimer = null;
+          const currentCard = document.getElementById('prescript-ids-rx-card');
+          if (!currentCard || currentCard.classList.contains('is-leaving')) {
+            mountRxReopenTab(prevState);
+          }
+        }, 150);
+      }
+    };
+
+    if (!old) {
+      scheduleReopen();
+      return;
+    }
 
     const removeNow = () => {
       rxCardCloseTimer = null;
@@ -2129,12 +2296,14 @@
 
     if (immediate) {
       removeNow();
+      scheduleReopen();
       return;
     }
 
     old.classList.remove('is-entering', 'is-entered');
     old.classList.add('is-leaving');
     rxCardCloseTimer = setTimeout(removeNow, 230);
+    scheduleReopen();
   }
 
   function scrollAndHighlightMatch(match) {
@@ -2590,6 +2759,8 @@
   }
 
   function renderFoundRxCard(searchState) {
+    dismissedRxSearchState = null;
+    removeRxReopenTab({ immediate: true });
     const reduced = prefersReducedMotion();
     const existing = document.getElementById('prescript-ids-rx-card');
 
@@ -2742,9 +2913,9 @@
     closeBtn.type = 'button';
     closeBtn.className = 'pids-rx-close';
     closeBtn.setAttribute('aria-label', 'Fechar painel');
-    closeBtn.title = 'Fechar painel';
+    closeBtn.title = 'Minimizar para a borda direita';
     closeBtn.textContent = '×';
-    closeBtn.addEventListener('click', () => closeFoundRxCard());
+    closeBtn.addEventListener('click', () => closeFoundRxCard({ showReopenTab: true }));
 
     headActions.appendChild(refreshBtn);
     headActions.appendChild(closeBtn);
