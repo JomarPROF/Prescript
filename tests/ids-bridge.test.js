@@ -296,3 +296,68 @@ test('Regressão v1.4.0 (Daniela de Oliveira + CID sem ponto F314): extrai banne
   assert.equal(sec.cidCode, 'F31.4');
   assert.equal(sec.medHintCount, 2);
 });
+
+test('IDS Bridge: toggleIdsSplitView divide a tela com IDS Saúde em popup lado a lado (PWA) e restaura tela inteira', async () => {
+  const { bridge } = loadIdsBridgeEnv();
+  const opened = [];
+  const moved = [];
+  const resized = [];
+  // Simula monitor 1920x1080 no contexto de teste
+  bridge.syncSplitScreenLayout();
+  const resSplit = await (async () => {
+    const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    assert.ok(html.includes('id="nav-item-ids-split"'), 'Sidebar deve conter botão IDS Saúde (tela dividida)');
+    assert.equal(typeof bridge.toggleIdsSplitView, 'function');
+
+    // Executa em sandbox com screen/window.open/moveTo/resizeTo
+    const listeners = {};
+    const docClasses = new Set();
+    const sandbox = {
+      URL, Date, Set, Map, Array, Object, String, Number, Boolean, RegExp, JSON, Math, Promise,
+      CustomEvent: class CustomEvent { constructor(t, i) { this.type = t; this.detail = i?.detail; } },
+      Event: class Event { constructor(t) { this.type = t; } },
+      setTimeout: () => 1, clearTimeout() {}, requestAnimationFrame: (fn) => { fn(); return 1; },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      navigator: { clipboard: { writeText: async () => {}, readText: async () => '' } },
+      screen: { availLeft: 0, availTop: 0, availWidth: 1920, availHeight: 1040 },
+      innerWidth: 1920,
+      moveTo: (x, y) => moved.push([x, y]),
+      resizeTo: (w, h) => resized.push([w, h]),
+      open: (u, name, feat) => { opened.push({ u, name, feat }); return { focus() {} }; },
+      document: {
+        readyState: 'complete',
+        documentElement: {
+          setAttribute() {},
+          classList: {
+            toggle: (c, f) => (f ? docClasses.add(c) : docClasses.delete(c)),
+            contains: (c) => docClasses.has(c),
+            remove: (c) => docClasses.delete(c)
+          }
+        },
+        body: { classList: { add() {}, remove() {} }, appendChild() {} },
+        createElement: () => ({ setAttribute() {}, addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} }, innerHTML: '' }),
+        getElementById: () => null,
+        addEventListener: () => {}
+      },
+      window: null
+    };
+    sandbox.window = sandbox;
+    sandbox.location = { origin: 'https://prescript-yfza.vercel.app' };
+    sandbox.addEventListener = (t, fn) => { listeners[t] = fn; };
+    sandbox.dispatchEvent = () => true;
+    sandbox.postMessage = () => {};
+    vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'ids-bridge.js'), 'utf8'), sandbox);
+    return sandbox.PrescriptIdsBridge.toggleIdsSplitView({ action: 'split', silent: true });
+  })();
+
+  assert.equal(resSplit.ok, true);
+  assert.equal(resSplit.action, 'split');
+  assert.equal(opened.length, 1);
+  assert.equal(opened[0].u, 'https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll');
+  assert.ok(opened[0].feat.includes('popup=yes'));
+  assert.ok(opened[0].feat.includes('left=922'));
+  assert.ok(opened[0].feat.includes('width=998'));
+  assert.deepEqual(moved[0], [0, 0]);
+  assert.deepEqual(resized[0], [922, 1040]);
+});

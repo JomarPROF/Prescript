@@ -42,6 +42,16 @@
       return;
     }
 
+    if (msg.type === 'PRESCRIPT_SPLIT_IDS_WINDOWS') {
+      chrome.runtime.sendMessage({
+        type: 'SPLIT_IDS_WINDOWS',
+        action: msg.payload?.action || 'split',
+        url: msg.payload?.url || '',
+        screen: msg.payload?.screen || null
+      }).catch(() => {});
+      return;
+    }
+
     if (msg.type === 'PRESCRIPT_HANDOFF_ACK') {
       chrome.runtime.sendMessage({ type: 'ACK_IDS_INBOUND', requestId: msg.payload?.requestId || '' }).catch(() => {});
       return;

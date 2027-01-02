@@ -139,6 +139,80 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         break;
       }
 
+      case 'SPLIT_IDS_WINDOWS': {
+        const prescriptWinId = sender?.tab?.windowId || null;
+        const action = msg.action === 'restore' ? 'restore' : 'split';
+        if (action === 'restore') {
+          if (prescriptWinId) {
+            await chrome.windows.update(prescriptWinId, { state: 'maximized', focused: true }).catch(() => {});
+          }
+          sendResponse({ ok: true, action: 'restore' });
+          break;
+        }
+
+        const scr = msg.screen || {};
+        const availLeft = Number.isFinite(scr.availLeft) ? Math.round(scr.availLeft) : 0;
+        const availTop = Number.isFinite(scr.availTop) ? Math.round(scr.availTop) : 0;
+        const availWidth = Math.max(900, Math.round(Number(scr.availWidth) || 1366));
+        const availHeight = Math.max(600, Math.round(Number(scr.availHeight) || 768));
+        const leftW = Math.max(680, Math.round(availWidth * 0.48));
+        const rightW = Math.max(480, availWidth - leftW);
+        const rightLeft = availLeft + leftW;
+        const targetUrl = (msg.url && /^https?:\/\//i.test(msg.url)) ? msg.url : DEFAULT_IDS_URL;
+
+        // 1. Encaixa o Prescript PWA na metade esquerda do monitor (desmaximiza antes para aceitar medidas)
+        if (prescriptWinId) {
+          await chrome.windows.update(prescriptWinId, { state: 'normal' }).catch(() => {});
+          await chrome.windows.update(prescriptWinId, {
+            left: availLeft,
+            top: availTop,
+            width: leftW,
+            height: availHeight
+          }).catch(() => {});
+        }
+
+        // 2. Abre ou encaixa o IDS Saúde numa janela limpa estilo app na metade direita (sem perder sessão aberta!)
+        const idsTabs = await chrome.tabs.query({ url: ['https://feira.voipy.com.br/*'] }).catch(() => []);
+        if (idsTabs && idsTabs.length > 0) {
+          const idsTab = idsTabs[0];
+          if (idsTab.windowId && idsTab.windowId !== prescriptWinId) {
+            await chrome.tabs.update(idsTab.id, { active: true }).catch(() => {});
+            await chrome.windows.update(idsTab.windowId, { state: 'normal' }).catch(() => {});
+            await chrome.windows.update(idsTab.windowId, {
+              left: rightLeft,
+              top: availTop,
+              width: rightW,
+              height: availHeight,
+              focused: true
+            }).catch(() => {});
+          } else {
+            // Se o IDS estava em outra aba na mesma janela do Prescript, destaca a aba viva para janela própria à direita
+            await chrome.windows.create({
+              tabId: idsTab.id,
+              type: 'popup',
+              left: rightLeft,
+              top: availTop,
+              width: rightW,
+              height: availHeight,
+              focused: true
+            }).catch(() => {});
+          }
+        } else {
+          await chrome.windows.create({
+            url: targetUrl,
+            type: 'popup',
+            left: rightLeft,
+            top: availTop,
+            width: rightW,
+            height: availHeight,
+            focused: true
+          }).catch(() => {});
+        }
+
+        sendResponse({ ok: true, action: 'split' });
+        break;
+      }
+
       case 'FOCUS_PRESCRIPT_TAB': {
         await focusOrOpenTab(
           ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*'],

@@ -3,6 +3,27 @@
    Otimiza o Prescript para rodar lado a lado com o IDS Saúde (Win + ← / →)
    ============================================================================ */
 
+/* Estado ativo do botão "IDS Saúde" na barra lateral durante Tela Dividida */
+#nav-item-ids-split.is-ids-split-active {
+  background: rgba(56, 189, 248, 0.14) !important;
+  color: #e0f2fe !important;
+}
+
+#nav-item-ids-split.is-ids-split-active .sidebar-nav-icon {
+  color: #38bdf8 !important;
+}
+
+html[data-theme="classic-light"] #nav-item-ids-split.is-ids-split-active,
+body.theme-light #nav-item-ids-split.is-ids-split-active {
+  background: rgba(37, 99, 235, 0.10) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="classic-light"] #nav-item-ids-split.is-ids-split-active .sidebar-nav-icon,
+body.theme-light #nav-item-ids-split.is-ids-split-active .sidebar-nav-icon {
+  color: #2563eb !important;
+}
+
 /* Botão flutuante de alternância Editor <-> Folha A4 ativo apenas em tela dividida estreita (680–920px) */
 .ids-split-preview-pill {
   display: none;

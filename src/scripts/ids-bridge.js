@@ -667,9 +667,39 @@
     return payload;
   }
 
-  async function openIdsSaude(opts = {}) {
+  function getMonitorWorkArea() {
+    const scr = window.screen || {};
+    const availLeft = Number.isFinite(scr.availLeft) ? scr.availLeft : 0;
+    const availTop = Number.isFinite(scr.availTop) ? scr.availTop : 0;
+    const availWidth = Math.max(800, Number(scr.availWidth || window.outerWidth || 1366));
+    const availHeight = Math.max(600, Number(scr.availHeight || window.outerHeight || 768));
+    const leftW = Math.max(680, Math.round(availWidth * 0.48));
+    const rightW = Math.max(480, availWidth - leftW);
+    return { availLeft, availTop, availWidth, availHeight, leftW, rightW };
+  }
+
+  async function toggleIdsSplitView(opts = {}) {
     const App = window.App;
-    // Se há receita aberta na tela, já publica e copia antes de alternar para o IDS Saúde
+    const area = getMonitorWorkArea();
+    const currentlySplit = document.documentElement.classList.contains('is-split-screen');
+    const action = opts.action || (currentlySplit ? 'restore' : 'split');
+
+    if (action === 'restore') {
+      if (extensionConnected) {
+        broadcastToExtension('PRESCRIPT_SPLIT_IDS_WINDOWS', { action: 'restore', screen: area });
+      } else {
+        try {
+          window.moveTo(area.availLeft, area.availTop);
+          window.resizeTo(area.availWidth, area.availHeight);
+        } catch (_) {}
+      }
+      if (!opts.silent) {
+        App?.showNotification?.('Prescript restaurado para tela inteira.', 'info', { duration: 2600 });
+      }
+      return { ok: true, action: 'restore' };
+    }
+
+    // Se há receita aberta na tela, já publica e copia antes de abrir o IDS Saúde ao lado
     if (App && Array.isArray(App.items) && App.items.length > 0) {
       const pName = (document.getElementById('patient-name')?.value || '').trim();
       await publishPrescriptionForIds({ patientName: pName, items: App.items }, { copyToClipboard: true });
@@ -677,28 +707,42 @@
       try { await navigator.clipboard.writeText(lastExportPayload.pepText); } catch (_) {}
     }
 
-    // Se a extensão estiver ativa, pede para ela focar a aba existente do IDS Saúde sem abrir duplicata
+    const url = getIdsUrl();
+
+    // Com a extensão ativa: posiciona automaticamente Prescript (esquerda) + IDS Saúde em janela limpa (direita)
     if (extensionConnected) {
-      broadcastToExtension('PRESCRIPT_FOCUS_IDS_TAB', { url: getIdsUrl() });
+      broadcastToExtension('PRESCRIPT_SPLIT_IDS_WINDOWS', {
+        action: 'split',
+        url,
+        screen: area
+      });
       if (!opts.silent) {
-        App?.showNotification?.('Texto pronto para colar (Ctrl+V) no IDS Saúde.', 'info', { duration: 3000 });
+        App?.showNotification?.('Tela dividida com IDS Saúde ativada (Alt+I para restaurar).', 'success', { duration: 3600 });
       }
-      return true;
+      return { ok: true, action: 'split', mode: 'extension' };
     }
 
-    const url = getIdsUrl();
+    // PWA puro (sem extensão): tenta alinhar esta janela à esquerda e abre o IDS Saúde em janela app à direita
     try {
-      idsWindowRef = window.open(url, 'prescript_ids_saude_win', 'noopener');
-      if (idsWindowRef && typeof idsWindowRef.focus === 'function') {
-        idsWindowRef.focus();
-      }
+      window.moveTo(area.availLeft, area.availTop);
+      window.resizeTo(area.leftW, area.availHeight);
+    } catch (_) {}
+
+    const rightLeft = area.availLeft + area.leftW;
+    const features = `popup=yes,noopener,resizable=yes,scrollbars=yes,left=${rightLeft},top=${area.availTop},width=${area.rightW},height=${area.availHeight}`;
+    try {
+      idsWindowRef = window.open(url, 'prescript_ids_saude_win', features);
     } catch (_) {
       window.open(url, '_blank', 'noopener,noreferrer');
     }
     if (!opts.silent) {
-      App?.showNotification?.('IDS Saúde aberto · evolução já pronta para colar (Ctrl+V).', 'info', { duration: 3500 });
+      App?.showNotification?.('IDS Saúde aberto ao lado · se a janela do Prescript estava maximizada, aperte Win + ← para encaixar.', 'info', { duration: 4800 });
     }
-    return true;
+    return { ok: true, action: 'split', mode: 'popup' };
+  }
+
+  async function openIdsSaude(opts = {}) {
+    return toggleIdsSplitView({ ...opts, action: 'split' });
   }
 
   function clearMemoryForLogout() {
@@ -837,6 +881,15 @@
       }
     }
 
+    const idsNavBtn = document.getElementById('nav-item-ids-split');
+    if (idsNavBtn) {
+      idsNavBtn.classList.toggle('is-ids-split-active', isSplit);
+      idsNavBtn.setAttribute('aria-pressed', isSplit ? 'true' : 'false');
+      idsNavBtn.title = isSplit
+        ? 'Restaurar Prescript para tela inteira (Alt+I)'
+        : 'Dividir tela com IDS Saúde lado a lado (Alt+I)';
+    }
+
     ensureSplitPreviewToggle();
     if (window.PreviewZoom && typeof window.PreviewZoom.syncVisibleLayout === 'function') {
       requestAnimationFrame(() => window.PreviewZoom.syncVisibleLayout(true));
@@ -951,14 +1004,14 @@
   function bindGlobalEvents() {
     window.addEventListener('message', handleExtensionMessage);
 
-    // Atalho Alt + I: abre/foca IDS Saúde já levando a evolução copiada
+    // Atalho Alt + I: divide/restaura tela lado a lado com o IDS Saúde
     window.addEventListener('keydown', (e) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       if (String(e.key || '').toLowerCase() !== 'i') return;
       if (!window.App?.isLoggedIn) return;
       e.preventDefault();
       e.stopPropagation();
-      openIdsSaude();
+      toggleIdsSplitView();
     });
 
     // Marca se usuário expandiu a barra de navegação manualmente durante modo dividido
@@ -997,6 +1050,7 @@
     buildPepTextFromItems,
     publishPrescriptionForIds,
     openIdsSaude,
+    toggleIdsSplitView,
     clearMemoryForLogout,
     isExtensionConnected: () => extensionConnected,
     getExtensionVersion: () => extensionVersion,
