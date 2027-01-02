@@ -169,9 +169,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const rightLeft = availLeft + leftW;
         const targetUrl = (msg.url && /^https?:\/\//i.test(msg.url)) ? msg.url : DEFAULT_IDS_URL;
 
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
         // 1. Abre ou encaixa o Prescript PWA na metade esquerda do monitor
         if (prescriptWinId) {
-          await chrome.windows.update(prescriptWinId, { state: 'normal' }).catch(() => {});
+          const curWin = await chrome.windows.get(prescriptWinId).catch(() => null);
+          if (curWin && curWin.state !== 'normal') {
+            await chrome.windows.update(prescriptWinId, { state: 'normal' }).catch(() => {});
+            await sleep(75);
+          }
           await chrome.windows.update(prescriptWinId, {
             left: availLeft,
             top: availTop,
@@ -196,7 +202,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           const idsTab = idsTabs[0];
           if (idsTab.windowId && idsTab.windowId !== prescriptWinId) {
             await chrome.tabs.update(idsTab.id, { active: true }).catch(() => {});
-            await chrome.windows.update(idsTab.windowId, { state: 'normal' }).catch(() => {});
+            const idsWin = await chrome.windows.get(idsTab.windowId).catch(() => null);
+            if (idsWin && idsWin.state !== 'normal') {
+              await chrome.windows.update(idsTab.windowId, { state: 'normal' }).catch(() => {});
+              await sleep(75);
+            }
             await chrome.windows.update(idsTab.windowId, {
               left: rightLeft,
               top: availTop,
@@ -205,7 +215,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               focused: true
             }).catch(() => {});
           } else {
-            // Se o IDS estava em outra aba na mesma janela do Prescript, destaca a aba viva para janela própria à direita
             await chrome.windows.create({
               tabId: idsTab.id,
               type: 'popup',
@@ -217,7 +226,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             }).catch(() => {});
           }
         } else {
-          await chrome.windows.create({
+          const createdIds = await chrome.windows.create({
             url: targetUrl,
             type: 'popup',
             left: rightLeft,
@@ -225,7 +234,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             width: rightW,
             height: availHeight,
             focused: true
-          }).catch(() => {});
+          }).catch(() => null);
+          if (!createdIds) {
+            await chrome.windows.create({
+              url: targetUrl,
+              type: 'normal',
+              left: rightLeft,
+              top: availTop,
+              width: rightW,
+              height: availHeight,
+              focused: true
+            }).catch(() => {});
+          }
         }
 
         sendResponse({ ok: true, action: 'split' });

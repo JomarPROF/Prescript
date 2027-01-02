@@ -48,6 +48,8 @@
         action: msg.payload?.action || 'split',
         url: msg.payload?.url || '',
         screen: msg.payload?.screen || null
+      }).then((res) => {
+        if (res && res.ok) sendToPage('IDS_SPLIT_ACK', res);
       }).catch(() => {});
       return;
     }

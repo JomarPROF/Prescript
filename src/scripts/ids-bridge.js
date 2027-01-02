@@ -23,6 +23,17 @@
   let splitViewPreviewOpen = false;
   let splitAutoCollapsed = false;
   let manualSplitActive = false;
+  let pendingSplitAckTimer = null;
+
+  function isVersionAtLeast(ver, minVer) {
+    const a = String(ver || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
+    const b = String(minVer || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((a[i] || 0) > (b[i] || 0)) return true;
+      if ((a[i] || 0) < (b[i] || 0)) return false;
+    }
+    return true;
+  }
 
   function removeAccents(str) {
     return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -679,15 +690,45 @@
     return { availLeft, availTop, availWidth, availHeight, leftW, rightW };
   }
 
+  function openIdsPopupSynchronously(url, area) {
+    try {
+      window.moveTo(area.availLeft, area.availTop);
+      window.resizeTo(area.leftW, area.availHeight);
+    } catch (_) {}
+    const rightLeft = area.availLeft + area.leftW;
+    const features = `popup=yes,noopener,resizable=yes,scrollbars=yes,left=${rightLeft},top=${area.availTop},width=${area.rightW},height=${area.availHeight}`;
+    try {
+      idsWindowRef = window.open(url, 'prescript_ids_saude_win', features);
+      if (idsWindowRef) return true;
+    } catch (_) {}
+    try {
+      const tabWin = window.open(url, '_blank', 'noopener,noreferrer');
+      return Boolean(tabWin);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function triggerBackgroundPublishForIds(opts = {}) {
+    const App = window.App;
+    if (App && Array.isArray(App.items) && App.items.length > 0) {
+      const pName = (document.getElementById('patient-name')?.value || '').trim();
+      publishPrescriptionForIds({ patientName: pName, items: App.items }, { copyToClipboard: true }).catch(() => {});
+    } else if (lastExportPayload && lastExportPayload.pepText && opts.copyLast !== false) {
+      try { navigator.clipboard.writeText(lastExportPayload.pepText).catch(() => {}); } catch (_) {}
+    }
+  }
+
   async function toggleIdsSplitView(opts = {}) {
     const App = window.App;
     const area = getMonitorWorkArea();
-    const currentlySplit = manualSplitActive || document.documentElement.classList.contains('is-split-screen');
-    const action = opts.action || (currentlySplit ? 'restore' : 'split');
+    // Só restaura se o usuário realmente ativou a divisão nesta sessão (evita falso positivo em janelas PWA de ~1050px!)
+    const action = opts.action || (manualSplitActive ? 'restore' : 'split');
+    const canExtSplit = Boolean(extensionConnected && isVersionAtLeast(extensionVersion, '1.8.1'));
 
     if (action === 'restore') {
       manualSplitActive = false;
-      if (extensionConnected) {
+      if (canExtSplit) {
         broadcastToExtension('PRESCRIPT_SPLIT_IDS_WINDOWS', { action: 'restore', screen: area });
       } else {
         try {
@@ -702,46 +743,48 @@
       return { ok: true, action: 'restore' };
     }
 
-    manualSplitActive = true;
-
-    // Se há receita aberta na tela, já publica e copia antes de abrir o IDS Saúde ao lado
-    if (App && Array.isArray(App.items) && App.items.length > 0) {
-      const pName = (document.getElementById('patient-name')?.value || '').trim();
-      await publishPrescriptionForIds({ patientName: pName, items: App.items }, { copyToClipboard: true });
-    } else if (lastExportPayload && lastExportPayload.pepText && opts.copyLast !== false) {
-      try { await navigator.clipboard.writeText(lastExportPayload.pepText); } catch (_) {}
-    }
-
     const url = getIdsUrl();
+    manualSplitActive = true;
+    syncSplitScreenLayout();
 
-    // Com a extensão ativa: posiciona automaticamente Prescript (esquerda) + IDS Saúde em janela limpa (direita)
-    if (extensionConnected) {
+    // Com Extensão v1.8.1+: encaixa as 2 janelas via chrome.windows com confirmação (ACK)
+    if (canExtSplit) {
+      triggerBackgroundPublishForIds(opts);
+      if (pendingSplitAckTimer) {
+        clearTimeout(pendingSplitAckTimer);
+        pendingSplitAckTimer = null;
+      }
       broadcastToExtension('PRESCRIPT_SPLIT_IDS_WINDOWS', {
         action: 'split',
         url,
         screen: area
       });
+      // Fallback de segurança caso a extensão tenha sido recarregada sem F5 nesta aba
+      pendingSplitAckTimer = setTimeout(() => {
+        pendingSplitAckTimer = null;
+        openIdsPopupSynchronously(url, area);
+        if (!opts.silent) {
+          App?.showNotification?.('IDS Saúde aberto! Se a janela não encaixou sozinha, aperte F5 no Prescript após atualizar a extensão.', 'info', { duration: 5000 });
+        }
+      }, 450);
       if (!opts.silent) {
-        App?.showNotification?.('Tela dividida com IDS Saúde ativada (Alt+I para restaurar).', 'success', { duration: 3600 });
+        App?.showNotification?.('Dividindo tela com IDS Saúde (Alt+I para restaurar).', 'success', { duration: 3200 });
       }
       return { ok: true, action: 'split', mode: 'extension' };
     }
 
-    // PWA puro (sem extensão): tenta alinhar esta janela à esquerda e abre o IDS Saúde em janela app à direita
-    try {
-      window.moveTo(area.availLeft, area.availTop);
-      window.resizeTo(area.leftW, area.availHeight);
-    } catch (_) {}
+    // PWA puro ou extensão antiga (< 1.8.1): chama window.open SINCRONAMENTE dentro do clique (nunca bloqueado por popup blocker!)
+    const opened = openIdsPopupSynchronously(url, area);
+    triggerBackgroundPublishForIds(opts);
 
-    const rightLeft = area.availLeft + area.leftW;
-    const features = `popup=yes,noopener,resizable=yes,scrollbars=yes,left=${rightLeft},top=${area.availTop},width=${area.rightW},height=${area.availHeight}`;
-    try {
-      idsWindowRef = window.open(url, 'prescript_ids_saude_win', features);
-    } catch (_) {
-      window.open(url, '_blank', 'noopener,noreferrer');
-    }
     if (!opts.silent) {
-      App?.showNotification?.('IDS Saúde aberto ao lado · se a janela do Prescript estava maximizada, aperte Win + ← para encaixar.', 'info', { duration: 4800 });
+      if (!opened) {
+        App?.showNotification?.('Pop-up bloqueado pelo navegador. Permita pop-ups para prescript-yfza.vercel.app e clique novamente.', 'warning', { duration: 5600 });
+      } else if (extensionConnected) {
+        App?.showNotification?.('IDS Saúde aberto ao lado! Recarregue a extensão (v1.8.1) em chrome://extensions para encaixar as 2 janelas automaticamente.', 'info', { duration: 5400 });
+      } else {
+        App?.showNotification?.('IDS Saúde aberto ao lado · se o Prescript estava maximizado, aperte Win + ← para encaixar à esquerda.', 'info', { duration: 4800 });
+      }
     }
     return { ok: true, action: 'split', mode: 'popup' };
   }
@@ -825,6 +868,14 @@
       // Reenvia o último snapshot se existir
       if (lastExportPayload) {
         broadcastToExtension('PRESCRIPT_EXPORT_READY', lastExportPayload);
+      }
+      return;
+    }
+
+    if (msg.type === 'IDS_SPLIT_ACK') {
+      if (pendingSplitAckTimer) {
+        clearTimeout(pendingSplitAckTimer);
+        pendingSplitAckTimer = null;
       }
       return;
     }

@@ -361,3 +361,60 @@ test('IDS Bridge: toggleIdsSplitView divide a tela com IDS Saúde em popup lado 
   assert.deepEqual(moved[0], [0, 0]);
   assert.deepEqual(resized[0], [922, 1040]);
 });
+
+test('IDS Bridge: janela PWA de ~1050px (is-split-screen ativo) ou extensão < 1.8.1 ainda abre IDS Saúde no 1º clique', async () => {
+  const opened = [];
+  const docClasses = new Set();
+  const listeners = {};
+  const sandbox = {
+    URL, Date, Set, Map, Array, Object, String, Number, Boolean, RegExp, JSON, Math, Promise,
+    CustomEvent: class CustomEvent { constructor(t, i) { this.type = t; this.detail = i?.detail; } },
+    Event: class Event { constructor(t) { this.type = t; } },
+    setTimeout: () => 1, clearTimeout() {}, requestAnimationFrame: (fn) => { fn(); return 1; },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: { clipboard: { writeText: async () => {}, readText: async () => '' } },
+    screen: { availLeft: 0, availTop: 0, availWidth: 1920, availHeight: 1040 },
+    innerWidth: 1050,
+    moveTo() {}, resizeTo() {},
+    open: (u, name, feat) => { opened.push({ u, name, feat }); return { focus() {} }; },
+    document: {
+      readyState: 'complete',
+      documentElement: {
+        setAttribute() {},
+        classList: {
+          toggle: (c, f) => (f ? docClasses.add(c) : docClasses.delete(c)),
+          contains: (c) => docClasses.has(c),
+          remove: (c) => docClasses.delete(c)
+        }
+      },
+      body: { classList: { add() {}, remove() {} }, appendChild() {} },
+      createElement: () => ({ setAttribute() {}, addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} }, innerHTML: '' }),
+      getElementById: () => null,
+      addEventListener: () => {}
+    },
+    window: null
+  };
+  sandbox.window = sandbox;
+  sandbox.location = { origin: 'https://prescript-yfza.vercel.app' };
+  sandbox.addEventListener = (t, fn) => { listeners[t] = fn; };
+  sandbox.dispatchEvent = () => true;
+  sandbox.postMessage = () => {};
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'ids-bridge.js'), 'utf8'), sandbox);
+
+  // Simula extensão antiga v1.7.0 conectada + janela de 1050px (is-split-screen já true!)
+  assert.equal(docClasses.has('is-split-screen'), true);
+  listeners.message({
+    source: sandbox,
+    origin: 'https://prescript-yfza.vercel.app',
+    data: { channel: 'prescript-ids-bridge-v1', direction: 'ext-to-page', type: 'IDS_BRIDGE_READY', payload: { version: '1.7.0' } }
+  });
+
+  const firstClick = await sandbox.PrescriptIdsBridge.toggleIdsSplitView({ silent: true });
+  assert.equal(firstClick.action, 'split', '1º clique nunca deve cair em restore só porque a janela tem 1050px');
+  assert.equal(firstClick.mode, 'popup', 'Extensão < 1.8.1 deve cair em popup síncrono em vez de ignorar o clique');
+  assert.equal(opened.length, 1);
+
+  const secondClick = await sandbox.PrescriptIdsBridge.toggleIdsSplitView({ silent: true });
+  assert.equal(secondClick.action, 'restore', '2º clique após split manual deve restaurar');
+});
