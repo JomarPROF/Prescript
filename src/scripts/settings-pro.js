@@ -806,6 +806,7 @@
                 date: val('sp-cfg-sc-date').toUpperCase(),
                 fraction: val('sp-cfg-sc-fraction').toUpperCase(),
                 lote: val('sp-cfg-sc-lote').toUpperCase(),
+                ids: val('sp-cfg-sc-ids').toUpperCase(),
                 space: val('sp-cfg-spacetoggle'),
                 radialWheel: val('sp-cfg-radialwheel'),
                 holdDelete: val('sp-cfg-hold-delete')
@@ -967,6 +968,11 @@
         const scFraction = cfg.shortcutFraction || 'F';
         const rawScLote = (cfg.shortcutLote || 'B').toUpperCase();
         const scLote = rawScLote === 'L' ? 'B' : rawScLote;
+        const scIds = window.PrescriptIdsBridge && typeof window.PrescriptIdsBridge.getIdsShortcutKey === 'function'
+            ? window.PrescriptIdsBridge.getIdsShortcutKey()
+            : ((cfg.shortcutIds || localStorage.getItem('prescript_ids_shortcut_key_v1') || 'S').toUpperCase() === 'L'
+                ? 'S'
+                : (cfg.shortcutIds || localStorage.getItem('prescript_ids_shortcut_key_v1') || 'S').toUpperCase());
         const scSpace = cfg.spaceToggle !== false;
         const lsRadial = localStorage.getItem('prescript_radial_wheel_enabled');
         const radialWheelOn = lsRadial !== null ? lsRadial !== 'false' : (cfg.radialWheelEnabled !== false);
@@ -1324,7 +1330,8 @@
                                             { id: 'sp-cfg-sc-clear',    val: scClear,    label: 'Limpar prescrição atual',                   desc: 'Esvazia os itens ativos para iniciar um novo atendimento.' },
                                             { id: 'sp-cfg-sc-date',     val: scDate,     label: 'Inserir data de hoje',                      desc: 'Aplica a data atual no receituário ativo.' },
                                             { id: 'sp-cfg-sc-fraction', val: scFraction, label: 'Alternar modo fracionado (1/2, 1/4)',       desc: 'Ativa ou desativa dosagens fracionadas nos seletores de horário.' },
-                                            { id: 'sp-cfg-sc-lote',     val: scLote,     label: 'Alternar para o Modo Lote',                 desc: 'Alterna entre a prescrição item a item e o editor em lote (padrão Alt+B).' }
+                                            { id: 'sp-cfg-sc-lote',     val: scLote,     label: 'Alternar para o Modo Lote',                 desc: 'Alterna entre a prescrição item a item e o editor em lote (padrão Alt+B).' },
+                                            { id: 'sp-cfg-sc-ids',      val: scIds,      label: 'Alternar entre Prescript e IDS Saúde',      desc: 'Vai para a aba do IDS Saúde e volta ao Prescript usando o mesmo atalho (padrão Alt+S).' }
                                         ].map(sc => `
                                             <div class="sp-row">
                                                 <div class="sp-row-info">
@@ -1940,8 +1947,8 @@
 
                                         <div class="sp-row">
                                             <div class="sp-row-info">
-                                                <div class="sp-row-label">Endereço do IDS Saúde (Atalho Alt + I)</div>
-                                                <div class="sp-row-desc">Pressione <strong>Alt + I</strong> em qualquer tela para abrir/focar o IDS Saúde com a evolução já copiada.</div>
+                                                <div class="sp-row-label">Endereço do IDS Saúde (Atalho Alt + ${escapeHtml(scIds)})</div>
+                                                <div class="sp-row-desc">Pressione <strong>Alt + ${escapeHtml(scIds)}</strong> para alternar rapidamente entre o Prescript e o IDS Saúde (configurável na aba Atalhos).</div>
                                             </div>
                                             <div class="sp-row-control">
                                                 <input type="url" class="sp-input" id="sp-cfg-ids-url" value="${escapeHtml(idsSaudeUrl)}" placeholder="https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll" aria-label="Endereço do IDS Saúde">
@@ -1960,7 +1967,7 @@
                                                         <span>Baixar extensão (.zip)</span>
                                                     </button>
                                                     <button type="button" class="sp-btn sp-btn-tertiary is-sm" id="sp-btn-open-ids-now">
-                                                        <span>Abrir IDS (Alt+S)</span>
+                                                        <span>Abrir IDS (Alt+${escapeHtml(scIds)})</span>
                                                     </button>
                                                 </div>
                                             </div>
@@ -2662,6 +2669,19 @@
             e.target.setAttribute('aria-checked', String(e.target.checked));
             markDirty();
         });
+
+        const scIdsInput = overlay.querySelector('#sp-cfg-sc-ids');
+        if (scIdsInput) {
+            scIdsInput.addEventListener('input', () => {
+                const v = (scIdsInput.value || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 1);
+                if (v === 'L') {
+                    scIdsInput.value = 'S';
+                    showProToast('Alt+L é reservado ao bloqueio rápido LGPD. Escolha outra letra para o IDS Saúde.', 'info');
+                } else {
+                    scIdsInput.value = v;
+                }
+            });
+        }
 
         const scLoteInput = overlay.querySelector('#sp-cfg-sc-lote');
         if (scLoteInput) {
@@ -3522,7 +3542,7 @@
             setSwitchValue(overlay, 'sp-cfg-lote-sanitize', true);
             setSwitchValue(overlay, 'sp-cfg-lote-tradenames', true);
         } else if (tabId === 'tab-atalhos') {
-            const map = { 'sp-cfg-sc-drawer': 'I', 'sp-cfg-sc-clear': 'X', 'sp-cfg-sc-date': 'D', 'sp-cfg-sc-fraction': 'F', 'sp-cfg-sc-lote': 'B' };
+            const map = { 'sp-cfg-sc-drawer': 'I', 'sp-cfg-sc-clear': 'X', 'sp-cfg-sc-date': 'D', 'sp-cfg-sc-fraction': 'F', 'sp-cfg-sc-lote': 'B', 'sp-cfg-sc-ids': 'S' };
             Object.entries(map).forEach(([id, v]) => { const el = overlay.querySelector('#' + id); if (el) el.value = v; });
             setSwitchValue(overlay, 'sp-cfg-spacetoggle', true);
             setSwitchValue(overlay, 'sp-cfg-radialwheel', true);
@@ -3581,7 +3601,7 @@
             setSwitchValue(overlay, 'sp-cfg-lote-sanitize', snap.sanitize);
             setSwitchValue(overlay, 'sp-cfg-lote-tradenames', snap.tradenames);
         } else if (tabId === 'tab-atalhos') {
-            const map = { 'sp-cfg-sc-drawer': snap.drawer, 'sp-cfg-sc-clear': snap.clear, 'sp-cfg-sc-date': snap.date, 'sp-cfg-sc-fraction': snap.fraction, 'sp-cfg-sc-lote': snap.lote };
+            const map = { 'sp-cfg-sc-drawer': snap.drawer, 'sp-cfg-sc-clear': snap.clear, 'sp-cfg-sc-date': snap.date, 'sp-cfg-sc-fraction': snap.fraction, 'sp-cfg-sc-lote': snap.lote, 'sp-cfg-sc-ids': snap.ids };
             Object.entries(map).forEach(([id, v]) => { const el = overlay.querySelector('#' + id); if (el) el.value = v; });
             setSwitchValue(overlay, 'sp-cfg-spacetoggle', snap.space);
             setSwitchValue(overlay, 'sp-cfg-radialwheel', snap.radialWheel !== false);
@@ -3877,12 +3897,14 @@
         localStorage.setItem('cerebrum_lote_tradename_convert', loteTrades ? 'true' : 'false');
 
         // 8. Atalhos & Interação (T08.12: evita conflitos de atalhos duplicados)
+        const rawIdsSc = (document.getElementById('sp-cfg-sc-ids')?.value || 'S').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 1);
         const scVals = {
             shortcutDrawer: (document.getElementById('sp-cfg-sc-drawer')?.value || 'I').toUpperCase(),
             shortcutClear: (document.getElementById('sp-cfg-sc-clear')?.value || 'X').toUpperCase(),
             shortcutDate: (document.getElementById('sp-cfg-sc-date')?.value || 'D').toUpperCase(),
             shortcutFraction: (document.getElementById('sp-cfg-sc-fraction')?.value || 'F').toUpperCase(),
-            shortcutLote: ((document.getElementById('sp-cfg-sc-lote')?.value || 'B').toUpperCase() === 'L' ? 'B' : (document.getElementById('sp-cfg-sc-lote')?.value || 'B').toUpperCase())
+            shortcutLote: ((document.getElementById('sp-cfg-sc-lote')?.value || 'B').toUpperCase() === 'L' ? 'B' : (document.getElementById('sp-cfg-sc-lote')?.value || 'B').toUpperCase()),
+            shortcutIds: (!rawIdsSc || rawIdsSc === 'L') ? 'S' : rawIdsSc
         };
         const scKeys = Object.values(scVals);
         if (new Set(scKeys).size < scKeys.length) {
@@ -3890,6 +3912,11 @@
             return;
         }
         Object.assign(app.config, scVals);
+        if (window.PrescriptIdsBridge && typeof window.PrescriptIdsBridge.setIdsShortcutKey === 'function') {
+            window.PrescriptIdsBridge.setIdsShortcutKey(scVals.shortcutIds);
+        } else {
+            try { localStorage.setItem('prescript_ids_shortcut_key_v1', scVals.shortcutIds); } catch (_) {}
+        }
         app.config.spaceToggle = document.getElementById('sp-cfg-spacetoggle')?.checked !== false;
         const radialWheelEnabled = document.getElementById('sp-cfg-radialwheel')?.checked !== false;
         app.config.radialWheelEnabled = radialWheelEnabled;

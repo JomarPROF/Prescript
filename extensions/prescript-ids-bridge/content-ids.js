@@ -20,7 +20,7 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '1.9.1';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '1.9.2';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
@@ -1180,14 +1180,39 @@
     cleanName
   };
 
-  // Atalho global Alt + S dentro do IDS Saúde (funciona no frame principal e em todos os iframes):
-  // retorna imediatamente para a aba irmã do Prescript!
+  // Atalho global configurável Alt + <tecla> (padrão Alt+S) dentro do IDS Saúde
+  // (funciona no frame principal e em todos os iframes): retorna imediatamente ao Prescript!
+  let idsShortcutKey = 's';
+  function applyIdsShortcutKey(raw) {
+    const clean = String(raw || '').trim().toLowerCase().replace(/[^a-z]/g, '').slice(0, 1);
+    idsShortcutKey = (clean && clean !== 'l') ? clean : 's';
+    const toggleBtn = document.getElementById('pids-btn-toggle');
+    if (toggleBtn) {
+      toggleBtn.title = `Prescript ↔ IDS Saúde v${VERSION} · Alt+${idsShortcutKey.toUpperCase()} volta ao Prescript · arraste para mover`;
+    }
+  }
+  if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+    try {
+      const p = chrome.runtime.sendMessage({ type: 'GET_IDS_SHORTCUT' });
+      if (p && typeof p.then === 'function') {
+        p.then((res) => { if (res && res.key) applyIdsShortcutKey(res.key); }).catch(() => {});
+      }
+    } catch (_) {}
+    try {
+      chrome.runtime.onMessage?.addListener((msg) => {
+        if (msg && msg.type === 'IDS_SHORTCUT_UPDATED' && msg.key) {
+          applyIdsShortcutKey(msg.key);
+        }
+      });
+    } catch (_) {}
+  }
+
   let lastAltSAt = 0;
   if (typeof window.addEventListener === 'function') {
     window.addEventListener('keydown', (e) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const key = String(e.key || '').toLowerCase();
-      if (key !== 's' && e.code !== 'KeyS') return;
+      if (key !== idsShortcutKey && e.code !== `Key${idsShortcutKey.toUpperCase()}`) return;
       if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
       const now = Date.now();
       if (now - lastAltSAt < 220) return;

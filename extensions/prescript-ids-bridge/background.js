@@ -7,6 +7,8 @@
 
 const KEY_EXPORT = 'prescript_export_for_ids';
 const KEY_INBOUND = 'ids_inbound_for_prescript';
+const KEY_SHORTCUT = 'prescript_ids_shortcut_key';
+const DEFAULT_SHORTCUT = 'S';
 const MAX_AGE_MS = 15 * 60 * 1000;
 const PRESCRIPT_URL = 'https://prescript-yfza.vercel.app/';
 const DEFAULT_IDS_URL = 'https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll';
@@ -35,6 +37,32 @@ async function notifyIdsTabs(payload) {
     for (const tab of tabs) {
       if (tab.id) {
         chrome.tabs.sendMessage(tab.id, { type: 'PRESCRIPT_EXPORT_UPDATED', payload }).catch(() => {});
+      }
+    }
+  } catch (_) {}
+}
+
+function normalizeShortcutKey(raw) {
+  const clean = String(raw || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 1);
+  if (!clean || clean === 'L') return DEFAULT_SHORTCUT;
+  return clean;
+}
+
+async function readIdsShortcutKey() {
+  try {
+    const obj = await chrome.storage.local.get(KEY_SHORTCUT);
+    return normalizeShortcutKey(obj && obj[KEY_SHORTCUT]);
+  } catch (_) {
+    return DEFAULT_SHORTCUT;
+  }
+}
+
+async function broadcastShortcutToIdsTabs(key) {
+  try {
+    const tabs = await chrome.tabs.query({ url: 'https://feira.voipy.com.br/*' });
+    for (const tab of tabs) {
+      if (tab.id) {
+        chrome.tabs.sendMessage(tab.id, { type: 'IDS_SHORTCUT_UPDATED', key }).catch(() => {});
       }
     }
   } catch (_) {}
@@ -428,6 +456,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await sessionStore.remove([KEY_EXPORT, KEY_INBOUND]);
         await notifyIdsTabs(null);
         sendResponse({ ok: true });
+        break;
+      }
+
+      case 'SET_IDS_SHORTCUT': {
+        const key = normalizeShortcutKey(msg.key);
+        await chrome.storage.local.set({ [KEY_SHORTCUT]: key }).catch(() => {});
+        await broadcastShortcutToIdsTabs(key);
+        sendResponse({ ok: true, key });
+        break;
+      }
+
+      case 'GET_IDS_SHORTCUT': {
+        const key = await readIdsShortcutKey();
+        sendResponse({ ok: true, key });
         break;
       }
 

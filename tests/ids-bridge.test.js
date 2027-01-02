@@ -479,27 +479,42 @@ test('IDS Bridge (v1.9.0): openIdsSaude abre/foca IDS Saúde como aba irmã no t
   assert.ok(posted.some((m) => m.type === 'PRESCRIPT_FOCUS_IDS_TAB'));
 });
 
-test('Atalho Alt+S bidirecional: Prescript -> IDS Saúde e IDS Saúde (inclusive subframe) -> Prescript', () => {
-  // 1. No Prescript: Alt+S dispara abertura/alternância para aba irmã do IDS Saúde
+test('Atalho Alt+S bidirecional e configurável: Prescript (body.logged-in sem App.isLoggedIn) <-> IDS Saúde', () => {
+  // 1. No Prescript REAL: não existe App.isLoggedIn; o app marca body.classList.contains('logged-in')
   const opened = [];
+  const posted = [];
   const listeners = {};
+  const badgeEl = { textContent: 'Alt S' };
+  const navBtn = {
+    attrs: {},
+    title: '',
+    classList: { toggle() {} },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    querySelector: (sel) => (sel === '.sidebar-nav-badge' ? badgeEl : null)
+  };
+  const storage = new Map();
   const sandbox = {
     URL, Date, Set, Map, Array, Object, String, Number, Boolean, RegExp, JSON, Math, Promise,
     CustomEvent: class CustomEvent { constructor(t, i) { this.type = t; this.detail = i?.detail; } },
     Event: class Event { constructor(t) { this.type = t; } },
     setTimeout: () => 1, clearTimeout() {}, requestAnimationFrame: (fn) => { fn(); return 1; },
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k)
+    },
     navigator: { clipboard: { writeText: async () => {}, readText: async () => '' } },
-    App: { isLoggedIn: true, showNotification() {} },
+    App: { config: {}, showNotification() {} }, // sem isLoggedIn!
     screen: { availLeft: 0, availTop: 0, availWidth: 1920, availHeight: 1040 },
     innerWidth: 1920,
     open: (u, name) => { opened.push({ u, name }); return { focus() {} }; },
     document: {
       readyState: 'complete',
       documentElement: { setAttribute() {}, classList: { toggle() {}, contains: () => false, remove() {} } },
-      body: { classList: { add() {}, remove() {} }, appendChild() {} },
+      body: { classList: { add() {}, remove() {}, contains: (c) => c === 'logged-in' }, appendChild() {} },
       createElement: () => ({ setAttribute() {}, addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} }, innerHTML: '' }),
-      getElementById: () => null,
+      getElementById: (id) => (id === 'nav-item-ids-split' ? navBtn : null),
+      querySelector: () => null,
       addEventListener: () => {}
     },
     window: null
@@ -508,10 +523,11 @@ test('Atalho Alt+S bidirecional: Prescript -> IDS Saúde e IDS Saúde (inclusive
   sandbox.location = { origin: 'https://prescript-yfza.vercel.app' };
   sandbox.addEventListener = (t, fn) => { listeners[t] = fn; };
   sandbox.dispatchEvent = () => true;
-  sandbox.postMessage = () => {};
+  sandbox.postMessage = (msg) => posted.push(msg);
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'ids-bridge.js'), 'utf8'), sandbox);
 
+  // Padrão Alt+S funciona mesmo sem App.isLoggedIn
   let prevented = false;
   listeners.keydown({
     altKey: true, ctrlKey: false, metaKey: false, shiftKey: false,
@@ -523,20 +539,41 @@ test('Atalho Alt+S bidirecional: Prescript -> IDS Saúde e IDS Saúde (inclusive
   assert.equal(opened.length, 1);
   assert.equal(opened[0].name, 'prescript_ids_saude_tab');
 
-  // 2. Dentro do IDS Saúde (inclusive em subframe): Alt+S envia FOCUS_PRESCRIPT_TAB para voltar ao Prescript
+  // Personalização para Alt+K nas Configurações atualiza badge, sincroniza extensão e muda atalho
+  assert.equal(sandbox.PrescriptIdsBridge.setIdsShortcutKey('k'), 'K');
+  assert.equal(badgeEl.textContent, 'Alt K');
+  assert.equal(navBtn.attrs['aria-keyshortcuts'], 'Alt+k');
+  assert.ok(posted.some((m) => m.type === 'PRESCRIPT_IDS_SHORTCUT_SYNC' && m.payload?.key === 'K'));
+
+  // Alt+S não dispara mais; Alt+K dispara
+  listeners.keydown({
+    altKey: true, ctrlKey: false, metaKey: false, shiftKey: false,
+    key: 's', code: 'KeyS',
+    preventDefault() {}, stopPropagation() {}
+  });
+  assert.equal(opened.length, 1);
+  listeners.keydown({
+    altKey: true, ctrlKey: false, metaKey: false, shiftKey: false,
+    key: 'k', code: 'KeyK',
+    preventDefault() {}, stopPropagation() {}
+  });
+  assert.equal(opened.length, 2);
+
+  // 2. Dentro do IDS Saúde (inclusive em subframe): Alt+S padrão e atualização dinâmica para Alt+K
   const sentToBg = [];
   const idsKeyListeners = [];
+  const idsMsgListeners = [];
   const idsSandbox = {
     RegExp, String, Array, Object, Set, Map, Math, Number, Boolean, Date, JSON, Promise,
     chrome: {
       runtime: {
         id: 'test-ext',
-        getManifest: () => ({ version: '1.9.1' }),
-        sendMessage: (m) => { sentToBg.push(m); return Promise.resolve({ ok: true }); },
-        onMessage: { addListener() {} }
+        getManifest: () => ({ version: '1.9.2' }),
+        sendMessage: (m) => { sentToBg.push(m); return Promise.resolve({ ok: true, key: 'S' }); },
+        onMessage: { addListener: (fn) => idsMsgListeners.push(fn) }
       }
     },
-    document: { addEventListener() {}, querySelectorAll: () => [], body: { innerText: '' } },
+    document: { addEventListener() {}, querySelectorAll: () => [], getElementById: () => null, body: { innerText: '' } },
     window: null
   };
   idsSandbox.window = idsSandbox;
@@ -545,14 +582,16 @@ test('Atalho Alt+S bidirecional: Prescript -> IDS Saúde e IDS Saúde (inclusive
   vm.createContext(idsSandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'content-ids.js'), 'utf8'), idsSandbox);
 
-  assert.ok(idsKeyListeners.length >= 1, 'content-ids.js deve registrar listener de Alt+S mesmo em subframes');
+  assert.ok(idsKeyListeners.length >= 1);
+  // Atualiza tecla dinâmica para K via mensagem do background
+  idsMsgListeners.forEach((fn) => fn({ type: 'IDS_SHORTCUT_UPDATED', key: 'K' }));
   let idsPrevented = false;
   idsKeyListeners[0]({
     altKey: true, ctrlKey: false, metaKey: false, shiftKey: false,
-    key: 's', code: 'KeyS',
+    key: 'k', code: 'KeyK',
     preventDefault() { idsPrevented = true; },
     stopPropagation() {}
   });
   assert.equal(idsPrevented, true);
-  assert.ok(sentToBg.some((m) => m.type === 'FOCUS_PRESCRIPT_TAB'), 'Alt+S no IDS Saúde deve chamar FOCUS_PRESCRIPT_TAB');
+  assert.ok(sentToBg.some((m) => m.type === 'FOCUS_PRESCRIPT_TAB'), 'Alt+K sincronizado no IDS Saúde deve chamar FOCUS_PRESCRIPT_TAB');
 });

@@ -63,6 +63,11 @@
       return;
     }
 
+    if (msg.type === 'PRESCRIPT_IDS_SHORTCUT_SYNC') {
+      chrome.runtime.sendMessage({ type: 'SET_IDS_SHORTCUT', key: msg.payload?.key || 'S' }).catch(() => {});
+      return;
+    }
+
     if (msg.type === 'PRESCRIPT_LOGOUT_CLEAR') {
       chrome.runtime.sendMessage({ type: 'CLEAR_BRIDGE_MEMORY' }).catch(() => {});
     }

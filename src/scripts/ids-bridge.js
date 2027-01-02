@@ -13,6 +13,8 @@
   const DEFAULT_IDS_URL = 'https://feira.voipy.com.br/Feira/Feira02/IDSSaude.dll';
   const LS_IDS_URL = 'prescript_ids_saude_url_v1';
   const LS_AUTO_COPY = 'prescript_ids_autocopy_print_v1';
+  const LS_IDS_SHORTCUT = 'prescript_ids_shortcut_key_v1';
+  const DEFAULT_IDS_SHORTCUT = 'S';
 
   let extensionConnected = false;
   let extensionVersion = '';
@@ -57,6 +59,63 @@
     if (!/^https?:\/\//i.test(clean)) return getIdsUrl();
     try { localStorage.setItem(LS_IDS_URL, clean); } catch (_) {}
     return clean;
+  }
+
+  function normalizeShortcutKey(raw) {
+    const clean = String(raw || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 1);
+    if (!clean || clean === 'L') return DEFAULT_IDS_SHORTCUT; // Alt+L reservado ao bloqueio LGPD
+    return clean;
+  }
+
+  function getIdsShortcutKey() {
+    try {
+      const fromCfg = window.App?.config?.shortcutIds;
+      if (fromCfg) return normalizeShortcutKey(fromCfg);
+    } catch (_) {}
+    try {
+      const saved = localStorage.getItem(LS_IDS_SHORTCUT);
+      if (saved) return normalizeShortcutKey(saved);
+    } catch (_) {}
+    return DEFAULT_IDS_SHORTCUT;
+  }
+
+  function syncIdsShortcutUI(keyOverride) {
+    const key = normalizeShortcutKey(keyOverride || getIdsShortcutKey());
+    const btn = document.getElementById('nav-item-ids-split');
+    if (btn) {
+      btn.setAttribute('aria-keyshortcuts', `Alt+${key.toLowerCase()}`);
+      btn.title = `Abrir IDS Saúde na aba ao lado no topo (Alt+${key})`;
+      const kbd = btn.querySelector('.sidebar-nav-badge');
+      if (kbd) kbd.textContent = `Alt ${key}`;
+    }
+    const openBtnSpan = typeof document.querySelector === 'function'
+      ? document.querySelector('#sp-btn-open-ids-now span')
+      : null;
+    if (openBtnSpan) openBtnSpan.textContent = `Abrir IDS (Alt+${key})`;
+    return key;
+  }
+
+  function setIdsShortcutKey(rawKey) {
+    const key = normalizeShortcutKey(rawKey);
+    try { localStorage.setItem(LS_IDS_SHORTCUT, key); } catch (_) {}
+    try {
+      if (window.App && window.App.config) window.App.config.shortcutIds = key;
+    } catch (_) {}
+    syncIdsShortcutUI(key);
+    broadcastToExtension('PRESCRIPT_IDS_SHORTCUT_SYNC', { key });
+    window.dispatchEvent(new CustomEvent('prescript:ids-shortcut-change', { detail: { key } }));
+    return key;
+  }
+
+  function isPrescriptLoggedIn() {
+    try {
+      if (document.getElementById('boot')) return false;
+      if (document.body?.classList?.contains('logged-in')) return true;
+      const appEl = document.getElementById('app-interface');
+      if (appEl && !appEl.classList.contains('hidden')) return true;
+      if (window.App && window.App.isLoggedIn === true) return true;
+    } catch (_) {}
+    return false;
   }
 
   function isAutoCopyEnabled() {
@@ -823,7 +882,8 @@
         openIdsSiblingTabSynchronously(url);
       }, 450);
       if (!opts.silent) {
-        App?.showNotification?.('Abrindo IDS Saúde na aba ao lado (Alt+S para ir e voltar).', 'success', { duration: 2800 });
+        const scKey = getIdsShortcutKey();
+        App?.showNotification?.(`Abrindo IDS Saúde na aba ao lado (Alt+${scKey} para ir e voltar).`, 'success', { duration: 2800 });
       }
       return { ok: true, action: 'tab', mode: 'extension' };
     }
@@ -831,10 +891,11 @@
     const opened = openIdsSiblingTabSynchronously(url);
     triggerBackgroundPublishForIds(opts);
     if (!opts.silent) {
+      const scKey = getIdsShortcutKey();
       if (!opened) {
         App?.showNotification?.('Pop-up bloqueado pelo navegador. Permita abrir abas para prescript-yfza.vercel.app e clique novamente.', 'warning', { duration: 5200 });
       } else {
-        App?.showNotification?.('IDS Saúde aberto na aba ao lado no topo (Alt+S).', 'info', { duration: 3000 });
+        App?.showNotification?.(`IDS Saúde aberto na aba ao lado no topo (Alt+${scKey}).`, 'info', { duration: 3000 });
       }
     }
     return { ok: true, action: 'tab', mode: 'browser-tab' };
@@ -912,10 +973,11 @@
       window.dispatchEvent(new CustomEvent('prescript:ids-bridge-status', {
         detail: { connected: true, version: extensionVersion }
       }));
-      // Reenvia o último snapshot se existir
+      // Reenvia o último snapshot e o atalho configurado se existirem
       if (lastExportPayload) {
         broadcastToExtension('PRESCRIPT_EXPORT_READY', lastExportPayload);
       }
+      broadcastToExtension('PRESCRIPT_IDS_SHORTCUT_SYNC', { key: getIdsShortcutKey() });
       return;
     }
 
@@ -1001,7 +1063,7 @@
     if (idsNavBtn) {
       idsNavBtn.classList.toggle('is-ids-split-active', splitVisualActive);
       idsNavBtn.setAttribute('aria-pressed', splitVisualActive ? 'true' : 'false');
-      idsNavBtn.title = 'Abrir IDS Saúde na aba ao lado no topo (Alt+S)';
+      syncIdsShortcutUI();
     }
 
     ensureSplitPreviewToggle();
@@ -1118,12 +1180,16 @@
   function bindGlobalEvents() {
     window.addEventListener('message', handleExtensionMessage);
 
-    // Atalho Alt + S: abre/alterna rapidamente para a aba irmã do IDS Saúde no topo (vai e volta com Alt+S)
+    // Atalho configurável Alt + <tecla> (padrão Alt+S): alterna rapidamente Prescript <-> IDS Saúde
     window.addEventListener('keydown', (e) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      const key = String(e.key || '').toLowerCase();
-      if (key !== 's' && e.code !== 'KeyS') return;
-      if (!window.App?.isLoggedIn) return;
+      const targetKey = getIdsShortcutKey().toLowerCase();
+      const pressedKey = String(e.key || '').toLowerCase();
+      const pressedCode = String(e.code || '');
+      if (pressedKey !== targetKey && pressedCode !== `Key${targetKey.toUpperCase()}`) return;
+      if (!isPrescriptLoggedIn()) return;
+      // Não dispara enquanto o usuário está digitando a nova tecla dentro das Configurações
+      if (e.target && e.target.id === 'sp-cfg-sc-ids') return;
       e.preventDefault();
       e.stopPropagation();
       openIdsSaude();
@@ -1157,6 +1223,9 @@
     DEFAULT_IDS_URL,
     getIdsUrl,
     setIdsUrl,
+    getIdsShortcutKey,
+    setIdsShortcutKey,
+    syncIdsShortcutUI,
     isAutoCopyEnabled,
     setAutoCopyEnabled,
     parseIdsEvolution,
@@ -1176,10 +1245,12 @@
 
   function boot() {
     bindGlobalEvents();
+    syncIdsShortcutUI();
     syncSplitScreenLayout();
     hookAppLifecycle();
     [600, 1800, 3600].forEach((ms) => setTimeout(() => {
       hookAppLifecycle();
+      syncIdsShortcutUI();
       syncSplitScreenLayout();
       if (!extensionConnected) broadcastToExtension('IDS_BRIDGE_PING', { app: 'prescript' });
     }, ms));
