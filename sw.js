@@ -6,7 +6,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'prescript-pwa-';
-const CACHE_VERSION = 'v20270101-10';
+const CACHE_VERSION = 'v20270101-11';
 const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`;
 const FONT_CACHE = `${CACHE_PREFIX}fonts-${CACHE_VERSION}`;
 

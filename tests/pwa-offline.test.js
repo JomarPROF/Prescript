@@ -13,7 +13,8 @@ test('PWA Manifest: válido, instalável standalone e todos os ícones PNG exist
   assert.equal(manifest.start_url, '/');
   assert.equal(manifest.scope, '/');
   assert.equal(manifest.display, 'standalone');
-  assert.ok(manifest.short_name && manifest.name);
+  assert.equal(manifest.name, 'Prescript');
+  assert.equal(manifest.short_name, 'Prescript');
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 4);
 
   const sizes = manifest.icons.map((i) => `${i.sizes}:${i.purpose}`);
