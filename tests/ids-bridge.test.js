@@ -405,10 +405,11 @@ test('IDS Bridge: janela PWA de ~1050px (is-split-screen ativo) ou extensão < 1
   // Simula extensão antiga v1.7.0 conectada + janela de 1050px (is-split-screen já true!)
   assert.equal(docClasses.has('is-split-screen'), true);
   listeners.message({
-    source: sandbox,
+    source: vm.runInContext('window', sandbox),
     origin: 'https://prescript-yfza.vercel.app',
     data: { channel: 'prescript-ids-bridge-v1', direction: 'ext-to-page', type: 'IDS_BRIDGE_READY', payload: { version: '1.7.0' } }
   });
+  assert.equal(sandbox.PrescriptIdsBridge.isExtensionConnected(), true);
 
   const firstClick = await sandbox.PrescriptIdsBridge.toggleIdsSplitView({ silent: true });
   assert.equal(firstClick.action, 'split', '1º clique nunca deve cair em restore só porque a janela tem 1050px');
@@ -417,4 +418,63 @@ test('IDS Bridge: janela PWA de ~1050px (is-split-screen ativo) ou extensão < 1
 
   const secondClick = await sandbox.PrescriptIdsBridge.toggleIdsSplitView({ silent: true });
   assert.equal(secondClick.action, 'restore', '2º clique após split manual deve restaurar');
+});
+
+test('IDS Bridge (v1.9.0): openIdsSaude abre/foca IDS Saúde como aba irmã no topo (sem popup e sem redimensionar)', async () => {
+  const opened = [];
+  const posted = [];
+  const moved = [];
+  const resized = [];
+  const listeners = {};
+  const sandbox = {
+    URL, Date, Set, Map, Array, Object, String, Number, Boolean, RegExp, JSON, Math, Promise,
+    CustomEvent: class CustomEvent { constructor(t, i) { this.type = t; this.detail = i?.detail; } },
+    Event: class Event { constructor(t) { this.type = t; } },
+    setTimeout: () => 1, clearTimeout() {}, requestAnimationFrame: (fn) => { fn(); return 1; },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: { clipboard: { writeText: async () => {}, readText: async () => '' } },
+    screen: { availLeft: 0, availTop: 0, availWidth: 1920, availHeight: 1040 },
+    innerWidth: 1920,
+    moveTo: (x, y) => moved.push([x, y]),
+    resizeTo: (w, h) => resized.push([w, h]),
+    open: (u, name, feat) => { opened.push({ u, name, feat }); return { focus() {} }; },
+    document: {
+      readyState: 'complete',
+      documentElement: { setAttribute() {}, classList: { toggle() {}, contains: () => false, remove() {} } },
+      body: { classList: { add() {}, remove() {} }, appendChild() {} },
+      createElement: () => ({ setAttribute() {}, addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} }, innerHTML: '' }),
+      getElementById: () => null,
+      addEventListener: () => {}
+    },
+    window: null
+  };
+  sandbox.window = sandbox;
+  sandbox.location = { origin: 'https://prescript-yfza.vercel.app' };
+  sandbox.addEventListener = (t, fn) => { listeners[t] = fn; };
+  sandbox.dispatchEvent = () => true;
+  sandbox.postMessage = (msg) => posted.push(msg);
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'ids-bridge.js'), 'utf8'), sandbox);
+
+  // Sem extensão: abre aba irmã reaproveitável sem popup e sem alterar tamanho da janela do Prescript
+  const resBrowser = await sandbox.PrescriptIdsBridge.openIdsSaude({ silent: true });
+  assert.equal(resBrowser.ok, true);
+  assert.equal(resBrowser.mode, 'browser-tab');
+  assert.equal(opened.length, 1);
+  assert.equal(opened[0].name, 'prescript_ids_saude_tab');
+  assert.equal(opened[0].feat, undefined, 'Não deve passar features de popup ao abrir aba irmã');
+  assert.equal(moved.length, 0);
+  assert.equal(resized.length, 0);
+
+  // Com extensão v1.9.0 conectada: envia PRESCRIPT_FOCUS_IDS_TAB para encaixar aba irmã ao lado no topo
+  listeners.message({
+    source: vm.runInContext('window', sandbox),
+    origin: 'https://prescript-yfza.vercel.app',
+    data: { channel: 'prescript-ids-bridge-v1', direction: 'ext-to-page', type: 'IDS_BRIDGE_READY', payload: { version: '1.9.0' } }
+  });
+  assert.equal(sandbox.PrescriptIdsBridge.isExtensionConnected(), true);
+  const resExt = await sandbox.PrescriptIdsBridge.openIdsSaude({ silent: true });
+  assert.equal(resExt.ok, true);
+  assert.equal(resExt.mode, 'extension');
+  assert.ok(posted.some((m) => m.type === 'PRESCRIPT_FOCUS_IDS_TAB'));
 });

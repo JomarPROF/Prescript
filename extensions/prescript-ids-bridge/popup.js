@@ -17,6 +17,11 @@ async function syncStatus() {
   }
 }
 
+document.getElementById('btn-open-both-tabs')?.addEventListener('click', async () => {
+  await chrome.runtime.sendMessage({ type: 'OPEN_PRESCRIPT_AND_IDS_TABS' }).catch(() => {});
+  window.close();
+});
+
 document.getElementById('btn-split-both')?.addEventListener('click', async () => {
   const scr = window.screen || {};
   await chrome.runtime.sendMessage({

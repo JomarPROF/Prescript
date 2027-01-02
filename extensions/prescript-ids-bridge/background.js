@@ -56,6 +56,131 @@ async function focusOrOpenTab(urlPatterns, fallbackUrl) {
   return { tab: created, created: true };
 }
 
+async function openOrFocusIdsSiblingTab(senderTab, fallbackUrl) {
+  const targetUrl = (fallbackUrl && /^https?:\/\//i.test(fallbackUrl)) ? fallbackUrl : DEFAULT_IDS_URL;
+
+  // Descobre a aba e a janela do Prescript
+  let prescriptTab = senderTab && senderTab.id ? senderTab : null;
+  if (!prescriptTab) {
+    const pTabs = await chrome.tabs.query({
+      url: ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*']
+    }).catch(() => []);
+    if (pTabs && pTabs.length > 0) prescriptTab = pTabs[0];
+  }
+
+  let prescriptWin = null;
+  if (prescriptTab && prescriptTab.windowId) {
+    prescriptWin = await chrome.windows.get(prescriptTab.windowId).catch(() => null);
+  }
+
+  const idsTabs = await chrome.tabs.query({ url: ['https://feira.voipy.com.br/*'] }).catch(() => []);
+  const existingIds = idsTabs && idsTabs.length > 0 ? idsTabs[0] : null;
+
+  // 1. Janela normal do Chrome/Edge: coloca ou cria o IDS Saúde como aba irmã logo ao lado do Prescript no topo
+  if (prescriptWin && prescriptWin.type === 'normal') {
+    const nextIndex = typeof prescriptTab.index === 'number' ? prescriptTab.index + 1 : undefined;
+    if (existingIds && existingIds.id) {
+      if (existingIds.windowId !== prescriptWin.id) {
+        await chrome.tabs.move(existingIds.id, {
+          windowId: prescriptWin.id,
+          index: typeof nextIndex === 'number' ? nextIndex : -1
+        }).catch(() => {});
+      }
+      await chrome.tabs.update(existingIds.id, { active: true }).catch(() => {});
+      await chrome.windows.update(prescriptWin.id, { focused: true }).catch(() => {});
+      return { ok: true, mode: 'sibling-tab', sameWindow: true, created: false };
+    }
+    const created = await chrome.tabs.create({
+      url: targetUrl,
+      windowId: prescriptWin.id,
+      index: nextIndex,
+      active: true
+    }).catch(() => null);
+    if (created) {
+      await chrome.windows.update(prescriptWin.id, { focused: true }).catch(() => {});
+      return { ok: true, mode: 'sibling-tab', sameWindow: true, created: true };
+    }
+  }
+
+  // 2. Janela PWA isolada (type !== 'normal'): Chrome não permite aba externa na barra do PWA; foca ou abre em janela normal
+  if (existingIds && existingIds.id) {
+    await chrome.tabs.update(existingIds.id, { active: true }).catch(() => {});
+    if (existingIds.windowId) {
+      await chrome.windows.update(existingIds.windowId, { focused: true }).catch(() => {});
+    }
+    return { ok: true, mode: 'external-tab', sameWindow: false, created: false };
+  }
+
+  const allWins = await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => []);
+  if (allWins && allWins.length > 0) {
+    const win = allWins.find((w) => w.focused) || allWins[0];
+    await chrome.tabs.create({ url: targetUrl, windowId: win.id, active: true }).catch(() => null);
+    await chrome.windows.update(win.id, { focused: true }).catch(() => {});
+    return { ok: true, mode: 'external-tab', sameWindow: false, created: true };
+  }
+
+  await chrome.windows.create({ url: targetUrl, type: 'normal', focused: true }).catch(() => null);
+  return { ok: true, mode: 'external-tab', sameWindow: false, created: true };
+}
+
+async function openPrescriptAndIdsAsSiblingTabs(idsUrl) {
+  const targetIdsUrl = (idsUrl && /^https?:\/\//i.test(idsUrl)) ? idsUrl : DEFAULT_IDS_URL;
+  const pTabs = await chrome.tabs.query({
+    url: ['https://prescript-yfza.vercel.app/*', 'http://localhost:*/*', 'http://127.0.0.1:*/*']
+  }).catch(() => []);
+  const idsTabs = await chrome.tabs.query({ url: ['https://feira.voipy.com.br/*'] }).catch(() => []);
+
+  // Escolhe ou cria uma janela normal do navegador para hospedar ambas as abas lado a lado no topo
+  const normalWins = await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => []);
+  let targetWinId = null;
+
+  if (pTabs && pTabs.length > 0) {
+    const pWin = await chrome.windows.get(pTabs[0].windowId).catch(() => null);
+    if (pWin && pWin.type === 'normal') targetWinId = pWin.id;
+  }
+  if (!targetWinId && idsTabs && idsTabs.length > 0) {
+    const iWin = await chrome.windows.get(idsTabs[0].windowId).catch(() => null);
+    if (iWin && iWin.type === 'normal') targetWinId = iWin.id;
+  }
+  if (!targetWinId && normalWins && normalWins.length > 0) {
+    targetWinId = (normalWins.find((w) => w.focused) || normalWins[0]).id;
+  }
+
+  let prescriptTab = null;
+  if (!targetWinId) {
+    const win = await chrome.windows.create({ url: [PRESCRIPT_URL, targetIdsUrl], type: 'normal', focused: true }).catch(() => null);
+    if (win && win.tabs && win.tabs[0]) {
+      await chrome.tabs.update(win.tabs[0].id, { active: true }).catch(() => {});
+    }
+    return { ok: true, mode: 'sibling-tab', sameWindow: true };
+  }
+
+  if (pTabs && pTabs.length > 0) {
+    prescriptTab = pTabs[0];
+    if (prescriptTab.windowId !== targetWinId) {
+      prescriptTab = await chrome.tabs.move(prescriptTab.id, { windowId: targetWinId, index: -1 }).catch(() => prescriptTab);
+    }
+  } else {
+    prescriptTab = await chrome.tabs.create({ url: PRESCRIPT_URL, windowId: targetWinId, active: true }).catch(() => null);
+  }
+
+  const nextIndex = prescriptTab && typeof prescriptTab.index === 'number' ? prescriptTab.index + 1 : -1;
+  if (idsTabs && idsTabs.length > 0) {
+    const idsTab = idsTabs[0];
+    if (idsTab.windowId !== targetWinId || idsTab.index !== nextIndex) {
+      await chrome.tabs.move(idsTab.id, { windowId: targetWinId, index: nextIndex }).catch(() => {});
+    }
+  } else {
+    await chrome.tabs.create({ url: targetIdsUrl, windowId: targetWinId, index: nextIndex, active: false }).catch(() => null);
+  }
+
+  if (prescriptTab && prescriptTab.id) {
+    await chrome.tabs.update(prescriptTab.id, { active: true }).catch(() => {});
+  }
+  await chrome.windows.update(targetWinId, { focused: true }).catch(() => {});
+  return { ok: true, mode: 'sibling-tab', sameWindow: true };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return;
 
@@ -133,9 +258,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       case 'FOCUS_IDS_TAB': {
-        const targetUrl = (msg.url && /^https?:\/\//i.test(msg.url)) ? msg.url : DEFAULT_IDS_URL;
-        await focusOrOpenTab(['https://feira.voipy.com.br/*'], targetUrl);
-        sendResponse({ ok: true });
+        const res = await openOrFocusIdsSiblingTab(sender?.tab || null, msg.url || DEFAULT_IDS_URL);
+        sendResponse(res);
+        break;
+      }
+
+      case 'OPEN_PRESCRIPT_AND_IDS_TABS': {
+        const res = await openPrescriptAndIdsAsSiblingTabs(msg.url || DEFAULT_IDS_URL);
+        sendResponse(res);
         break;
       }
 

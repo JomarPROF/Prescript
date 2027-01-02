@@ -3402,8 +3402,8 @@
                 </button>
 
                 <div class="sidebar-nav-section-title ps-section">Recursos</div>
-                <button type="button" class="sidebar-nav-item item" id="nav-item-ids-split" aria-keyshortcuts="Alt+i" aria-pressed="false" onclick="window.PrescriptIdsBridge && PrescriptIdsBridge.toggleIdsSplitView()" title="Dividir tela com IDS Saúde lado a lado (Alt+I)">
-                    <svg aria-hidden="true" class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+                <button type="button" class="sidebar-nav-item item" id="nav-item-ids-split" aria-keyshortcuts="Alt+i" aria-pressed="false" onclick="window.PrescriptIdsBridge && PrescriptIdsBridge.openIdsSaude()" title="Abrir IDS Saúde na aba ao lado no topo (Alt+I)">
+                    <svg aria-hidden="true" class="sidebar-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M11 4v5"/></svg>
                     <span class="sidebar-nav-text">IDS Saúde</span>
                     <kbd class="sidebar-nav-badge">Alt I</kbd>
                 </button>
@@ -4399,7 +4399,7 @@
     <script defer src="src/scripts/lgpd-compliance.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/notificacao-b-card.js?v=20261227_auditfix1"></script>
     <script defer src="src/scripts/pwa-manager.js?v=20270101_silentup1"></script>
-    <script defer src="src/scripts/ids-bridge.js?v=20270101_splitids3"></script>
+    <script defer src="src/scripts/ids-bridge.js?v=20270102_siblingtab1"></script>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {

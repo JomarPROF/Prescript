@@ -38,7 +38,11 @@
     }
 
     if (msg.type === 'PRESCRIPT_FOCUS_IDS_TAB') {
-      chrome.runtime.sendMessage({ type: 'FOCUS_IDS_TAB', url: msg.payload?.url || '' }).catch(() => {});
+      chrome.runtime.sendMessage({ type: 'FOCUS_IDS_TAB', url: msg.payload?.url || '' })
+        .then((res) => {
+          if (res && res.ok) sendToPage('IDS_TAB_ACK', res);
+        })
+        .catch(() => {});
       return;
     }
 

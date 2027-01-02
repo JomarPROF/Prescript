@@ -1,6 +1,5 @@
 # Pastas excluidas do deploy publico na Vercel
 freefall/
-desktop/
 _quarentena_revisao/
 .agents/
 .restore_points/
