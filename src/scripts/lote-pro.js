@@ -157,17 +157,25 @@
         "CITALOPRAN": "CITALOPRAM",
         "ESCITALOPRAN": "ESCITALOPRAM",
         "QUETIAPIN": "QUETIAPINA",
+        "QUETAPINA": "QUETIAPINA",
         "OLANZAPIN": "OLANZAPINA",
+        "OLANZAPNA": "OLANZAPINA",
         "CLOZAPIN": "CLOZAPINA",
         "BUPROPRIONA": "BUPROPIONA",
         "BUPROPION": "BUPROPIONA",
         "CARBAMEZEPINA": "CARBAMAZEPINA",
         "CARBAMAZEPIN": "CARBAMAZEPINA",
+        "CARBAMAZEPNA": "CARBAMAZEPINA",
+        "PREGABALNA": "PREGABALINA",
+        "SERTRALNA": "SERTRALINA",
+        "RISPERIDNA": "RISPERIDONA",
         "LAMOTRIGIN": "LAMOTRIGINA",
         "VALPROAT": "VALPROATO DE SÓDIO",
         "BIPERIDEN": "BIPERIDENO",
         "ZOLPIDAN": "ZOLPIDEM",
-        "DIPIRON": "DIPIRONA SÓDICA"
+        "DIPIRON": "DIPIRONA SÓDICA",
+        "VITMINA": "VITAMINA",
+        "VITAMNA": "VITAMINA"
     };
 
     // Pares perigosos (LASA - Look-Alike, Sound-Alike) onde NUNCA se deve fazer fuzzy automático cego
@@ -209,6 +217,63 @@
 
     function removeAccents(str) {
         return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    // Mapa de teclas mortas/símbolos adjacentes no teclado brasileiro ABNT2 (ex.: Escitalo´ram -> Escitalopram)
+    const ABNT2_CORRUPT_NEIGHBORS = {
+        '´': new Set(['P', 'O', 'L', 'C', 'A', 'E']),
+        '`': new Set(['P', 'O', 'L', 'C', 'A', 'E']),
+        "'": new Set(['P', 'O', 'L', 'C', 'A', 'Q']),
+        '‘': new Set(['P', 'O', 'L', 'C']),
+        '’': new Set(['P', 'O', 'L', 'C']),
+        '[': new Set(['P', 'O', 'L']),
+        ']': new Set(['P', 'L', 'C']),
+        '~': new Set(['L', 'C', 'P', 'A', 'O']),
+        '^': new Set(['L', 'C', 'P', 'A', 'O']),
+        ';': new Set(['L', 'P', 'K', 'M']),
+        ',': new Set(['M', 'K', 'L', 'N']),
+        '.': new Set(['L', 'M', 'K', 'C'])
+    };
+
+    const QWERTY_NEIGHBORS = {
+        Q: 'WA', W: 'QESA', E: 'WRDS', R: 'ETFD', T: 'RYGF', Y: 'TUHG', U: 'YIJH', I: 'UOKJ', O: 'IPLK', P: 'OL',
+        A: 'QWSZ', S: 'AWEDXZ', D: 'SERFCX', F: 'DRTGVC', G: 'FTYHBV', H: 'GYUJNB', J: 'HUIKMN', K: 'JIOLM', L: 'KOP',
+        Z: 'ASX', X: 'ZSDC', C: 'XDFV', V: 'CFGB', B: 'VGHN', N: 'BHJM', M: 'NJKL'
+    };
+
+    function weightedSubstitutionCost(ca, cb) {
+        if (ca === cb) return 0;
+        if (ABNT2_CORRUPT_NEIGHBORS[ca]) return ABNT2_CORRUPT_NEIGHBORS[ca].has(cb) ? 0.35 : 0.65;
+        if (ABNT2_CORRUPT_NEIGHBORS[cb]) return ABNT2_CORRUPT_NEIGHBORS[cb].has(ca) ? 0.35 : 0.65;
+        if (QWERTY_NEIGHBORS[ca] && QWERTY_NEIGHBORS[ca].includes(cb)) return 0.85;
+        return 1;
+    }
+
+    function weightedDamerauLevenshtein(a, b) {
+        const al = a.length, bl = b.length;
+        if (al === 0) return bl;
+        if (bl === 0) return al;
+        if (Math.abs(al - bl) > 3) return 99;
+        const matrix = [];
+        for (let i = 0; i <= al; i++) matrix[i] = [i];
+        for (let j = 0; j <= bl; j++) matrix[0][j] = j;
+        for (let i = 1; i <= al; i++) {
+            const ca = a[i - 1];
+            for (let j = 1; j <= bl; j++) {
+                const cb = b[j - 1];
+                const cost = weightedSubstitutionCost(ca, cb);
+                let best = Math.min(
+                    matrix[i - 1][j] + 1,
+                    matrix[i][j - 1] + 1,
+                    matrix[i - 1][j - 1] + cost
+                );
+                if (i > 1 && j > 1 && ca === b[j - 2] && a[i - 2] === cb) {
+                    best = Math.min(best, matrix[i - 2][j - 2] + 0.85);
+                }
+                matrix[i][j] = best;
+            }
+        }
+        return matrix[al][bl];
     }
 
     // Distância de Damerau-Levenshtein (trata transposição adjacente como distância 1, ex.: CLONAZEPMA -> CLONAZEPAM)
@@ -367,7 +432,8 @@
             };
         }
 
-        // 5. Fuzzy Match SOMENTE no nome-base (Damerau-Levenshtein === 1, sem violar LASA, NUNCA altera nome já exato no catálogo e SEMPRE preserva a concentração!)
+        // 5. Fuzzy Match SOMENTE no nome-base (Damerau-Levenshtein ponderado por teclado ABNT2,
+        //    blindagem LASA rigorosa, NUNCA altera nome já exato no catálogo e SEMPRE preserva a concentração!)
         const concTailMatch = clean.match(CONC_TAIL_RE);
         const concPart = concTailMatch ? concTailMatch[1].trim() : '';
         const cleanNoConc = concTailMatch ? clean.slice(0, concTailMatch.index).trim() : clean;
@@ -379,6 +445,10 @@
                 const normBase = removeAccents(origBase);
                 if (normBase && !seenBases.has(normBase)) seenBases.set(normBase, origBase);
             }
+            ['VITAMINA D', 'VITAMINA D3', 'VITAMINA B12', 'VITAMINA C', 'COMPLEXO B', 'ÁCIDO FÓLICO', 'SULFATO FERROSO', 'MELATONINA'].forEach((extra) => {
+                const normExtra = removeAccents(extra);
+                if (!seenBases.has(normExtra)) seenBases.set(normExtra, extra);
+            });
 
             // Se o nome-base já existe grafado corretamente no catálogo (ex.: CLONAZEPAM), JAMAIS aplica fuzzy!
             if (seenBases.has(cleanNoConc)) {
@@ -387,31 +457,62 @@
                 return { original: rawName, resolved, matchedBy: 'EXACT_BASE' };
             }
 
+            const hasEmbeddedSymbol = /[A-Z][´'`‘’\[\]~^;,.][A-Z]/.test(cleanNoConc);
+            const maxAllowed = cleanNoConc.length >= 9 ? 1.7 : (hasEmbeddedSymbol ? 1.15 : 1.05);
+
+            let bestNorm = null;
             let bestBase = null;
-            let tieCount = 0;
+            let bestScore = Infinity;
+            let secondBestScore = Infinity;
 
             for (let [normBase, origBase] of seenBases.entries()) {
+                if (Math.abs(normBase.length - cleanNoConc.length) > 2) continue;
                 if (isLasaConflict(cleanNoConc, normBase)) continue; // Blindagem LASA
-                const dist = levenshtein(cleanNoConc, normBase);
-                if (dist === 1) {
-                    if (!bestBase) {
-                        bestBase = origBase;
-                        tieCount = 1;
-                    } else {
-                        tieCount++;
-                    }
+                const score = weightedDamerauLevenshtein(cleanNoConc, normBase);
+                if (score < bestScore) {
+                    secondBestScore = bestScore;
+                    bestScore = score;
+                    bestNorm = normBase;
+                    bestBase = origBase;
+                } else if (score < secondBestScore) {
+                    secondBestScore = score;
                 }
             }
 
-            // Só aplica correção se houver vencedor único de distância 1 e preserva 100% da concentração informada pelo médico
-            if (bestBase && tieCount === 1) {
-                const resolved = concPart ? `${bestBase} ${concPart}` : bestBase;
-                return {
-                    original: rawName,
-                    resolved: resolved,
-                    matchedBy: 'FUZZY',
-                    note: `Correção de grafia: ${bestBase}`
-                };
+            if (bestBase && bestScore <= maxAllowed) {
+                const firstSame = cleanNoConc[0] === bestNorm[0];
+                const firstTwoSwapped = cleanNoConc.length >= 2 && bestNorm.length >= 2
+                    && cleanNoConc[0] === bestNorm[1] && cleanNoConc[1] === bestNorm[0];
+                const validPrefix = firstSame || firstTwoSwapped;
+                const safeMargin = bestScore > 1.05
+                    ? (cleanNoConc.length >= 9 && cleanNoConc.slice(0, 3) === bestNorm.slice(0, 3)
+                        && Math.abs(cleanNoConc.length - bestNorm.length) <= 1
+                        && (secondBestScore - bestScore >= 1.35))
+                    : (secondBestScore - bestScore >= 0.7);
+
+                let lasaRivalTooClose = false;
+                for (let pair of LASA_PAIRS) {
+                    const [p0, p1] = pair;
+                    const has0 = bestNorm === p0 || (bestNorm.includes(p0) && !bestNorm.includes(p1));
+                    const has1 = bestNorm === p1 || (bestNorm.includes(p1) && (p1.length >= p0.length || !bestNorm.includes(p0)));
+                    let rival = '';
+                    if (has1 && !has0) rival = p0;
+                    else if (has0 && !has1) rival = p1;
+                    if (rival && rival !== bestNorm && weightedDamerauLevenshtein(cleanNoConc, rival) <= bestScore + 1.0) {
+                        lasaRivalTooClose = true;
+                        break;
+                    }
+                }
+
+                if (validPrefix && safeMargin && !lasaRivalTooClose) {
+                    const resolved = concPart ? `${bestBase} ${concPart}` : bestBase;
+                    return {
+                        original: rawName,
+                        resolved: resolved,
+                        matchedBy: 'FUZZY',
+                        note: `Correção de grafia: ${bestBase}`
+                    };
+                }
             }
         }
 

@@ -152,6 +152,7 @@ test('Extensão Chrome/Edge MV3: manifest válido, escopo mínimo LGPD, todos os
 
   const requiredFiles = [
     'background.js',
+    'med-autocorrect.js',
     'content-ids.js',
     'content-ids.css',
     'content-prescript.js',
@@ -872,4 +873,73 @@ test('Evoluções cumulativas datadas (20/8/2025 -> 24/9/25 -> 28/01/26): lê ap
   const mantidaRes = ext.analyzeAttendanceBlockText(latestOnlyMantida, '');
   assert.equal(mantidaRes.dateLabel, '20/08/2025');
   assert.deepEqual(Array.from(mantidaRes.medLines), ['ESCITALOPRAM 10 MG 01-00-00']);
+});
+
+test('Autocorretor clínico de medicamentos (v2.5.0): corrige Escitalo´ram e typos ABNT2 contra o banco do Prescript com trava LASA', () => {
+  const autoCode = fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'med-autocorrect.js'), 'utf8');
+  const idsCode = fs.readFileSync(path.join(ROOT, 'extensions', 'prescript-ids-bridge', 'content-ids.js'), 'utf8');
+  const sandbox = {
+    RegExp, String, Array, Object, Set, Map, Math, Number, Boolean, Date, JSON,
+    document: { addEventListener() {}, querySelectorAll: () => [], body: { innerText: '' } },
+    window: null
+  };
+  sandbox.window = sandbox;
+  sandbox.window.top = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(autoCode, sandbox);
+  vm.runInContext(idsCode, sandbox);
+
+  const ac = sandbox.window.PrescriptMedAutocorrect;
+  const ext = sandbox.window.__PrescriptIdsDomExtractor;
+  assert.ok(ac && ac.getCatalogSize() >= 250, 'Catálogo base do Prescript deve estar carregado na extensão');
+
+  // 1. Caso real da imagem 02 do usuário: tecla morta ABNT2 ´ ou ' no lugar do P
+  const r1 = ac.correctMedLine('ESCITALO´RAM 10 MG 01-00-00');
+  assert.equal(r1.corrected, true);
+  assert.equal(r1.line, 'ESCITALOPRAM 10 MG 01-00-00');
+  assert.equal(r1.fromName, 'ESCITALO´RAM');
+
+  const r2 = ac.correctMedLine("ESCITALO'RAM 10 MG 01-00-00");
+  assert.equal(r2.corrected, true);
+  assert.equal(r2.line, 'ESCITALOPRAM 10 MG 01-00-00');
+
+  // 2. Dois typos leves em nome longo (tecla morta + M->N final)
+  const r3 = ac.correctMedLine('ESCITALO´RAN 10 MG 01-00-00');
+  assert.equal(r3.corrected, true);
+  assert.equal(r3.line, 'ESCITALOPRAM 10 MG 01-00-00');
+
+  // 3. Outros typos comuns de consultório (preservando 100% da concentração e posologia!)
+  assert.equal(ac.correctMedLine('CLONAZEPMA 0,5 MG 00-00-01').line, 'CLONAZEPAM 0,5 MG 00-00-01');
+  assert.equal(ac.correctMedLine('QUETAPINA 100 MG 00-00-01').line, 'QUETIAPINA 100 MG 00-00-01');
+  assert.equal(ac.correctMedLine('PREGABALNA 75 MG 00-00-01').line, 'PREGABALINA 75 MG 00-00-01');
+  assert.equal(ac.correctMedLine('VITMINA B12 1 VEAZ AO DIA').line, 'VITAMINA B12 1 VEAZ AO DIA');
+
+  // 4. Sincronização dinâmica com "Minhas Medicações" do Prescript
+  ac.mergeCatalogBases(['AGOMELATINA 25 MG']);
+  assert.equal(ac.correctMedLine('AGOMELATNA 25 MG 00-00-01').line, 'AGOMELATINA 25 MG 00-00-01');
+
+  // 5. Blindagem clínica: NUNCA inventa concentração, NUNCA altera nome válido, NUNCA cruza LASA
+  assert.equal(ac.correctMedLine('ESCITALO´RAM 01-00-00').line, 'ESCITALOPRAM 01-00-00', 'Nunca inventa concentração');
+  assert.equal(ac.correctMedLine('CITALO´RAM 20 MG 01-00-00').line, 'CITALOPRAM 20 MG 01-00-00', 'Citalopram nunca vira Escitalopram');
+  assert.equal(ac.correctMedLine('CLOZAPIN 100 MG 00-00-01').line, 'CLOZAPINA 100 MG 00-00-01', 'Clozapina nunca vira Clonazepam');
+  assert.equal(ac.correctMedLine('CLORAZEPAM 2 MG 00-00-01').corrected, false, 'Termo ambíguo LASA (Clonazepam vs Lorazepam) não deve ser adivinhado');
+  assert.equal(ac.correctMedLine('AMYTRIL 25 MG 00-00-01').corrected, false, 'Marca conhecida válida permanece sem aviso de erro');
+
+  // 6. Integração com analyzeAttendanceBlockText + deduplicação pós-correção + metadado de correção
+  const block = [
+    'Profissional: GILBERTO JULIEN CERQUEIRA DE FREITAS',
+    'Anamnese',
+    '20/8/2025 CONSULTA INICIAL.',
+    'SD: F41.2',
+    '- ESCITALO´RAM 10 MG 01-00-00',
+    '- ESCITALOPRAM 10 MG 01-00-00',
+    '- PREGABALNA 75 MG 00-00-01'
+  ].join('\n');
+  const analyzed = ext.analyzeAttendanceBlockText(block, '20/08/2025');
+  assert.deepEqual(Array.from(analyzed.medLines), [
+    'ESCITALOPRAM 10 MG 01-00-00',
+    'PREGABALINA 75 MG 00-00-01'
+  ], 'Deve corrigir Escitalo´ram e Pregabalna e eliminar a duplicata pós-correção');
+  assert.equal(analyzed.corrections['ESCITALOPRAM 10 MG 01-00-00']?.fromName, 'ESCITALO´RAM');
+  assert.equal(analyzed.corrections['PREGABALINA 75 MG 00-00-01']?.fromName, 'PREGABALNA');
 });

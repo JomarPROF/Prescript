@@ -173,6 +173,43 @@
       .replace(/(^|[\s\-xX])([1-4])3\/4(?=$|[\s\-xX,;]|CP\b|COMP)/gi, '$1$2,75');
   }
 
+  function collectPrescriptMedBaseCatalog() {
+    const bases = new Set();
+    const tailRe = /\s+(?:\d+(?:[.,]\d+)?(?:\s*\/\s*\d+(?:[.,]\d+)?)?\s*(?:(?:MG|MCG|µG|UG|G|UI|U|MEQ|MMOL|ML)\s*\/\s*(?:[\d.,]+\s*)?(?:ML|L|G|MG|DOSE|H|24H|DIA)|MG|MCG|µG|UG|G|KG|ML|L|UI|U|%|MEQ|MMOL)|INJET[AÁ]VEL)\b.*$/i;
+    const push = (raw) => {
+      const str = typeof raw === 'string' ? raw : (raw?.name || raw?.nome || raw?.med || '');
+      const clean = String(str || '')
+        .replace(tailRe, '')
+        .replace(/\s+(?:CR|XR|SR|MR|LA|SL|RETARD)\b/gi, '')
+        .replace(/\s*\([^)]*\)\s*/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toUpperCase();
+      if (clean.length >= 3 && clean.length <= 70 && !/^\d+$/.test(clean)) bases.add(clean);
+    };
+    const lib = (typeof MED_LIBRARY !== 'undefined' ? MED_LIBRARY : (window.MED_LIBRARY || null));
+    if (lib && typeof lib === 'object') {
+      Object.values(lib).forEach((arr) => { if (Array.isArray(arr)) arr.forEach(push); });
+    }
+    const alto = (typeof ALTO_CUSTO_MEDS !== 'undefined' ? ALTO_CUSTO_MEDS : (window.ALTO_CUSTO_MEDS || null));
+    if (Array.isArray(alto)) alto.forEach(push);
+    if (Array.isArray(window.MEDS_LIST)) window.MEDS_LIST.forEach(push);
+    if (Array.isArray(window.App?.config?.customMeds)) window.App.config.customMeds.forEach(push);
+    if (Array.isArray(window.App?.customMeds)) window.App.customMeds.forEach(push);
+    if (window.LotePro?.BRAND_TO_DCB) {
+      Object.keys(window.LotePro.BRAND_TO_DCB).forEach(push);
+      Object.values(window.LotePro.BRAND_TO_DCB).forEach(push);
+    }
+    return Array.from(bases);
+  }
+
+  function syncMedCatalogToExtension() {
+    const bases = collectPrescriptMedBaseCatalog();
+    if (bases.length > 0) {
+      broadcastToExtension('PRESCRIPT_MED_CATALOG_SYNC', { bases });
+    }
+  }
+
   function buildKnownDrugPrefixes() {
     const set = new Set();
     const sources = [];
@@ -1118,6 +1155,7 @@
       }
       broadcastToExtension('PRESCRIPT_IDS_SHORTCUT_SYNC', { key: getIdsShortcutKey() });
       broadcastToExtension('PRESCRIPT_IDS_AUTOFIND_SYNC', { enabled: isAutoFindRxEnabled() });
+      syncMedCatalogToExtension();
       return;
     }
 

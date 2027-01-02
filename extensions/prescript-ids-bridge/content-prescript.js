@@ -73,6 +73,11 @@
       return;
     }
 
+    if (msg.type === 'PRESCRIPT_MED_CATALOG_SYNC' && Array.isArray(msg.payload?.bases)) {
+      chrome.runtime.sendMessage({ type: 'SET_MED_CATALOG', bases: msg.payload.bases }).catch(() => {});
+      return;
+    }
+
     if (msg.type === 'PRESCRIPT_LOGOUT_CLEAR') {
       chrome.runtime.sendMessage({ type: 'CLEAR_BRIDGE_MEMORY' }).catch(() => {});
     }

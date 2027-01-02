@@ -10,6 +10,7 @@ const KEY_INBOUND = 'ids_inbound_for_prescript';
 const KEY_SHORTCUT = 'prescript_ids_shortcut_key';
 const KEY_IDS_URL = 'prescript_ids_custom_url';
 const KEY_AUTOFIND_RX = 'prescript_ids_autofind_rx';
+const KEY_MED_CATALOG = 'prescript_ids_med_catalog';
 const DEFAULT_SHORTCUT = 'S';
 const MAX_AGE_MS = 15 * 60 * 1000;
 const PRESCRIPT_URL = 'https://prescript-yfza.vercel.app/';
@@ -550,6 +551,39 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           }
         } catch (_) {}
         sendResponse({ ok: true, enabled });
+        break;
+      }
+
+      case 'SET_MED_CATALOG': {
+        const rawList = Array.isArray(msg.bases) ? msg.bases : [];
+        const cleanList = [];
+        const seen = new Set();
+        for (let i = 0; i < rawList.length && cleanList.length < 1200; i++) {
+          const item = String(rawList[i] || '').trim().toUpperCase();
+          if (item.length >= 3 && item.length <= 80 && !seen.has(item)) {
+            seen.add(item);
+            cleanList.push(item);
+          }
+        }
+        await chrome.storage.local.set({ [KEY_MED_CATALOG]: cleanList }).catch(() => {});
+        try {
+          const tabs = await chrome.tabs.query({ url: 'https://feira.voipy.com.br/*' });
+          for (const tab of tabs) {
+            if (tab.id) chrome.tabs.sendMessage(tab.id, { type: 'IDS_MED_CATALOG_UPDATED', bases: cleanList }).catch(() => {});
+          }
+        } catch (_) {}
+        sendResponse({ ok: true, count: cleanList.length });
+        break;
+      }
+
+      case 'GET_MED_CATALOG': {
+        try {
+          const obj = await chrome.storage.local.get(KEY_MED_CATALOG);
+          const bases = Array.isArray(obj && obj[KEY_MED_CATALOG]) ? obj[KEY_MED_CATALOG] : [];
+          sendResponse({ ok: true, bases });
+        } catch (_) {
+          sendResponse({ ok: true, bases: [] });
+        }
         break;
       }
 

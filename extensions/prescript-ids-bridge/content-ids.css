@@ -690,11 +690,26 @@
   border-bottom: none !important;
 }
 
+#prescript-ids-rx-card .pids-rx-med-col {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+}
+
 #prescript-ids-rx-card .pids-rx-med-name {
   font-weight: 500 !important;
   color: #f8fafc !important;
   min-width: 0 !important;
   word-break: break-word !important;
+}
+
+#prescript-ids-rx-card .pids-rx-med-corrected {
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  color: rgba(125, 211, 252, 0.86) !important;
+  letter-spacing: 0.005em !important;
 }
 
 #prescript-ids-rx-card .pids-rx-med-sched {

@@ -157,6 +157,10 @@ test('Blindagem Lote #1: NUNCA inventa ou troca concentração em linhas sem con
   assert.equal(LotePro.resolveMedicationName('QUETAPINA 100 MG').resolved, 'QUETIAPINA 100 MG');
   assert.equal(LotePro.resolveMedicationName('CLONAZEPMA 0,5 MG').resolved, 'CLONAZEPAM 0,5 MG');
   assert.equal(LotePro.resolveMedicationName('CARBAMAZEPNA 400 MG').resolved, 'CARBAMAZEPINA 400 MG');
+  assert.equal(LotePro.resolveMedicationName('ESCITALO´RAM 10 MG').resolved, 'ESCITALOPRAM 10 MG');
+  assert.equal(LotePro.resolveMedicationName("ESCITALO'RAM 10 MG").resolved, 'ESCITALOPRAM 10 MG');
+  assert.equal(LotePro.resolveMedicationName('ESCITALO´RAN 10 MG').resolved, 'ESCITALOPRAM 10 MG');
+  assert.equal(LotePro.resolveMedicationName('CITALO´RAM 20 MG').resolved, 'CITALOPRAM 20 MG');
 
   // Proteção LASA: nunca confunde pares de risco
   assert.notEqual(LotePro.resolveMedicationName('CLOZAPIN 100 MG').resolved, 'CLONAZEPAM 100 MG');

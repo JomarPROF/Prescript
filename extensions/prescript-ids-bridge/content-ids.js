@@ -20,7 +20,7 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.4.0';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '2.5.0';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
   const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
@@ -1187,7 +1187,8 @@
     const hasSchedule = CAPS_POSOLOGY_SCHEDULE_RE.test(line);
     const hasConc = CAPS_CONCENTRATION_RE.test(line);
     const hasFreqForm = CAPS_FREQ_FORM_RE.test(line);
-    const hasKnownDrug = CAPS_KNOWN_DRUG_RE.test(line);
+    const hasKnownDrug = CAPS_KNOWN_DRUG_RE.test(line)
+      || Boolean(window.PrescriptMedAutocorrect && window.PrescriptMedAutocorrect.isKnownOrTypoDrugHead(line));
     const startsWithWord = /^[A-ZÀ-Ýa-zà-ý]{3,}/.test(line);
     const wordCount = line.split(/\s+/).length;
 
@@ -1280,12 +1281,13 @@
     if (entries.length >= 2) {
       const ordered = entries.slice().sort((a, b) => (b.sortKey - a.sortKey) || (b.orderIndex - a.orderIndex));
       for (const entry of ordered) {
-        const meds = extractCapsPrescriptionLines(entry.text);
-        if (meds.length > 0) {
+        const extracted = extractCapsPrescriptionWithCorrections(entry.text);
+        if (extracted.medLines.length > 0) {
           const entryCids = extractCidCodesFromText(entry.text);
           const cidCodes = entryCids.length > 0 ? entryCids : baseCids;
           return {
-            medLines: meds,
+            medLines: extracted.medLines,
+            corrections: extracted.corrections,
             dateLabel: entry.dateLabel || fallbackDateLabel || '',
             cidCode: cidCodes[0] || '',
             cidCodes,
@@ -1296,9 +1298,10 @@
       }
     }
 
-    const medLines = extractCapsPrescriptionLines(fullText);
+    const extracted = extractCapsPrescriptionWithCorrections(fullText);
     return {
-      medLines,
+      medLines: extracted.medLines,
+      corrections: extracted.corrections,
       dateLabel: fallbackDateLabel || (entries.length === 1 ? entries[0].dateLabel : ''),
       cidCode: baseCids[0] || '',
       cidCodes: baseCids,
@@ -1307,11 +1310,13 @@
     };
   }
 
-  function extractCapsPrescriptionLines(clinicalText) {
+  function extractCapsPrescriptionWithCorrections(clinicalText) {
     const text = String(clinicalText || '').replace(/\r\n/g, '\n');
-    if (!text.trim()) return [];
+    if (!text.trim()) return { medLines: [], corrections: {} };
     const out = [];
+    const corrections = {};
     const seen = new Set();
+    const autocorrect = window.PrescriptMedAutocorrect || null;
     const rawLines = text.split('\n');
     for (const rawLine of rawLines) {
       const trimmed = rawLine.trim();
@@ -1323,15 +1328,31 @@
         : [trimmed];
       for (const part of parts) {
         if (!isCapsPrescriptionMedLine(part)) continue;
-        const cleanMed = part.replace(/^(?:[•*\-–—]+\s*)/, '').replace(/\s+/g, ' ').trim();
+        let cleanMed = part.replace(/^(?:[•*\-–—]+\s*)/, '').replace(/\s+/g, ' ').trim();
+        if (!cleanMed) continue;
+
+        let corrInfo = null;
+        if (autocorrect && typeof autocorrect.correctMedLine === 'function') {
+          const res = autocorrect.correctMedLine(cleanMed);
+          if (res && res.corrected && res.line) {
+            cleanMed = res.line;
+            corrInfo = { fromName: res.fromName, toName: res.toName, matchedBy: res.matchedBy };
+          }
+        }
+
         const dedupeKey = stripAccentsUpper(cleanMed);
-        if (cleanMed && !seen.has(dedupeKey)) {
+        if (!seen.has(dedupeKey)) {
           seen.add(dedupeKey);
           out.push(cleanMed);
+          if (corrInfo) corrections[dedupeKey] = corrInfo;
         }
       }
     }
-    return out;
+    return { medLines: out, corrections };
+  }
+
+  function extractCapsPrescriptionLines(clinicalText) {
+    return extractCapsPrescriptionWithCorrections(clinicalText).medLines;
   }
 
   function extractDateLabelFromCardOrSibling(cardEl) {
@@ -1405,6 +1426,7 @@
       cidCode: latest.cidCode || '',
       cidCodes: latest.cidCodes,
       medLines: latest.medLines,
+      corrections: latest.corrections || {},
       clinicalText: latest.clinicalText,
       evolutionText: latest.medLines.join('\n'),
       datedEntriesCount: latest.datedEntriesCount
@@ -1490,6 +1512,7 @@
           cidCode: latest.cidCode || '',
           cidCodes: latest.cidCodes,
           medLines: latest.medLines,
+          corrections: latest.corrections || {},
           clinicalText: latest.clinicalText,
           evolutionText: latest.medLines.join('\n'),
           datedEntriesCount: latest.datedEntriesCount
@@ -3044,19 +3067,39 @@
     metaRow.appendChild(chipsWrap);
     body.appendChild(metaRow);
 
-    // Lista formatada de medicações (nome + chip de posologia separado à direita)
+    // Lista formatada de medicações (nome + nota discreta se corrigida pelo banco + chip de posologia à direita)
     const list = document.createElement('ul');
     list.className = 'pids-rx-meds';
+    const corrMap = (match.corrections && typeof match.corrections === 'object') ? match.corrections : {};
     for (let i = 0; i < match.medLines.length; i++) {
       const line = match.medLines[i];
       const li = document.createElement('li');
       li.className = 'pids-rx-med-item';
       li.style.setProperty('--item-delay', `${Math.min(i, 6) * 32}ms`);
       const parts = splitMedLineForDisplay(line);
-      const nameEl = document.createElement('span');
-      nameEl.className = 'pids-rx-med-name';
-      nameEl.textContent = parts.name;
-      li.appendChild(nameEl);
+      const corrInfo = corrMap[stripAccentsUpper(line)] || null;
+
+      if (corrInfo && corrInfo.fromName) {
+        const nameCol = document.createElement('div');
+        nameCol.className = 'pids-rx-med-col';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'pids-rx-med-name';
+        nameEl.textContent = parts.name;
+        const noteEl = document.createElement('span');
+        noteEl.className = 'pids-rx-med-corrected';
+        const origLabel = formatMedNameForDisplay(corrInfo.fromName);
+        noteEl.textContent = `✦ Corrigido de "${origLabel}"`;
+        noteEl.title = `Corrigido automaticamente pelo banco de medicamentos do Prescript (original: ${corrInfo.fromName})`;
+        nameCol.appendChild(nameEl);
+        nameCol.appendChild(noteEl);
+        li.appendChild(nameCol);
+      } else {
+        const nameEl = document.createElement('span');
+        nameEl.className = 'pids-rx-med-name';
+        nameEl.textContent = parts.name;
+        li.appendChild(nameEl);
+      }
+
       if (parts.schedule) {
         const schedEl = document.createElement('span');
         schedEl.className = 'pids-rx-med-sched';
@@ -3458,8 +3501,20 @@
         updatePasteButtonUI();
       } else if (msg.type === 'IDS_AUTOFIND_RX_UPDATED' && typeof msg.enabled === 'boolean') {
         autoFindRxEnabled = msg.enabled;
+      } else if (msg.type === 'IDS_MED_CATALOG_UPDATED' && Array.isArray(msg.bases)) {
+        window.PrescriptMedAutocorrect?.mergeCatalogBases?.(msg.bases);
       }
     });
+
+    const syncMedCatalogFromBackground = () => {
+      chrome.runtime.sendMessage({ type: 'GET_MED_CATALOG' })
+        .then((res) => {
+          if (res && res.ok && Array.isArray(res.bases) && res.bases.length > 0) {
+            window.PrescriptMedAutocorrect?.mergeCatalogBases?.(res.bases);
+          }
+        })
+        .catch(() => {});
+    };
 
     const refreshExportState = () => {
       chrome.runtime.sendMessage({ type: 'GET_PRESCRIPT_EXPORT' })
@@ -3473,6 +3528,7 @@
     // Remove qualquer dock legado e inicia apenas o observador do Histórico (card azul único)
     const oldDock = document.getElementById('prescript-ids-dock');
     if (oldDock) oldDock.remove();
+    syncMedCatalogFromBackground();
     refreshExportState();
     startHistoryAutoWatcher();
     document.addEventListener('visibilitychange', () => {
