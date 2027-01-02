@@ -1,5 +1,5 @@
 /* ============================================================================
-   IDS SAÚDE CONTENT BRIDGE (v1.6.0) — MOTOR CONFIÁVEL + ZERO TRAVAMENTO
+   IDS SAÚDE CONTENT BRIDGE (v1.6.1) — MOTOR CONFIÁVEL + ZERO TRAVAMENTO
    Injetado exclusivamente em https://feira.voipy.com.br/* (all_frames: true).
    Baseado no motor validado da v1.3.0 com correções cirúrgicas:
      1. Zero travamento/crash em DOMs gigantes (30.000+ nós / 25+ FATs):
@@ -20,8 +20,9 @@
   'use strict';
 
   const IS_TOP = window === window.top;
-  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '1.6.0';
+  const VERSION = (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) || '1.7.0';
   const FRAME_MSG_CH = 'prescript-ids-frame-collect-v1';
+  const DOCK_POS_KEY = 'prescript_ids_dock_pos_v1';
 
   let lastFocusedEditable = null;
   let currentExport = null;
@@ -1189,10 +1190,36 @@
     t.className = `prescript-ids-toast is-${tone}`;
     t.textContent = msg;
     document.body.appendChild(t);
+
+    // Ancora o toast próximo à posição atual da barra (acima ou abaixo conforme espaço)
+    const dock = document.getElementById('prescript-ids-dock');
+    if (dock) {
+      const dr = dock.getBoundingClientRect();
+      const tr = t.getBoundingClientRect();
+      const margin = 10;
+      const vw = window.innerWidth || 1366;
+      const vh = window.innerHeight || 768;
+      const left = Math.max(margin, Math.min(vw - tr.width - margin, dr.right - tr.width));
+      const preferTop = dr.top - tr.height - 8;
+      const top = preferTop >= margin ? preferTop : Math.min(vh - tr.height - margin, dr.bottom + 8);
+      t.style.left = `${Math.round(left)}px`;
+      t.style.top = `${Math.round(top)}px`;
+      t.style.right = 'auto';
+      t.style.bottom = 'auto';
+    }
+
     setTimeout(() => {
       t.classList.add('is-out');
       setTimeout(() => t.remove(), 220);
     }, 4200);
+  }
+
+  function refreshDockGlass() {
+    const dock = document.getElementById('prescript-ids-dock');
+    if (!dock || !window.LiquidGlass) return;
+    requestAnimationFrame(() => {
+      try { window.LiquidGlass.refresh(dock); } catch (_) {}
+    });
   }
 
   function updatePasteButtonUI() {
@@ -1204,8 +1231,8 @@
 
     if (currentExport && currentExport.pepText) {
       const shortName = currentExport.patientName
-        ? currentExport.patientName.split(/\s+/).slice(0, 2).join(' ')
-        : 'Receita pronta';
+        ? currentExport.patientName.split(/\s+/).slice(0, 1).join(' ')
+        : 'Pronta';
       const badge = currentExport.medsCount > 0 ? ` (${currentExport.medsCount})` : '';
       pasteLabel.textContent = `Colar · ${shortName}${badge}`;
       pasteBtn.title = `Colar evolução de ${currentExport.patientName || 'paciente'} no campo de evolução do IDS Saúde`;
@@ -1214,13 +1241,124 @@
       if (dot) dot.classList.add('is-ready');
       if (clearBtn) clearBtn.hidden = false;
     } else {
-      pasteLabel.textContent = 'Colar evolução';
-      pasteBtn.title = 'Nenhuma receita recente na memória do Prescript';
+      pasteLabel.textContent = 'Colar';
+      pasteBtn.title = 'Colar evolução (nenhuma receita recente na memória do Prescript)';
       pasteBtn.disabled = true;
       pasteBtn.classList.remove('has-data');
       if (dot) dot.classList.remove('is-ready');
       if (clearBtn) clearBtn.hidden = true;
     }
+    refreshDockGlass();
+  }
+
+  function enableDockDrag(dock) {
+    const MARGIN = 8;
+    let suppressNextClick = false;
+    let dragState = null;
+
+    const clampPos = (x, y) => {
+      const r = dock.getBoundingClientRect();
+      const vw = window.innerWidth || 1366;
+      const vh = window.innerHeight || 768;
+      const maxX = Math.max(MARGIN, vw - r.width - MARGIN);
+      const maxY = Math.max(MARGIN, vh - r.height - MARGIN);
+      return {
+        x: Math.round(Math.max(MARGIN, Math.min(maxX, x))),
+        y: Math.round(Math.max(MARGIN, Math.min(maxY, y)))
+      };
+    };
+
+    const applyPos = (x, y) => {
+      const p = clampPos(x, y);
+      dock.style.left = `${p.x}px`;
+      dock.style.top = `${p.y}px`;
+      dock.style.right = 'auto';
+      dock.style.bottom = 'auto';
+      return p;
+    };
+
+    // Restaura posição salva na última sessão (se existir)
+    try {
+      const raw = localStorage.getItem(DOCK_POS_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
+          requestAnimationFrame(() => applyPos(saved.x, saved.y));
+        }
+      }
+    } catch (_) {}
+
+    // Impede clique acidental no botão logo após terminar um arraste
+    dock.addEventListener('click', (e) => {
+      if (!suppressNextClick) return;
+      suppressNextClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+
+    dock.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const rect = dock.getBoundingClientRect();
+      dragState = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        origLeft: rect.left,
+        origTop: rect.top,
+        moved: false,
+        rafId: 0,
+        nextX: rect.left,
+        nextY: rect.top
+      };
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!dragState || e.pointerId !== dragState.pointerId) return;
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      if (!dragState.moved) {
+        if (Math.hypot(dx, dy) < 5) return;
+        dragState.moved = true;
+        dock.classList.add('is-dragging');
+        try { dock.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      e.preventDefault();
+      dragState.nextX = dragState.origLeft + dx;
+      dragState.nextY = dragState.origTop + dy;
+      if (!dragState.rafId) {
+        dragState.rafId = requestAnimationFrame(() => {
+          if (!dragState) return;
+          dragState.rafId = 0;
+          applyPos(dragState.nextX, dragState.nextY);
+        });
+      }
+    }, { passive: false });
+
+    const finishDrag = (e) => {
+      if (!dragState || (e && e.pointerId !== undefined && e.pointerId !== dragState.pointerId)) return;
+      const st = dragState;
+      dragState = null;
+      if (st.rafId) cancelAnimationFrame(st.rafId);
+      if (st.moved) {
+        const finalPos = applyPos(st.nextX, st.nextY);
+        dock.classList.remove('is-dragging');
+        try { dock.releasePointerCapture(st.pointerId); } catch (_) {}
+        suppressNextClick = true;
+        setTimeout(() => { suppressNextClick = false; }, 120);
+        try { localStorage.setItem(DOCK_POS_KEY, JSON.stringify(finalPos)); } catch (_) {}
+      }
+    };
+
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+
+    // Mantém a barra dentro da tela ao redimensionar a janela
+    window.addEventListener('resize', () => {
+      if (dock.style.left && dock.style.left !== 'auto') {
+        const r = dock.getBoundingClientRect();
+        applyPos(r.left, r.top);
+      }
+    });
   }
 
   function mountFloatingDock() {
@@ -1228,7 +1366,7 @@
     const dock = document.createElement('aside');
     dock.id = 'prescript-ids-dock';
     dock.className = 'prescript-ids-dock';
-    dock.setAttribute('aria-label', 'Ponte Prescript para IDS Saúde');
+    dock.setAttribute('aria-label', 'Ponte Prescript para IDS Saúde (arraste para mover)');
 
     const collapsedSaved = (() => {
       try { return sessionStorage.getItem('prescript_ids_dock_min') === '1'; } catch (_) { return false; }
@@ -1236,25 +1374,44 @@
     if (collapsedSaved) dock.classList.add('is-collapsed');
 
     dock.innerHTML = `
-      <button type="button" class="pids-brand-pill" id="pids-btn-toggle" title="Prescript ↔ IDS Saúde v${VERSION} (clique para expandir/recolher)">
+      <span class="pids-grip" aria-hidden="true" title="Clique, segure e arraste para mover">
+        <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor"><circle cx="2" cy="3" r="1.15"/><circle cx="6" cy="3" r="1.15"/><circle cx="2" cy="7" r="1.15"/><circle cx="6" cy="7" r="1.15"/><circle cx="2" cy="11" r="1.15"/><circle cx="6" cy="11" r="1.15"/></svg>
+      </span>
+      <button type="button" class="pids-brand-pill" id="pids-btn-toggle" title="Prescript ↔ IDS Saúde v${VERSION} (clique para expandir/recolher · arraste para mover)">
         <span class="pids-dot" id="pids-live-dot" aria-hidden="true"></span>
         <span class="pids-brand-txt">Px</span>
       </button>
       <div class="pids-actions">
-        <button type="button" class="pids-btn pids-btn-send" id="pids-btn-send" title="Lê automaticamente paciente e medicações do histórico/consulta na tela e preenche o Prescript em 1 clique">
-          <span>Enviar p/ Prescript</span>
+        <button type="button" class="pids-btn pids-btn-send" id="pids-btn-send" title="Enviar paciente e medicações da tela para o Prescript em 1 clique">
+          <span>Enviar</span>
         </button>
         <button type="button" class="pids-btn pids-btn-paste" id="pids-btn-paste" disabled>
-          <span id="pids-paste-label">Colar evolução</span>
+          <span id="pids-paste-label">Colar</span>
         </button>
         <button type="button" class="pids-btn-icon" id="pids-btn-clear" title="Limpar memória da ponte (LGPD)" aria-label="Limpar memória" hidden>×</button>
       </div>
     `;
     document.body.appendChild(dock);
+    enableDockDrag(dock);
 
-    dock.querySelector('#pids-btn-toggle')?.addEventListener('click', () => {
+    const toggle = dock.querySelector('#pids-btn-toggle');
+    toggle.setAttribute('aria-expanded', String(!collapsedSaved));
+    toggle.setAttribute('aria-label', 'Ações do Prescript');
+    toggle.addEventListener('click', () => {
       const next = dock.classList.toggle('is-collapsed');
+      toggle.setAttribute('aria-expanded', String(!next));
       try { sessionStorage.setItem('prescript_ids_dock_min', next ? '1' : '0'); } catch (_) {}
+      refreshDockGlass();
+      // Garante que ao expandir perto da borda direita não saia da tela
+      if (dock.style.left && dock.style.left !== 'auto') {
+        requestAnimationFrame(() => {
+          const r = dock.getBoundingClientRect();
+          const vw = window.innerWidth || 1366;
+          if (r.right > vw - 8) {
+            dock.style.left = `${Math.max(8, Math.round(vw - r.width - 8))}px`;
+          }
+        });
+      }
     });
 
     dock.querySelector('#pids-btn-send')?.addEventListener('click', async () => {
@@ -1332,6 +1489,27 @@
     });
 
     updatePasteButtonUI();
+    // Lente óptica Liquid Glass (clear) com refração real + aberração cromática prismática (RGB)
+    const glass = window.LiquidGlass;
+    if (!glass || !window.CSSScopeRule) return;
+    Object.assign(dock.dataset, {
+      glass: 'clear',
+      glassMode: 'backdrop',
+      glassAppearance: 'dark',
+      glassBezel: '12',
+      glassRefraction: '22',
+      glassDispersion: '0.30',
+      glassMagnify: '1.09',
+      glassInteractive: ''
+    });
+    try {
+      glass.apply(dock);
+      const preferences = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
+      preferences.addEventListener('change', () => glass.refresh(dock));
+    } catch {
+      dock.classList.remove('lg-ready');
+      dock.querySelector('.lg-layers')?.remove();
+    }
   }
 
   if (typeof chrome !== 'undefined' && chrome.runtime) {

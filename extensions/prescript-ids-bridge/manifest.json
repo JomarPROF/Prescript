@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Prescript ↔ IDS Saúde (Ponte Clínica Local)",
   "short_name": "Prescript IDS",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Ponte local LGPD-safe entre o IDS Saúde e o Prescript: envia paciente/medicações em 1 clique e cola a evolução pronta no prontuário.",
   "permissions": ["storage"],
   "host_permissions": [
@@ -27,6 +27,12 @@
     "service_worker": "background.js"
   },
   "content_scripts": [
+    {
+      "matches": ["https://feira.voipy.com.br/*"],
+      "js": ["glass/liquid-glass.js"],
+      "css": ["glass/liquid-glass.css"],
+      "run_at": "document_idle"
+    },
     {
       "matches": ["https://feira.voipy.com.br/*"],
       "js": ["content-ids.js"],

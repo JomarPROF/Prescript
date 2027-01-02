@@ -1,26 +1,108 @@
 /* ============================================================================
-   IDS SAÚDE FLOATING BRIDGE DOCK — DARK LIQUID GLASS MINIMALISTA
+   IDS SAÚDE FLOATING BRIDGE DOCK — COMPACT LIQUID GLASS LENS + CHROMATIC RIM
    ============================================================================ */
 
 #prescript-ids-dock.prescript-ids-dock {
   position: fixed !important;
-  right: 16px !important;
-  bottom: 16px !important;
+  right: 16px;
+  bottom: 16px;
   z-index: 2147483500 !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 6px !important;
-  padding: 5px !important;
+  gap: 3px !important;
+  padding: 3px 4px !important;
+  height: 34px !important;
+  max-width: calc(100vw - 24px) !important;
+  box-sizing: border-box !important;
   border-radius: 999px !important;
-  background: rgba(11, 20, 42, 0.88) !important;
-  backdrop-filter: blur(22px) saturate(165%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
-  border: 1px solid rgba(124, 200, 255, 0.28) !important;
+  background: rgba(10, 20, 40, 0.78) !important;
+  border: 0 !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 14px 36px -8px rgba(0, 5, 20, 0.72) !important;
-  font-family: Inter, "Segoe UI", system-ui, sans-serif !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 10px 28px -8px rgba(2, 10, 28, 0.56),
+    0 2px 6px rgba(0, 0, 0, 0.28) !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", system-ui, sans-serif !important;
   line-height: 1 !important;
+  cursor: grab !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  touch-action: none !important;
+  transition: box-shadow 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+#prescript-ids-dock.prescript-ids-dock.lg-ready {
+  background: transparent !important;
+  --lg-glow-color: rgb(155 224 255 / 26%);
+  --lg-shadow:
+    0 12px 30px -8px rgba(2, 10, 28, 0.52),
+    0 2px 8px -2px rgba(4, 14, 34, 0.34);
+}
+
+/* Camada de vidro cristalino leve: deixa a refração óptica e a aberração cromática RGB totalmente visíveis */
+#prescript-ids-dock.lg-ready > .lg-layers > .lg-fill {
+  background:
+    radial-gradient(120% 100% at 15% 0%, rgba(125, 211, 252, 0.14), transparent 55%),
+    radial-gradient(110% 100% at 88% 100%, rgba(244, 114, 182, 0.10), transparent 55%),
+    linear-gradient(180deg, rgba(10, 22, 46, 0.22) 0%, rgba(6, 14, 30, 0.30) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.68),
+    inset 0 -1px 0 rgba(125, 211, 252, 0.48),
+    inset 1.5px 0 0 rgba(34, 211, 238, 0.38),
+    inset -1.5px 0 0 rgba(251, 113, 133, 0.34) !important;
+}
+
+/* Micro-franja prismática nas bordas da lente durante hover/arraste */
+#prescript-ids-dock.lg-ready:hover > .lg-layers > .lg-fill,
+#prescript-ids-dock.lg-ready.is-dragging > .lg-layers > .lg-fill {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(125, 211, 252, 0.56),
+    inset 1.5px 0 0 rgba(34, 211, 238, 0.46),
+    inset -1.5px 0 0 rgba(244, 114, 182, 0.40) !important;
+}
+
+#prescript-ids-dock.prescript-ids-dock.is-dragging {
+  cursor: grabbing !important;
+  transform: scale(1.035) !important;
+  transition: box-shadow 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  box-shadow:
+    0 18px 40px -8px rgba(2, 10, 28, 0.64),
+    0 4px 12px -2px rgba(56, 189, 248, 0.22) !important;
+}
+
+#prescript-ids-dock.is-dragging * {
+  cursor: grabbing !important;
+}
+
+#prescript-ids-dock button:focus-visible {
+  outline: 2px solid #97e4ff !important;
+  outline-offset: 1px !important;
+}
+
+#prescript-ids-dock button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Alça discreta de arraste (6 micro-pontos) */
+#prescript-ids-dock .pids-grip {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 11px !important;
+  height: 22px !important;
+  margin-left: 2px !important;
+  color: rgba(226, 238, 255, 0.54) !important;
+  flex-shrink: 0 !important;
+  cursor: grab !important;
+  transition: color 140ms ease !important;
+}
+
+#prescript-ids-dock:hover .pids-grip {
+  color: rgba(226, 238, 255, 0.86) !important;
+}
+
+#prescript-ids-dock [hidden] {
+  display: none !important;
 }
 
 #prescript-ids-dock.is-collapsed .pids-actions {
@@ -28,93 +110,137 @@
 }
 
 #prescript-ids-dock .pids-brand-pill {
-  height: 30px !important;
-  padding: 0 10px !important;
-  border: 0 !important;
+  height: 26px !important;
+  padding: 0 8px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-radius: 999px !important;
-  background: rgba(56, 189, 248, 0.16) !important;
-  color: #e0f2fe !important;
-  font: 700 12px/1 Inter, "Segoe UI", system-ui, sans-serif !important;
+  background: rgba(15, 32, 66, 0.42) !important;
+  color: #f0f9ff !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55) !important;
+  font: 700 11px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", system-ui, sans-serif !important;
+  letter-spacing: 0.01em !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 6px !important;
+  gap: 5px !important;
   cursor: pointer !important;
+  flex-shrink: 0 !important;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease !important;
 }
 
 #prescript-ids-dock .pids-brand-pill:hover {
-  background: rgba(56, 189, 248, 0.26) !important;
+  background: rgba(56, 189, 248, 0.28) !important;
+  border-color: rgba(147, 220, 255, 0.42) !important;
 }
 
 #prescript-ids-dock .pids-dot {
-  width: 7px !important;
-  height: 7px !important;
+  width: 6px !important;
+  height: 6px !important;
   border-radius: 999px !important;
-  background: rgba(148, 163, 184, 0.7) !important;
+  background: rgba(186, 206, 230, 0.72) !important;
+  flex-shrink: 0 !important;
 }
 
 #prescript-ids-dock .pids-dot.is-ready {
   background: #34d399 !important;
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.8) !important;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.9) !important;
 }
 
 #prescript-ids-dock .pids-actions {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 5px !important;
+  gap: 3px !important;
+  min-width: 0 !important;
 }
 
 #prescript-ids-dock .pids-btn {
-  height: 30px !important;
-  padding: 0 12px !important;
+  height: 26px !important;
+  padding: 0 9px !important;
   border-radius: 999px !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  background: rgba(255, 255, 255, 0.06) !important;
-  color: #f1f5f9 !important;
-  font: 500 12px/1 Inter, "Segoe UI", system-ui, sans-serif !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(15, 28, 56, 0.34) !important;
+  color: #f8fafc !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55) !important;
+  font: 600 11px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", system-ui, sans-serif !important;
   white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
   cursor: pointer !important;
-  transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease !important;
+  transition: transform 120ms ease-out, background-color 140ms ease, border-color 140ms ease !important;
+}
+
+#prescript-ids-dock .pids-btn-send {
+  background: linear-gradient(180deg, rgba(72, 155, 255, 0.44), rgba(37, 110, 224, 0.30)) !important;
+  border-color: rgba(164, 217, 255, 0.42) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
 }
 
 #prescript-ids-dock .pids-btn:hover:not(:disabled) {
-  background: rgba(59, 130, 246, 0.28) !important;
-  border-color: rgba(124, 200, 255, 0.45) !important;
+  background: rgba(59, 130, 246, 0.42) !important;
+  border-color: rgba(147, 220, 255, 0.58) !important;
   color: #ffffff !important;
 }
 
+#prescript-ids-dock .pids-btn-paste {
+  max-width: 126px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+#prescript-ids-dock .pids-btn-paste > span {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
 #prescript-ids-dock .pids-btn-paste.has-data {
-  background: linear-gradient(180deg, #ffffff 0%, #e6eef8 100%) !important;
-  border-color: transparent !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(226, 238, 252, 0.88) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.65) !important;
   color: #091124 !important;
-  font-weight: 600 !important;
+  text-shadow: none !important;
+  font-weight: 700 !important;
 }
 
 #prescript-ids-dock .pids-btn-paste.has-data:hover {
-  filter: brightness(1.04) !important;
+  filter: brightness(1.05) !important;
   color: #091124 !important;
 }
 
 #prescript-ids-dock .pids-btn:disabled {
-  opacity: 0.45 !important;
-  cursor: not-allowed !important;
+  opacity: 0.82 !important;
+  color: rgba(241, 245, 249, 0.88) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) !important;
+  background: rgba(8, 16, 34, 0.24) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  cursor: grab !important;
 }
 
 #prescript-ids-dock .pids-btn-icon {
-  width: 26px !important;
-  height: 26px !important;
+  width: 22px !important;
+  height: 22px !important;
   padding: 0 !important;
   border: 0 !important;
   border-radius: 999px !important;
-  background: transparent !important;
-  color: rgba(203, 213, 225, 0.72) !important;
-  font-size: 15px !important;
+  background: rgba(15, 28, 56, 0.28) !important;
+  color: rgba(226, 236, 248, 0.82) !important;
+  font-size: 13px !important;
   line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   cursor: pointer !important;
+  flex-shrink: 0 !important;
 }
 
 #prescript-ids-dock .pids-btn-icon:hover {
-  background: rgba(255, 255, 255, 0.1) !important;
+  background: rgba(255, 255, 255, 0.18) !important;
   color: #ffffff !important;
+}
+
+#prescript-ids-dock .pids-btn-icon[hidden],
+#prescript-ids-dock [hidden] {
+  display: none !important;
 }
 
 .prescript-ids-flash-ok {
@@ -125,26 +251,30 @@
 
 #prescript-ids-mini-toast.prescript-ids-toast {
   position: fixed !important;
-  right: 16px !important;
-  bottom: 64px !important;
+  right: 16px;
+  bottom: 58px;
   z-index: 2147483501 !important;
-  max-width: 340px !important;
-  padding: 10px 14px !important;
+  max-width: 310px !important;
+  padding: 8px 12px !important;
   border-radius: 14px !important;
-  background: rgba(11, 20, 42, 0.94) !important;
-  border: 1px solid rgba(124, 200, 255, 0.30) !important;
+  background: rgba(10, 19, 38, 0.88) !important;
+  backdrop-filter: blur(18px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+  border: 1px solid rgba(124, 200, 255, 0.34) !important;
   color: #f8fafc !important;
-  font: 500 12.5px/1.35 Inter, "Segoe UI", system-ui, sans-serif !important;
-  box-shadow: 0 14px 36px -8px rgba(0, 4, 18, 0.75) !important;
+  font: 500 12px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", system-ui, sans-serif !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 12px 30px -8px rgba(0, 4, 18, 0.72) !important;
   transition: opacity 200ms ease, transform 200ms ease !important;
 }
 
 #prescript-ids-mini-toast.is-success {
-  border-color: rgba(52, 211, 153, 0.48) !important;
+  border-color: rgba(52, 211, 153, 0.52) !important;
 }
 
 #prescript-ids-mini-toast.is-warning {
-  border-color: rgba(251, 191, 36, 0.48) !important;
+  border-color: rgba(251, 191, 36, 0.52) !important;
 }
 
 #prescript-ids-mini-toast.is-out {
@@ -152,9 +282,24 @@
   transform: translateY(6px) !important;
 }
 
+@media (prefers-contrast: more), (forced-colors: active) {
+  #prescript-ids-dock.prescript-ids-dock.lg-ready { background: #09152c !important; }
+  #prescript-ids-dock .lg-layers { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #prescript-ids-dock.prescript-ids-dock,
+  #prescript-ids-dock button,
+  #prescript-ids-mini-toast.prescript-ids-toast {
+    transition: none !important;
+    transform: none !important;
+  }
+  #prescript-ids-dock .lg-glow { display: none !important; }
+}
+
 @media print {
-  #prescript-ids-dock,
-  #prescript-ids-mini-toast {
+  #prescript-ids-dock.prescript-ids-dock,
+  #prescript-ids-mini-toast.prescript-ids-toast {
     display: none !important;
   }
 }
